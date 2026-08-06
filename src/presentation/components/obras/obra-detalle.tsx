@@ -536,81 +536,119 @@ function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
         </div>
       </div>
 
-      {/* === Resumen financiero === */}
-      <div className="p-4 space-y-3">
-        {/* Detalle de valores individuales */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
-          <ValoresItem
-            label="Plan Inversiones"
-            valor={objeto.valorPlanInversiones}
-          />
-          <ValoresItem
-            label="Contrato Inicial"
-            valor={objeto.valorContratoInicial}
-          />
-          <ValoresItem
-            label="Suplemento 1"
-            valor={objeto.suplemento1}
-          />
-          <ValoresItem
-            label="Suplemento 2"
-            valor={objeto.suplemento2}
-          />
-          <ValoresItem
-            label="Suplemento 3"
-            valor={objeto.suplemento3}
-          />
-          <ValoresItem
-            label="Suplemento 4"
-            valor={objeto.suplemento4}
-          />
+      {/* === Resumen financiero ===
+          Organizado en 3 bloques visualmente separados:
+          1) Valores base: Plan de Inversiones + Contrato Inicial
+          2) Suplementos: 1, 2, 3, 4 (en grid 2x2 o 4 columnas)
+          3) Resumen: Total Contratado + Diferencia contra Plan
+      */}
+      <div className="p-4 space-y-4">
+        {/* --- Bloque 1: Valores base (Plan + Contrato Inicial) --- */}
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+            Valores base
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
+              <div className="flex items-center gap-2 mb-1">
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Plan de Inversiones
+                </p>
+              </div>
+              <p className="text-base font-display font-bold font-mono">
+                {formatCUP(objeto.valorPlanInversiones)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
+              <div className="flex items-center gap-2 mb-1">
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Contrato Inicial
+                </p>
+              </div>
+              <p className="text-base font-display font-bold font-mono">
+                {formatCUP(objeto.valorContratoInicial)}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {/* Línea separadora */}
-        <div className="h-px bg-border" />
-
-        {/* Resumen: Total Contratado y Diferencia */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-lg bg-muted/40 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
-              Valor Total Contratado
-            </p>
-            <p className="font-display text-base font-bold text-foreground">
-              {formatCUP(objeto.valorTotalContratado)}
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              Contrato inicial + suplementos
-            </p>
+        {/* --- Bloque 2: Suplementos --- */}
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+            Suplementos
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <SuplementoItem label="Suplemento 1" valor={objeto.suplemento1} />
+            <SuplementoItem label="Suplemento 2" valor={objeto.suplemento2} />
+            <SuplementoItem label="Suplemento 3" valor={objeto.suplemento3} />
+            <SuplementoItem label="Suplemento 4" valor={objeto.suplemento4} />
           </div>
+        </div>
 
-          <div
-            className={`rounded-lg px-3 py-2 ${
-              diferenciaPositiva
-                ? 'bg-blue-500/10'
-                : diferenciaNegativa
-                ? 'bg-destructive/10'
-                : 'bg-muted/40'
-            }`}
-          >
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
-              Diferencia contra Plan
-            </p>
-            <p
-              className={`font-display text-base font-bold ${
+        {/* --- Separador visual antes del resumen --- */}
+        <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+
+        {/* --- Bloque 3: Resumen (Total Contratado + Diferencia contra Plan) --- */}
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+            Resumen financiero
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg bg-accent/10 border border-accent/20 px-3 py-2.5">
+              <div className="flex items-center gap-2 mb-1">
+                <Calculator className="h-3.5 w-3.5 text-accent" />
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Valor Total Contratado
+                </p>
+              </div>
+              <p className="text-lg font-display font-bold text-foreground">
+                {formatCUP(objeto.valorTotalContratado)}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                Contrato inicial + suplementos
+              </p>
+            </div>
+
+            <div
+              className={`rounded-lg border px-3 py-2.5 ${
                 diferenciaPositiva
-                  ? 'text-blue-500'
+                  ? 'bg-blue-500/10 border-blue-500/30'
                   : diferenciaNegativa
-                  ? 'text-destructive'
-                  : 'text-foreground'
+                  ? 'bg-destructive/10 border-destructive/30'
+                  : 'bg-muted/40 border-border'
               }`}
             >
-              {formatCUP(objeto.diferenciaContraPlan)}
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              {diferenciaPositiva && 'Plan mayor que contratado'}
-              {diferenciaNegativa && 'Contratado mayor que plan'}
-              {objeto.diferenciaContraPlan === null && 'Faltan datos para calcular'}
-            </p>
+              <div className="flex items-center gap-2 mb-1">
+                {diferenciaPositiva ? (
+                  <TrendingUp className="h-3.5 w-3.5 text-blue-500" />
+                ) : diferenciaNegativa ? (
+                  <TrendingDown className="h-3.5 w-3.5 text-destructive" />
+                ) : (
+                  <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Diferencia contra Plan
+                </p>
+              </div>
+              <p
+                className={`text-lg font-display font-bold ${
+                  diferenciaPositiva
+                    ? 'text-blue-500'
+                    : diferenciaNegativa
+                    ? 'text-destructive'
+                    : 'text-foreground'
+                }`}
+              >
+                {formatCUP(objeto.diferenciaContraPlan)}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {diferenciaPositiva && 'Plan mayor que contratado'}
+                {diferenciaNegativa && 'Contratado mayor que plan'}
+                {objeto.diferenciaContraPlan === null && 'Faltan datos para calcular'}
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -619,10 +657,10 @@ function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
 }
 
 // ===================================================================
-// Sub-subcomponente: item individual de valor financiero
+// Sub-subcomponente: item individual de suplemento (compacto)
 // ===================================================================
 
-function ValoresItem({
+function SuplementoItem({
   label,
   valor,
 }: {
@@ -630,13 +668,14 @@ function ValoresItem({
   valor: number | null
 }) {
   return (
-    <div>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+    <div className="rounded-md bg-muted/30 border border-border/60 px-2.5 py-2">
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">
         {label}
       </p>
-      <p className="text-sm font-medium font-mono">
+      <p className="text-sm font-semibold font-mono">
         {formatNumero(valor)}
       </p>
     </div>
   )
 }
+
