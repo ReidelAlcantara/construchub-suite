@@ -1,2 +1,74 @@
-skills/
+# Dependencias
 node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Producción
+*.tsbuildinfo
+next-env.d.ts
+
+# Entorno local - JAMÁS commitear credenciales
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+
+# Vercel
+.vercel
+
+# Prisma
+node_modules/.prisma
+prisma/migrations/dev.db*
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+bun.lockb
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.swp
+*.swo
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+dev.log
+server.log
+
+# Capacitor (build móvil)
+android/
+ios/
+.capacitor/
+
+# Base de datos local (sandbox)
+db/*.db
+db/*.db-journal
+
+# ============================================================
+# Específico del sandbox de desarrollo (NO commitear)
+# ============================================================
+.zscripts/
+skills/
+tests/
+Caddyfile
+examples/
+mini-services/
+bun.lock

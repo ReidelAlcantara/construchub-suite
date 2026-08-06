@@ -1,0 +1,318 @@
+// ===================================================================
+// COMPONENTE: Shell del Dashboard
+// ===================================================================
+// Contenedor principal que se muestra tras iniciar sesión. Incluye:
+// - Barra superior con logo, ejercicio contable activo y usuario.
+// - Navegación lateral con los módulos.
+// - Área de contenido principal.
+// - Botón de cerrar sesión.
+// ===================================================================
+
+'use client'
+
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  LayoutDashboard,
+  Building2,
+  Wallet,
+  Users,
+  CalendarRange,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Logo } from '@/presentation/components/logo'
+import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
+import { useEjercicios } from '@/presentation/viewmodels/ejercicios.viewmodel'
+import { useActivarEjercicio } from '@/presentation/viewmodels/ejercicios.viewmodel'
+import { toast } from 'sonner'
+import type { RolUsuario } from '@/domain/types'
+import { AdminPanel } from '@/presentation/components/admin/admin-panel'
+import { DashboardHome } from '@/presentation/components/dashboard/dashboard-home'
+
+interface NavItem {
+  id: string
+  label: string
+  icon: typeof LayoutDashboard
+  roles: RolUsuario[]
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'dashboard',
+    label: 'Inicio',
+    icon: LayoutDashboard,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'obras',
+    label: 'Obras',
+    icon: Building2,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'movimientos',
+    label: 'Movimientos',
+    icon: Wallet,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'ejercicios',
+    label: 'Ejercicios',
+    icon: CalendarRange,
+    roles: ['DUEÑO', 'ADMINISTRADOR'],
+  },
+  {
+    id: 'usuarios',
+    label: 'Usuarios',
+    icon: Users,
+    roles: ['DUEÑO', 'ADMINISTRADOR'],
+  },
+]
+
+export function DashboardShell() {
+  const { sesion, cerrarSesion, seleccionarEjercicio } = useAuthViewModel()
+  const { data: ejercicios = [] } = useEjercicios()
+  const activarEjercicio = useActivarEjercicio()
+
+  const [vistaActiva, setVistaActiva] = useState('dashboard')
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  if (!sesion) return null
+
+  const navItemsFiltrados = NAV_ITEMS.filter((item) =>
+    item.roles.includes(sesion.rol),
+  )
+
+  const handleActivarEjercicio = async (id: string, anio: number) => {
+    try {
+      await activarEjercicio.mutateAsync(id)
+      seleccionarEjercicio(id, anio)
+      toast.success(`Ejercicio ${anio} activado`)
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Error al activar ejercicio',
+      )
+    }
+  }
+
+  const handleCerrarSesion = async () => {
+    await cerrarSesion()
+    toast.info('Sesión cerrada')
+  }
+
+  // Renderizar contenido según la vista activa.
+  const renderContenido = () => {
+    switch (vistaActiva) {
+      case 'dashboard':
+        return <DashboardHome onNavegar={setVistaActiva} />
+      case 'usuarios':
+        return <AdminPanel />
+      case 'obras':
+      case 'movimientos':
+      case 'ejercicios':
+        return (
+          <div className="rounded-2xl border border-dashed border-border p-12 text-center">
+            <p className="text-muted-foreground">
+              Módulo en desarrollo. Próximamente disponible.
+            </p>
+          </div>
+        )
+      default:
+        return null
+    }
+  }
+
+  // Renderizar la barra lateral con la navegación.
+  const renderSidebar = () => (
+    <nav className="flex flex-col gap-1 p-3">
+      {navItemsFiltrados.map((item) => {
+        const Icon = item.icon
+        const activo = vistaActiva === item.id
+        return (
+          <button
+            key={item.id}
+            onClick={() => {
+              setVistaActiva(item.id)
+              setMobileOpen(false)
+            }}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+              activo
+                ? 'bg-primary/10 text-primary'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            {item.label}
+          </button>
+        )
+      })}
+    </nav>
+  )
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Barra superior */}
+      <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/80 backdrop-blur-md">
+        <div className="flex items-center justify-between h-full px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            {/* Botón menú móvil */}
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="lg:hidden h-9 w-9">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 p-0">
+                <div className="flex items-center justify-between p-4 border-b border-border">
+                  <Logo size={32} />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                {renderSidebar()}
+              </SheetContent>
+            </Sheet>
+
+            <Logo size={36} conTexto={false} className="hidden sm:flex" />
+
+            {/* Selector de ejercicio contable */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="gap-2 h-9">
+                  <CalendarRange className="h-4 w-4 text-primary" />
+                  <span className="hidden sm:inline">Ejercicio:</span>
+                  <Badge variant="secondary" className="font-mono">
+                    {sesion.ejercicioAnio ?? '—'}
+                  </Badge>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  Cambiar ejercicio contable
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {ejercicios.length === 0 ? (
+                  <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                    No hay ejercicios configurados
+                  </div>
+                ) : (
+                  ejercicios.map((ej) => (
+                    <DropdownMenuItem
+                      key={ej.id}
+                      onClick={() => handleActivarEjercicio(ej.id, ej.anio)}
+                      disabled={ej.cerrado || ej.activo}
+                      className="flex items-center justify-between"
+                    >
+                      <div className="flex flex-col">
+                        <span className="font-medium">{ej.anio}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {ej.nombre}
+                        </span>
+                      </div>
+                      {ej.activo && (
+                        <Badge variant="default" className="text-[10px]">
+                          Activo
+                        </Badge>
+                      )}
+                      {ej.cerrado && (
+                        <Badge variant="outline" className="text-[10px]">
+                          Cerrado
+                        </Badge>
+                      )}
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {/* Usuario y logout */}
+          <div className="flex items-center gap-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center gap-2 hover:bg-muted rounded-lg p-1.5 transition-colors">
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center font-bold text-sm text-primary">
+                    {sesion.nombre.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="hidden sm:flex flex-col items-start leading-tight">
+                    <span className="text-sm font-medium">{sesion.nombre}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {sesion.rol}
+                    </span>
+                  </div>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  Sesión actual
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <div className="px-2 py-1.5">
+                  <p className="text-sm font-medium">{sesion.nombre}</p>
+                  <p className="text-xs text-muted-foreground">{sesion.rol}</p>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleCerrarSesion}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Cerrar sesión
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+
+      {/* Contenido: sidebar + main */}
+      <div className="flex flex-1">
+        {/* Sidebar desktop */}
+        <aside className="hidden lg:flex w-60 flex-col border-r border-border bg-card/30">
+          {renderSidebar()}
+        </aside>
+
+        {/* Contenido principal */}
+        <main className="flex-1 overflow-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={vistaActiva}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+              className="p-6 lg:p-8"
+            >
+              {renderContenido()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+    </div>
+  )
+}

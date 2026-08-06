@@ -1,0 +1,210 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* ============================================================
+   TEMA CLARO — tonos cálidos (ámbar/tierra) para evocar
+   construcción sin usar azul/índigo.
+   ============================================================ */
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.005 75);
+  --foreground: oklch(0.18 0.01 50);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.01 50);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.01 50);
+  /* Ámbar oscuro como color principal */
+  --primary: oklch(0.55 0.18 50);
+  --primary-foreground: oklch(0.98 0.01 75);
+  --secondary: oklch(0.95 0.02 70);
+  --secondary-foreground: oklch(0.25 0.02 50);
+  --muted: oklch(0.95 0.01 70);
+  --muted-foreground: oklch(0.5 0.02 60);
+  /* Naranja cálido como acento */
+  --accent: oklch(0.7 0.19 55);
+  --accent-foreground: oklch(0.18 0.02 50);
+  --destructive: oklch(0.6 0.22 25);
+  --border: oklch(0.9 0.02 70);
+  --input: oklch(0.92 0.02 70);
+  --ring: oklch(0.55 0.18 50);
+  --chart-1: oklch(0.55 0.18 50);
+  --chart-2: oklch(0.7 0.19 55);
+  --chart-3: oklch(0.6 0.13 130);
+  --chart-4: oklch(0.65 0.18 30);
+  --chart-5: oklch(0.5 0.05 60);
+  --sidebar: oklch(0.97 0.01 70);
+  --sidebar-foreground: oklch(0.18 0.01 50);
+  --sidebar-primary: oklch(0.55 0.18 50);
+  --sidebar-primary-foreground: oklch(0.98 0.01 75);
+  --sidebar-accent: oklch(0.95 0.02 70);
+  --sidebar-accent-foreground: oklch(0.18 0.01 50);
+  --sidebar-border: oklch(0.9 0.02 70);
+  --sidebar-ring: oklch(0.55 0.18 50);
+}
+
+/* ============================================================
+   TEMA OSCURO — fondo carbón profundo con acentos ámbar.
+   ============================================================ */
+.dark {
+  --background: oklch(0.12 0.005 60);
+  --foreground: oklch(0.97 0.005 75);
+  --card: oklch(0.16 0.008 60);
+  --card-foreground: oklch(0.97 0.005 75);
+  --popover: oklch(0.16 0.008 60);
+  --popover-foreground: oklch(0.97 0.005 75);
+  /* Ámbar dorado como color principal en oscuro */
+  --primary: oklch(0.75 0.18 65);
+  --primary-foreground: oklch(0.15 0.01 50);
+  --secondary: oklch(0.22 0.01 60);
+  --secondary-foreground: oklch(0.97 0.005 75);
+  --muted: oklch(0.22 0.01 60);
+  --muted-foreground: oklch(0.7 0.01 70);
+  /* Naranja cálido como acento */
+  --accent: oklch(0.7 0.2 55);
+  --accent-foreground: oklch(0.15 0.02 50);
+  --destructive: oklch(0.65 0.22 25);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.75 0.18 65);
+  --chart-1: oklch(0.75 0.18 65);
+  --chart-2: oklch(0.7 0.2 55);
+  --chart-3: oklch(0.7 0.15 145);
+  --chart-4: oklch(0.7 0.2 30);
+  --chart-5: oklch(0.55 0.05 60);
+  --sidebar: oklch(0.14 0.008 60);
+  --sidebar-foreground: oklch(0.97 0.005 75);
+  --sidebar-primary: oklch(0.75 0.18 65);
+  --sidebar-primary-foreground: oklch(0.15 0.01 50);
+  --sidebar-accent: oklch(0.22 0.01 60);
+  --sidebar-accent-foreground: oklch(0.97 0.005 75);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.75 0.18 65);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Aplica tipografía display (Space Grotesk) a titulares */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display), var(--font-inter), sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* ============================================================
+   Utilidades personalizadas para efectos visuales modernos.
+   ============================================================ */
+
+/* Gradiente de texto para titulares destacados */
+.text-gradient {
+  background: linear-gradient(
+    135deg,
+    var(--primary) 0%,
+    var(--accent) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Efecto glassmorphism para tarjetas flotantes */
+.glass {
+  background: oklch(1 0 0 / 5%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid oklch(1 0 0 / 10%);
+}
+
+/* Patrón de fondo tipo grid sutil */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, oklch(1 0 0 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Resplandor decorativo */
+.glow-primary {
+  box-shadow: 0 0 80px -20px var(--primary);
+}
+
+/* Animación de aparición con desplazamiento */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.6s ease-out forwards;
+}
+
+/* Scrollbar moderno */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}

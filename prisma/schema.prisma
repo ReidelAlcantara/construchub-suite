@@ -1,0 +1,143 @@
+// ===================================================================
+// Configuración de Prisma para ConstrucHub
+// Proveedor: PostgreSQL (Neon) — despliegue objetivo: Vercel + Neon
+// ===================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===================================================================
+// MODELO: Usuario
+// Roles: DUEÑO (acceso total), ADMINISTRADOR (gestión operativa),
+// USUARIO (acceso solo a sus propios datos).
+// El acceso se realiza mediante PIN numérico (no contraseña).
+// ===================================================================
+
+enum RolUsuario {
+  DUEÑO
+  ADMINISTRADOR
+  USUARIO
+}
+
+model Usuario {
+  id        String      @id @default(cuid())
+  nombre    String      @unique // Nombre visible en la lista de acceso
+  pinHash   String             // PIN hasheado con bcrypt (jamás en claro)
+  rol       RolUsuario @default(USUARIO)
+  activo    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  obras       Obra[]
+  movimientos Movimiento[]
+  sesiones    Sesion[]
+
+  @@index([rol])
+  @@index([activo])
+}
+
+// ===================================================================
+// MODELO: EjercicioContable
+// Permite el aislamiento de datos por años. Cada registro
+// transaccional DEBE tener un ejercicioId.
+// ===================================================================
+
+model EjercicioContable {
+  id      String  @id @default(cuid())
+  anio    Int     @unique // Año del ejercicio (ej. 2026)
+  nombre  String         // Etiqueta visible (ej. "Ejercicio 2026")
+  activo  Boolean @default(true)
+  cerrado Boolean @default(false) // Ejercicios cerrados no admiten cambios
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  obras       Obra[]
+  movimientos Movimiento[]
+
+  @@index([activo])
+}
+
+// ===================================================================
+// MODELO: Obra
+// Cada obra pertenece a un usuario responsable y a un ejercicio
+// contable específico. Esto garantiza el aislamiento de datos.
+// ===================================================================
+
+model Obra {
+  id          String   @id @default(cuid())
+  nombre      String
+  descripcion String?
+  ubicacion   String?
+  usuarioId   String
+  ejercicioId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  movimientos Movimiento[]
+
+  @@index([usuarioId])
+  @@index([ejercicioId])
+  @@index([usuarioId, ejercicioId])
+}
+
+// ===================================================================
+// MODELO: Movimiento
+// Registro transaccional base. Se especializará en módulos futuros.
+// ===================================================================
+
+enum TipoMovimiento {
+  INGRESO
+  GASTO
+  ASIGNACION
+  AJUSTE
+}
+
+model Movimiento {
+  id          String        @id @default(cuid())
+  tipo        TipoMovimiento
+  monto       Decimal       @db.Decimal(14, 2)
+  concepto    String
+  fecha       DateTime
+  usuarioId   String
+  ejercicioId String
+  obraId      String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  usuario   Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ejercicio EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  obra      Obra?             @relation(fields: [obraId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId])
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([usuarioId, ejercicioId])
+  @@index([ejercicioId, tipo])
+}
+
+// ===================================================================
+// MODELO: Sesion
+// Registro de sesiones activas (JWT). Permite auditoría y logout.
+// ===================================================================
+
+model Sesion {
+  id          String   @id @default(cuid())
+  token       String   @unique
+  usuarioId   String
+  ejercicioId String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([expiresAt])
+}
