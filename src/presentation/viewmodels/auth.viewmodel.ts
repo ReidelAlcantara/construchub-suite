@@ -108,10 +108,16 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
    * Cambia el ejercicio contable activo en la sesión actual.
    * Esto afecta el aislamiento de datos: solo se muestran los registros
    * del ejercicio seleccionado.
+   *
+   * Persiste el cambio en el servidor (actualiza la cookie JWT) para
+   * que las siguientes peticiones API usen el ejercicio correcto.
    */
-  seleccionarEjercicio: (ejercicioId, ejercicioAnio) => {
+  seleccionarEjercicio: async (ejercicioId, ejercicioAnio) => {
     const actual = get().sesion
     if (!actual) return
+
+    // Optimistic update: cambiamos el estado local inmediatamente
+    // para una UX fluida, y luego persistimos en el servidor.
     set({
       sesion: {
         ...actual,
@@ -119,10 +125,23 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
         ejercicioAnio,
       },
     })
-    // Nota: el cambio se persistirá en el servidor cuando se realice
-    // una operación que requiera el ejercicio. Por simplicidad de la v1,
-    // se mantiene solo en el cliente; en una próxima iteración se puede
-    // agregar un endpoint /api/auth/ejercicio para persistirlo.
+
+    try {
+      const res = await fetch('/api/auth/ejercicio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ejercicioId }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        // Revertir en caso de error.
+        set({ sesion: actual })
+        throw new Error(data.error ?? 'Error al cambiar ejercicio')
+      }
+    } catch {
+      // Revertir en caso de error de red.
+      set({ sesion: actual })
+    }
   },
 }))
 

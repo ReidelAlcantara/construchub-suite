@@ -41,11 +41,12 @@ import {
 import { Logo } from '@/presentation/components/logo'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { useEjercicios } from '@/presentation/viewmodels/ejercicios.viewmodel'
-import { useActivarEjercicio } from '@/presentation/viewmodels/ejercicios.viewmodel'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { RolUsuario } from '@/domain/types'
 import { AdminPanel } from '@/presentation/components/admin/admin-panel'
 import { DashboardHome } from '@/presentation/components/dashboard/dashboard-home'
+import { ObrasList } from '@/presentation/components/obras/obras-list'
 
 interface NavItem {
   id: string
@@ -90,10 +91,12 @@ const NAV_ITEMS: NavItem[] = [
 export function DashboardShell() {
   const { sesion, cerrarSesion, seleccionarEjercicio } = useAuthViewModel()
   const { data: ejercicios = [] } = useEjercicios()
-  const activarEjercicio = useActivarEjercicio()
+  const queryClient = useQueryClient()
 
   const [vistaActiva, setVistaActiva] = useState('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
+  // Obra seleccionada en el módulo Obras (para mostrar detalle).
+  const [obraSeleccionada, setObraSeleccionada] = useState<string | null>(null)
 
   if (!sesion) return null
 
@@ -103,12 +106,17 @@ export function DashboardShell() {
 
   const handleActivarEjercicio = async (id: string, anio: number) => {
     try {
-      await activarEjercicio.mutateAsync(id)
-      seleccionarEjercicio(id, anio)
-      toast.success(`Ejercicio ${anio} activado`)
+      // Cambiar el ejercicio de la sesión (lo persiste en la cookie JWT).
+      // No altera el estado "activo" global del ejercicio en la BD.
+      await seleccionarEjercicio(id, anio)
+      // Invalidar queries para recargar datos con el nuevo ejercicio.
+      // Esto afecta obras (stats de objetos) y objetos (lista de objetos).
+      queryClient.invalidateQueries({ queryKey: ['obras'] })
+      queryClient.invalidateQueries({ queryKey: ['objetos'] })
+      toast.success(`Ejercicio ${anio} seleccionado`)
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : 'Error al activar ejercicio',
+        error instanceof Error ? error.message : 'Error al cambiar ejercicio',
       )
     }
   }
@@ -126,6 +134,12 @@ export function DashboardShell() {
       case 'usuarios':
         return <AdminPanel />
       case 'obras':
+        return (
+          <ObrasList
+            obraIdSeleccionada={obraSeleccionada}
+            onSeleccionarObra={setObraSeleccionada}
+          />
+        )
       case 'movimientos':
       case 'ejercicios':
         return (
@@ -151,6 +165,7 @@ export function DashboardShell() {
             key={item.id}
             onClick={() => {
               setVistaActiva(item.id)
+              setObraSeleccionada(null) // reset al cambiar de módulo
               setMobileOpen(false)
             }}
             className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
@@ -224,7 +239,7 @@ export function DashboardShell() {
                     <DropdownMenuItem
                       key={ej.id}
                       onClick={() => handleActivarEjercicio(ej.id, ej.anio)}
-                      disabled={ej.cerrado || ej.activo}
+                      disabled={ej.cerrado || ej.id === sesion.ejercicioId}
                       className="flex items-center justify-between"
                     >
                       <div className="flex flex-col">
@@ -233,9 +248,9 @@ export function DashboardShell() {
                           {ej.nombre}
                         </span>
                       </div>
-                      {ej.activo && (
+                      {ej.id === sesion.ejercicioId && (
                         <Badge variant="default" className="text-[10px]">
-                          Activo
+                          Actual
                         </Badge>
                       )}
                       {ej.cerrado && (

@@ -1,0 +1,136 @@
+// ===================================================================
+// VIEWMODEL: Objetos de Obra
+// ===================================================================
+// Hook con TanStack Query para listar, crear, actualizar y eliminar
+// objetos de obra. Los objetos SÍ se aíslan por ejercicio contable.
+// ===================================================================
+
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+/**
+ * Genera la clave de cache para los objetos de una obra.
+ * Como la API siempre filtra por el ejercicio activo del usuario,
+ * no es necesario incluir el ejercicioId en la clave (la sesión lo
+ * determina en el servidor).
+ */
+const objetosKey = (obraId: string) => ['objetos', obraId] as const
+
+/**
+ * Hook para listar los objetos de una obra en el ejercicio activo.
+ */
+export function useObjetosObra(obraId: string | null) {
+  return useQuery({
+    queryKey: objetosKey(obraId ?? ''),
+    queryFn: async () => {
+      if (!obraId) return []
+      const res = await fetch(`/api/obras/${obraId}/objetos`, {
+        cache: 'no-store',
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar objetos')
+      }
+      const data = await res.json()
+      return data.objetos as Array<{
+        id: string
+        nombre: string
+        constructorContratado: string
+        numeroContrato: string
+        obraId: string
+        ejercicioId: string
+        usuarioId: string
+        nombreObra: string
+        nombreResponsable: string
+        ejercicioAnio: number
+        createdAt: string
+        updatedAt: string
+      }>
+    },
+    enabled: !!obraId,
+  })
+}
+
+/**
+ * Hook para crear un nuevo objeto en una obra.
+ */
+export function useCrearObjeto() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      obraId: string
+      nombre: string
+      constructorContratado: string
+      numeroContrato: string
+    }) => {
+      const { obraId, ...datos } = input
+      const res = await fetch(`/api/obras/${obraId}/objetos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error ?? 'Error al crear objeto')
+      }
+      return data.objeto
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: objetosKey(variables.obraId) })
+      // También invalidamos las obras (cambia el contador de objetos).
+      qc.invalidateQueries({ queryKey: ['obras'] })
+    },
+  })
+}
+
+/**
+ * Hook para actualizar un objeto de obra.
+ */
+export function useActualizarObjeto(obraId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      id: string
+      nombre?: string
+      constructorContratado?: string
+      numeroContrato?: string
+    }) => {
+      const { id, ...datos } = input
+      const res = await fetch(`/api/objetos/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error ?? 'Error al actualizar objeto')
+      }
+      return data.objeto
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: objetosKey(obraId) })
+    },
+  })
+}
+
+/**
+ * Hook para eliminar un objeto de obra.
+ */
+export function useEliminarObjeto(obraId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/objetos/${id}`, { method: 'DELETE' })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error ?? 'Error al eliminar objeto')
+      }
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: objetosKey(obraId) })
+      qc.invalidateQueries({ queryKey: ['obras'] })
+    },
+  })
+}

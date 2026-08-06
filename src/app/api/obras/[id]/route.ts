@@ -1,0 +1,70 @@
+// ===================================================================
+// API ROUTE: /api/obras/[id]
+// ===================================================================
+// Operaciones sobre una obra específica:
+// PATCH  -> actualiza los datos de la obra
+// DELETE -> elimina la obra (cascadea a sus objetos)
+// ===================================================================
+
+import { NextRequest, NextResponse } from 'next/server'
+import {
+  actualizarObraUseCase,
+  eliminarObraUseCase,
+} from '@/infrastructure/container'
+import { obtenerSesionActual } from '@/infrastructure/auth/session'
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
+    }
+
+    const { id } = await params
+    const body = await request.json()
+    const { nombre, instalacionHotelera, cadenaHotelera, habitacionesTotales } =
+      body as {
+        nombre?: string
+        instalacionHotelera?: string
+        cadenaHotelera?: string
+        habitacionesTotales?: number
+      }
+
+    const input: Record<string, unknown> = {}
+    if (nombre !== undefined) input.nombre = nombre
+    if (instalacionHotelera !== undefined) input.instalacionHotelera = instalacionHotelera
+    if (cadenaHotelera !== undefined) input.cadenaHotelera = cadenaHotelera
+    if (habitacionesTotales !== undefined)
+      input.habitacionesTotales = Number(habitacionesTotales)
+
+    const actualizada = await actualizarObraUseCase.ejecutar(id, input, sesion)
+    return NextResponse.json({ obra: actualizada })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error al actualizar obra'
+    console.error('[API] Error al actualizar obra:', mensaje)
+    return NextResponse.json({ error: mensaje }, { status: 400 })
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
+    }
+
+    const { id } = await params
+    await eliminarObraUseCase.ejecutar(id, sesion)
+    return NextResponse.json({ ok: true })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error al eliminar obra'
+    console.error('[API] Error al eliminar obra:', mensaje)
+    return NextResponse.json({ error: mensaje }, { status: 400 })
+  }
+}

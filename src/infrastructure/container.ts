@@ -17,8 +17,21 @@ import {
   ListarEjerciciosUseCase,
   CrearEjercicioUseCase,
   ActivarEjercicioUseCase,
+  ListarObrasUseCase,
+  CrearObraUseCase,
+  ActualizarObraUseCase,
+  EliminarObraUseCase,
+  ListarObjetosObraUseCase,
+  CrearObjetoObraUseCase,
+  ActualizarObjetoObraUseCase,
+  EliminarObjetoObraUseCase,
 } from '@/domain/usecases'
-import { usuarioRepository, ejercicioRepository } from '@/data/repositories'
+import {
+  usuarioRepository,
+  ejercicioRepository,
+  obraRepository,
+  objetoObraRepository,
+} from '@/data/repositories'
 import { hashearPin, verificarPin } from '@/infrastructure/auth'
 
 // --- Casos de uso de autenticación ---
@@ -49,4 +62,25 @@ export const crearEjercicioUseCase = new CrearEjercicioUseCase(
 )
 export const activarEjercicioUseCase = new ActivarEjercicioUseCase(
   ejercicioRepository,
+)
+
+// --- Casos de uso de obras ---
+export const listarObrasUseCase = new ListarObrasUseCase(obraRepository)
+export const crearObraUseCase = new CrearObraUseCase(obraRepository)
+export const actualizarObraUseCase = new ActualizarObraUseCase(obraRepository)
+export const eliminarObraUseCase = new EliminarObraUseCase(obraRepository)
+
+// --- Casos de uso de objetos de obra ---
+export const listarObjetosObraUseCase = new ListarObjetosObraUseCase(
+  objetoObraRepository,
+)
+export const crearObjetoObraUseCase = new CrearObjetoObraUseCase(
+  objetoObraRepository,
+  obraRepository,
+)
+export const actualizarObjetoObraUseCase = new ActualizarObjetoObraUseCase(
+  objetoObraRepository,
+)
+export const eliminarObjetoObraUseCase = new EliminarObjetoObraUseCase(
+  objetoObraRepository,
 )

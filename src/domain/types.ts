@@ -59,6 +59,62 @@ export interface SesionUsuario {
   ejercicioAnio: number | null
 }
 
+// ===================================================================
+// ENTIDAD: Obra
+// ===================================================================
+// Una obra es una entidad GLOBAL: se crea una vez y es válida para
+// todos los ejercicios contables (años). NO se aísla por año.
+// Pertenece a un usuario responsable.
+// ===================================================================
+
+export interface Obra {
+  id: string
+  nombre: string
+  instalacionHotelera: string
+  cadenaHotelera: string
+  habitacionesTotales: number
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * Obra con datos adicionales para listados (nombre del responsable,
+ * cantidad de objetos en el ejercicio activo, etc.).
+ */
+export interface ObraConStats extends Obra {
+  nombreResponsable: string
+  totalObjetosEnEjercicio: number
+}
+
+// ===================================================================
+// ENTIDAD: ObjetoObra
+// ===================================================================
+// Es donde se llevan las estadísticas de la obra. SÍ se aísla
+// por ejercicio contable: cada año tiene sus propios objetos.
+// ===================================================================
+
+export interface ObjetoObra {
+  id: string
+  nombre: string
+  constructorContratado: string
+  numeroContrato: string
+  obraId: string
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * ObjetoObra con datos extendidos para listados.
+ */
+export interface ObjetoObraConStats extends ObjetoObra {
+  nombreObra: string
+  nombreResponsable: string
+  ejercicioAnio: number
+}
+
 /**
  * Resultado de una operación que puede fallar.
  * Permite manejar errores de forma tipada sin excepciones.

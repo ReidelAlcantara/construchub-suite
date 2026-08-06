@@ -11,12 +11,18 @@ import { db } from '@/lib/db'
 import type {
   IUsuarioRepository,
   IEjercicioRepository,
+  IObraRepository,
+  IObjetoObraRepository,
 } from '@/domain/repositories'
 import type {
   Usuario,
   UsuarioPublico,
   EjercicioContable,
   RolUsuario,
+  Obra,
+  ObraConStats,
+  ObjetoObra,
+  ObjetoObraConStats,
 } from '@/domain/types'
 
 // -------------------------------------------------------------------
@@ -215,3 +221,207 @@ export class PrismaEjercicioRepository implements IEjercicioRepository {
 // -------------------------------------------------------------------
 export const usuarioRepository = new PrismaUsuarioRepository()
 export const ejercicioRepository = new PrismaEjercicioRepository()
+
+// ===================================================================
+// IMPLEMENTACIÓN: Repositorio de Obra
+// ===================================================================
+// Las obras son globales (no se aíslan por ejercicio contable).
+// ===================================================================
+
+function mapObra(p: {
+  id: string
+  nombre: string
+  instalacionHotelera: string
+  cadenaHotelera: string
+  habitacionesTotales: number
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}): Obra {
+  return {
+    id: p.id,
+    nombre: p.nombre,
+    instalacionHotelera: p.instalacionHotelera,
+    cadenaHotelera: p.cadenaHotelera,
+    habitacionesTotales: p.habitacionesTotales,
+    usuarioId: p.usuarioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+export class PrismaObraRepository implements IObraRepository {
+  async listar(ejercicioId: string): Promise<ObraConStats[]> {
+    // Obtenemos todas las obras con sus objetos filtrados por ejercicio.
+    // Usamos `include` con `where` para filtrar la relación y luego
+    // contamos los elementos devueltos.
+    const obras = await db.obra.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        usuario: { select: { nombre: true } },
+        objetosObra: {
+          where: { ejercicioId },
+          select: { id: true },
+        },
+      },
+    })
+    return obras.map((p) => ({
+      ...mapObra(p),
+      nombreResponsable: p.usuario.nombre,
+      totalObjetosEnEjercicio: p.objetosObra.length,
+    }))
+  }
+
+  async listarPorUsuario(usuarioId: string, ejercicioId: string): Promise<ObraConStats[]> {
+    const obras = await db.obra.findMany({
+      where: { usuarioId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        usuario: { select: { nombre: true } },
+        objetosObra: {
+          where: { ejercicioId },
+          select: { id: true },
+        },
+      },
+    })
+    return obras.map((p) => ({
+      ...mapObra(p),
+      nombreResponsable: p.usuario.nombre,
+      totalObjetosEnEjercicio: p.objetosObra.length,
+    }))
+  }
+
+  async obtenerPorId(id: string): Promise<Obra | null> {
+    const obra = await db.obra.findUnique({ where: { id } })
+    return obra ? mapObra(obra) : null
+  }
+
+  async crear(input: {
+    nombre: string
+    instalacionHotelera: string
+    cadenaHotelera: string
+    habitacionesTotales: number
+    usuarioId: string
+  }): Promise<Obra> {
+    const nueva = await db.obra.create({ data: input })
+    return mapObra(nueva)
+  }
+
+  async actualizar(
+    id: string,
+    input: Partial<{
+      nombre: string
+      instalacionHotelera: string
+      cadenaHotelera: string
+      habitacionesTotales: number
+    }>,
+  ): Promise<Obra> {
+    const actualizada = await db.obra.update({
+      where: { id },
+      data: input,
+    })
+    return mapObra(actualizada)
+  }
+
+  async eliminar(id: string): Promise<void> {
+    // Cascade elimina automáticamente los objetos asociados.
+    await db.obra.delete({ where: { id } })
+  }
+}
+
+// ===================================================================
+// IMPLEMENTACIÓN: Repositorio de ObjetoObra
+// ===================================================================
+// Los objetos SÍ se aíslan por ejercicio contable.
+// ===================================================================
+
+function mapObjetoObra(p: {
+  id: string
+  nombre: string
+  constructorContratado: string
+  numeroContrato: string
+  obraId: string
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}): ObjetoObra {
+  return {
+    id: p.id,
+    nombre: p.nombre,
+    constructorContratado: p.constructorContratado,
+    numeroContrato: p.numeroContrato,
+    obraId: p.obraId,
+    ejercicioId: p.ejercicioId,
+    usuarioId: p.usuarioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+export class PrismaObjetoObraRepository implements IObjetoObraRepository {
+  async listarPorObraYEjercicio(
+    obraId: string,
+    ejercicioId: string,
+  ): Promise<ObjetoObraConStats[]> {
+    // Aislamiento clave: filtramos por obraId AND ejercicioId.
+    // Esto garantiza que cada año solo vea sus propios objetos.
+    const objetos = await db.objetoObra.findMany({
+      where: { obraId, ejercicioId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        obra: { select: { nombre: true } },
+        usuario: { select: { nombre: true } },
+        ejercicio: { select: { anio: true } },
+      },
+    })
+    return objetos.map((p) => ({
+      ...mapObjetoObra(p),
+      nombreObra: p.obra.nombre,
+      nombreResponsable: p.usuario.nombre,
+      ejercicioAnio: p.ejercicio.anio,
+    }))
+  }
+
+  async obtenerPorId(id: string): Promise<ObjetoObra | null> {
+    const objeto = await db.objetoObra.findUnique({ where: { id } })
+    return objeto ? mapObjetoObra(objeto) : null
+  }
+
+  async crear(input: {
+    nombre: string
+    constructorContratado: string
+    numeroContrato: string
+    obraId: string
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<ObjetoObra> {
+    const nuevo = await db.objetoObra.create({ data: input })
+    return mapObjetoObra(nuevo)
+  }
+
+  async actualizar(
+    id: string,
+    input: Partial<{
+      nombre: string
+      constructorContratado: string
+      numeroContrato: string
+    }>,
+  ): Promise<ObjetoObra> {
+    const actualizado = await db.objetoObra.update({
+      where: { id },
+      data: input,
+    })
+    return mapObjetoObra(actualizado)
+  }
+
+  async eliminar(id: string): Promise<void> {
+    await db.objetoObra.delete({ where: { id } })
+  }
+}
+
+// -------------------------------------------------------------------
+// Instancias singleton de los nuevos repositorios.
+// -------------------------------------------------------------------
+export const obraRepository = new PrismaObraRepository()
+export const objetoObraRepository = new PrismaObjetoObraRepository()

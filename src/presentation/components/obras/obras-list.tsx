@@ -1,0 +1,404 @@
+// ===================================================================
+// COMPONENTE: Vista de Gestión de Obras
+// ===================================================================
+// Muestra la lista de obras del sistema. Permite:
+// - Crear nueva obra (botón "Nueva obra")
+// - Editar una obra existente (icono lápiz)
+// - Eliminar una obra (icono papelera, solo dueño/admin)
+// - Ver detalle de una obra (clic en la tarjeta) → abre vista de objetos
+//
+// IMPORTANTE: Las obras son globales (válidas para todos los años).
+// El contador de objetos SÍ cambia según el ejercicio activo.
+// ===================================================================
+
+'use client'
+
+import { useState } from 'react'
+import { motion } from 'framer-motion'
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  Loader2,
+  Building2,
+  Hotel,
+  BedDouble,
+  Layers,
+  ArrowRight,
+} from 'lucide-react'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
+import {
+  useObras,
+  useCrearObra,
+  useActualizarObra,
+  useEliminarObra,
+} from '@/presentation/viewmodels/obras.viewmodel'
+import { ObraFormDialog } from './obra-form-dialog'
+import { ObraDetalle } from './obra-detalle'
+import { toast } from 'sonner'
+
+interface ObrasListProps {
+  /** Si se pasa, muestra el detalle de la obra seleccionada en vez de la lista. */
+  obraIdSeleccionada: string | null
+  onSeleccionarObra: (id: string | null) => void
+}
+
+export function ObrasList({
+  obraIdSeleccionada,
+  onSeleccionarObra,
+}: ObrasListProps) {
+  const { sesion } = useAuthViewModel()
+  const { data: obras = [], isLoading } = useObras()
+  const crearObra = useCrearObra()
+  const actualizarObra = useActualizarObra()
+  const eliminarObra = useEliminarObra()
+
+  const [busqueda, setBusqueda] = useState('')
+  const [modalCrear, setModalCrear] = useState(false)
+  const [obraEditar, setObraEditar] = useState<{
+    id: string
+    nombre: string
+    instalacionHotelera: string
+    cadenaHotelera: string
+    habitacionesTotales: number
+  } | null>(null)
+  const [obraEliminar, setObraEliminar] = useState<{
+    id: string
+    nombre: string
+  } | null>(null)
+
+  if (!sesion) return null
+
+  // Si hay obra seleccionada, mostrar el detalle.
+  if (obraIdSeleccionada) {
+    return (
+      <ObraDetalle
+        obraId={obraIdSeleccionada}
+        onVolver={() => onSeleccionarObra(null)}
+      />
+    )
+  }
+
+  const esAdmin = sesion.rol === 'DUEÑO' || sesion.rol === 'ADMINISTRADOR'
+
+  // Filtrado por búsqueda.
+  const obrasFiltradas = obras.filter((obra) => {
+    const q = busqueda.toLowerCase()
+    return (
+      obra.nombre.toLowerCase().includes(q) ||
+      obra.instalacionHotelera.toLowerCase().includes(q) ||
+      obra.cadenaHotelera.toLowerCase().includes(q)
+    )
+  })
+
+  // Estadísticas de resumen.
+  const totalHabitaciones = obras.reduce(
+    (sum, o) => sum + o.habitacionesTotales,
+    0,
+  )
+  const totalObjetos = obras.reduce(
+    (sum, o) => sum + o.totalObjetosEnEjercicio,
+    0,
+  )
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      {/* Encabezado */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      >
+        <div>
+          <h1 className="font-display text-3xl font-bold tracking-tight mb-1">
+            Gestión de Obras
+          </h1>
+          <p className="text-muted-foreground">
+            {obras.length === 0
+              ? 'Cree su primera obra para comenzar.'
+              : `${obras.length} obra(s) registrada(s) · Ejercicio activo: ${sesion.ejercicioAnio}`}
+          </p>
+        </div>
+        <Button onClick={() => setModalCrear(true)} className="h-11">
+          <Plus className="mr-2 h-4 w-4" />
+          Nueva obra
+        </Button>
+      </motion.div>
+
+      {/* Tarjetas de estadísticas */}
+      {obras.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Building2 className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="font-display text-2xl font-bold">{obras.length}</p>
+                <p className="text-xs text-muted-foreground">Obras totales</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
+                <BedDouble className="h-5 w-5 text-accent" />
+              </div>
+              <div>
+                <p className="font-display text-2xl font-bold">
+                  {totalHabitaciones.toLocaleString('es-CU')}
+                </p>
+                <p className="text-xs text-muted-foreground">Habitaciones totales</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Layers className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="font-display text-2xl font-bold">{totalObjetos}</p>
+                <p className="text-xs text-muted-foreground">
+                  Objetos en {sesion.ejercicioAnio}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Búsqueda + lista */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <CardTitle>Obras del sistema</CardTitle>
+              <CardDescription>
+                Las obras son globales · El contador de objetos depende del ejercicio activo
+              </CardDescription>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar obra, hotel o cadena..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : obrasFiltradas.length === 0 ? (
+            <div className="text-center py-12">
+              <Building2 className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground">
+                {busqueda
+                  ? `No se encontraron obras con "${busqueda}"`
+                  : 'No hay obras registradas. Cree la primera con el botón "Nueva obra".'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {obrasFiltradas.map((obra) => (
+                <motion.div
+                  key={obra.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="group rounded-xl border border-border hover:border-primary/40 transition-all overflow-hidden cursor-pointer"
+                  onClick={() => onSeleccionarObra(obra.id)}
+                >
+                  <div className="flex items-stretch">
+                    {/* Indicador lateral coloreado */}
+                    <div className="w-1.5 bg-gradient-to-b from-primary to-accent flex-shrink-0" />
+
+                    <div className="flex-1 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+                      {/* Icono + nombre */}
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                          <Hotel className="h-6 w-6 text-primary" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-display font-semibold text-base truncate">
+                            {obra.nombre}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Building2 className="h-3 w-3" />
+                              {obra.instalacionHotelera}
+                            </span>
+                            <span className="text-border">·</span>
+                            <span>{obra.cadenaHotelera}</span>
+                            <span className="text-border">·</span>
+                            <span className="flex items-center gap-1">
+                              <BedDouble className="h-3 w-3" />
+                              {obra.habitacionesTotales} hab.
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Stats y acciones */}
+                      <div className="flex items-center gap-3 flex-shrink-0">
+                        <Badge
+                          variant="secondary"
+                          className="gap-1 bg-primary/10 text-primary hover:bg-primary/10"
+                        >
+                          <Layers className="h-3 w-3" />
+                          {obra.totalObjetosEnEjercicio} objeto(s)
+                        </Badge>
+
+                        <div
+                          className="flex items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() =>
+                              setObraEditar({
+                                id: obra.id,
+                                nombre: obra.nombre,
+                                instalacionHotelera: obra.instalacionHotelera,
+                                cadenaHotelera: obra.cadenaHotelera,
+                                habitacionesTotales: obra.habitacionesTotales,
+                              })
+                            }
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          {esAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              onClick={() =>
+                                setObraEliminar({
+                                  id: obra.id,
+                                  nombre: obra.nombre,
+                                })
+                              }
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <ArrowRight className="h-4 w-4 text-muted-foreground ml-1 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Modal: Crear obra */}
+      <ObraFormDialog
+        open={modalCrear}
+        onOpenChange={setModalCrear}
+        cargando={crearObra.isPending}
+        onGuardar={async (input) => {
+          try {
+            await crearObra.mutateAsync(input)
+            toast.success(`Obra "${input.nombre}" creada correctamente`)
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(
+              error instanceof Error ? error.message : 'Error al crear obra',
+            )
+          }
+        }}
+      />
+
+      {/* Modal: Editar obra */}
+      {obraEditar && (
+        <ObraFormDialog
+          open
+          onOpenChange={(open) => !open && setObraEditar(null)}
+          cargando={actualizarObra.isPending}
+          obraInicial={obraEditar}
+          onGuardar={async (input) => {
+            try {
+              await actualizarObra.mutateAsync({ id: obraEditar.id, ...input })
+              toast.success('Obra actualizada correctamente')
+              setObraEditar(null)
+            } catch (error) {
+              toast.error(
+                error instanceof Error ? error.message : 'Error al actualizar obra',
+              )
+            }
+          }}
+        />
+      )}
+
+      {/* Confirmar eliminación */}
+      <AlertDialog
+        open={!!obraEliminar}
+        onOpenChange={(open) => !open && setObraEliminar(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar obra?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Se eliminará permanentemente la
+              obra <strong>{obraEliminar?.nombre}</strong> y todos sus objetos
+              asociados en todos los ejercicios contables.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!obraEliminar) return
+                try {
+                  await eliminarObra.mutateAsync(obraEliminar.id)
+                  toast.success('Obra eliminada')
+                  setObraEliminar(null)
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : 'Error al eliminar obra',
+                  )
+                }
+              }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

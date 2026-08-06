@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { useUsuarios } from '@/presentation/viewmodels/usuarios.viewmodel'
 import { useEjercicios } from '@/presentation/viewmodels/ejercicios.viewmodel'
+import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 
 interface DashboardHomeProps {
   onNavegar: (vista: string) => void
@@ -37,6 +38,7 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
   const { sesion } = useAuthViewModel()
   const { data: usuarios = [] } = useUsuarios()
   const { data: ejercicios = [] } = useEjercicios()
+  const { data: obras = [] } = useObras()
 
   if (!sesion) return null
 
@@ -89,8 +91,8 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
         <StatCard
           icon={Building2}
           label="Obras registradas"
-          value="—"
-          sublabel="Módulo en desarrollo"
+          value={obras.length.toString()}
+          sublabel={`${obras.reduce((s, o) => s + o.totalObjetosEnEjercicio, 0)} objetos en ${sesion.ejercicioAnio ?? '—'}`}
           color="primary"
         />
         <StatCard
@@ -121,9 +123,9 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
           <ModuloCard
             icon={Building2}
             titulo="Gestión de Obras"
-            descripcion="Registra obras del sector turístico con responsables y ubicación."
+            descripcion="Registra obras del sector turístico con sus objetos y estadísticas."
             onClick={() => onNavegar('obras')}
-            disponible={false}
+            disponible={true}
           />
           <ModuloCard
             icon={Wallet}

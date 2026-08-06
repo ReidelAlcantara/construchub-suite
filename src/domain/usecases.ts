@@ -6,8 +6,23 @@
 // del framework web (Next.js) y de la capa de presentación.
 // ===================================================================
 
-import type { IUsuarioRepository, IEjercicioRepository } from '../repositories'
-import type { Usuario, UsuarioPublico, EjercicioContable, RolUsuario, SesionUsuario } from '../types'
+import type {
+  IUsuarioRepository,
+  IEjercicioRepository,
+  IObraRepository,
+  IObjetoObraRepository,
+} from '../repositories'
+import type {
+  Usuario,
+  UsuarioPublico,
+  EjercicioContable,
+  RolUsuario,
+  SesionUsuario,
+  Obra,
+  ObraConStats,
+  ObjetoObra,
+  ObjetoObraConStats,
+} from '../types'
 
 // -------------------------------------------------------------------
 // Caso de uso: Listar usuarios activos (para la pantalla de acceso)
@@ -226,5 +241,266 @@ export class ActivarEjercicioUseCase {
     }
 
     return this.ejercicioRepo.activar(id)
+  }
+}
+
+// ===================================================================
+// CASOS DE USO: OBRA
+// ===================================================================
+// Las obras son globales (no se aíslan por ejercicio contable).
+// ===================================================================
+
+// -------------------------------------------------------------------
+// Caso de uso: Listar obras (con stats del ejercicio activo)
+// -------------------------------------------------------------------
+export class ListarObrasUseCase {
+  constructor(private readonly obraRepo: IObraRepository) {}
+
+  async ejecutar(sesion: SesionUsuario): Promise<ObraConStats[]> {
+    if (!sesion.ejercicioId) {
+      throw new Error('No hay un ejercicio contable activo')
+    }
+    // Dueño y administrador ven todas las obras.
+    // Los usuarios solo ven las obras que les pertenecen.
+    if (sesion.rol === 'DUEÑO' || sesion.rol === 'ADMINISTRADOR') {
+      return this.obraRepo.listar(sesion.ejercicioId)
+    }
+    return this.obraRepo.listarPorUsuario(sesion.usuarioId, sesion.ejercicioId)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Crear obra
+// -------------------------------------------------------------------
+export class CrearObraUseCase {
+  constructor(private readonly obraRepo: IObraRepository) {}
+
+  async ejecutar(
+    input: {
+      nombre: string
+      instalacionHotelera: string
+      cadenaHotelera: string
+      habitacionesTotales: number
+    },
+    solicitadoPor: SesionUsuario,
+  ): Promise<Obra> {
+    // Regla de negocio: cualquier usuario autenticado puede crear obras.
+    // (El dueño definirá posteriormente si restringe esto por rol.)
+
+    // Validaciones de entrada.
+    if (!input.nombre || input.nombre.trim().length < 3) {
+      throw new Error('El nombre de la obra debe tener al menos 3 caracteres')
+    }
+    if (!input.instalacionHotelera || input.instalacionHotelera.trim().length < 3) {
+      throw new Error('La instalación hotelera es obligatoria')
+    }
+    if (!input.cadenaHotelera || input.cadenaHotelera.trim().length < 2) {
+      throw new Error('La cadena hotelera es obligatoria')
+    }
+    if (
+      !Number.isInteger(input.habitacionesTotales) ||
+      input.habitacionesTotales < 0
+    ) {
+      throw new Error('El número de habitaciones debe ser un entero positivo')
+    }
+
+    return this.obraRepo.crear({
+      nombre: input.nombre.trim(),
+      instalacionHotelera: input.instalacionHotelera.trim(),
+      cadenaHotelera: input.cadenaHotelera.trim(),
+      habitacionesTotales: input.habitacionesTotales,
+      usuarioId: solicitadoPor.usuarioId,
+    })
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Actualizar obra
+// -------------------------------------------------------------------
+export class ActualizarObraUseCase {
+  constructor(private readonly obraRepo: IObraRepository) {}
+
+  async ejecutar(
+    id: string,
+    input: Partial<{
+      nombre: string
+      instalacionHotelera: string
+      cadenaHotelera: string
+      habitacionesTotales: number
+    }>,
+    solicitadoPor: SesionUsuario,
+  ): Promise<Obra> {
+    const obra = await this.obraRepo.obtenerPorId(id)
+    if (!obra) {
+      throw new Error('Obra no encontrada')
+    }
+
+    // Los usuarios normales solo pueden editar sus propias obras.
+    if (solicitadoPor.rol === 'USUARIO' && obra.usuarioId !== solicitadoPor.usuarioId) {
+      throw new Error('No tiene permisos para editar esta obra')
+    }
+
+    // Validaciones de campos si están presentes.
+    if (input.nombre !== undefined && input.nombre.trim().length < 3) {
+      throw new Error('El nombre de la obra debe tener al menos 3 caracteres')
+    }
+    if (
+      input.habitacionesTotales !== undefined &&
+      (!Number.isInteger(input.habitacionesTotales) || input.habitacionesTotales < 0)
+    ) {
+      throw new Error('El número de habitaciones debe ser un entero positivo')
+    }
+
+    return this.obraRepo.actualizar(id, input)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Eliminar obra
+// -------------------------------------------------------------------
+export class EliminarObraUseCase {
+  constructor(private readonly obraRepo: IObraRepository) {}
+
+  async ejecutar(id: string, solicitadoPor: SesionUsuario): Promise<void> {
+    if (solicitadoPor.rol !== 'DUEÑO' && solicitadoPor.rol !== 'ADMINISTRADOR') {
+      throw new Error('No tiene permisos para eliminar obras')
+    }
+
+    const obra = await this.obraRepo.obtenerPorId(id)
+    if (!obra) {
+      throw new Error('Obra no encontrada')
+    }
+
+    await this.obraRepo.eliminar(id)
+  }
+}
+
+// ===================================================================
+// CASOS DE USO: OBJETO DE OBRA
+// ===================================================================
+// Los objetos SÍ se aíslan por ejercicio contable (año).
+// ===================================================================
+
+// -------------------------------------------------------------------
+// Caso de uso: Listar objetos de una obra en el ejercicio activo
+// -------------------------------------------------------------------
+export class ListarObjetosObraUseCase {
+  constructor(private readonly objetoRepo: IObjetoObraRepository) {}
+
+  async ejecutar(
+    obraId: string,
+    sesion: SesionUsuario,
+  ): Promise<ObjetoObraConStats[]> {
+    if (!sesion.ejercicioId) {
+      throw new Error('No hay un ejercicio contable activo')
+    }
+    return this.objetoRepo.listarPorObraYEjercicio(obraId, sesion.ejercicioId)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Crear objeto de obra
+// -------------------------------------------------------------------
+export class CrearObjetoObraUseCase {
+  constructor(
+    private readonly objetoRepo: IObjetoObraRepository,
+    private readonly obraRepo: IObraRepository,
+  ) {}
+
+  async ejecutar(
+    input: {
+      nombre: string
+      constructorContratado: string
+      numeroContrato: string
+      obraId: string
+    },
+    solicitadoPor: SesionUsuario,
+  ): Promise<ObjetoObra> {
+    if (!solicitadoPor.ejercicioId) {
+      throw new Error('No hay un ejercicio contable activo')
+    }
+
+    // Validaciones de entrada.
+    if (!input.nombre || input.nombre.trim().length < 3) {
+      throw new Error('El nombre del objeto debe tener al menos 3 caracteres')
+    }
+    if (!input.constructorContratado || input.constructorContratado.trim().length < 3) {
+      throw new Error('El constructor contratado es obligatorio')
+    }
+    if (!input.numeroContrato || input.numeroContrato.trim().length < 1) {
+      throw new Error('El número de contrato es obligatorio')
+    }
+
+    // Verificar que la obra existe.
+    const obra = await this.obraRepo.obtenerPorId(input.obraId)
+    if (!obra) {
+      throw new Error('La obra indicada no existe')
+    }
+
+    return this.objetoRepo.crear({
+      nombre: input.nombre.trim(),
+      constructorContratado: input.constructorContratado.trim(),
+      numeroContrato: input.numeroContrato.trim(),
+      obraId: input.obraId,
+      ejercicioId: solicitadoPor.ejercicioId,
+      usuarioId: solicitadoPor.usuarioId,
+    })
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Actualizar objeto de obra
+// -------------------------------------------------------------------
+export class ActualizarObjetoObraUseCase {
+  constructor(private readonly objetoRepo: IObjetoObraRepository) {}
+
+  async ejecutar(
+    id: string,
+    input: Partial<{
+      nombre: string
+      constructorContratado: string
+      numeroContrato: string
+    }>,
+    solicitadoPor: SesionUsuario,
+  ): Promise<ObjetoObra> {
+    const objeto = await this.objetoRepo.obtenerPorId(id)
+    if (!objeto) {
+      throw new Error('Objeto de obra no encontrado')
+    }
+
+    // Verificar permisos.
+    if (
+      solicitadoPor.rol === 'USUARIO' &&
+      objeto.usuarioId !== solicitadoPor.usuarioId
+    ) {
+      throw new Error('No tiene permisos para editar este objeto')
+    }
+
+    return this.objetoRepo.actualizar(id, input)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Eliminar objeto de obra
+// -------------------------------------------------------------------
+export class EliminarObjetoObraUseCase {
+  constructor(private readonly objetoRepo: IObjetoObraRepository) {}
+
+  async ejecutar(id: string, solicitadoPor: SesionUsuario): Promise<void> {
+    const objeto = await this.objetoRepo.obtenerPorId(id)
+    if (!objeto) {
+      throw new Error('Objeto de obra no encontrado')
+    }
+
+    // Verificar permisos: dueño/admin pueden eliminar cualquiera;
+    // los usuarios solo los propios.
+    if (
+      solicitadoPor.rol === 'USUARIO' &&
+      objeto.usuarioId !== solicitadoPor.usuarioId
+    ) {
+      throw new Error('No tiene permisos para eliminar este objeto')
+    }
+
+    await this.objetoRepo.eliminar(id)
   }
 }

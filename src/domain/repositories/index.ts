@@ -11,6 +11,10 @@ import type {
   UsuarioPublico,
   EjercicioContable,
   RolUsuario,
+  Obra,
+  ObraConStats,
+  ObjetoObra,
+  ObjetoObraConStats,
 } from '../types'
 
 /**
@@ -71,4 +75,88 @@ export interface IEjercicioRepository {
 
   /** Marca un ejercicio como cerrado (no admite cambios). */
   cerrar(id: string): Promise<EjercicioContable>
+}
+
+// ===================================================================
+// REPOSITORIO: Obra
+// ===================================================================
+// Las obras son entidades globales (no se aíslan por ejercicio).
+// ===================================================================
+
+export interface IObraRepository {
+  /**
+   * Lista todas las obras con estadísticas (cantidad de objetos
+   * en el ejercicio indicado). El parámetro ejercicioId permite
+   * saber cuántos objetos tiene cada obra en el año activo.
+   */
+  listar(ejercicioId: string): Promise<ObraConStats[]>
+
+  /** Lista las obras creadas por un usuario específico. */
+  listarPorUsuario(usuarioId: string, ejercicioId: string): Promise<ObraConStats[]>
+
+  /** Busca una obra por su ID. */
+  obtenerPorId(id: string): Promise<Obra | null>
+
+  /** Crea una nueva obra. */
+  crear(input: {
+    nombre: string
+    instalacionHotelera: string
+    cadenaHotelera: string
+    habitacionesTotales: number
+    usuarioId: string
+  }): Promise<Obra>
+
+  /** Actualiza los datos de una obra. */
+  actualizar(
+    id: string,
+    input: Partial<{
+      nombre: string
+      instalacionHotelera: string
+      cadenaHotelera: string
+      habitacionesTotales: number
+    }>,
+  ): Promise<Obra>
+
+  /** Elimina una obra (cascadea a sus objetos). */
+  eliminar(id: string): Promise<void>
+}
+
+// ===================================================================
+// REPOSITORIO: ObjetoObra
+// ===================================================================
+// Los objetos SÍ se aíslan por ejercicio contable.
+// ===================================================================
+
+export interface IObjetoObraRepository {
+  /**
+   * Lista los objetos de una obra en un ejercicio específico.
+   * Esto garantiza el aislamiento: cada año muestra solo sus objetos.
+   */
+  listarPorObraYEjercicio(obraId: string, ejercicioId: string): Promise<ObjetoObraConStats[]>
+
+  /** Busca un objeto por su ID. */
+  obtenerPorId(id: string): Promise<ObjetoObra | null>
+
+  /** Crea un nuevo objeto de obra asociado a un ejercicio contable. */
+  crear(input: {
+    nombre: string
+    constructorContratado: string
+    numeroContrato: string
+    obraId: string
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<ObjetoObra>
+
+  /** Actualiza los datos de un objeto. */
+  actualizar(
+    id: string,
+    input: Partial<{
+      nombre: string
+      constructorContratado: string
+      numeroContrato: string
+    }>,
+  ): Promise<ObjetoObra>
+
+  /** Elimina un objeto de obra. */
+  eliminar(id: string): Promise<void>
 }
