@@ -47,10 +47,27 @@ export async function POST(
 
     const { id: obraId } = await params
     const body = await request.json()
-    const { nombre, constructorContratado, numeroContrato } = body as {
+    const {
+      nombre,
+      constructorContratado,
+      numeroContrato,
+      valorPlanInversiones,
+      valorContratoInicial,
+      suplemento1,
+      suplemento2,
+      suplemento3,
+      suplemento4,
+    } = body as {
       nombre?: string
       constructorContratado?: string
       numeroContrato?: string
+      // Valores financieros opcionales (CUP).
+      valorPlanInversiones?: number | null
+      valorContratoInicial?: number | null
+      suplemento1?: number | null
+      suplemento2?: number | null
+      suplemento3?: number | null
+      suplemento4?: number | null
     }
 
     if (!nombre || !constructorContratado || !numeroContrato) {
@@ -63,12 +80,33 @@ export async function POST(
       )
     }
 
+    // Recolectar valores financieros que vengan en el body.
+    // Los que no estén presentes se dejan como undefined (no se asignan).
+    const valoresFinancieros: Record<string, number | null> = {}
+    const camposFin = [
+      'valorPlanInversiones',
+      'valorContratoInicial',
+      'suplemento1',
+      'suplemento2',
+      'suplemento3',
+      'suplemento4',
+    ] as const
+    for (const campo of camposFin) {
+      if (body[campo] !== undefined) {
+        valoresFinancieros[campo] = body[campo]
+      }
+    }
+
     const nuevo = await crearObjetoObraUseCase.ejecutar(
       {
         nombre,
         constructorContratado,
         numeroContrato,
         obraId,
+        valoresFinancieros:
+          Object.keys(valoresFinancieros).length > 0
+            ? valoresFinancieros
+            : undefined,
       },
       sesion,
     )

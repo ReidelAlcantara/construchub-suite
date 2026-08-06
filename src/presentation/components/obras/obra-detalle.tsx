@@ -1,5 +1,5 @@
 // ===================================================================
-// COMPONENTE: Detalle de Obra (lista de objetos)
+// COMPONENTE: Detalle de Obra (lista de objetos con resumen financiero)
 // ===================================================================
 // Muestra la información de una obra y la lista de objetos de obra
 // asociados al ejercicio contable activo. Permite:
@@ -7,8 +7,13 @@
 // - Editar un objeto (icono lápiz)
 // - Eliminar un objeto (icono papelera)
 //
+// Cada objeto muestra su RESUMEN FINANCIERO:
+// - Valor Total Contratado = contrato inicial + suplementos
+// - Diferencia contra Plan = plan - total contratado
+//   * Positivo → texto azul
+//   * Negativo → texto rojo
+//
 // Aislamiento: los objetos mostrados son SOLO los del ejercicio activo.
-// Si se cambia de año, la lista se actualiza automáticamente.
 // ===================================================================
 
 'use client'
@@ -28,6 +33,10 @@ import {
   FileText,
   HardHat,
   CalendarRange,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  Calculator,
 } from 'lucide-react'
 import {
   Card,
@@ -64,6 +73,29 @@ interface ObraDetalleProps {
   onVolver: () => void
 }
 
+/**
+ * Formatea un número como moneda CUP.
+ * Ej: 1234567.89 → "1,234,567.89 CUP"
+ */
+function formatCUP(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return '—'
+  return new Intl.NumberFormat('es-CU', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(valor) + ' CUP'
+}
+
+/**
+ * Formatea sin el sufijo CUP (para tablas compactas).
+ */
+function formatNumero(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return '—'
+  return new Intl.NumberFormat('es-CU', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(valor)
+}
+
 export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
   const { sesion } = useAuthViewModel()
   const { data: obras = [] } = useObras()
@@ -78,6 +110,12 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
     nombre: string
     constructorContratado: string
     numeroContrato: string
+    valorPlanInversiones?: number | null
+    valorContratoInicial?: number | null
+    suplemento1?: number | null
+    suplemento2?: number | null
+    suplemento3?: number | null
+    suplemento4?: number | null
   } | null>(null)
   const [objetoEliminar, setObjetoEliminar] = useState<{
     id: string
@@ -86,7 +124,6 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
 
   if (!sesion) return null
 
-  // Buscar la obra en la lista cacheada.
   const obra = obras.find((o) => o.id === obraId)
 
   if (!obra) {
@@ -99,6 +136,17 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
       </div>
     )
   }
+
+  // Calcular totales del resumen financiero (sumando todos los objetos).
+  const totales = objetos.reduce(
+    (acc, o) => {
+      if (o.valorPlanInversiones !== null) acc.totalPlan += o.valorPlanInversiones
+      if (o.valorTotalContratado !== null) acc.totalContratado += o.valorTotalContratado
+      if (o.diferenciaContraPlan !== null) acc.totalDiferencia += o.diferenciaContraPlan
+      return acc
+    },
+    { totalPlan: 0, totalContratado: 0, totalDiferencia: 0 },
+  )
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -169,6 +217,78 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
         </div>
       </motion.div>
 
+      {/* === Resumen financiero consolidado (solo si hay objetos) === */}
+      {objetos.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.15 }}
+          className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        >
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Wallet className="h-5 w-5 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">
+                  Total Plan Inversiones
+                </p>
+                <p className="font-display text-lg font-bold truncate">
+                  {formatCUP(totales.totalPlan)}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
+                <Calculator className="h-5 w-5 text-accent" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">
+                  Total Contratado
+                </p>
+                <p className="font-display text-lg font-bold truncate">
+                  {formatCUP(totales.totalContratado)}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div
+                className={`h-10 w-10 rounded-lg flex items-center justify-center ${
+                  totales.totalDiferencia >= 0
+                    ? 'bg-blue-500/10'
+                    : 'bg-destructive/10'
+                }`}
+              >
+                {totales.totalDiferencia >= 0 ? (
+                  <TrendingUp className="h-5 w-5 text-blue-500" />
+                ) : (
+                  <TrendingDown className="h-5 w-5 text-destructive" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">
+                  Diferencia contra Plan
+                </p>
+                <p
+                  className={`font-display text-lg font-bold truncate ${
+                    totales.totalDiferencia >= 0
+                      ? 'text-blue-500'
+                      : 'text-destructive'
+                  }`}
+                >
+                  {formatCUP(totales.totalDiferencia)}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
       {/* Lista de objetos */}
       <Card>
         <CardHeader>
@@ -199,7 +319,7 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
               </p>
               <p className="text-xs text-muted-foreground mb-6">
                 Los objetos son donde se llevan las estadísticas: constructor,
-                contrato, gastos, materiales, etc.
+                contrato, valores y suplementos.
               </p>
               <Button onClick={() => setModalCrear(true)}>
                 <Plus className="mr-2 h-4 w-4" />
@@ -207,76 +327,32 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
               </Button>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {objetos.map((objeto) => (
-                <motion.div
+                <ObjetoCard
                   key={objeto.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="group rounded-xl border border-border hover:border-primary/40 transition-all p-4"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                    {/* Icono + nombre */}
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
-                      <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
-                        <HardHat className="h-5 w-5 text-accent" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-display font-semibold truncate">
-                          {objeto.nombre}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <HardHat className="h-3 w-3" />
-                            {objeto.constructorContratado}
-                          </span>
-                          <span className="text-border">·</span>
-                          <span className="flex items-center gap-1 font-mono">
-                            <FileText className="h-3 w-3" />
-                            {objeto.numeroContrato}
-                          </span>
-                          <span className="text-border">·</span>
-                          <span>Por {objeto.nombreResponsable}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Acciones */}
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <Badge variant="outline" className="text-[10px]">
-                        {objeto.ejercicioAnio}
-                      </Badge>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() =>
-                          setObjetoEditar({
-                            id: objeto.id,
-                            nombre: objeto.nombre,
-                            constructorContratado: objeto.constructorContratado,
-                            numeroContrato: objeto.numeroContrato,
-                          })
-                        }
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() =>
-                          setObjetoEliminar({
-                            id: objeto.id,
-                            nombre: objeto.nombre,
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </motion.div>
+                  objeto={objeto}
+                  onEditar={() =>
+                    setObjetoEditar({
+                      id: objeto.id,
+                      nombre: objeto.nombre,
+                      constructorContratado: objeto.constructorContratado,
+                      numeroContrato: objeto.numeroContrato,
+                      valorPlanInversiones: objeto.valorPlanInversiones,
+                      valorContratoInicial: objeto.valorContratoInicial,
+                      suplemento1: objeto.suplemento1,
+                      suplemento2: objeto.suplemento2,
+                      suplemento3: objeto.suplemento3,
+                      suplemento4: objeto.suplemento4,
+                    })
+                  }
+                  onEliminar={() =>
+                    setObjetoEliminar({
+                      id: objeto.id,
+                      nombre: objeto.nombre,
+                    })
+                  }
+                />
               ))}
             </div>
           )}
@@ -368,6 +444,199 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  )
+}
+
+// ===================================================================
+// Subcomponente: Tarjeta de un objeto con su resumen financiero
+// ===================================================================
+
+interface ObjetoCardProps {
+  objeto: {
+    id: string
+    nombre: string
+    constructorContratado: string
+    numeroContrato: string
+    valorPlanInversiones: number | null
+    valorContratoInicial: number | null
+    suplemento1: number | null
+    suplemento2: number | null
+    suplemento3: number | null
+    suplemento4: number | null
+    valorTotalContratado: number | null
+    diferenciaContraPlan: number | null
+    nombreResponsable: string
+    ejercicioAnio: number
+  }
+  onEditar: () => void
+  onEliminar: () => void
+}
+
+function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
+  // Determinar si la diferencia es positiva (azul) o negativa (rojo).
+  // null = no se puede calcular (faltan datos).
+  const diferenciaPositiva =
+    objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan >= 0
+  const diferenciaNegativa =
+    objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan < 0
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="group rounded-xl border border-border hover:border-primary/40 transition-all overflow-hidden"
+    >
+      {/* Encabezado de la tarjeta */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border bg-muted/20">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
+            <HardHat className="h-5 w-5 text-accent" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display font-semibold truncate">
+              {objeto.nombre}
+            </h3>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <HardHat className="h-3 w-3" />
+                {objeto.constructorContratado}
+              </span>
+              <span className="text-border">·</span>
+              <span className="flex items-center gap-1 font-mono">
+                <FileText className="h-3 w-3" />
+                {objeto.numeroContrato}
+              </span>
+              <span className="text-border">·</span>
+              <span>Por {objeto.nombreResponsable}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <Badge variant="outline" className="text-[10px]">
+            {objeto.ejercicioAnio}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={onEditar}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-destructive hover:text-destructive"
+            onClick={onEliminar}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* === Resumen financiero === */}
+      <div className="p-4 space-y-3">
+        {/* Detalle de valores individuales */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
+          <ValoresItem
+            label="Plan Inversiones"
+            valor={objeto.valorPlanInversiones}
+          />
+          <ValoresItem
+            label="Contrato Inicial"
+            valor={objeto.valorContratoInicial}
+          />
+          <ValoresItem
+            label="Suplemento 1"
+            valor={objeto.suplemento1}
+          />
+          <ValoresItem
+            label="Suplemento 2"
+            valor={objeto.suplemento2}
+          />
+          <ValoresItem
+            label="Suplemento 3"
+            valor={objeto.suplemento3}
+          />
+          <ValoresItem
+            label="Suplemento 4"
+            valor={objeto.suplemento4}
+          />
+        </div>
+
+        {/* Línea separadora */}
+        <div className="h-px bg-border" />
+
+        {/* Resumen: Total Contratado y Diferencia */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-lg bg-muted/40 px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
+              Valor Total Contratado
+            </p>
+            <p className="font-display text-base font-bold text-foreground">
+              {formatCUP(objeto.valorTotalContratado)}
+            </p>
+            <p className="text-[10px] text-muted-foreground">
+              Contrato inicial + suplementos
+            </p>
+          </div>
+
+          <div
+            className={`rounded-lg px-3 py-2 ${
+              diferenciaPositiva
+                ? 'bg-blue-500/10'
+                : diferenciaNegativa
+                ? 'bg-destructive/10'
+                : 'bg-muted/40'
+            }`}
+          >
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
+              Diferencia contra Plan
+            </p>
+            <p
+              className={`font-display text-base font-bold ${
+                diferenciaPositiva
+                  ? 'text-blue-500'
+                  : diferenciaNegativa
+                  ? 'text-destructive'
+                  : 'text-foreground'
+              }`}
+            >
+              {formatCUP(objeto.diferenciaContraPlan)}
+            </p>
+            <p className="text-[10px] text-muted-foreground">
+              {diferenciaPositiva && 'Plan mayor que contratado'}
+              {diferenciaNegativa && 'Contratado mayor que plan'}
+              {objeto.diferenciaContraPlan === null && 'Faltan datos para calcular'}
+            </p>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  )
+}
+
+// ===================================================================
+// Sub-subcomponente: item individual de valor financiero
+// ===================================================================
+
+function ValoresItem({
+  label,
+  valor,
+}: {
+  label: string
+  valor: number | null
+}) {
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <p className="text-sm font-medium font-mono">
+        {formatNumero(valor)}
+      </p>
     </div>
   )
 }

@@ -38,6 +38,17 @@ export function useObjetosObra(obraId: string | null) {
         nombre: string
         constructorContratado: string
         numeroContrato: string
+        // Valores financieros (CUP) — pueden ser null.
+        valorPlanInversiones: number | null
+        valorContratoInicial: number | null
+        suplemento1: number | null
+        suplemento2: number | null
+        suplemento3: number | null
+        suplemento4: number | null
+        // Valores calculados en el backend.
+        valorTotalContratado: number | null
+        diferenciaContraPlan: number | null
+        // Relaciones.
         obraId: string
         ejercicioId: string
         usuarioId: string
@@ -54,6 +65,7 @@ export function useObjetosObra(obraId: string | null) {
 
 /**
  * Hook para crear un nuevo objeto en una obra.
+ * Acepta valores financieros opcionales (todos en CUP).
  */
 export function useCrearObjeto() {
   const qc = useQueryClient()
@@ -63,6 +75,13 @@ export function useCrearObjeto() {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      // Valores financieros opcionales (CUP).
+      valorPlanInversiones?: number | null
+      valorContratoInicial?: number | null
+      suplemento1?: number | null
+      suplemento2?: number | null
+      suplemento3?: number | null
+      suplemento4?: number | null
     }) => {
       const { obraId, ...datos } = input
       const res = await fetch(`/api/obras/${obraId}/objetos`, {
@@ -85,7 +104,7 @@ export function useCrearObjeto() {
 }
 
 /**
- * Hook para actualizar un objeto de obra.
+ * Hook para actualizar un objeto de obra (incluyendo valores financieros).
  */
 export function useActualizarObjeto(obraId: string) {
   const qc = useQueryClient()
@@ -95,6 +114,13 @@ export function useActualizarObjeto(obraId: string) {
       nombre?: string
       constructorContratado?: string
       numeroContrato?: string
+      // Valores financieros opcionales (CUP).
+      valorPlanInversiones?: number | null
+      valorContratoInicial?: number | null
+      suplemento1?: number | null
+      suplemento2?: number | null
+      suplemento3?: number | null
+      suplemento4?: number | null
     }) => {
       const { id, ...datos } = input
       const res = await fetch(`/api/objetos/${id}`, {

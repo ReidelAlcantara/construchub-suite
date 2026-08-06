@@ -22,6 +22,7 @@ import type {
   ObraConStats,
   ObjetoObra,
   ObjetoObraConStats,
+  ValoresFinancierosObjeto,
 } from '../types'
 
 // -------------------------------------------------------------------
@@ -413,6 +414,7 @@ export class CrearObjetoObraUseCase {
       constructorContratado: string
       numeroContrato: string
       obraId: string
+      valoresFinancieros?: Partial<ValoresFinancierosObjeto>
     },
     solicitadoPor: SesionUsuario,
   ): Promise<ObjetoObra> {
@@ -431,6 +433,9 @@ export class CrearObjetoObraUseCase {
       throw new Error('El número de contrato es obligatorio')
     }
 
+    // Validar valores financieros (si están presentes, deben ser >= 0).
+    const valoresSanitizados = sanitizarValoresFinancieros(input.valoresFinancieros)
+
     // Verificar que la obra existe.
     const obra = await this.obraRepo.obtenerPorId(input.obraId)
     if (!obra) {
@@ -444,6 +449,7 @@ export class CrearObjetoObraUseCase {
       obraId: input.obraId,
       ejercicioId: solicitadoPor.ejercicioId,
       usuarioId: solicitadoPor.usuarioId,
+      valoresFinancieros: valoresSanitizados,
     })
   }
 }
@@ -460,6 +466,7 @@ export class ActualizarObjetoObraUseCase {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      valoresFinancieros: Partial<ValoresFinancierosObjeto>
     }>,
     solicitadoPor: SesionUsuario,
   ): Promise<ObjetoObra> {
@@ -476,8 +483,53 @@ export class ActualizarObjetoObraUseCase {
       throw new Error('No tiene permisos para editar este objeto')
     }
 
-    return this.objetoRepo.actualizar(id, input)
+    // Sanitizar valores financieros si están presentes.
+    const inputSanitizado: typeof input = { ...input }
+    if (input.valoresFinancieros) {
+      inputSanitizado.valoresFinancieros = sanitizarValoresFinancieros(input.valoresFinancieros)
+    }
+
+    return this.objetoRepo.actualizar(id, inputSanitizado)
   }
+}
+
+// -------------------------------------------------------------------
+// Helper: sanitiza y valida los valores financieros.
+// Convierte undefined → null (para indicar "no especificado") y
+// valida que los números sean >= 0.
+// -------------------------------------------------------------------
+function sanitizarValoresFinancieros(
+  valores?: Partial<ValoresFinancierosObjeto>,
+): Partial<ValoresFinancierosObjeto> {
+  if (!valores) return {}
+
+  const campos: (keyof ValoresFinancierosObjeto)[] = [
+    'valorPlanInversiones',
+    'valorContratoInicial',
+    'suplemento1',
+    'suplemento2',
+    'suplemento3',
+    'suplemento4',
+  ]
+
+  const resultado: Partial<ValoresFinancierosObjeto> = {}
+  for (const campo of campos) {
+    const valor = valores[campo]
+    if (valor === undefined) continue // no se envió, no se modifica
+    if (valor === null) {
+      resultado[campo] = null // explícitamente null → limpiar
+      continue
+    }
+    const num = typeof valor === 'string' ? parseFloat(valor) : valor
+    if (Number.isNaN(num)) {
+      throw new Error(`El valor de ${campo} no es un número válido`)
+    }
+    if (num < 0) {
+      throw new Error(`El valor de ${campo} no puede ser negativo`)
+    }
+    resultado[campo] = num
+  }
+  return resultado
 }
 
 // -------------------------------------------------------------------

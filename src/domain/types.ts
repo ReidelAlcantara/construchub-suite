@@ -92,9 +92,32 @@ export interface ObraConStats extends Obra {
 // ===================================================================
 // Es donde se llevan las estadísticas de la obra. SÍ se aísla
 // por ejercicio contable: cada año tiene sus propios objetos.
+//
+// Los campos financieros son todos en CUP (moneda nacional cubana)
+// y son opcionales (null) para permitir crear el objeto primero y
+// completar los valores después.
 // ===================================================================
 
-export interface ObjetoObra {
+/**
+ * Campos financieros de un objeto de obra (todos en CUP).
+ * Todos son opcionales para permitir edición progresiva.
+ */
+export interface ValoresFinancierosObjeto {
+  /** Valor del Plan de Inversiones (referencia, en CUP). */
+  valorPlanInversiones: number | null
+  /** Valor del contrato inicial (CUP). */
+  valorContratoInicial: number | null
+  /** Suplemento 1 al contrato (CUP). */
+  suplemento1: number | null
+  /** Suplemento 2 al contrato (CUP). */
+  suplemento2: number | null
+  /** Suplemento 3 al contrato (CUP). */
+  suplemento3: number | null
+  /** Suplemento 4 al contrato (CUP). */
+  suplemento4: number | null
+}
+
+export interface ObjetoObra extends ValoresFinancierosObjeto {
   id: string
   nombre: string
   constructorContratado: string
@@ -107,12 +130,22 @@ export interface ObjetoObra {
 }
 
 /**
- * ObjetoObra con datos extendidos para listados.
+ * ObjetoObra con campos calculados (no almacenados en BD).
+ * Se calculan en runtime a partir de los valores financieros.
  */
 export interface ObjetoObraConStats extends ObjetoObra {
   nombreObra: string
   nombreResponsable: string
   ejercicioAnio: number
+  /** Valor Total Contratado = contrato inicial + suma de suplementos. */
+  valorTotalContratado: number | null
+  /**
+   * Diferencia contra el Plan = valorPlanInversiones - valorTotalContratado.
+   * - Positivo: el plan supera al contratado (azul en UI)
+   * - Negativo: el contratado supera al plan (rojo en UI)
+   * - null: no se puede calcular porque faltan datos
+   */
+  diferenciaContraPlan: number | null
 }
 
 /**

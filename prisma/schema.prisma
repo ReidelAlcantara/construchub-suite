@@ -103,10 +103,20 @@ model Obra {
 // Una misma obra puede tener diferentes objetos en diferentes años
 // (con diferentes constructores/contratos).
 //
-// Campos:
+// Campos básicos:
 //   - nombre: Nombre del objeto de obra
 //   - constructorContratado: Empresa/constructor responsable
 //   - numeroContrato: Número de contrato asociado
+//
+// Campos financieros (todos en CUP - moneda nacional cubana):
+//   - valorPlanInversiones: Valor del plan de inversiones
+//   - valorContratoInicial: Valor del contrato inicial
+//   - suplemento1..4: Suplementos del contrato (hasta 4)
+//
+// Campos calculados (no se almacenan, se calculan en runtime):
+//   - valorTotalContratado = valorContratoInicial + suplementos
+//   - diferenciaContraPlan = valorPlanInversiones - valorTotalContratado
+//     (positivo = azul / negativo = rojo en la UI)
 // ===================================================================
 
 model ObjetoObra {
@@ -114,6 +124,17 @@ model ObjetoObra {
   nombre                String
   constructorContratado String
   numeroContrato        String
+
+  // === Campos financieros (CUP) ===
+  // Todos permiten null para soportar objetos creados sin valores
+  // iniciales (se completan después).
+  valorPlanInversiones  Decimal? @db.Decimal(14, 2)
+  valorContratoInicial  Decimal? @db.Decimal(14, 2)
+  suplemento1           Decimal? @db.Decimal(14, 2)
+  suplemento2           Decimal? @db.Decimal(14, 2)
+  suplemento3           Decimal? @db.Decimal(14, 2)
+  suplemento4           Decimal? @db.Decimal(14, 2)
+
   obraId                String   // Obra a la que pertenece
   ejercicioId           String   // Aislamiento por año
   usuarioId             String   // Quién registra el objeto

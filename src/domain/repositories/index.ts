@@ -15,6 +15,7 @@ import type {
   ObraConStats,
   ObjetoObra,
   ObjetoObraConStats,
+  ValoresFinancierosObjeto,
 } from '../types'
 
 /**
@@ -145,15 +146,17 @@ export interface IObjetoObraRepository {
     obraId: string
     ejercicioId: string
     usuarioId: string
+    valoresFinancieros?: Partial<ValoresFinancierosObjeto>
   }): Promise<ObjetoObra>
 
-  /** Actualiza los datos de un objeto. */
+  /** Actualiza los datos de un objeto (incluyendo valores financieros). */
   actualizar(
     id: string,
     input: Partial<{
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      valoresFinancieros: Partial<ValoresFinancierosObjeto>
     }>,
   ): Promise<ObjetoObra>
 

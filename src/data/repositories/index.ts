@@ -8,6 +8,7 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
+import type { Decimal } from '@prisma/client/runtime/library'
 import type {
   IUsuarioRepository,
   IEjercicioRepository,
@@ -23,6 +24,7 @@ import type {
   ObraConStats,
   ObjetoObra,
   ObjetoObraConStats,
+  ValoresFinancierosObjeto,
 } from '@/domain/types'
 
 // -------------------------------------------------------------------
@@ -340,6 +342,12 @@ function mapObjetoObra(p: {
   nombre: string
   constructorContratado: string
   numeroContrato: string
+  valorPlanInversiones: Decimal | null
+  valorContratoInicial: Decimal | null
+  suplemento1: Decimal | null
+  suplemento2: Decimal | null
+  suplemento3: Decimal | null
+  suplemento4: Decimal | null
   obraId: string
   ejercicioId: string
   usuarioId: string
@@ -351,11 +359,50 @@ function mapObjetoObra(p: {
     nombre: p.nombre,
     constructorContratado: p.constructorContratado,
     numeroContrato: p.numeroContrato,
+    valorPlanInversiones: p.valorPlanInversiones ? Number(p.valorPlanInversiones) : null,
+    valorContratoInicial: p.valorContratoInicial ? Number(p.valorContratoInicial) : null,
+    suplemento1: p.suplemento1 ? Number(p.suplemento1) : null,
+    suplemento2: p.suplemento2 ? Number(p.suplemento2) : null,
+    suplemento3: p.suplemento3 ? Number(p.suplemento3) : null,
+    suplemento4: p.suplemento4 ? Number(p.suplemento4) : null,
     obraId: p.obraId,
     ejercicioId: p.ejercicioId,
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+  }
+}
+
+/**
+ * Calcula los valores derivados (no almacenados en BD):
+ * - valorTotalContratado = contrato inicial + suplementos
+ * - diferenciaContraPlan = plan - total contratado
+ *
+ * Si falta el contrato inicial, no se puede calcular el total.
+ * Si falta el plan, no se puede calcular la diferencia.
+ */
+function calcularValoresDerivados(objeto: ObjetoObra): {
+  valorTotalContratado: number | null
+  diferenciaContraPlan: number | null
+} {
+  // Solo se puede calcular el total si hay contrato inicial.
+  if (objeto.valorContratoInicial === null) {
+    return { valorTotalContratado: null, diferenciaContraPlan: null }
+  }
+  const suplementos =
+    (objeto.suplemento1 ?? 0) +
+    (objeto.suplemento2 ?? 0) +
+    (objeto.suplemento3 ?? 0) +
+    (objeto.suplemento4 ?? 0)
+  const total = objeto.valorContratoInicial + suplementos
+
+  // Solo se puede calcular la diferencia si hay plan.
+  if (objeto.valorPlanInversiones === null) {
+    return { valorTotalContratado: total, diferenciaContraPlan: null }
+  }
+  return {
+    valorTotalContratado: total,
+    diferenciaContraPlan: objeto.valorPlanInversiones - total,
   }
 }
 
@@ -375,12 +422,18 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         ejercicio: { select: { anio: true } },
       },
     })
-    return objetos.map((p) => ({
-      ...mapObjetoObra(p),
-      nombreObra: p.obra.nombre,
-      nombreResponsable: p.usuario.nombre,
-      ejercicioAnio: p.ejercicio.anio,
-    }))
+    return objetos.map((p) => {
+      const base = mapObjetoObra(p)
+      const derivados = calcularValoresDerivados(base)
+      return {
+        ...base,
+        nombreObra: p.obra.nombre,
+        nombreResponsable: p.usuario.nombre,
+        ejercicioAnio: p.ejercicio.anio,
+        valorTotalContratado: derivados.valorTotalContratado,
+        diferenciaContraPlan: derivados.diferenciaContraPlan,
+      }
+    })
   }
 
   async obtenerPorId(id: string): Promise<ObjetoObra | null> {
@@ -395,8 +448,17 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
     obraId: string
     ejercicioId: string
     usuarioId: string
+    valoresFinancieros?: Partial<ValoresFinancierosObjeto>
   }): Promise<ObjetoObra> {
-    const nuevo = await db.objetoObra.create({ data: input })
+    // Separamos los valores financieros del resto para mapearlos
+    // correctamente a las columnas de la BD.
+    const { valoresFinancieros, ...datosBasicos } = input
+    const nuevo = await db.objetoObra.create({
+      data: {
+        ...datosBasicos,
+        ...valoresFinancieros,
+      },
+    })
     return mapObjetoObra(nuevo)
   }
 
@@ -406,11 +468,17 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      valoresFinancieros: Partial<ValoresFinancierosObjeto>
     }>,
   ): Promise<ObjetoObra> {
+    // Aplanamos valoresFinancieros en el top-level del data.
+    const { valoresFinancieros, ...datosBasicos } = input
     const actualizado = await db.objetoObra.update({
       where: { id },
-      data: input,
+      data: {
+        ...datosBasicos,
+        ...valoresFinancieros,
+      },
     })
     return mapObjetoObra(actualizado)
   }

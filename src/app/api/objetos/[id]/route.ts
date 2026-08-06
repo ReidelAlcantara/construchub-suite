@@ -2,7 +2,7 @@
 // API ROUTE: /api/objetos/[id]
 // ===================================================================
 // Operaciones sobre un objeto de obra específico:
-// PATCH  -> actualiza los datos del objeto
+// PATCH  -> actualiza los datos del objeto (incluyendo valores financieros)
 // DELETE -> elimina el objeto
 // ===================================================================
 
@@ -25,17 +25,39 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const { nombre, constructorContratado, numeroContrato } = body as {
+
+    // Datos básicos (opcionales en PATCH).
+    const input: {
       nombre?: string
       constructorContratado?: string
       numeroContrato?: string
-    }
+      valoresFinancieros?: Record<string, number | null>
+    } = {}
 
-    const input: Record<string, unknown> = {}
-    if (nombre !== undefined) input.nombre = nombre
-    if (constructorContratado !== undefined)
-      input.constructorContratado = constructorContratado
-    if (numeroContrato !== undefined) input.numeroContrato = numeroContrato
+    if (body.nombre !== undefined) input.nombre = body.nombre
+    if (body.constructorContratado !== undefined)
+      input.constructorContratado = body.constructorContratado
+    if (body.numeroContrato !== undefined) input.numeroContrato = body.numeroContrato
+
+    // Recolectar valores financieros que vengan en el body.
+    const camposFin = [
+      'valorPlanInversiones',
+      'valorContratoInicial',
+      'suplemento1',
+      'suplemento2',
+      'suplemento3',
+      'suplemento4',
+    ] as const
+
+    const valoresFinancieros: Record<string, number | null> = {}
+    for (const campo of camposFin) {
+      if (body[campo] !== undefined) {
+        valoresFinancieros[campo] = body[campo]
+      }
+    }
+    if (Object.keys(valoresFinancieros).length > 0) {
+      input.valoresFinancieros = valoresFinancieros
+    }
 
     const actualizado = await actualizarObjetoObraUseCase.ejecutar(id, input, sesion)
     return NextResponse.json({ objeto: actualizado })
