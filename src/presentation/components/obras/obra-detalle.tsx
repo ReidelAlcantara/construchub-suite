@@ -19,7 +19,7 @@
 'use client'
 
 import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft,
   Plus,
@@ -37,6 +37,8 @@ import {
   TrendingDown,
   Wallet,
   Calculator,
+  ChevronDown,
+  ArrowRight,
 } from 'lucide-react'
 import {
   Card,
@@ -482,6 +484,9 @@ interface ObjetoCardProps {
 }
 
 function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCardProps) {
+  // Estado local: ¿está la tarjeta expandida mostrando los datos financieros?
+  const [expandido, setExpandido] = useState(false)
+
   // Determinar si la diferencia es positiva (azul) o negativa (rojo).
   // null = no se puede calcular (faltan datos).
   const diferenciaPositiva =
@@ -489,17 +494,35 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
   const diferenciaNegativa =
     objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan < 0
 
+  // Determinar color del indicador compacto de diferencia (en el header).
+  const colorDiferencia = diferenciaPositiva
+    ? 'text-blue-500'
+    : diferenciaNegativa
+    ? 'text-destructive'
+    : 'text-muted-foreground'
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      // Toda la tarjeta es clickeable → abre el detalle del objeto.
-      // cursor-pointer + hover destacado para indicar interactividad.
-      onClick={onAbrirDetalle}
-      className="group rounded-xl border border-border hover:border-primary/50 hover:shadow-md transition-all overflow-hidden cursor-pointer"
+      className="group rounded-xl border border-border hover:border-primary/40 hover:shadow-md transition-all overflow-hidden bg-card"
     >
-      {/* Encabezado de la tarjeta */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border bg-muted/20">
+      {/* === HEADER (siempre visible) ===
+          Contiene: icono, nombre, datos básicos, badge de diferencia,
+          indicador de expandir, y botones de acción.
+
+          El header es lo único visible cuando la tarjeta está colapsada.
+          Click en el header (excepto en botones) → toggle expand.
+      */}
+      <div
+        className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 cursor-pointer"
+        onClick={(e) => {
+          // Evitar toggle si el clic fue en los botones de acción.
+          const target = e.target as HTMLElement
+          if (target.closest('[data-action-buttons]')) return
+          setExpandido((v) => !v)
+        }}
+      >
         <div className="flex items-start gap-3 flex-1 min-w-0">
           <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0 group-hover:bg-accent/20 transition-colors">
             <HardHat className="h-5 w-5 text-accent" />
@@ -527,156 +550,259 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
           </div>
         </div>
 
-        <div
-          className="flex items-center gap-1 flex-shrink-0"
-          onClick={(e) => e.stopPropagation()}
-        >
+        {/* Lado derecho: badge compacto de diferencia + indicador + acciones */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Badge compacto de diferencia (siempre visible, indica el estado financiero) */}
+          {objeto.diferenciaContraPlan !== null ? (
+            <div
+              className={`hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-semibold ${
+                diferenciaPositiva
+                  ? 'bg-blue-500/10 text-blue-500'
+                  : 'bg-destructive/10 text-destructive'
+              }`}
+              title={
+                diferenciaPositiva
+                  ? 'Plan mayor que contratado'
+                  : 'Contratado mayor que plan'
+              }
+            >
+              {diferenciaPositiva ? (
+                <TrendingUp className="h-3 w-3" />
+              ) : (
+                <TrendingDown className="h-3 w-3" />
+              )}
+              {formatCUP(objeto.diferenciaContraPlan)}
+            </div>
+          ) : (
+            <div
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-md text-xs text-muted-foreground bg-muted/40"
+              title="Faltan datos para calcular la diferencia"
+            >
+              <Wallet className="h-3 w-3" />
+              —
+            </div>
+          )}
+
           <Badge variant="outline" className="text-[10px]">
             {objeto.ejercicioAnio}
           </Badge>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={onEditar}
+
+          {/* Botones de acción: data-action-buttons permite al onClick
+              del header detectar que el clic fue aquí y no toggle. */}
+          <div
+            data-action-buttons
+            className="flex items-center gap-1"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-destructive hover:text-destructive"
-            onClick={onEliminar}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      {/* === Resumen financiero ===
-          Organizado en 3 bloques visualmente separados:
-          1) Valores base: Plan de Inversiones + Contrato Inicial
-          2) Suplementos: 1, 2, 3, 4 (en grid 2x2 o 4 columnas)
-          3) Resumen: Total Contratado + Diferencia contra Plan
-
-          stopPropagation: aunque la tarjeta es clickeable, la sección
-          financiera tiene su propio stopPropagation para evitar navegar
-          al detalle al hacer clic en los valores (permitir selección
-          de texto).
-      */}
-      <div
-        className="p-4 space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* --- Bloque 1: Valores base (Plan + Contrato Inicial) --- */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
-            Valores base
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
-              <div className="flex items-center gap-2 mb-1">
-                <FileText className="h-3.5 w-3.5 text-primary" />
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Plan de Inversiones
-                </p>
-              </div>
-              <p className="text-base font-display font-bold font-mono">
-                {formatCUP(objeto.valorPlanInversiones)}
-              </p>
-            </div>
-            <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
-              <div className="flex items-center gap-2 mb-1">
-                <FileText className="h-3.5 w-3.5 text-primary" />
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Contrato Inicial
-                </p>
-              </div>
-              <p className="text-base font-display font-bold font-mono">
-                {formatCUP(objeto.valorContratoInicial)}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* --- Bloque 2: Suplementos --- */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
-            Suplementos
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <SuplementoItem label="Suplemento 1" valor={objeto.suplemento1} />
-            <SuplementoItem label="Suplemento 2" valor={objeto.suplemento2} />
-            <SuplementoItem label="Suplemento 3" valor={objeto.suplemento3} />
-            <SuplementoItem label="Suplemento 4" valor={objeto.suplemento4} />
-          </div>
-        </div>
-
-        {/* --- Separador visual antes del resumen --- */}
-        <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
-
-        {/* --- Bloque 3: Resumen (Total Contratado + Diferencia contra Plan) --- */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
-            Resumen financiero
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-lg bg-accent/10 border border-accent/20 px-3 py-2.5">
-              <div className="flex items-center gap-2 mb-1">
-                <Calculator className="h-3.5 w-3.5 text-accent" />
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Valor Total Contratado
-                </p>
-              </div>
-              <p className="text-lg font-display font-bold text-foreground">
-                {formatCUP(objeto.valorTotalContratado)}
-              </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                Contrato inicial + suplementos
-              </p>
-            </div>
-
-            <div
-              className={`rounded-lg border px-3 py-2.5 ${
-                diferenciaPositiva
-                  ? 'bg-blue-500/10 border-blue-500/30'
-                  : diferenciaNegativa
-                  ? 'bg-destructive/10 border-destructive/30'
-                  : 'bg-muted/40 border-border'
-              }`}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={onEditar}
+              title="Editar objeto"
             >
-              <div className="flex items-center gap-2 mb-1">
-                {diferenciaPositiva ? (
-                  <TrendingUp className="h-3.5 w-3.5 text-blue-500" />
-                ) : diferenciaNegativa ? (
-                  <TrendingDown className="h-3.5 w-3.5 text-destructive" />
-                ) : (
-                  <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
-                )}
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Diferencia contra Plan
-                </p>
-              </div>
-              <p
-                className={`text-lg font-display font-bold ${
-                  diferenciaPositiva
-                    ? 'text-blue-500'
-                    : diferenciaNegativa
-                    ? 'text-destructive'
-                    : 'text-foreground'
-                }`}
-              >
-                {formatCUP(objeto.diferenciaContraPlan)}
-              </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                {diferenciaPositiva && 'Plan mayor que contratado'}
-                {diferenciaNegativa && 'Contratado mayor que plan'}
-                {objeto.diferenciaContraPlan === null && 'Faltan datos para calcular'}
-              </p>
-            </div>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-destructive hover:text-destructive"
+              onClick={onEliminar}
+              title="Eliminar objeto"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
+
+          {/* Indicador de expandir/colapsar */}
+          <motion.div
+            animate={{ rotate: expandido ? 180 : 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-shrink-0"
+          >
+            <ChevronDown className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+          </motion.div>
         </div>
       </div>
+
+      {/* === SECCIÓN FINANCIERA (colapsable) ===
+          Se muestra solo cuando `expandido` es true.
+          AnimatePresence + motion.div para animación suave de altura.
+      */}
+      <AnimatePresence initial={false}>
+        {expandido && (
+          <motion.div
+            key="financiero"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: 'easeInOut' }}
+            className="overflow-hidden"
+          >
+            <div
+              className="p-4 pt-0 space-y-4 border-t border-border"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* --- Bloque 1: Valores base (Plan + Contrato Inicial) --- */}
+              <div className="pt-4">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+                  Valores base
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
+                    <div className="flex items-center gap-2 mb-1">
+                      <FileText className="h-3.5 w-3.5 text-primary" />
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        Plan de Inversiones
+                      </p>
+                    </div>
+                    <p className="text-base font-display font-bold font-mono">
+                      {formatCUP(objeto.valorPlanInversiones)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
+                    <div className="flex items-center gap-2 mb-1">
+                      <FileText className="h-3.5 w-3.5 text-primary" />
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        Contrato Inicial
+                      </p>
+                    </div>
+                    <p className="text-base font-display font-bold font-mono">
+                      {formatCUP(objeto.valorContratoInicial)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* --- Bloque 2: Suplementos --- */}
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+                  Suplementos
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <SuplementoItem label="Suplemento 1" valor={objeto.suplemento1} />
+                  <SuplementoItem label="Suplemento 2" valor={objeto.suplemento2} />
+                  <SuplementoItem label="Suplemento 3" valor={objeto.suplemento3} />
+                  <SuplementoItem label="Suplemento 4" valor={objeto.suplemento4} />
+                </div>
+              </div>
+
+              {/* --- Separador visual antes del resumen --- */}
+              <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+
+              {/* --- Bloque 3: Resumen (Total Contratado + Diferencia contra Plan) --- */}
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+                  Resumen financiero
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-accent/10 border border-accent/20 px-3 py-2.5">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Calculator className="h-3.5 w-3.5 text-accent" />
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        Valor Total Contratado
+                      </p>
+                    </div>
+                    <p className="text-lg font-display font-bold text-foreground">
+                      {formatCUP(objeto.valorTotalContratado)}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      Contrato inicial + suplementos
+                    </p>
+                  </div>
+
+                  <div
+                    className={`rounded-lg border px-3 py-2.5 ${
+                      diferenciaPositiva
+                        ? 'bg-blue-500/10 border-blue-500/30'
+                        : diferenciaNegativa
+                        ? 'bg-destructive/10 border-destructive/30'
+                        : 'bg-muted/40 border-border'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      {diferenciaPositiva ? (
+                        <TrendingUp className="h-3.5 w-3.5 text-blue-500" />
+                      ) : diferenciaNegativa ? (
+                        <TrendingDown className="h-3.5 w-3.5 text-destructive" />
+                      ) : (
+                        <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
+                      )}
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        Diferencia contra Plan
+                      </p>
+                    </div>
+                    <p
+                      className={`text-lg font-display font-bold ${
+                        diferenciaPositiva
+                          ? 'text-blue-500'
+                          : diferenciaNegativa
+                          ? 'text-destructive'
+                          : 'text-foreground'
+                      }`}
+                    >
+                      {formatCUP(objeto.diferenciaContraPlan)}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      {diferenciaPositiva && 'Plan mayor que contratado'}
+                      {diferenciaNegativa && 'Contratado mayor que plan'}
+                      {objeto.diferenciaContraPlan === null && 'Faltan datos para calcular'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* === Footer con CTA "Ver detalle" ===
+          Pie de la tarjeta con un botón discreto que lleva al detalle
+          completo del objeto. Aparece cuando está colapsada para
+          indicar que hay más información disponible.
+      */}
+      {!expandido && (
+        <div
+          className="px-4 py-2 border-t border-border/50 bg-muted/10 flex items-center justify-between text-xs"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <span className="text-muted-foreground">
+            {objeto.diferenciaContraPlan !== null ? (
+              <>
+                Diferencia:{' '}
+                <span className={`font-mono font-semibold ${colorDiferencia}`}>
+                  {formatCUP(objeto.diferenciaContraPlan)}
+                </span>
+              </>
+            ) : (
+              'Sin datos financieros completos'
+            )}
+          </span>
+          <button
+            onClick={onAbrirDetalle}
+            className="flex items-center gap-1 text-primary hover:gap-2 transition-all font-medium"
+          >
+            Ver detalle
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+
+      {/* Cuando está expandida, mostrar el CTA "Ver detalle completo" al final */}
+      {expandido && (
+        <div
+          className="px-4 py-2.5 border-t border-border/50 bg-primary/5 flex items-center justify-end"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={onAbrirDetalle}
+            className="flex items-center gap-1.5 text-sm text-primary hover:gap-2.5 transition-all font-medium"
+          >
+            Ver detalle completo del objeto
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </motion.div>
   )
 }
