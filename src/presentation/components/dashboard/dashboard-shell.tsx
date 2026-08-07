@@ -97,6 +97,8 @@ export function DashboardShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   // Obra seleccionada en el módulo Obras (para mostrar detalle).
   const [obraSeleccionada, setObraSeleccionada] = useState<string | null>(null)
+  // Objeto seleccionado dentro de una obra (para mostrar detalle del objeto).
+  const [objetoSeleccionado, setObjetoSeleccionado] = useState<string | null>(null)
 
   if (!sesion) return null
 
@@ -137,7 +139,12 @@ export function DashboardShell() {
         return (
           <ObrasList
             obraIdSeleccionada={obraSeleccionada}
-            onSeleccionarObra={setObraSeleccionada}
+            onSeleccionarObra={(id) => {
+              setObraSeleccionada(id)
+              setObjetoSeleccionado(null) // reset al cambiar de obra
+            }}
+            objetoIdSeleccionado={objetoSeleccionado}
+            onSeleccionarObjeto={setObjetoSeleccionado}
           />
         )
       case 'movimientos':
@@ -166,6 +173,7 @@ export function DashboardShell() {
             onClick={() => {
               setVistaActiva(item.id)
               setObraSeleccionada(null) // reset al cambiar de módulo
+              setObjetoSeleccionado(null) // reset al cambiar de módulo
               setMobileOpen(false)
             }}
             className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
@@ -183,9 +191,9 @@ export function DashboardShell() {
   )
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Barra superior */}
-      <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/80 backdrop-blur-md">
+    <div className="h-screen flex flex-col overflow-hidden">
+      {/* Barra superior: fija en la parte superior */}
+      <header className="flex-shrink-0 h-16 border-b border-border bg-background/80 backdrop-blur-md z-40">
         <div className="flex items-center justify-between h-full px-4 sm:px-6">
           <div className="flex items-center gap-3">
             {/* Botón menú móvil */}
@@ -305,15 +313,18 @@ export function DashboardShell() {
         </div>
       </header>
 
-      {/* Contenido: sidebar + main */}
-      <div className="flex flex-1">
-        {/* Sidebar desktop */}
-        <aside className="hidden lg:flex w-60 flex-col border-r border-border bg-card/30">
+      {/* Contenido: sidebar + main
+          Ambos contenedores tienen altura limitada (h-[calc(100vh-4rem)])
+          y scroll independiente. Así el sidebar no se mueve al hacer scroll
+          en el contenido principal, y viceversa. */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar desktop: scroll independiente, fijo bajo el header */}
+        <aside className="hidden lg:flex w-60 flex-col border-r border-border bg-card/30 overflow-y-auto">
           {renderSidebar()}
         </aside>
 
-        {/* Contenido principal */}
-        <main className="flex-1 overflow-auto">
+        {/* Contenido principal: scroll independiente del sidebar */}
+        <main className="flex-1 overflow-y-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={vistaActiva}

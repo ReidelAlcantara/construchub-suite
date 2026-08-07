@@ -71,6 +71,8 @@ import { toast } from 'sonner'
 interface ObraDetalleProps {
   obraId: string
   onVolver: () => void
+  /** Callback al hacer clic en un objeto → navega a la vista de detalle. */
+  onSeleccionarObjeto: (objetoId: string) => void
 }
 
 /**
@@ -96,7 +98,7 @@ function formatNumero(valor: number | null | undefined): string {
   }).format(valor)
 }
 
-export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
+export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetalleProps) {
   const { sesion } = useAuthViewModel()
   const { data: obras = [] } = useObras()
   const { data: objetos = [], isLoading } = useObjetosObra(obraId)
@@ -172,7 +174,11 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
               <Hotel className="h-7 w-7 text-primary" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-3xl font-bold tracking-tight mb-1 break-words">
+              {/* === NOMBRE DE LA OBRA ===
+                  Tipografía diferenciada: font-display (Space Grotesk),
+                  mayor tamaño (text-3xl sm:text-4xl), color primary
+                  (ámbar) para alto contraste vs. los datos. */}
+              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-primary mb-2 break-words">
                 {obra.nombre}
               </h1>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -332,6 +338,7 @@ export function ObraDetalle({ obraId, onVolver }: ObraDetalleProps) {
                 <ObjetoCard
                   key={objeto.id}
                   objeto={objeto}
+                  onAbrirDetalle={() => onSeleccionarObjeto(objeto.id)}
                   onEditar={() =>
                     setObjetoEditar({
                       id: objeto.id,
@@ -469,11 +476,12 @@ interface ObjetoCardProps {
     nombreResponsable: string
     ejercicioAnio: number
   }
+  onAbrirDetalle: () => void
   onEditar: () => void
   onEliminar: () => void
 }
 
-function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
+function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCardProps) {
   // Determinar si la diferencia es positiva (azul) o negativa (rojo).
   // null = no se puede calcular (faltan datos).
   const diferenciaPositiva =
@@ -485,16 +493,22 @@ function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group rounded-xl border border-border hover:border-primary/40 transition-all overflow-hidden"
+      // Toda la tarjeta es clickeable → abre el detalle del objeto.
+      // cursor-pointer + hover destacado para indicar interactividad.
+      onClick={onAbrirDetalle}
+      className="group rounded-xl border border-border hover:border-primary/50 hover:shadow-md transition-all overflow-hidden cursor-pointer"
     >
       {/* Encabezado de la tarjeta */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border bg-muted/20">
         <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0 group-hover:bg-accent/20 transition-colors">
             <HardHat className="h-5 w-5 text-accent" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-display font-semibold truncate">
+            {/* === TÍTULO DEL OBJETO ===
+                Tipografía diferenciada: font-display, mayor tamaño,
+                color foreground con alto contraste. */}
+            <h3 className="font-display text-lg font-bold text-foreground truncate group-hover:text-primary transition-colors">
               {objeto.nombre}
             </h3>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
@@ -513,7 +527,10 @@ function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 flex-shrink-0">
+        <div
+          className="flex items-center gap-1 flex-shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Badge variant="outline" className="text-[10px]">
             {objeto.ejercicioAnio}
           </Badge>
@@ -541,8 +558,16 @@ function ObjetoCard({ objeto, onEditar, onEliminar }: ObjetoCardProps) {
           1) Valores base: Plan de Inversiones + Contrato Inicial
           2) Suplementos: 1, 2, 3, 4 (en grid 2x2 o 4 columnas)
           3) Resumen: Total Contratado + Diferencia contra Plan
+
+          stopPropagation: aunque la tarjeta es clickeable, la sección
+          financiera tiene su propio stopPropagation para evitar navegar
+          al detalle al hacer clic en los valores (permitir selección
+          de texto).
       */}
-      <div className="p-4 space-y-4">
+      <div
+        className="p-4 space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* --- Bloque 1: Valores base (Plan + Contrato Inicial) --- */}
         <div>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">

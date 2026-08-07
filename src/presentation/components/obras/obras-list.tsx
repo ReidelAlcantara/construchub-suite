@@ -56,17 +56,23 @@ import {
 } from '@/presentation/viewmodels/obras.viewmodel'
 import { ObraFormDialog } from './obra-form-dialog'
 import { ObraDetalle } from './obra-detalle'
+import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
 
 interface ObrasListProps {
   /** Si se pasa, muestra el detalle de la obra seleccionada en vez de la lista. */
   obraIdSeleccionada: string | null
   onSeleccionarObra: (id: string | null) => void
+  /** Si se pasa junto con obraIdSeleccionada, muestra el detalle del objeto. */
+  objetoIdSeleccionado: string | null
+  onSeleccionarObjeto: (id: string | null) => void
 }
 
 export function ObrasList({
   obraIdSeleccionada,
   onSeleccionarObra,
+  objetoIdSeleccionado,
+  onSeleccionarObjeto,
 }: ObrasListProps) {
   const { sesion } = useAuthViewModel()
   const { data: obras = [], isLoading } = useObras()
@@ -90,12 +96,25 @@ export function ObrasList({
 
   if (!sesion) return null
 
+  // Si hay objeto seleccionado (dentro de una obra), mostrar su detalle.
+  if (obraIdSeleccionada && objetoIdSeleccionado) {
+    return (
+      <ObjetoDetalle
+        obraId={obraIdSeleccionada}
+        objetoId={objetoIdSeleccionado}
+        onVolver={() => onSeleccionarObjeto(null)}
+        onEliminado={() => onSeleccionarObjeto(null)}
+      />
+    )
+  }
+
   // Si hay obra seleccionada, mostrar el detalle.
   if (obraIdSeleccionada) {
     return (
       <ObraDetalle
         obraId={obraIdSeleccionada}
         onVolver={() => onSeleccionarObra(null)}
+        onSeleccionarObjeto={(objetoId) => onSeleccionarObjeto(objetoId)}
       />
     )
   }
