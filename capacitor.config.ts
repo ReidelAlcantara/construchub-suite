@@ -5,13 +5,39 @@
 // El paquete es com.ada.construchub según requerimiento del dueño.
 //
 // Para generar el APK:
-// 1. Compilar la app: bun run build
-// 2. Sincronizar: bunx cap sync
-// 3. Abrir Android Studio: bunx cap open android
-// 4. Generar APK desde Android Studio (Build > Build APK)
+// 1. Instalar dependencias de Capacitor:
+//    bun add -D @capacitor/cli
+//    bun add @capacitor/core @capacitor/android @capacitor/splash-screen @capacitor/status-bar
+// 2. Compilar la app: bun run build
+// 3. Sincronizar: bunx cap sync
+// 4. Abrir Android Studio: bunx cap open android
+// 5. Generar APK desde Android Studio (Build > Build APK)
+//
+// Nota: El tipo CapacitorConfig se define inline para NO requerir
+// @capacitor/cli en el build web (se instala solo cuando se va a
+// empaquetar el APK).
 // ===================================================================
 
-import type { CapacitorConfig } from '@capacitor/cli'
+// Tipo mínimo necesario para validar la configuración.
+// Equivalente al CapacitorConfig oficial sin la dependencia.
+interface CapacitorConfig {
+  appId: string
+  appName: string
+  webDir: string
+  bundledWebRuntime?: boolean
+  server?: {
+    androidScheme?: string
+    cleartext?: boolean
+  }
+  android?: {
+    buildOptions?: {
+      keystorePath?: string
+      keystoreAlias?: string
+    }
+    backgroundColor?: string
+  }
+  plugins?: Record<string, unknown>
+}
 
 const config: CapacitorConfig = {
   appId: 'com.ada.construchub',

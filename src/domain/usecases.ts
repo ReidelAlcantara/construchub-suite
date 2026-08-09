@@ -11,7 +11,7 @@ import type {
   IEjercicioRepository,
   IObraRepository,
   IObjetoObraRepository,
-} from '../repositories'
+} from '@/domain/repositories'
 import type {
   Usuario,
   UsuarioPublico,
@@ -23,7 +23,7 @@ import type {
   ObjetoObra,
   ObjetoObraConStats,
   ValoresFinancierosObjeto,
-} from '../types'
+} from '@/domain/types'
 
 // -------------------------------------------------------------------
 // Caso de uso: Listar usuarios activos (para la pantalla de acceso)
@@ -151,7 +151,14 @@ export class ActualizarUsuarioUseCase {
       }
     }
 
-    const datosActualizacion: Parameters<IUsuarioRepository['actualizar']>[1] = {}
+    // Tipo explícito de los datos de actualización (sin depender de Parameters<...>
+    // que a veces se infiere como unknown en builds estrictos).
+    const datosActualizacion: {
+      nombre?: string
+      pinHash?: string
+      rol?: RolUsuario
+      activo?: boolean
+    } = {}
 
     if (input.nombre !== undefined) {
       // Verificar que el nuevo nombre no esté en uso por otro usuario.
@@ -517,17 +524,19 @@ function sanitizarValoresFinancieros(
     const valor = valores[campo]
     if (valor === undefined) continue // no se envió, no se modifica
     if (valor === null) {
-      resultado[campo] = null // explícitamente null → limpiar
+      // Cast a string: garantiza que campo sea tratado como clave string
+      // (los campos de ValoresFinancierosObjeto son todos strings).
+      resultado[campo as keyof ValoresFinancierosObjeto] = null
       continue
     }
     const num = typeof valor === 'string' ? parseFloat(valor) : valor
     if (Number.isNaN(num)) {
-      throw new Error(`El valor de ${campo} no es un número válido`)
+      throw new Error(`El valor de ${String(campo)} no es un número válido`)
     }
     if (num < 0) {
-      throw new Error(`El valor de ${campo} no puede ser negativo`)
+      throw new Error(`El valor de ${String(campo)} no puede ser negativo`)
     }
-    resultado[campo] = num
+    resultado[campo as keyof ValoresFinancierosObjeto] = num
   }
   return resultado
 }
