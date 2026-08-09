@@ -3,14 +3,16 @@ import type { NextConfig } from "next";
 // ===================================================================
 // CONFIGURACIÓN DE NEXT.JS - ConstrucHub
 // ===================================================================
-// - output: "standalone" permite despliegues optimizados en contenedores.
 // - reactStrictMode: desactivado para evitar doble render que afecta
 //   algunas animaciones de Framer Motion en desarrollo.
 // - images: permite optimizar imágenes locales y remotas.
+//
+// Nota: NO usamos output: "standalone" porque el deploy es en Vercel,
+// que maneja su propia optimización. Si en el futuro se quiere hacer
+// deploy self-hosted (Docker/VPS), descomentar la línea correspondiente.
 // ===================================================================
 
 const nextConfig: NextConfig = {
-  output: "standalone",
   reactStrictMode: false,
   // Las imágenes SVG se sirven como archivos estáticos (no se optimizan).
   images: {
@@ -36,6 +38,8 @@ const nextConfig: NextConfig = {
   // output: 'export',
   // trailingSlash: true,
   // images: { unoptimized: true },
+  // Para deploy self-hosted (Docker/VPS), descomentar:
+  // output: "standalone",
 };
 
 export default nextConfig;
