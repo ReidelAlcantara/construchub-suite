@@ -53,6 +53,7 @@ import { AdminPanel } from '@/presentation/components/admin/admin-panel'
 import { DashboardHome } from '@/presentation/components/dashboard/dashboard-home'
 import { ObrasList } from '@/presentation/components/obras/obras-list'
 import { ConfiguracionPanel } from '@/presentation/components/configuracion/configuracion-panel'
+import { AlmacenPanel } from '@/presentation/components/almacen/almacen-panel'
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
 
 interface NavItem {
@@ -191,19 +192,7 @@ export function DashboardShell() {
           />
         )
       case 'almacen':
-        return (
-          <ModuloEnConstruccion
-            titulo="Almacén"
-            descripcion="Gestión de vales de salida, ofertas comerciales y facturas comerciales"
-            icon={Package}
-            submodulos={[
-              { titulo: 'Vales de Salida', descripcion: 'Asociados a objetos de obra, con materiales y adjuntos' },
-              { titulo: 'Ofertas Comerciales', descripcion: 'Asociadas a vales de salida' },
-              { titulo: 'Facturas Comerciales', descripcion: 'Asociadas a ofertas comerciales' },
-              { titulo: 'Inventario', descripcion: 'Control de existencias' },
-            ]}
-          />
-        )
+        return <AlmacenPanel />
       case 'presupuestos':
         return (
           <ModuloEnConstruccion
