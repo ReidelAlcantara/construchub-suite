@@ -54,6 +54,8 @@ import { DashboardHome } from '@/presentation/components/dashboard/dashboard-hom
 import { ObrasList } from '@/presentation/components/obras/obras-list'
 import { ConfiguracionPanel } from '@/presentation/components/configuracion/configuracion-panel'
 import { AlmacenPanel } from '@/presentation/components/almacen/almacen-panel'
+import { PresupuestosPanel } from '@/presentation/components/presupuestos/presupuestos-panel'
+import { FacturasServicioPanel } from '@/presentation/components/facturas-servicio/facturas-servicio-panel'
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
 
 interface NavItem {
@@ -194,34 +196,9 @@ export function DashboardShell() {
       case 'almacen':
         return <AlmacenPanel />
       case 'presupuestos':
-        return (
-          <ModuloEnConstruccion
-            titulo="Control de Presupuestos"
-            descripcion="Presupuestos de obra y certificaciones asociadas a objetos de obra"
-            icon={Calculator}
-            submodulos={[
-              { titulo: 'Presupuestos de Obra', descripcion: 'Vinculados a objetos de obra, con valores y suplementos' },
-              { titulo: 'Certificaciones de Obra', descripcion: 'Facturas de producción que descuentan del pendiente' },
-            ]}
-          />
-        )
+        return <PresupuestosPanel />
       case 'facturas-servicios':
-        return (
-          <ModuloEnConstruccion
-            titulo="Facturas de Servicios"
-            descripcion="Facturas de los 7 proveedores de servicios (alimentación, alojamiento, etc.)"
-            icon={FileText}
-            submodulos={[
-              { titulo: 'Alimentación', descripcion: 'Facturas de servicios de alimentación' },
-              { titulo: 'Alojamiento', descripcion: 'Facturas de servicios de alojamiento' },
-              { titulo: 'TaxiCuba', descripcion: 'Facturas de servicios de transporte' },
-              { titulo: 'Transcargo', descripcion: 'Facturas de servicios de carga' },
-              { titulo: 'EPROB', descripcion: 'Facturas de servicios EPROB' },
-              { titulo: 'Materiales de Construcción', descripcion: 'Facturas de materiales' },
-              { titulo: 'Escambray', descripcion: 'Facturas de servicios Escambray' },
-            ]}
-          />
-        )
+        return <FacturasServicioPanel />
       case 'informes':
         return (
           <ModuloEnConstruccion

@@ -339,7 +339,7 @@ export interface PresupuestoObra {
 }
 
 export interface PresupuestoObraConRelaciones extends PresupuestoObra {
-  constructor?: { id: string; nombre: string } | null
+  constructorItem?: { id: string; nombre: string } | null
   elaboradoPor?: { id: string; nombre: string } | null
   aprobadoPor?: { id: string; nombre: string } | null
   obra: { id: string; nombre: string }
@@ -375,7 +375,7 @@ export interface CertificacionObra {
 }
 
 export interface CertificacionObraConRelaciones extends CertificacionObra {
-  constructor?: { id: string; nombre: string } | null
+  constructorItem?: { id: string; nombre: string } | null
   elaboradoPor?: { id: string; nombre: string } | null
   aprobadoPor?: { id: string; nombre: string } | null
   obra: { id: string; nombre: string }

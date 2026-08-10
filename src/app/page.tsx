@@ -7,9 +7,14 @@
 //
 // El estado de carga inicial evita parpadeos (flash) al verificar
 // la sesión al cargar la página.
+//
+// force-dynamic: la página usa cookies de sesión y no puede ser
+// prerenderizada estáticamente.
 // ===================================================================
 
 'use client'
+
+export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'

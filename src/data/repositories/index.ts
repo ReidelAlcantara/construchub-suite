@@ -377,20 +377,19 @@ function mapObjetoObra(p: {
 /**
  * Calcula los valores derivados (no almacenados en BD):
  * - valorTotalContratado = contrato inicial + suplementos
- * - totalCertificado = 0 (cuando exista el módulo de Certificaciones, se sumarán)
+ * - totalCertificado = Σ (valorCertificado - descuentoMateriales) de certificaciones asociadas
  * - pendientePorFacturar = valorTotalContratado - totalCertificado
  *
  * Si falta el contrato inicial, no se puede calcular el total.
  */
-function calcularValoresDerivados(objeto: ObjetoObra): {
+function calcularValoresDerivados(
+  objeto: ObjetoObra,
+  totalCertificado: number = 0,
+): {
   valorTotalContratado: number | null
   totalCertificado: number
   pendientePorFacturar: number | null
 } {
-  // Por ahora, totalCertificado siempre es 0 (no hay módulo de Certificaciones aún).
-  // Cuando se implemente, este helper consultará las certificaciones asociadas.
-  const totalCertificado = 0
-
   // Solo se puede calcular el total si hay contrato inicial.
   if (objeto.valorContratoInicial === null) {
     return {
@@ -427,11 +426,24 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         obra: { select: { nombre: true } },
         usuario: { select: { nombre: true } },
         ejercicio: { select: { anio: true } },
+        // Incluir certificaciones asociadas para calcular totalCertificado.
+        // Solo sumamos las que no están anuladas.
+        certificacionesObra: {
+          where: { estado: { not: 'ANULADO' } },
+          select: {
+            valorCertificado: true,
+            descuentoMateriales: true,
+          },
+        },
       },
     })
     return objetos.map((p) => {
       const base = mapObjetoObra(p)
-      const derivados = calcularValoresDerivados(base)
+      // totalFactura = valorCertificado - descuentoMateriales (por cada certificación)
+      const totalCertificado = p.certificacionesObra.reduce((sum, c) => {
+        return sum + (Number(c.valorCertificado) - Number(c.descuentoMateriales))
+      }, 0)
+      const derivados = calcularValoresDerivados(base, totalCertificado)
       return {
         ...base,
         nombreObra: p.obra.nombre,
