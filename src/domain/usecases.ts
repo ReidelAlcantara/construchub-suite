@@ -11,6 +11,7 @@ import type {
   IEjercicioRepository,
   IObraRepository,
   IObjetoObraRepository,
+  IConfiguracionRepository,
 } from '@/domain/repositories'
 import type {
   Usuario,
@@ -23,6 +24,8 @@ import type {
   ObjetoObra,
   ObjetoObraConStats,
   ValoresFinancierosObjeto,
+  ConfiguracionItem,
+  TipoConfiguracion,
 } from '@/domain/types'
 
 // -------------------------------------------------------------------
@@ -562,5 +565,104 @@ export class EliminarObjetoObraUseCase {
     }
 
     await this.objetoRepo.eliminar(id)
+  }
+}
+
+// ===================================================================
+// CASOS DE USO: CONFIGURACIÓN (listas desplegables)
+// ===================================================================
+// Gestión de las listas preconfiguradas (constructores, clientes,
+// personas, servicios) que se usan en toda la aplicación.
+// ===================================================================
+
+// -------------------------------------------------------------------
+// Caso de uso: Listar items por tipo
+// -------------------------------------------------------------------
+export class ListarConfiguracionUseCase {
+  constructor(private readonly configRepo: IConfiguracionRepository) {}
+
+  async ejecutar(
+    tipo: TipoConfiguracion,
+    sesion: SesionUsuario,
+  ): Promise<ConfiguracionItem[]> {
+    if (!sesion.ejercicioId) {
+      throw new Error('No hay un ejercicio contable activo')
+    }
+    return this.configRepo.listarPorTipo(tipo, sesion.ejercicioId)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Listar todos los items del ejercicio
+// -------------------------------------------------------------------
+export class ListarTodaConfiguracionUseCase {
+  constructor(private readonly configRepo: IConfiguracionRepository) {}
+
+  async ejecutar(sesion: SesionUsuario): Promise<ConfiguracionItem[]> {
+    if (!sesion.ejercicioId) {
+      throw new Error('No hay un ejercicio contable activo')
+    }
+    return this.configRepo.listarTodos(sesion.ejercicioId)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Crear item de configuración
+// -------------------------------------------------------------------
+export class CrearConfiguracionUseCase {
+  constructor(private readonly configRepo: IConfiguracionRepository) {}
+
+  async ejecutar(
+    input: {
+      tipo: TipoConfiguracion
+      nombre: string
+      descripcion?: string
+    },
+    solicitadoPor: SesionUsuario,
+  ): Promise<ConfiguracionItem> {
+    if (!solicitadoPor.ejercicioId) {
+      throw new Error('No hay un ejercicio contable activo')
+    }
+
+    // Validaciones.
+    if (!input.nombre || input.nombre.trim().length < 2) {
+      throw new Error('El nombre debe tener al menos 2 caracteres')
+    }
+
+    return this.configRepo.crear({
+      tipo: input.tipo,
+      nombre: input.nombre.trim(),
+      descripcion: input.descripcion?.trim() ?? null,
+      ejercicioId: solicitadoPor.ejercicioId,
+      usuarioId: solicitadoPor.usuarioId,
+    })
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Actualizar item de configuración
+// -------------------------------------------------------------------
+export class ActualizarConfiguracionUseCase {
+  constructor(private readonly configRepo: IConfiguracionRepository) {}
+
+  async ejecutar(
+    id: string,
+    input: Partial<{ nombre: string; descripcion: string; activo: boolean }>,
+  ): Promise<ConfiguracionItem> {
+    if (input.nombre !== undefined && input.nombre.trim().length < 2) {
+      throw new Error('El nombre debe tener al menos 2 caracteres')
+    }
+    return this.configRepo.actualizar(id, input)
+  }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Eliminar item de configuración
+// -------------------------------------------------------------------
+export class EliminarConfiguracionUseCase {
+  constructor(private readonly configRepo: IConfiguracionRepository) {}
+
+  async ejecutar(id: string): Promise<void> {
+    await this.configRepo.eliminar(id)
   }
 }

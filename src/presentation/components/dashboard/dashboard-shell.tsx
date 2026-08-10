@@ -15,13 +15,18 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
   Building2,
-  Wallet,
   Users,
   CalendarRange,
   LogOut,
   Menu,
   X,
   ChevronDown,
+  Package,
+  FileText,
+  Calculator,
+  Settings,
+  Camera,
+  FolderOpen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -47,6 +52,8 @@ import type { RolUsuario } from '@/domain/types'
 import { AdminPanel } from '@/presentation/components/admin/admin-panel'
 import { DashboardHome } from '@/presentation/components/dashboard/dashboard-home'
 import { ObrasList } from '@/presentation/components/obras/obras-list'
+import { ConfiguracionPanel } from '@/presentation/components/configuracion/configuracion-panel'
+import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
 
 interface NavItem {
   id: string
@@ -69,9 +76,39 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
   },
   {
-    id: 'movimientos',
-    label: 'Movimientos',
-    icon: Wallet,
+    id: 'almacen',
+    label: 'Almacén',
+    icon: Package,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'presupuestos',
+    label: 'Presupuestos',
+    icon: Calculator,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'facturas-servicios',
+    label: 'Fact. Servicios',
+    icon: FileText,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'informes',
+    label: 'Informes',
+    icon: FileText,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'fotos-obras',
+    label: 'Fotos Obras',
+    icon: Camera,
+    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
+  },
+  {
+    id: 'expedientes',
+    label: 'Expedientes',
+    icon: FolderOpen,
     roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
   },
   {
@@ -84,6 +121,12 @@ const NAV_ITEMS: NavItem[] = [
     id: 'usuarios',
     label: 'Usuarios',
     icon: Users,
+    roles: ['DUEÑO', 'ADMINISTRADOR'],
+  },
+  {
+    id: 'configuracion',
+    label: 'Configuración',
+    icon: Settings,
     roles: ['DUEÑO', 'ADMINISTRADOR'],
   },
 ]
@@ -147,14 +190,86 @@ export function DashboardShell() {
             onSeleccionarObjeto={setObjetoSeleccionado}
           />
         )
-      case 'movimientos':
+      case 'almacen':
+        return (
+          <ModuloEnConstruccion
+            titulo="Almacén"
+            descripcion="Gestión de vales de salida, ofertas comerciales y facturas comerciales"
+            icon={Package}
+            submodulos={[
+              { titulo: 'Vales de Salida', descripcion: 'Asociados a objetos de obra, con materiales y adjuntos' },
+              { titulo: 'Ofertas Comerciales', descripcion: 'Asociadas a vales de salida' },
+              { titulo: 'Facturas Comerciales', descripcion: 'Asociadas a ofertas comerciales' },
+              { titulo: 'Inventario', descripcion: 'Control de existencias' },
+            ]}
+          />
+        )
+      case 'presupuestos':
+        return (
+          <ModuloEnConstruccion
+            titulo="Control de Presupuestos"
+            descripcion="Presupuestos de obra y certificaciones asociadas a objetos de obra"
+            icon={Calculator}
+            submodulos={[
+              { titulo: 'Presupuestos de Obra', descripcion: 'Vinculados a objetos de obra, con valores y suplementos' },
+              { titulo: 'Certificaciones de Obra', descripcion: 'Facturas de producción que descuentan del pendiente' },
+            ]}
+          />
+        )
+      case 'facturas-servicios':
+        return (
+          <ModuloEnConstruccion
+            titulo="Facturas de Servicios"
+            descripcion="Facturas de los 7 proveedores de servicios (alimentación, alojamiento, etc.)"
+            icon={FileText}
+            submodulos={[
+              { titulo: 'Alimentación', descripcion: 'Facturas de servicios de alimentación' },
+              { titulo: 'Alojamiento', descripcion: 'Facturas de servicios de alojamiento' },
+              { titulo: 'TaxiCuba', descripcion: 'Facturas de servicios de transporte' },
+              { titulo: 'Transcargo', descripcion: 'Facturas de servicios de carga' },
+              { titulo: 'EPROB', descripcion: 'Facturas de servicios EPROB' },
+              { titulo: 'Materiales de Construcción', descripcion: 'Facturas de materiales' },
+              { titulo: 'Escambray', descripcion: 'Facturas de servicios Escambray' },
+            ]}
+          />
+        )
+      case 'informes':
+        return (
+          <ModuloEnConstruccion
+            titulo="Informes"
+            descripcion="Informes de obras y revisión de certificaciones"
+            icon={FileText}
+            submodulos={[
+              { titulo: 'Informes de Obras', descripcion: 'Asociados a objetos de obra' },
+              { titulo: 'Revisión de Certificaciones', descripcion: 'Verificación de certificaciones' },
+            ]}
+          />
+        )
+      case 'fotos-obras':
+        return (
+          <ModuloEnConstruccion
+            titulo="Fotos de Obras"
+            descripcion="Galería fotográfica del avance de las obras"
+            icon={Camera}
+          />
+        )
+      case 'expedientes':
+        return (
+          <ModuloEnConstruccion
+            titulo="Expedientes de Obra"
+            descripcion="Documentación completa de cada obra"
+            icon={FolderOpen}
+          />
+        )
+      case 'configuracion':
+        return <ConfiguracionPanel />
       case 'ejercicios':
         return (
-          <div className="rounded-2xl border border-dashed border-border p-12 text-center">
-            <p className="text-muted-foreground">
-              Módulo en desarrollo. Próximamente disponible.
-            </p>
-          </div>
+          <ModuloEnConstruccion
+            titulo="Ejercicios Contables"
+            descripcion="Gestión de ejercicios contables (selecciónelo desde la barra superior)"
+            icon={CalendarRange}
+          />
         )
       default:
         return null

@@ -14,6 +14,7 @@ import type {
   IEjercicioRepository,
   IObraRepository,
   IObjetoObraRepository,
+  IConfiguracionRepository,
 } from '@/domain/repositories'
 import type {
   Usuario,
@@ -25,6 +26,8 @@ import type {
   ObjetoObra,
   ObjetoObraConStats,
   ValoresFinancierosObjeto,
+  ConfiguracionItem,
+  TipoConfiguracion,
 } from '@/domain/types'
 
 // -------------------------------------------------------------------
@@ -498,3 +501,80 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
 // -------------------------------------------------------------------
 export const obraRepository = new PrismaObraRepository()
 export const objetoObraRepository = new PrismaObjetoObraRepository()
+
+// ===================================================================
+// IMPLEMENTACIÓN: Repositorio de Configuración (listas desplegables)
+// ===================================================================
+
+function mapConfiguracionItem(p: {
+  id: string
+  tipo: string
+  nombre: string
+  descripcion: string | null
+  activo: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}): ConfiguracionItem {
+  return {
+    id: p.id,
+    tipo: p.tipo as TipoConfiguracion,
+    nombre: p.nombre,
+    descripcion: p.descripcion,
+    activo: p.activo,
+    ejercicioId: p.ejercicioId,
+    usuarioId: p.usuarioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+export class PrismaConfiguracionRepository implements IConfiguracionRepository {
+  async listarPorTipo(
+    tipo: TipoConfiguracion,
+    ejercicioId: string,
+  ): Promise<ConfiguracionItem[]> {
+    const items = await db.configuracionItem.findMany({
+      where: { tipo, ejercicioId, activo: true },
+      orderBy: { nombre: 'asc' },
+    })
+    return items.map(mapConfiguracionItem)
+  }
+
+  async listarTodos(ejercicioId: string): Promise<ConfiguracionItem[]> {
+    const items = await db.configuracionItem.findMany({
+      where: { ejercicioId },
+      orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }],
+    })
+    return items.map(mapConfiguracionItem)
+  }
+
+  async crear(input: {
+    tipo: TipoConfiguracion
+    nombre: string
+    descripcion: string | null
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<ConfiguracionItem> {
+    const nuevo = await db.configuracionItem.create({ data: input })
+    return mapConfiguracionItem(nuevo)
+  }
+
+  async actualizar(
+    id: string,
+    input: Partial<{ nombre: string; descripcion: string; activo: boolean }>,
+  ): Promise<ConfiguracionItem> {
+    const actualizado = await db.configuracionItem.update({
+      where: { id },
+      data: input,
+    })
+    return mapConfiguracionItem(actualizado)
+  }
+
+  async eliminar(id: string): Promise<void> {
+    await db.configuracionItem.delete({ where: { id } })
+  }
+}
+
+export const configuracionRepository = new PrismaConfiguracionRepository()

@@ -25,12 +25,18 @@ import {
   CrearObjetoObraUseCase,
   ActualizarObjetoObraUseCase,
   EliminarObjetoObraUseCase,
+  ListarConfiguracionUseCase,
+  ListarTodaConfiguracionUseCase,
+  CrearConfiguracionUseCase,
+  ActualizarConfiguracionUseCase,
+  EliminarConfiguracionUseCase,
 } from '@/domain/usecases'
 import {
   usuarioRepository,
   ejercicioRepository,
   obraRepository,
   objetoObraRepository,
+  configuracionRepository,
 } from '@/data/repositories'
 import { hashearPin, verificarPin } from '@/infrastructure/auth'
 
@@ -83,4 +89,21 @@ export const actualizarObjetoObraUseCase = new ActualizarObjetoObraUseCase(
 )
 export const eliminarObjetoObraUseCase = new EliminarObjetoObraUseCase(
   objetoObraRepository,
+)
+
+// --- Casos de uso de configuración (listas desplegables) ---
+export const listarConfiguracionUseCase = new ListarConfiguracionUseCase(
+  configuracionRepository,
+)
+export const listarTodaConfiguracionUseCase = new ListarTodaConfiguracionUseCase(
+  configuracionRepository,
+)
+export const crearConfiguracionUseCase = new CrearConfiguracionUseCase(
+  configuracionRepository,
+)
+export const actualizarConfiguracionUseCase = new ActualizarConfiguracionUseCase(
+  configuracionRepository,
+)
+export const eliminarConfiguracionUseCase = new EliminarConfiguracionUseCase(
+  configuracionRepository,
 )

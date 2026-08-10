@@ -16,6 +16,8 @@ import type {
   ObjetoObra,
   ObjetoObraConStats,
   ValoresFinancierosObjeto,
+  ConfiguracionItem,
+  TipoConfiguracion,
 } from '../types'
 
 /**
@@ -161,5 +163,39 @@ export interface IObjetoObraRepository {
   ): Promise<ObjetoObra>
 
   /** Elimina un objeto de obra. */
+  eliminar(id: string): Promise<void>
+}
+
+// ===================================================================
+// REPOSITORIO: Configuración (listas desplegables)
+// ===================================================================
+// Permite gestionar las listas preconfiguradas que se usan en toda
+// la app: constructores, clientes, personas (elaborado/aprobado por),
+// servicios, etc. Cada lista está aislada por ejercicio contable.
+// ===================================================================
+
+export interface IConfiguracionRepository {
+  /** Lista los items activos de un tipo específico en el ejercicio activo. */
+  listarPorTipo(tipo: TipoConfiguracion, ejercicioId: string): Promise<ConfiguracionItem[]>
+
+  /** Lista todos los items del ejercicio activo (todos los tipos). */
+  listarTodos(ejercicioId: string): Promise<ConfiguracionItem[]>
+
+  /** Crea un nuevo item de configuración. */
+  crear(input: {
+    tipo: TipoConfiguracion
+    nombre: string
+    descripcion: string | null
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<ConfiguracionItem>
+
+  /** Actualiza un item de configuración. */
+  actualizar(
+    id: string,
+    input: Partial<{ nombre: string; descripcion: string; activo: boolean }>,
+  ): Promise<ConfiguracionItem>
+
+  /** Elimina un item de configuración. */
   eliminar(id: string): Promise<void>
 }
