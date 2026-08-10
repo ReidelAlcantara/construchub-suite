@@ -4,7 +4,6 @@
 // Modal con los campos:
 //   - Datos básicos: Nombre, Constructor contratado, Número de contrato
 //   - Valores y Suplementos (en CUP):
-//       * Valor Plan de Inversiones
 //       * Valor Contrato Inicial
 //       * Suplemento 1, 2, 3, 4
 //
@@ -30,7 +29,6 @@ import { Separator } from '@/components/ui/separator'
 import { Loader2 } from 'lucide-react'
 
 interface ValoresFinancierosInput {
-  valorPlanInversiones?: number | null
   valorContratoInicial?: number | null
   suplemento1?: number | null
   suplemento2?: number | null
@@ -54,7 +52,6 @@ interface ObjetoFormDialogProps {
     nombre: string
     constructorContratado: string
     numeroContrato: string
-    valorPlanInversiones?: number | null
     valorContratoInicial?: number | null
     suplemento1?: number | null
     suplemento2?: number | null
@@ -105,9 +102,6 @@ function ObjetoFormContent({
   // Campos financieros: usamos string para permitir input vacío.
   // Si el valor es null en el objeto inicial, dejamos string vacío.
   const fmt = (v?: number | null) => (v !== null && v !== undefined ? String(v) : '')
-  const [valorPlanInversiones, setValorPlanInversiones] = useState(
-    fmt(objetoInicial?.valorPlanInversiones),
-  )
   const [valorContratoInicial, setValorContratoInicial] = useState(
     fmt(objetoInicial?.valorContratoInicial),
   )
@@ -131,7 +125,6 @@ function ObjetoFormContent({
       constructorContratado: constructorContratado.trim(),
       numeroContrato: numeroContrato.trim(),
       valoresFinancieros: {
-        valorPlanInversiones: parse(valorPlanInversiones),
         valorContratoInicial: parse(valorContratoInicial),
         suplemento1: parse(suplemento1),
         suplemento2: parse(suplemento2),
@@ -150,7 +143,6 @@ function ObjetoFormContent({
   const esNumValido = (s: string) => s.trim() === '' || (!Number.isNaN(parseFloat(s)) && parseFloat(s) >= 0)
 
   const todosNumValidos =
-    esNumValido(valorPlanInversiones) &&
     esNumValido(valorContratoInicial) &&
     esNumValido(suplemento1) &&
     esNumValido(suplemento2) &&
@@ -230,20 +222,6 @@ function ObjetoFormContent({
               Todos los valores son opcionales. Puede completarlos ahora o
               editarlos después.
             </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="objeto-plan">Valor Plan de Inversiones</Label>
-            <Input
-              id="objeto-plan"
-              type="number"
-              min={0}
-              step="0.01"
-              value={valorPlanInversiones}
-              onChange={(e) => setValorPlanInversiones(e.target.value)}
-              placeholder="0.00"
-              inputMode="decimal"
-            />
           </div>
 
           <div className="space-y-2">

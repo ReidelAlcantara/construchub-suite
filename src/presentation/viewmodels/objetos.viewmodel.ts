@@ -39,7 +39,6 @@ export function useObjetosObra(obraId: string | null) {
         constructorContratado: string
         numeroContrato: string
         // Valores financieros (CUP) — pueden ser null.
-        valorPlanInversiones: number | null
         valorContratoInicial: number | null
         suplemento1: number | null
         suplemento2: number | null
@@ -47,7 +46,8 @@ export function useObjetosObra(obraId: string | null) {
         suplemento4: number | null
         // Valores calculados en el backend.
         valorTotalContratado: number | null
-        diferenciaContraPlan: number | null
+        totalCertificado: number
+        pendientePorFacturar: number | null
         // Relaciones.
         obraId: string
         ejercicioId: string
@@ -76,7 +76,6 @@ export function useCrearObjeto() {
       constructorContratado: string
       numeroContrato: string
       // Valores financieros opcionales (CUP).
-      valorPlanInversiones?: number | null
       valorContratoInicial?: number | null
       suplemento1?: number | null
       suplemento2?: number | null
@@ -115,7 +114,6 @@ export function useActualizarObjeto(obraId: string) {
       constructorContratado?: string
       numeroContrato?: string
       // Valores financieros opcionales (CUP).
-      valorPlanInversiones?: number | null
       valorContratoInicial?: number | null
       suplemento1?: number | null
       suplemento2?: number | null

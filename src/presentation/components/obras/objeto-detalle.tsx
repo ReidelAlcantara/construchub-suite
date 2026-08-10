@@ -123,11 +123,11 @@ export function ObjetoDetalle({
     )
   }
 
-  // Determinar color de la diferencia.
-  const diferenciaPositiva =
-    objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan >= 0
-  const diferenciaNegativa =
-    objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan < 0
+  // Determinar color del pendiente por facturar.
+  const pendientePositivo =
+    objeto.pendientePorFacturar !== null && objeto.pendientePorFacturar >= 0
+  const pendienteNegativo =
+    objeto.pendientePorFacturar !== null && objeto.pendientePorFacturar < 0
 
   // Calcular total de suplementos.
   const totalSuplementos =
@@ -297,21 +297,21 @@ export function ObjetoDetalle({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {/* --- Valores base --- */}
+            {/* --- Contrato Inicial --- */}
             <div>
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-3">
-                Valores base
+                Contrato
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <ValorBaseCard
                   icon={FileText}
-                  label="Plan de Inversiones"
-                  valor={objeto.valorPlanInversiones}
-                />
-                <ValorBaseCard
-                  icon={FileText}
                   label="Contrato Inicial"
                   valor={objeto.valorContratoInicial}
+                />
+                <ValorBaseCard
+                  icon={Calculator}
+                  label="Total Suplementos"
+                  valor={totalSuplementos || null}
                 />
               </div>
             </div>
@@ -370,71 +370,87 @@ export function ObjetoDetalle({
                   <span className="text-foreground">Suplementos (1+2+3+4)</span>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-muted-foreground">Diferencia =</span>
-                  <span className="text-foreground">Plan Inversiones</span>
-                  <Minus className="h-3 w-3 text-muted-foreground" />
+                  <span className="text-muted-foreground">Pendiente =</span>
                   <span className="text-foreground">Total Contratado</span>
+                  <Minus className="h-3 w-3 text-muted-foreground" />
+                  <span className="text-foreground">Total Certificado</span>
                 </div>
               </div>
             </div>
 
             {/* Resultados */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Total contratado */}
               <div className="rounded-xl bg-accent/10 border border-accent/30 p-5">
                 <div className="flex items-center gap-2 mb-2">
                   <Calculator className="h-4 w-4 text-accent" />
                   <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
-                    Valor Total Contratado
+                    Total Contratado
                   </p>
                 </div>
-                <p className="text-2xl font-display font-bold text-foreground">
+                <p className="text-xl font-display font-bold text-foreground">
                   {formatCUP(objeto.valorTotalContratado)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Contrato inicial ({formatNumero(objeto.valorContratoInicial)})
+                  Contrato ({formatNumero(objeto.valorContratoInicial)})
                   {' + '}
                   suplementos ({formatNumero(totalSuplementos || null)})
                 </p>
               </div>
 
-              {/* Diferencia contra plan */}
+              {/* Total certificado */}
+              <div className="rounded-xl bg-muted/30 border border-border p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Wallet className="h-4 w-4 text-primary" />
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
+                    Total Certificado
+                  </p>
+                </div>
+                <p className="text-xl font-display font-bold text-foreground">
+                  {formatCUP(objeto.totalCertificado)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Certificaciones de obra registradas
+                </p>
+              </div>
+
+              {/* Pendiente por facturar */}
               <div
                 className={`rounded-xl border p-5 ${
-                  diferenciaPositiva
+                  pendientePositivo
                     ? 'bg-blue-500/10 border-blue-500/40'
-                    : diferenciaNegativa
+                    : pendienteNegativo
                     ? 'bg-destructive/10 border-destructive/40'
                     : 'bg-muted/30 border-border'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-2">
-                  {diferenciaPositiva ? (
+                  {pendientePositivo ? (
                     <TrendingUp className="h-4 w-4 text-blue-500" />
-                  ) : diferenciaNegativa ? (
+                  ) : pendienteNegativo ? (
                     <TrendingDown className="h-4 w-4 text-destructive" />
                   ) : (
                     <Wallet className="h-4 w-4 text-muted-foreground" />
                   )}
                   <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
-                    Diferencia contra Plan
+                    Pendiente por Facturar
                   </p>
                 </div>
                 <p
-                  className={`text-2xl font-display font-bold ${
-                    diferenciaPositiva
+                  className={`text-xl font-display font-bold ${
+                    pendientePositivo
                       ? 'text-blue-500'
-                      : diferenciaNegativa
+                      : pendienteNegativo
                       ? 'text-destructive'
                       : 'text-foreground'
                   }`}
                 >
-                  {formatCUP(objeto.diferenciaContraPlan)}
+                  {formatCUP(objeto.pendientePorFacturar)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {diferenciaPositiva && 'Plan mayor que contratado (positivo)'}
-                  {diferenciaNegativa && 'Contratado mayor que plan (negativo)'}
-                  {objeto.diferenciaContraPlan === null &&
+                  {pendientePositivo && 'Pendiente por facturar (positivo)'}
+                  {pendienteNegativo && 'Facturado en exceso (negativo)'}
+                  {objeto.pendientePorFacturar === null &&
                     'Faltan datos para calcular'}
                 </p>
               </div>
@@ -478,7 +494,6 @@ export function ObjetoDetalle({
           nombre: objeto.nombre,
           constructorContratado: objeto.constructorContratado,
           numeroContrato: objeto.numeroContrato,
-          valorPlanInversiones: objeto.valorPlanInversiones,
           valorContratoInicial: objeto.valorContratoInicial,
           suplemento1: objeto.suplemento1,
           suplemento2: objeto.suplemento2,

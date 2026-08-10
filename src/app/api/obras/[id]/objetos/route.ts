@@ -51,7 +51,6 @@ export async function POST(
       nombre,
       constructorContratado,
       numeroContrato,
-      valorPlanInversiones,
       valorContratoInicial,
       suplemento1,
       suplemento2,
@@ -62,7 +61,6 @@ export async function POST(
       constructorContratado?: string
       numeroContrato?: string
       // Valores financieros opcionales (CUP).
-      valorPlanInversiones?: number | null
       valorContratoInicial?: number | null
       suplemento1?: number | null
       suplemento2?: number | null
@@ -84,7 +82,6 @@ export async function POST(
     // Los que no estén presentes se dejan como undefined (no se asignan).
     const valoresFinancieros: Record<string, number | null> = {}
     const camposFin = [
-      'valorPlanInversiones',
       'valorContratoInicial',
       'suplemento1',
       'suplemento2',

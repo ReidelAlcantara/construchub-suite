@@ -101,10 +101,14 @@ export interface ObraConStats extends Obra {
 /**
  * Campos financieros de un objeto de obra (todos en CUP).
  * Todos son opcionales para permitir edición progresiva.
+ *
+ * Nota: Ya NO existe "valorPlanInversiones" ni "diferenciaContraPlan".
+ * La nueva lógica es:
+ *   - valorTotalContratado = valorContratoInicial + suplementos
+ *   - totalCertificado = Σ certificaciones asociadas (cuando exista el módulo)
+ *   - pendientePorFacturar = valorTotalContratado - totalCertificado
  */
 export interface ValoresFinancierosObjeto {
-  /** Valor del Plan de Inversiones (referencia, en CUP). */
-  valorPlanInversiones: number | null
   /** Valor del contrato inicial (CUP). */
   valorContratoInicial: number | null
   /** Suplemento 1 al contrato (CUP). */
@@ -140,12 +144,43 @@ export interface ObjetoObraConStats extends ObjetoObra {
   /** Valor Total Contratado = contrato inicial + suma de suplementos. */
   valorTotalContratado: number | null
   /**
-   * Diferencia contra el Plan = valorPlanInversiones - valorTotalContratado.
-   * - Positivo: el plan supera al contratado (azul en UI)
-   * - Negativo: el contratado supera al plan (rojo en UI)
-   * - null: no se puede calcular porque faltan datos
+   * Total certificado = Σ certificaciones asociadas al objeto.
+   * (Cuando exista el módulo de Certificaciones).
+   * Por ahora siempre es 0.
    */
-  diferenciaContraPlan: number | null
+  totalCertificado: number
+  /**
+   * Pendiente por facturar = valorTotalContratado - totalCertificado.
+   * - Positivo: queda por facturar (azul en UI)
+   * - Negativo: se facturó de más (rojo en UI)
+   * - null: no se puede calcular porque falta valorTotalContratado
+   */
+  pendientePorFacturar: number | null
+}
+
+// ===================================================================
+// MÓDULO DE CONFIGURACIÓN
+// ===================================================================
+
+export type TipoConfiguracion =
+  | 'CONSTRUCTOR'
+  | 'CLIENTE'
+  | 'ELABORADO_POR'
+  | 'APROBADO_POR'
+  | 'ENTREGADO_A'
+  | 'SOLICITADO_POR'
+  | 'SERVICIO'
+
+export interface ConfiguracionItem {
+  id: string
+  tipo: TipoConfiguracion
+  nombre: string
+  descripcion: string | null
+  activo: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 /**

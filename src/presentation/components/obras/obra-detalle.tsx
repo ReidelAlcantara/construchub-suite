@@ -114,7 +114,6 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
     nombre: string
     constructorContratado: string
     numeroContrato: string
-    valorPlanInversiones?: number | null
     valorContratoInicial?: number | null
     suplemento1?: number | null
     suplemento2?: number | null
@@ -144,12 +143,12 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
   // Calcular totales del resumen financiero (sumando todos los objetos).
   const totales = objetos.reduce(
     (acc, o) => {
-      if (o.valorPlanInversiones !== null) acc.totalPlan += o.valorPlanInversiones
       if (o.valorTotalContratado !== null) acc.totalContratado += o.valorTotalContratado
-      if (o.diferenciaContraPlan !== null) acc.totalDiferencia += o.diferenciaContraPlan
+      acc.totalCertificado += o.totalCertificado
+      if (o.pendientePorFacturar !== null) acc.totalPendiente += o.pendientePorFacturar
       return acc
     },
-    { totalPlan: 0, totalContratado: 0, totalDiferencia: 0 },
+    { totalContratado: 0, totalCertificado: 0, totalPendiente: 0 },
   )
 
   return (
@@ -235,21 +234,6 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
         >
           <Card className="bg-card/50">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Wallet className="h-5 w-5 text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">
-                  Total Plan Inversiones
-                </p>
-                <p className="font-display text-lg font-bold truncate">
-                  {formatCUP(totales.totalPlan)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-card/50">
-            <CardContent className="p-4 flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
                 <Calculator className="h-5 w-5 text-accent" />
               </div>
@@ -265,14 +249,29 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
           </Card>
           <Card className="bg-card/50">
             <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Wallet className="h-5 w-5 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">
+                  Total Certificado
+                </p>
+                <p className="font-display text-lg font-bold truncate">
+                  {formatCUP(totales.totalCertificado)}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 flex items-center gap-3">
               <div
                 className={`h-10 w-10 rounded-lg flex items-center justify-center ${
-                  totales.totalDiferencia >= 0
+                  totales.totalPendiente >= 0
                     ? 'bg-blue-500/10'
                     : 'bg-destructive/10'
                 }`}
               >
-                {totales.totalDiferencia >= 0 ? (
+                {totales.totalPendiente >= 0 ? (
                   <TrendingUp className="h-5 w-5 text-blue-500" />
                 ) : (
                   <TrendingDown className="h-5 w-5 text-destructive" />
@@ -280,16 +279,16 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground uppercase tracking-wider">
-                  Diferencia contra Plan
+                  Pendiente por Facturar
                 </p>
                 <p
                   className={`font-display text-lg font-bold truncate ${
-                    totales.totalDiferencia >= 0
+                    totales.totalPendiente >= 0
                       ? 'text-blue-500'
                       : 'text-destructive'
                   }`}
                 >
-                  {formatCUP(totales.totalDiferencia)}
+                  {formatCUP(totales.totalPendiente)}
                 </p>
               </div>
             </CardContent>
@@ -347,7 +346,6 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
                       nombre: objeto.nombre,
                       constructorContratado: objeto.constructorContratado,
                       numeroContrato: objeto.numeroContrato,
-                      valorPlanInversiones: objeto.valorPlanInversiones,
                       valorContratoInicial: objeto.valorContratoInicial,
                       suplemento1: objeto.suplemento1,
                       suplemento2: objeto.suplemento2,
@@ -467,14 +465,14 @@ interface ObjetoCardProps {
     nombre: string
     constructorContratado: string
     numeroContrato: string
-    valorPlanInversiones: number | null
     valorContratoInicial: number | null
     suplemento1: number | null
     suplemento2: number | null
     suplemento3: number | null
     suplemento4: number | null
     valorTotalContratado: number | null
-    diferenciaContraPlan: number | null
+    totalCertificado: number
+    pendientePorFacturar: number | null
     nombreResponsable: string
     ejercicioAnio: number
   }
@@ -487,17 +485,17 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
   // Estado local: ¿está la tarjeta expandida mostrando los datos financieros?
   const [expandido, setExpandido] = useState(false)
 
-  // Determinar si la diferencia es positiva (azul) o negativa (rojo).
+  // Determinar si el pendiente es positivo (azul) o negativo (rojo).
   // null = no se puede calcular (faltan datos).
-  const diferenciaPositiva =
-    objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan >= 0
-  const diferenciaNegativa =
-    objeto.diferenciaContraPlan !== null && objeto.diferenciaContraPlan < 0
+  const pendientePositivo =
+    objeto.pendientePorFacturar !== null && objeto.pendientePorFacturar >= 0
+  const pendienteNegativo =
+    objeto.pendientePorFacturar !== null && objeto.pendientePorFacturar < 0
 
-  // Determinar color del indicador compacto de diferencia (en el header).
-  const colorDiferencia = diferenciaPositiva
+  // Determinar color del indicador compacto de pendiente (en el header).
+  const colorPendiente = pendientePositivo
     ? 'text-blue-500'
-    : diferenciaNegativa
+    : pendienteNegativo
     ? 'text-destructive'
     : 'text-muted-foreground'
 
@@ -550,33 +548,33 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
           </div>
         </div>
 
-        {/* Lado derecho: badge compacto de diferencia + indicador + acciones */}
+        {/* Lado derecho: badge compacto de pendiente + indicador + acciones */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          {/* Badge compacto de diferencia (siempre visible, indica el estado financiero) */}
-          {objeto.diferenciaContraPlan !== null ? (
+          {/* Badge compacto de pendiente (siempre visible, indica el estado financiero) */}
+          {objeto.pendientePorFacturar !== null ? (
             <div
               className={`hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-semibold ${
-                diferenciaPositiva
+                pendientePositivo
                   ? 'bg-blue-500/10 text-blue-500'
                   : 'bg-destructive/10 text-destructive'
               }`}
               title={
-                diferenciaPositiva
-                  ? 'Plan mayor que contratado'
-                  : 'Contratado mayor que plan'
+                pendientePositivo
+                  ? 'Pendiente por facturar (positivo)'
+                  : 'Facturado en exceso (negativo)'
               }
             >
-              {diferenciaPositiva ? (
+              {pendientePositivo ? (
                 <TrendingUp className="h-3 w-3" />
               ) : (
                 <TrendingDown className="h-3 w-3" />
               )}
-              {formatCUP(objeto.diferenciaContraPlan)}
+              {formatCUP(objeto.pendientePorFacturar)}
             </div>
           ) : (
             <div
               className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-md text-xs text-muted-foreground bg-muted/40"
-              title="Faltan datos para calcular la diferencia"
+              title="Faltan datos para calcular el pendiente"
             >
               <Wallet className="h-3 w-3" />
               —
@@ -643,34 +641,21 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
               className="p-4 pt-0 space-y-4 border-t border-border"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* --- Bloque 1: Valores base (Plan + Contrato Inicial) --- */}
+              {/* --- Bloque 1: Contrato Inicial --- */}
               <div className="pt-4">
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
-                  Valores base
+                  Contrato
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
-                    <div className="flex items-center gap-2 mb-1">
-                      <FileText className="h-3.5 w-3.5 text-primary" />
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        Plan de Inversiones
-                      </p>
-                    </div>
-                    <p className="text-base font-display font-bold font-mono">
-                      {formatCUP(objeto.valorPlanInversiones)}
+                <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <FileText className="h-3.5 w-3.5 text-primary" />
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                      Contrato Inicial
                     </p>
                   </div>
-                  <div className="rounded-lg border border-border bg-card/40 px-3 py-2.5">
-                    <div className="flex items-center gap-2 mb-1">
-                      <FileText className="h-3.5 w-3.5 text-primary" />
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        Contrato Inicial
-                      </p>
-                    </div>
-                    <p className="text-base font-display font-bold font-mono">
-                      {formatCUP(objeto.valorContratoInicial)}
-                    </p>
-                  </div>
+                  <p className="text-base font-display font-bold font-mono">
+                    {formatCUP(objeto.valorContratoInicial)}
+                  </p>
                 </div>
               </div>
 
@@ -690,20 +675,20 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
               {/* --- Separador visual antes del resumen --- */}
               <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
 
-              {/* --- Bloque 3: Resumen (Total Contratado + Diferencia contra Plan) --- */}
+              {/* --- Bloque 3: Resumen (Total Contratado + Total Certificado + Pendiente) --- */}
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
                   Resumen financiero
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="rounded-lg bg-accent/10 border border-accent/20 px-3 py-2.5">
                     <div className="flex items-center gap-2 mb-1">
                       <Calculator className="h-3.5 w-3.5 text-accent" />
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        Valor Total Contratado
+                        Total Contratado
                       </p>
                     </div>
-                    <p className="text-lg font-display font-bold text-foreground">
+                    <p className="text-base font-display font-bold text-foreground">
                       {formatCUP(objeto.valorTotalContratado)}
                     </p>
                     <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -711,42 +696,57 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
                     </p>
                   </div>
 
+                  <div className="rounded-lg bg-muted/30 border border-border/60 px-3 py-2.5">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Wallet className="h-3.5 w-3.5 text-primary" />
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        Total Certificado
+                      </p>
+                    </div>
+                    <p className="text-base font-display font-bold text-foreground">
+                      {formatCUP(objeto.totalCertificado)}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      Certificaciones de obra
+                    </p>
+                  </div>
+
                   <div
                     className={`rounded-lg border px-3 py-2.5 ${
-                      diferenciaPositiva
+                      pendientePositivo
                         ? 'bg-blue-500/10 border-blue-500/30'
-                        : diferenciaNegativa
+                        : pendienteNegativo
                         ? 'bg-destructive/10 border-destructive/30'
                         : 'bg-muted/40 border-border'
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      {diferenciaPositiva ? (
+                      {pendientePositivo ? (
                         <TrendingUp className="h-3.5 w-3.5 text-blue-500" />
-                      ) : diferenciaNegativa ? (
+                      ) : pendienteNegativo ? (
                         <TrendingDown className="h-3.5 w-3.5 text-destructive" />
                       ) : (
                         <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
                       )}
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        Diferencia contra Plan
+                        Pendiente por Facturar
                       </p>
                     </div>
                     <p
-                      className={`text-lg font-display font-bold ${
-                        diferenciaPositiva
+                      className={`text-base font-display font-bold ${
+                        pendientePositivo
                           ? 'text-blue-500'
-                          : diferenciaNegativa
+                          : pendienteNegativo
                           ? 'text-destructive'
                           : 'text-foreground'
                       }`}
                     >
-                      {formatCUP(objeto.diferenciaContraPlan)}
+                      {formatCUP(objeto.pendientePorFacturar)}
                     </p>
                     <p className="text-[10px] text-muted-foreground mt-0.5">
-                      {diferenciaPositiva && 'Plan mayor que contratado'}
-                      {diferenciaNegativa && 'Contratado mayor que plan'}
-                      {objeto.diferenciaContraPlan === null && 'Faltan datos para calcular'}
+                      {pendientePositivo && 'Pendiente por facturar'}
+                      {pendienteNegativo && 'Facturado en exceso'}
+                      {objeto.pendientePorFacturar === null && 'Faltan datos para calcular'}
                     </p>
                   </div>
                 </div>
@@ -767,11 +767,11 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
           onClick={(e) => e.stopPropagation()}
         >
           <span className="text-muted-foreground">
-            {objeto.diferenciaContraPlan !== null ? (
+            {objeto.pendientePorFacturar !== null ? (
               <>
-                Diferencia:{' '}
-                <span className={`font-mono font-semibold ${colorDiferencia}`}>
-                  {formatCUP(objeto.diferenciaContraPlan)}
+                Pendiente:{' '}
+                <span className={`font-mono font-semibold ${colorPendiente}`}>
+                  {formatCUP(objeto.pendientePorFacturar)}
                 </span>
               </>
             ) : (

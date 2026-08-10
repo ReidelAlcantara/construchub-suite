@@ -34,10 +34,11 @@ model Usuario {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  obras        Obra[]
-  objetosObra  ObjetoObra[]
-  movimientos  Movimiento[]
-  sesiones     Sesion[]
+  obras              Obra[]
+  objetosObra        ObjetoObra[]
+  movimientos        Movimiento[]
+  sesiones           Sesion[]
+  configuracionItems ConfiguracionItem[]
 
   @@index([rol])
   @@index([activo])
@@ -58,8 +59,9 @@ model EjercicioContable {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  objetosObra  ObjetoObra[]
-  movimientos  Movimiento[]
+  objetosObra        ObjetoObra[]
+  movimientos        Movimiento[]
+  configuracionItems ConfiguracionItem[]
 
   @@index([activo])
 }
@@ -109,13 +111,13 @@ model Obra {
 //   - numeroContrato: Número de contrato asociado
 //
 // Campos financieros (todos en CUP - moneda nacional cubana):
-//   - valorPlanInversiones: Valor del plan de inversiones
 //   - valorContratoInicial: Valor del contrato inicial
 //   - suplemento1..4: Suplementos del contrato (hasta 4)
 //
 // Campos calculados (no se almacenan, se calculan en runtime):
 //   - valorTotalContratado = valorContratoInicial + suplementos
-//   - diferenciaContraPlan = valorPlanInversiones - valorTotalContratado
+//   - totalCertificado = Σ (valor de certificaciones asociadas)
+//   - pendientePorFacturar = valorTotalContratado - totalCertificado
 //     (positivo = azul / negativo = rojo en la UI)
 // ===================================================================
 
@@ -128,7 +130,6 @@ model ObjetoObra {
   // === Campos financieros (CUP) ===
   // Todos permiten null para soportar objetos creados sin valores
   // iniciales (se completan después).
-  valorPlanInversiones  Decimal? @db.Decimal(14, 2)
   valorContratoInicial  Decimal? @db.Decimal(14, 2)
   suplemento1           Decimal? @db.Decimal(14, 2)
   suplemento2           Decimal? @db.Decimal(14, 2)
@@ -208,4 +209,51 @@ model Sesion {
 
   @@index([usuarioId])
   @@index([expiresAt])
+}
+
+// ===================================================================
+// MÓDULO DE CONFIGURACIÓN
+// ===================================================================
+// Listas desplegables preconfiguradas que se usan en toda la app.
+// Cada lista pertenece a un usuario (dueño/admin) para que cada
+// uno tenga sus propias listas, y está aislada por ejercicio contable.
+//
+// Tipos de configuración:
+//   - CONSTRUCTOR: Empresas constructoras (para vales, presupuestos, etc.)
+//   - CLIENTE: Clientes (para vales, ofertas, facturas)
+//   - ELABORADO_POR: Personas que elaboran documentos
+//   - APROBADO_POR: Personas que aprueban documentos
+//   - ENTREGADO_A: Personas a quienes se les entrega
+//   - SOLICITADO_POR: Personas que solicitan
+//   - SERVICIO: Tipos de servicio (para facturas de servicios)
+// ===================================================================
+
+enum TipoConfiguracion {
+  CONSTRUCTOR
+  CLIENTE
+  ELABORADO_POR
+  APROBADO_POR
+  ENTREGADO_A
+  SOLICITADO_POR
+  SERVICIO
+}
+
+model ConfiguracionItem {
+  id            String           @id @default(cuid())
+  tipo          TipoConfiguracion
+  nombre        String
+  descripcion   String?
+  activo        Boolean          @default(true)
+  ejercicioId   String           // Aislamiento por año
+  usuarioId     String           // Quién creó el item
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([tipo, nombre, ejercicioId]) // No duplicar nombre dentro del mismo tipo y ejercicio
+  @@index([tipo, ejercicioId])
+  @@index([ejercicioId])
+  @@index([activo])
 }

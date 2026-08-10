@@ -41,7 +41,6 @@ export async function PATCH(
 
     // Recolectar valores financieros que vengan en el body.
     const camposFin = [
-      'valorPlanInversiones',
       'valorContratoInicial',
       'suplemento1',
       'suplemento2',

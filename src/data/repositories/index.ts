@@ -342,7 +342,6 @@ function mapObjetoObra(p: {
   nombre: string
   constructorContratado: string
   numeroContrato: string
-  valorPlanInversiones: Decimal | null
   valorContratoInicial: Decimal | null
   suplemento1: Decimal | null
   suplemento2: Decimal | null
@@ -359,7 +358,6 @@ function mapObjetoObra(p: {
     nombre: p.nombre,
     constructorContratado: p.constructorContratado,
     numeroContrato: p.numeroContrato,
-    valorPlanInversiones: p.valorPlanInversiones ? Number(p.valorPlanInversiones) : null,
     valorContratoInicial: p.valorContratoInicial ? Number(p.valorContratoInicial) : null,
     suplemento1: p.suplemento1 ? Number(p.suplemento1) : null,
     suplemento2: p.suplemento2 ? Number(p.suplemento2) : null,
@@ -376,18 +374,27 @@ function mapObjetoObra(p: {
 /**
  * Calcula los valores derivados (no almacenados en BD):
  * - valorTotalContratado = contrato inicial + suplementos
- * - diferenciaContraPlan = plan - total contratado
+ * - totalCertificado = 0 (cuando exista el módulo de Certificaciones, se sumarán)
+ * - pendientePorFacturar = valorTotalContratado - totalCertificado
  *
  * Si falta el contrato inicial, no se puede calcular el total.
- * Si falta el plan, no se puede calcular la diferencia.
  */
 function calcularValoresDerivados(objeto: ObjetoObra): {
   valorTotalContratado: number | null
-  diferenciaContraPlan: number | null
+  totalCertificado: number
+  pendientePorFacturar: number | null
 } {
+  // Por ahora, totalCertificado siempre es 0 (no hay módulo de Certificaciones aún).
+  // Cuando se implemente, este helper consultará las certificaciones asociadas.
+  const totalCertificado = 0
+
   // Solo se puede calcular el total si hay contrato inicial.
   if (objeto.valorContratoInicial === null) {
-    return { valorTotalContratado: null, diferenciaContraPlan: null }
+    return {
+      valorTotalContratado: null,
+      totalCertificado,
+      pendientePorFacturar: null,
+    }
   }
   const suplementos =
     (objeto.suplemento1 ?? 0) +
@@ -396,13 +403,10 @@ function calcularValoresDerivados(objeto: ObjetoObra): {
     (objeto.suplemento4 ?? 0)
   const total = objeto.valorContratoInicial + suplementos
 
-  // Solo se puede calcular la diferencia si hay plan.
-  if (objeto.valorPlanInversiones === null) {
-    return { valorTotalContratado: total, diferenciaContraPlan: null }
-  }
   return {
     valorTotalContratado: total,
-    diferenciaContraPlan: objeto.valorPlanInversiones - total,
+    totalCertificado,
+    pendientePorFacturar: total - totalCertificado,
   }
 }
 
@@ -431,7 +435,8 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         nombreResponsable: p.usuario.nombre,
         ejercicioAnio: p.ejercicio.anio,
         valorTotalContratado: derivados.valorTotalContratado,
-        diferenciaContraPlan: derivados.diferenciaContraPlan,
+        totalCertificado: derivados.totalCertificado,
+        pendientePorFacturar: derivados.pendientePorFacturar,
       }
     })
   }

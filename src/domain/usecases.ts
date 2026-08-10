@@ -511,7 +511,6 @@ function sanitizarValoresFinancieros(
   if (!valores) return {}
 
   const campos: (keyof ValoresFinancierosObjeto)[] = [
-    'valorPlanInversiones',
     'valorContratoInicial',
     'suplemento1',
     'suplemento2',
