@@ -1,0 +1,79 @@
+// ===================================================================
+// API ROUTE: /api/almacen/vales/[id]
+// ===================================================================
+// Operaciones sobre un vale específico.
+// ===================================================================
+
+import { NextRequest, NextResponse } from 'next/server'
+import { almacenValeRepository } from '@/data/repositories/almacen'
+import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import type { EstadoDocumento } from '@/domain/types'
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
+    }
+    const { id } = await params
+    const vale = await almacenValeRepository.obtenerPorId(id)
+    if (!vale) {
+      return NextResponse.json({ error: 'Vale no encontrado' }, { status: 404 })
+    }
+    return NextResponse.json({ vale })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error al obtener vale'
+    return NextResponse.json({ error: mensaje }, { status: 500 })
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
+    }
+    const { id } = await params
+    const body = await request.json()
+    const input: Record<string, unknown> = {}
+    if (body.fecha !== undefined) input.fecha = new Date(body.fecha)
+    if (body.observaciones !== undefined) input.observaciones = body.observaciones
+    if (body.clienteId !== undefined) input.clienteId = body.clienteId
+    if (body.entregadoAId !== undefined) input.entregadoAId = body.entregadoAId
+    if (body.solicitadoPorId !== undefined) input.solicitadoPorId = body.solicitadoPorId
+    if (body.elaboradoPorId !== undefined) input.elaboradoPorId = body.elaboradoPorId
+    if (body.aprobadoPorId !== undefined) input.aprobadoPorId = body.aprobadoPorId
+    if (body.objetoObraId !== undefined) input.objetoObraId = body.objetoObraId
+    if (body.estado !== undefined) input.estado = body.estado as EstadoDocumento
+
+    const actualizado = await almacenValeRepository.actualizar(id, input)
+    return NextResponse.json({ vale: actualizado })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error al actualizar vale'
+    return NextResponse.json({ error: mensaje }, { status: 400 })
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
+    }
+    const { id } = await params
+    await almacenValeRepository.eliminar(id)
+    return NextResponse.json({ ok: true })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error al eliminar vale'
+    return NextResponse.json({ error: mensaje }, { status: 400 })
+  }
+}

@@ -1,0 +1,666 @@
+// ===================================================================
+// CAPA DE DATOS - Repositorios del Módulo Almacén
+// ===================================================================
+// Implementaciones de repositorios para ValeSalida, MaterialVale,
+// OfertaComercial y FacturaComercial usando Prisma.
+//
+// Los documentos del almacén siguen una cascada:
+//   ValeSalida → OfertaComercial → FacturaComercial
+//
+// Cuando se crea una oferta, el vale asociado se marca como
+// `asociadoAOferta = true`. Cuando se crea una factura, la oferta
+// asociada se marca como `asociadoAFactura = true`.
+// ===================================================================
+
+import { db } from '@/lib/db'
+import type { Decimal } from '@prisma/client/runtime/library'
+import type {
+  ValeSalida,
+  ValeSalidaConRelaciones,
+  MaterialVale,
+  OfertaComercial,
+  OfertaComercialConRelaciones,
+  FacturaComercial,
+  FacturaComercialConRelaciones,
+  EstadoDocumento,
+} from '@/domain/types'
+
+// -------------------------------------------------------------------
+// Mapeadores
+// -------------------------------------------------------------------
+
+function mapMaterial(p: {
+  id: string
+  valeId: string
+  codigo: string
+  descripcion: string
+  um: string
+  cantidad: Decimal
+  observaciones: string | null
+  createdAt: Date
+}): MaterialVale {
+  return {
+    id: p.id,
+    valeId: p.valeId,
+    codigo: p.codigo,
+    descripcion: p.descripcion,
+    um: p.um,
+    cantidad: Number(p.cantidad),
+    observaciones: p.observaciones,
+    createdAt: p.createdAt,
+  }
+}
+
+function mapVale(p: {
+  id: string
+  fecha: Date
+  observaciones: string | null
+  clienteId: string | null
+  entregadoAId: string | null
+  solicitadoPorId: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  obraId: string
+  objetoObraId: string | null
+  estado: string
+  asociadoAOferta: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}): ValeSalida {
+  return {
+    id: p.id,
+    fecha: p.fecha,
+    observaciones: p.observaciones,
+    clienteId: p.clienteId,
+    entregadoAId: p.entregadoAId,
+    solicitadoPorId: p.solicitadoPorId,
+    elaboradoPorId: p.elaboradoPorId,
+    aprobadoPorId: p.aprobadoPorId,
+    obraId: p.obraId,
+    objetoObraId: p.objetoObraId,
+    estado: p.estado as EstadoDocumento,
+    asociadoAOferta: p.asociadoAOferta,
+    ejercicioId: p.ejercicioId,
+    usuarioId: p.usuarioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+function mapOferta(p: {
+  id: string
+  fecha: Date
+  observaciones: string | null
+  valeId: string
+  clienteId: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  obraId: string
+  objetoObraId: string | null
+  estado: string
+  asociadoAFactura: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}): OfertaComercial {
+  return {
+    id: p.id,
+    fecha: p.fecha,
+    observaciones: p.observaciones,
+    valeId: p.valeId,
+    clienteId: p.clienteId,
+    elaboradoPorId: p.elaboradoPorId,
+    aprobadoPorId: p.aprobadoPorId,
+    obraId: p.obraId,
+    objetoObraId: p.objetoObraId,
+    estado: p.estado as EstadoDocumento,
+    asociadoAFactura: p.asociadoAFactura,
+    ejercicioId: p.ejercicioId,
+    usuarioId: p.usuarioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+function mapFactura(p: {
+  id: string
+  fecha: Date
+  observaciones: string | null
+  ofertaId: string
+  clienteId: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  obraId: string
+  objetoObraId: string | null
+  estado: string
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}): FacturaComercial {
+  return {
+    id: p.id,
+    fecha: p.fecha,
+    observaciones: p.observaciones,
+    ofertaId: p.ofertaId,
+    clienteId: p.clienteId,
+    elaboradoPorId: p.elaboradoPorId,
+    aprobadoPorId: p.aprobadoPorId,
+    obraId: p.obraId,
+    objetoObraId: p.objetoObraId,
+    estado: p.estado as EstadoDocumento,
+    ejercicioId: p.ejercicioId,
+    usuarioId: p.usuarioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+// -------------------------------------------------------------------
+// Includes compartidos (relaciones que se cargan en listados)
+// -------------------------------------------------------------------
+const valeInclude = {
+  cliente: { select: { id: true, nombre: true } },
+  entregadoA: { select: { id: true, nombre: true } },
+  solicitadoPor: { select: { id: true, nombre: true } },
+  elaboradoPor: { select: { id: true, nombre: true } },
+  aprobadoPor: { select: { id: true, nombre: true } },
+  obra: { select: { id: true, nombre: true } },
+  objetoObra: {
+    select: {
+      id: true,
+      nombre: true,
+      numeroContrato: true,
+      constructorContratado: true,
+    },
+  },
+  usuario: { select: { id: true, nombre: true } },
+  _count: { select: { materiales: true } },
+  materiales: true,
+}
+
+const ofertaInclude = {
+  vale: { select: { id: true, fecha: true } },
+  cliente: { select: { id: true, nombre: true } },
+  elaboradoPor: { select: { id: true, nombre: true } },
+  aprobadoPor: { select: { id: true, nombre: true } },
+  obra: { select: { id: true, nombre: true } },
+  objetoObra: {
+    select: {
+      id: true,
+      nombre: true,
+      numeroContrato: true,
+      constructorContratado: true,
+    },
+  },
+  usuario: { select: { id: true, nombre: true } },
+}
+
+const facturaInclude = {
+  oferta: { select: { id: true, fecha: true } },
+  cliente: { select: { id: true, nombre: true } },
+  elaboradoPor: { select: { id: true, nombre: true } },
+  aprobadoPor: { select: { id: true, nombre: true } },
+  obra: { select: { id: true, nombre: true } },
+  objetoObra: {
+    select: {
+      id: true,
+      nombre: true,
+      numeroContrato: true,
+      constructorContratado: true,
+    },
+  },
+  usuario: { select: { id: true, nombre: true } },
+}
+
+// ===================================================================
+// REPOSITORIO: Vales de Salida
+// ===================================================================
+
+export const almacenValeRepository = {
+  async listar(ejercicioId: string): Promise<ValeSalidaConRelaciones[]> {
+    const items = await db.valeSalida.findMany({
+      where: { ejercicioId },
+      orderBy: { createdAt: 'desc' },
+      include: valeInclude,
+    })
+    return items.map((p) => {
+      const base = mapVale(p)
+      return {
+        ...base,
+        cliente: p.cliente,
+        entregadoA: p.entregadoA,
+        solicitadoPor: p.solicitadoPor,
+        elaboradoPor: p.elaboradoPor,
+        aprobadoPor: p.aprobadoPor,
+        obra: p.obra,
+        objetoObra: p.objetoObra,
+        usuario: p.usuario,
+        nombreResponsable: p.usuario.nombre,
+        materiales: p.materiales.map(mapMaterial),
+        totalMateriales: p._count.materiales,
+      }
+    })
+  },
+
+  async obtenerPorId(id: string): Promise<ValeSalidaConRelaciones | null> {
+    const item = await db.valeSalida.findUnique({
+      where: { id },
+      include: valeInclude,
+    })
+    if (!item) return null
+    const base = mapVale(item)
+    return {
+      ...base,
+      cliente: item.cliente,
+      entregadoA: item.entregadoA,
+      solicitadoPor: item.solicitadoPor,
+      elaboradoPor: item.elaboradoPor,
+      aprobadoPor: item.aprobadoPor,
+      obra: item.obra,
+      objetoObra: item.objetoObra,
+      usuario: item.usuario,
+      nombreResponsable: item.usuario.nombre,
+      materiales: item.materiales.map(mapMaterial),
+      totalMateriales: item._count.materiales,
+    }
+  },
+
+  async listarDisponibles(ejercicioId: string): Promise<ValeSalidaConRelaciones[]> {
+    // Vales disponibles para asociar a una oferta (no asociados aún).
+    const items = await db.valeSalida.findMany({
+      where: { ejercicioId, asociadoAOferta: false, estado: { not: 'ANULADO' } },
+      orderBy: { createdAt: 'desc' },
+      include: valeInclude,
+    })
+    return items.map((p) => {
+      const base = mapVale(p)
+      return {
+        ...base,
+        cliente: p.cliente,
+        entregadoA: p.entregadoA,
+        solicitadoPor: p.solicitadoPor,
+        elaboradoPor: p.elaboradoPor,
+        aprobadoPor: p.aprobadoPor,
+        obra: p.obra,
+        objetoObra: p.objetoObra,
+        usuario: p.usuario,
+        nombreResponsable: p.usuario.nombre,
+        materiales: p.materiales.map(mapMaterial),
+        totalMateriales: p._count.materiales,
+      }
+    })
+  },
+
+  async crear(input: {
+    fecha: Date
+    observaciones?: string | null
+    clienteId?: string | null
+    entregadoAId?: string | null
+    solicitadoPorId?: string | null
+    elaboradoPorId?: string | null
+    aprobadoPorId?: string | null
+    obraId: string
+    objetoObraId?: string | null
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<ValeSalida> {
+    const nuevo = await db.valeSalida.create({
+      data: {
+        fecha: input.fecha,
+        observaciones: input.observaciones ?? null,
+        clienteId: input.clienteId ?? null,
+        entregadoAId: input.entregadoAId ?? null,
+        solicitadoPorId: input.solicitadoPorId ?? null,
+        elaboradoPorId: input.elaboradoPorId ?? null,
+        aprobadoPorId: input.aprobadoPorId ?? null,
+        obraId: input.obraId,
+        objetoObraId: input.objetoObraId ?? null,
+        ejercicioId: input.ejercicioId,
+        usuarioId: input.usuarioId,
+      },
+    })
+    return mapVale(nuevo)
+  },
+
+  async actualizar(
+    id: string,
+    input: Partial<{
+      fecha: Date
+      observaciones: string | null
+      clienteId: string | null
+      entregadoAId: string | null
+      solicitadoPorId: string | null
+      elaboradoPorId: string | null
+      aprobadoPorId: string | null
+      objetoObraId: string | null
+      estado: EstadoDocumento
+    }>,
+  ): Promise<ValeSalida> {
+    const actualizado = await db.valeSalida.update({
+      where: { id },
+      data: input,
+    })
+    return mapVale(actualizado)
+  },
+
+  async eliminar(id: string): Promise<void> {
+    await db.valeSalida.delete({ where: { id } })
+  },
+
+  // Marca el vale como asociado a una oferta (al crear la oferta).
+  async marcarAsociadoAOferta(id: string): Promise<void> {
+    await db.valeSalida.update({
+      where: { id },
+      data: { asociadoAOferta: true },
+    })
+  },
+
+  // === Materiales del vale ===
+
+  async agregarMaterial(input: {
+    valeId: string
+    codigo: string
+    descripcion: string
+    um: string
+    cantidad: number
+    observaciones?: string | null
+  }): Promise<MaterialVale> {
+    const nuevo = await db.materialVale.create({
+      data: {
+        valeId: input.valeId,
+        codigo: input.codigo,
+        descripcion: input.descripcion,
+        um: input.um,
+        cantidad: input.cantidad,
+        observaciones: input.observaciones ?? null,
+      },
+    })
+    return mapMaterial(nuevo)
+  },
+
+  async actualizarMaterial(
+    id: string,
+    input: Partial<{
+      codigo: string
+      descripcion: string
+      um: string
+      cantidad: number
+      observaciones: string | null
+    }>,
+  ): Promise<MaterialVale> {
+    const actualizado = await db.materialVale.update({
+      where: { id },
+      data: input,
+    })
+    return mapMaterial(actualizado)
+  },
+
+  async eliminarMaterial(id: string): Promise<void> {
+    await db.materialVale.delete({ where: { id } })
+  },
+}
+
+// ===================================================================
+// REPOSITORIO: Ofertas Comerciales
+// ===================================================================
+
+export const almacenOfertaRepository = {
+  async listar(ejercicioId: string): Promise<OfertaComercialConRelaciones[]> {
+    const items = await db.ofertaComercial.findMany({
+      where: { ejercicioId },
+      orderBy: { createdAt: 'desc' },
+      include: ofertaInclude,
+    })
+    return items.map((p) => {
+      const base = mapOferta(p)
+      return {
+        ...base,
+        vale: p.vale,
+        cliente: p.cliente,
+        elaboradoPor: p.elaboradoPor,
+        aprobadoPor: p.aprobadoPor,
+        obra: p.obra,
+        objetoObra: p.objetoObra,
+        usuario: p.usuario,
+        nombreResponsable: p.usuario.nombre,
+      }
+    })
+  },
+
+  async obtenerPorId(id: string): Promise<OfertaComercialConRelaciones | null> {
+    const item = await db.ofertaComercial.findUnique({
+      where: { id },
+      include: ofertaInclude,
+    })
+    if (!item) return null
+    const base = mapOferta(item)
+    return {
+      ...base,
+      vale: item.vale,
+      cliente: item.cliente,
+      elaboradoPor: item.elaboradoPor,
+      aprobadoPor: item.aprobadoPor,
+      obra: item.obra,
+      objetoObra: item.objetoObra,
+      usuario: item.usuario,
+      nombreResponsable: item.usuario.nombre,
+    }
+  },
+
+  async listarDisponibles(ejercicioId: string): Promise<OfertaComercialConRelaciones[]> {
+    // Ofertas disponibles para asociar a una factura (no asociadas aún).
+    const items = await db.ofertaComercial.findMany({
+      where: { ejercicioId, asociadoAFactura: false, estado: { not: 'ANULADO' } },
+      orderBy: { createdAt: 'desc' },
+      include: ofertaInclude,
+    })
+    return items.map((p) => {
+      const base = mapOferta(p)
+      return {
+        ...base,
+        vale: p.vale,
+        cliente: p.cliente,
+        elaboradoPor: p.elaboradoPor,
+        aprobadoPor: p.aprobadoPor,
+        obra: p.obra,
+        objetoObra: p.objetoObra,
+        usuario: p.usuario,
+        nombreResponsable: p.usuario.nombre,
+      }
+    })
+  },
+
+  async crear(input: {
+    fecha: Date
+    observaciones?: string | null
+    valeId: string
+    clienteId?: string | null
+    elaboradoPorId?: string | null
+    aprobadoPorId?: string | null
+    obraId: string
+    objetoObraId?: string | null
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<OfertaComercial> {
+    // Transacción: crear la oferta y marcar el vale como asociado.
+    const nuevo = await db.$transaction(async (tx) => {
+      const oferta = await tx.ofertaComercial.create({
+        data: {
+          fecha: input.fecha,
+          observaciones: input.observaciones ?? null,
+          valeId: input.valeId,
+          clienteId: input.clienteId ?? null,
+          elaboradoPorId: input.elaboradoPorId ?? null,
+          aprobadoPorId: input.aprobadoPorId ?? null,
+          obraId: input.obraId,
+          objetoObraId: input.objetoObraId ?? null,
+          ejercicioId: input.ejercicioId,
+          usuarioId: input.usuarioId,
+        },
+      })
+      // Marcar el vale como asociado.
+      await tx.valeSalida.update({
+        where: { id: input.valeId },
+        data: { asociadoAOferta: true },
+      })
+      return oferta
+    })
+    return mapOferta(nuevo)
+  },
+
+  async actualizar(
+    id: string,
+    input: Partial<{
+      fecha: Date
+      observaciones: string | null
+      clienteId: string | null
+      elaboradoPorId: string | null
+      aprobadoPorId: string | null
+      objetoObraId: string | null
+      estado: EstadoDocumento
+    }>,
+  ): Promise<OfertaComercial> {
+    const actualizado = await db.ofertaComercial.update({
+      where: { id },
+      data: input,
+    })
+    return mapOferta(actualizado)
+  },
+
+  async eliminar(id: string): Promise<void> {
+    // Transacción: eliminar la oferta y liberar el vale asociado.
+    await db.$transaction(async (tx) => {
+      const oferta = await tx.ofertaComercial.findUnique({ where: { id } })
+      if (!oferta) return
+      // Liberar el vale (no asociado a oferta)
+      await tx.valeSalida.update({
+        where: { id: oferta.valeId },
+        data: { asociadoAOferta: false },
+      })
+      await tx.ofertaComercial.delete({ where: { id } })
+    })
+  },
+}
+
+// ===================================================================
+// REPOSITORIO: Facturas Comerciales
+// ===================================================================
+
+export const almacenFacturaRepository = {
+  async listar(ejercicioId: string): Promise<FacturaComercialConRelaciones[]> {
+    const items = await db.facturaComercial.findMany({
+      where: { ejercicioId },
+      orderBy: { createdAt: 'desc' },
+      include: facturaInclude,
+    })
+    return items.map((p) => {
+      const base = mapFactura(p)
+      return {
+        ...base,
+        oferta: p.oferta,
+        cliente: p.cliente,
+        elaboradoPor: p.elaboradoPor,
+        aprobadoPor: p.aprobadoPor,
+        obra: p.obra,
+        objetoObra: p.objetoObra,
+        usuario: p.usuario,
+        nombreResponsable: p.usuario.nombre,
+      }
+    })
+  },
+
+  async obtenerPorId(id: string): Promise<FacturaComercialConRelaciones | null> {
+    const item = await db.facturaComercial.findUnique({
+      where: { id },
+      include: facturaInclude,
+    })
+    if (!item) return null
+    const base = mapFactura(item)
+    return {
+      ...base,
+      oferta: item.oferta,
+      cliente: item.cliente,
+      elaboradoPor: item.elaboradoPor,
+      aprobadoPor: item.aprobadoPor,
+      obra: item.obra,
+      objetoObra: item.objetoObra,
+      usuario: item.usuario,
+      nombreResponsable: item.usuario.nombre,
+    }
+  },
+
+  async crear(input: {
+    fecha: Date
+    observaciones?: string | null
+    ofertaId: string
+    clienteId?: string | null
+    elaboradoPorId?: string | null
+    aprobadoPorId?: string | null
+    obraId: string
+    objetoObraId?: string | null
+    ejercicioId: string
+    usuarioId: string
+  }): Promise<FacturaComercial> {
+    // Transacción: crear la factura y marcar la oferta como asociada.
+    const nuevo = await db.$transaction(async (tx) => {
+      const factura = await tx.facturaComercial.create({
+        data: {
+          fecha: input.fecha,
+          observaciones: input.observaciones ?? null,
+          ofertaId: input.ofertaId,
+          clienteId: input.clienteId ?? null,
+          elaboradoPorId: input.elaboradoPorId ?? null,
+          aprobadoPorId: input.aprobadoPorId ?? null,
+          obraId: input.obraId,
+          objetoObraId: input.objetoObraId ?? null,
+          ejercicioId: input.ejercicioId,
+          usuarioId: input.usuarioId,
+        },
+      })
+      // Marcar la oferta como asociada a factura.
+      await tx.ofertaComercial.update({
+        where: { id: input.ofertaId },
+        data: { asociadoAFactura: true },
+      })
+      return factura
+    })
+    return mapFactura(nuevo)
+  },
+
+  async actualizar(
+    id: string,
+    input: Partial<{
+      fecha: Date
+      observaciones: string | null
+      clienteId: string | null
+      elaboradoPorId: string | null
+      aprobadoPorId: string | null
+      objetoObraId: string | null
+      estado: EstadoDocumento
+    }>,
+  ): Promise<FacturaComercial> {
+    const actualizado = await db.facturaComercial.update({
+      where: { id },
+      data: input,
+    })
+    return mapFactura(actualizado)
+  },
+
+  async eliminar(id: string): Promise<void> {
+    // Transacción: eliminar la factura y liberar la oferta asociada.
+    await db.$transaction(async (tx) => {
+      const factura = await tx.facturaComercial.findUnique({ where: { id } })
+      if (!factura) return
+      // Liberar la oferta (no asociada a factura)
+      await tx.ofertaComercial.update({
+        where: { id: factura.ofertaId },
+        data: { asociadoAFactura: false },
+      })
+      await tx.facturaComercial.delete({ where: { id } })
+    })
+  },
+}
