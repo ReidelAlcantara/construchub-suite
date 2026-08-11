@@ -1,52 +1,36 @@
 // ===================================================================
-// COMPONENTE: Shell del Dashboard
+// COMPONENTE: Shell del Dashboard — dock flotante inferior
 // ===================================================================
-// Contenedor principal que se muestra tras iniciar sesión. Incluye:
-// - Barra superior con logo, ejercicio contable activo y usuario.
-// - Navegación lateral con los módulos.
-// - Área de contenido principal.
-// - Botón de cerrar sesión.
+// Concepto revolucionario: sin barra lateral rígida.
+// - Header flotante superior con glassmorphism
+// - Dock flotante inferior estilo macOS con iconos
+// - Contenido a pantalla completa con máximo espacio
 // ===================================================================
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard,
-  Building2,
-  Users,
-  CalendarRange,
-  LogOut,
-  Menu,
-  X,
-  ChevronDown,
-  Package,
-  FileText,
-  Calculator,
-  Settings,
-  Camera,
-  FolderOpen,
+  LayoutDashboard, Building2, Package, Calculator, Receipt,
+  FileText, Camera, FolderOpen, CalendarRange, Users, Settings,
+  LogOut, Menu, X, ChevronDown, Sun, Moon, Sparkles,
+  type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
-  Sheet,
-  SheetContent,
-  SheetTrigger,
+  Sheet, SheetContent, SheetTrigger,
 } from '@/components/ui/sheet'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Logo } from '@/presentation/components/logo'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { useEjercicios } from '@/presentation/viewmodels/ejercicios.viewmodel'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import type { RolUsuario } from '@/domain/types'
 import { AdminPanel } from '@/presentation/components/admin/admin-panel'
@@ -57,115 +41,55 @@ import { AlmacenPanel } from '@/presentation/components/almacen/almacen-panel'
 import { PresupuestosPanel } from '@/presentation/components/presupuestos/presupuestos-panel'
 import { FacturasServicioPanel } from '@/presentation/components/facturas-servicio/facturas-servicio-panel'
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
+import { cn } from '@/lib/utils'
 
 interface NavItem {
   id: string
   label: string
-  icon: typeof LayoutDashboard
+  icon: LucideIcon
   roles: RolUsuario[]
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    id: 'dashboard',
-    label: 'Inicio',
-    icon: LayoutDashboard,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'obras',
-    label: 'Obras',
-    icon: Building2,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'almacen',
-    label: 'Almacén',
-    icon: Package,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'presupuestos',
-    label: 'Presupuestos',
-    icon: Calculator,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'facturas-servicios',
-    label: 'Fact. Servicios',
-    icon: FileText,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'informes',
-    label: 'Informes',
-    icon: FileText,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'fotos-obras',
-    label: 'Fotos Obras',
-    icon: Camera,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'expedientes',
-    label: 'Expedientes',
-    icon: FolderOpen,
-    roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'],
-  },
-  {
-    id: 'ejercicios',
-    label: 'Ejercicios',
-    icon: CalendarRange,
-    roles: ['DUEÑO', 'ADMINISTRADOR'],
-  },
-  {
-    id: 'usuarios',
-    label: 'Usuarios',
-    icon: Users,
-    roles: ['DUEÑO', 'ADMINISTRADOR'],
-  },
-  {
-    id: 'configuracion',
-    label: 'Configuración',
-    icon: Settings,
-    roles: ['DUEÑO', 'ADMINISTRADOR'],
-  },
+  { id: 'dashboard', label: 'Inicio', icon: LayoutDashboard, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'obras', label: 'Obras', icon: Building2, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'almacen', label: 'Almacén', icon: Package, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'presupuestos', label: 'Presupuestos', icon: Calculator, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'facturas-servicios', label: 'Fact. Servicio', icon: Receipt, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'informes', label: 'Informes', icon: FileText, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'fotos-obras', label: 'Fotos', icon: Camera, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'expedientes', label: 'Expedientes', icon: FolderOpen, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'ejercicios', label: 'Ejercicios', icon: CalendarRange, roles: ['DUEÑO', 'ADMINISTRADOR'] },
+  { id: 'usuarios', label: 'Usuarios', icon: Users, roles: ['DUEÑO', 'ADMINISTRADOR'] },
+  { id: 'configuracion', label: 'Config', icon: Settings, roles: ['DUEÑO', 'ADMINISTRADOR'] },
 ]
 
 export function DashboardShell() {
   const { sesion, cerrarSesion, seleccionarEjercicio } = useAuthViewModel()
   const { data: ejercicios = [] } = useEjercicios()
   const queryClient = useQueryClient()
+  const { theme, setTheme } = useTheme()
 
   const [vistaActiva, setVistaActiva] = useState('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
-  // Obra seleccionada en el módulo Obras (para mostrar detalle).
   const [obraSeleccionada, setObraSeleccionada] = useState<string | null>(null)
-  // Objeto seleccionado dentro de una obra (para mostrar detalle del objeto).
   const [objetoSeleccionado, setObjetoSeleccionado] = useState<string | null>(null)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => setMounted(true), [])
 
   if (!sesion) return null
 
-  const navItemsFiltrados = NAV_ITEMS.filter((item) =>
-    item.roles.includes(sesion.rol),
-  )
+  const navItemsFiltrados = NAV_ITEMS.filter((item) => item.roles.includes(sesion.rol))
 
-  const handleActivarEjercicio = async (id: string, anio: number) => {
+  const handleCambiarEjercicio = async (id: string, anio: number) => {
     try {
-      // Cambiar el ejercicio de la sesión (lo persiste en la cookie JWT).
-      // No altera el estado "activo" global del ejercicio en la BD.
       await seleccionarEjercicio(id, anio)
-      // Invalidar queries para recargar datos con el nuevo ejercicio.
-      // Esto afecta obras (stats de objetos) y objetos (lista de objetos).
       queryClient.refetchQueries({ queryKey: ['obras'] })
       queryClient.refetchQueries({ queryKey: ['objetos'] })
       toast.success(`Ejercicio ${anio} seleccionado`)
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : 'Error al cambiar ejercicio',
-      )
+      toast.error(error instanceof Error ? error.message : 'Error al cambiar ejercicio')
     }
   }
 
@@ -174,226 +98,140 @@ export function DashboardShell() {
     toast.info('Sesión cerrada')
   }
 
-  // Renderizar contenido según la vista activa.
   const renderContenido = () => {
     switch (vistaActiva) {
-      case 'dashboard':
-        return <DashboardHome onNavegar={setVistaActiva} />
-      case 'usuarios':
-        return <AdminPanel />
+      case 'dashboard': return <DashboardHome onNavegar={setVistaActiva} />
+      case 'usuarios': return <AdminPanel />
       case 'obras':
         return (
           <ObrasList
             obraIdSeleccionada={obraSeleccionada}
-            onSeleccionarObra={(id) => {
-              setObraSeleccionada(id)
-              setObjetoSeleccionado(null) // reset al cambiar de obra
-            }}
+            onSeleccionarObra={(id) => { setObraSeleccionada(id); setObjetoSeleccionado(null) }}
             objetoIdSeleccionado={objetoSeleccionado}
             onSeleccionarObjeto={setObjetoSeleccionado}
           />
         )
-      case 'almacen':
-        return <AlmacenPanel />
-      case 'presupuestos':
-        return <PresupuestosPanel />
-      case 'facturas-servicios':
-        return <FacturasServicioPanel />
-      case 'informes':
-        return (
-          <ModuloEnConstruccion
-            titulo="Informes"
-            descripcion="Informes de obras y revisión de certificaciones"
-            icon={FileText}
-            submodulos={[
-              { titulo: 'Informes de Obras', descripcion: 'Asociados a objetos de obra' },
-              { titulo: 'Revisión de Certificaciones', descripcion: 'Verificación de certificaciones' },
-            ]}
-          />
-        )
-      case 'fotos-obras':
-        return (
-          <ModuloEnConstruccion
-            titulo="Fotos de Obras"
-            descripcion="Galería fotográfica del avance de las obras"
-            icon={Camera}
-          />
-        )
-      case 'expedientes':
-        return (
-          <ModuloEnConstruccion
-            titulo="Expedientes de Obra"
-            descripcion="Documentación completa de cada obra"
-            icon={FolderOpen}
-          />
-        )
-      case 'configuracion':
-        return <ConfiguracionPanel />
-      case 'ejercicios':
-        return (
-          <ModuloEnConstruccion
-            titulo="Ejercicios Contables"
-            descripcion="Gestión de ejercicios contables (selecciónelo desde la barra superior)"
-            icon={CalendarRange}
-          />
-        )
-      default:
-        return null
+      case 'almacen': return <AlmacenPanel />
+      case 'presupuestos': return <PresupuestosPanel />
+      case 'facturas-servicios': return <FacturasServicioPanel />
+      case 'informes': return <ModuloEnConstruccion titulo="Informes" descripcion="Reportes e indicadores" icon={FileText} />
+      case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
+      case 'expedientes': return <ModuloEnConstruccion titulo="Expedientes" descripcion="Documentación de obras" icon={FolderOpen} />
+      case 'configuracion': return <ConfiguracionPanel />
+      case 'ejercicios': return <ModuloEnConstruccion titulo="Ejercicios Contables" descripcion="Selecciónelo desde la barra superior" icon={CalendarRange} />
+      default: return null
     }
   }
 
-  // Renderizar la barra lateral con la navegación.
-  const renderSidebar = () => (
-    <nav className="flex flex-col gap-1 p-3">
-      {navItemsFiltrados.map((item) => {
-        const Icon = item.icon
-        const activo = vistaActiva === item.id
-        return (
-          <button
-            key={item.id}
-            onClick={() => {
-              setVistaActiva(item.id)
-              setObraSeleccionada(null) // reset al cambiar de módulo
-              setObjetoSeleccionado(null) // reset al cambiar de módulo
-              setMobileOpen(false)
-            }}
-            className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${
-              activo
-                ? 'glass-strong text-primary border-glow'
-                : 'text-muted-foreground/70 hover:text-foreground hover:bg-card/40'
-            }`}
-          >
-            {/* Indicador lateral neón cuando está activo */}
-            {activo && (
-              <motion.div
-                layoutId="active-indicator"
-                className="absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1 rounded-r-full bg-primary"
-                style={{ boxShadow: '0 0 12px var(--primary)' }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              />
-            )}
-            <Icon className={`h-4 w-4 transition-transform ${activo ? 'scale-110' : 'group-hover:scale-105'}`} />
-            {item.label}
-          </button>
-        )
-      })}
-    </nav>
-  )
-
   return (
     <div className="h-screen flex flex-col overflow-hidden">
-      {/* Barra superior con glassmorphism */}
-      <header className="flex-shrink-0 h-16 border-b border-border/50 glass z-40">
-        <div className="flex items-center justify-between h-full px-4 sm:px-6">
+      {/* === HEADER FLOTANTE SUPERIOR === */}
+      <header className="flex-shrink-0 z-40 px-4 pt-4">
+        <div className="dock rounded-2xl glass-strong h-14 flex items-center justify-between px-4 sm:px-6">
+          {/* Left: mobile menu + logo + ejercicio */}
           <div className="flex items-center gap-3">
-            {/* Botón menú móvil */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="lg:hidden h-9 w-9">
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0 glass-strong border-r border-border/50">
-                <div className="flex items-center justify-between p-4 border-b border-border/50">
+              <SheetContent side="left" className="w-72 p-0 glass-strong">
+                <div className="flex items-center justify-between p-4 border-b border-border/30">
                   <Logo size={32} />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7"
-                    onClick={() => setMobileOpen(false)}
-                  >
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setMobileOpen(false)}>
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
-                {renderSidebar()}
+                <div className="p-3 flex flex-col gap-1">
+                  {navItemsFiltrados.map((item) => {
+                    const Icon = item.icon
+                    const activo = vistaActiva === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null); setMobileOpen(false) }}
+                        className={cn(
+                          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
+                          activo ? 'bg-primary/10 text-primary border-glow' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+                        )}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </button>
+                    )
+                  })}
+                </div>
               </SheetContent>
             </Sheet>
 
-            <Logo size={32} conTexto={false} className="hidden sm:flex" />
+            <Logo size={30} conTexto={false} />
 
-            {/* Selector de ejercicio contable */}
+            {/* Ejercicio selector */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2 h-9">
+                <Button variant="ghost" className="gap-2 h-9 px-3">
                   <CalendarRange className="h-4 w-4 text-primary" />
-                  <span className="hidden sm:inline">Ejercicio:</span>
-                  <Badge variant="secondary" className="font-mono">
-                    {sesion.ejercicioAnio ?? '—'}
-                  </Badge>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  <Badge variant="secondary" className="font-mono">{sesion.ejercicioAnio ?? '—'}</Badge>
+                  <ChevronDown className="h-3 w-3 opacity-50" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Cambiar ejercicio contable
-                </DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="w-64 glass-strong">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">Cambiar ejercicio</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {ejercicios.length === 0 ? (
-                  <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                    No hay ejercicios configurados
-                  </div>
-                ) : (
-                  ejercicios.map((ej) => (
-                    <DropdownMenuItem
-                      key={ej.id}
-                      onClick={() => handleActivarEjercicio(ej.id, ej.anio)}
-                      disabled={ej.cerrado || ej.id === sesion.ejercicioId}
-                      className="flex items-center justify-between"
-                    >
-                      <div className="flex flex-col">
-                        <span className="font-medium">{ej.anio}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {ej.nombre}
-                        </span>
-                      </div>
-                      {ej.id === sesion.ejercicioId && (
-                        <Badge variant="default" className="text-[10px]">
-                          Actual
-                        </Badge>
-                      )}
-                      {ej.cerrado && (
-                        <Badge variant="outline" className="text-[10px]">
-                          Cerrado
-                        </Badge>
-                      )}
-                    </DropdownMenuItem>
-                  ))
-                )}
+                {ejercicios.map((ej) => (
+                  <DropdownMenuItem
+                    key={ej.id}
+                    onClick={() => handleCambiarEjercicio(ej.id, ej.anio)}
+                    disabled={ej.cerrado || ej.id === sesion.ejercicioId}
+                    className="flex items-center justify-between"
+                  >
+                    <div className="flex flex-col">
+                      <span className="font-medium">{ej.anio}</span>
+                      <span className="text-xs text-muted-foreground">{ej.nombre}</span>
+                    </div>
+                    {ej.id === sesion.ejercicioId && <Badge variant="default" className="text-[10px]">Actual</Badge>}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
-          {/* Usuario y logout */}
-          <div className="flex items-center gap-3">
+          {/* Right: theme toggle + user */}
+          <div className="flex items-center gap-2">
+            {/* Theme toggle */}
+            {mounted && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </Button>
+            )}
+
+            {/* User */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 hover:bg-muted rounded-lg p-1.5 transition-colors">
-                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center font-bold text-sm text-primary">
+                <button className="flex items-center gap-2 hover:bg-muted/50 rounded-xl p-1.5 transition-colors">
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center font-bold text-xs text-primary-foreground">
                     {sesion.nombre.charAt(0).toUpperCase()}
                   </div>
                   <div className="hidden sm:flex flex-col items-start leading-tight">
                     <span className="text-sm font-medium">{sesion.nombre}</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {sesion.rol}
-                    </span>
+                    <span className="text-[10px] text-muted-foreground">{sesion.rol}</span>
                   </div>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  <ChevronDown className="h-3 w-3 opacity-50" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Sesión actual
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
+              <DropdownMenuContent align="end" className="w-56 glass-strong">
                 <div className="px-2 py-1.5">
                   <p className="text-sm font-medium">{sesion.nombre}</p>
                   <p className="text-xs text-muted-foreground">{sesion.rol}</p>
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={handleCerrarSesion}
-                  className="text-destructive focus:text-destructive"
-                >
+                <DropdownMenuItem onClick={handleCerrarSesion} className="text-destructive focus:text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />
                   Cerrar sesión
                 </DropdownMenuItem>
@@ -403,39 +241,60 @@ export function DashboardShell() {
         </div>
       </header>
 
-      {/* Contenido: sidebar + main */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar desktop futurista */}
-        <aside className="hidden lg:flex w-64 flex-col border-r border-border/50 bg-sidebar/50 backdrop-blur-xl overflow-y-auto">
-          {/* Logo en el sidebar */}
-          <div className="p-4 border-b border-border/30">
-            <Logo size={32} />
-          </div>
-          {renderSidebar()}
-          {/* Footer del sidebar */}
-          <div className="mt-auto p-4 border-t border-border/30">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground/50">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
-              ConstrucHub v0.1.0
-            </div>
-          </div>
-        </aside>
+      {/* === CONTENIDO PRINCIPAL === */}
+      <main className="flex-1 overflow-y-auto px-4 py-4 pb-32">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={vistaActiva}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.2 }}
+            className="p-4 lg:p-6"
+          >
+            {renderContenido()}
+          </motion.div>
+        </AnimatePresence>
+      </main>
 
-        {/* Contenido principal */}
-        <main className="flex-1 overflow-y-auto">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={vistaActiva}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="p-6 lg:p-8"
-            >
-              {renderContenido()}
-            </motion.div>
-          </AnimatePresence>
-        </main>
+      {/* === DOCK FLOTANTE INFERIOR === */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
+        <div className="dock rounded-2xl glass-strong px-2 py-2 flex items-center gap-1 max-w-[95vw] overflow-x-auto">
+          {navItemsFiltrados.map((item) => {
+            const Icon = item.icon
+            const activo = vistaActiva === item.id
+            return (
+              <motion.button
+                key={item.id}
+                whileHover={{ y: -6, scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null) }}
+                className={cn(
+                  'relative flex flex-col items-center justify-center h-12 w-12 sm:h-14 sm:w-14 rounded-xl transition-all flex-shrink-0',
+                  activo
+                    ? 'bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/30'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+                )}
+                title={item.label}
+              >
+                <Icon className="h-5 w-5" />
+                {/* Tooltip label en hover (desktop) */}
+                <span className="hidden lg:block absolute -top-8 opacity-0 hover:opacity-100 transition-opacity text-[10px] font-medium whitespace-nowrap glass-strong px-2 py-1 rounded-lg pointer-events-none">
+                  {item.label}
+                </span>
+                {/* Indicador activo */}
+                {activo && (
+                  <motion.div
+                    layoutId="dock-active"
+                    className="absolute -bottom-1.5 h-1 w-6 rounded-full bg-primary"
+                    style={{ boxShadow: '0 0 8px var(--primary)' }}
+                    transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                  />
+                )}
+              </motion.button>
+            )
+          })}
+        </div>
       </div>
     </div>
   )

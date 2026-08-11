@@ -1,18 +1,14 @@
 // ===================================================================
-// COMPONENTE: Pantalla de Acceso (Login) — rediseño futurista
+// COMPONENTE: Login — glassmorphism premium con neón
 // ===================================================================
 
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, X, ShieldCheck, Loader2, UserCircle, Zap } from 'lucide-react'
+import { ArrowLeft, X, ShieldCheck, Loader2, UserCircle } from 'lucide-react'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
@@ -28,7 +24,9 @@ interface LoginDialogProps {
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 glass-strong border-primary/20">
+      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 glass-strong border-primary/20 rounded-3xl">
+        {/* Glow decorativo en la parte superior */}
+        <div className="absolute -top-20 left-1/2 -translate-x-1/2 h-40 w-40 rounded-full blur-3xl opacity-20 pointer-events-none" style={{ background: 'var(--primary)' }} />
         {open && (
           <LoginDialogContent
             key={`login-${open}`}
@@ -41,27 +39,20 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
 }
 
 function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-  const { usuariosAcceso, cargarUsuariosAcceso, iniciarSesion, cargandoUsuarios } =
-    useAuthViewModel()
+  const { usuariosAcceso, cargarUsuariosAcceso, iniciarSesion, cargandoUsuarios } = useAuthViewModel()
 
   const [usuarioSel, setUsuarioSel] = useState<UsuarioPublico | null>(null)
   const [pin, setPin] = useState('')
   const [enviando, setEnviando] = useState(false)
 
-  const cargar = useCallback(() => {
-    cargarUsuariosAcceso()
-  }, [cargarUsuariosAcceso])
-
-  useEffect(() => {
-    cargar()
-  }, [cargar])
+  const cargar = useCallback(() => { cargarUsuariosAcceso() }, [cargarUsuariosAcceso])
+  useEffect(() => { cargar() }, [cargar])
 
   const handleAcceder = async () => {
     if (!usuarioSel || pin.length < 4) return
     setEnviando(true)
     const resultado = await iniciarSesion(usuarioSel.id, pin)
     setEnviando(false)
-
     if (resultado.ok) {
       toast.success(`Bienvenido, ${usuarioSel.nombre}`)
       onOpenChange(false)
@@ -73,9 +64,7 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && pin.length >= 4 && !enviando) {
-        handleAcceder()
-      }
+      if (e.key === 'Enter' && pin.length >= 4 && !enviando) handleAcceder()
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -84,19 +73,11 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
 
   return (
     <>
-      <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/50">
+      <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/30">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             {usuarioSel && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => {
-                  setUsuarioSel(null)
-                  setPin('')
-                }}
-              >
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setUsuarioSel(null); setPin('') }}>
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             )}
@@ -105,18 +86,11 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
                 {usuarioSel ? 'Ingrese su PIN' : 'Seleccione su usuario'}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                {usuarioSel
-                  ? `${usuarioSel.nombre} · ${usuarioSel.rol}`
-                  : 'Acceso restringido a usuarios autorizados'}
+                {usuarioSel ? `${usuarioSel.nombre} · ${usuarioSel.rol}` : 'Acceso restringido a usuarios autorizados'}
               </DialogDescription>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onOpenChange(false)}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -139,9 +113,7 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
                 </div>
               ) : usuariosAcceso.length === 0 ? (
                 <div className="text-center py-12">
-                  <p className="text-sm text-muted-foreground">
-                    No hay usuarios activos. Contacte al administrador.
-                  </p>
+                  <p className="text-sm text-muted-foreground">No hay usuarios activos.</p>
                 </div>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
@@ -149,20 +121,18 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
                     <button
                       key={usuario.id}
                       onClick={() => setUsuarioSel(usuario)}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl glass border-glow hover:bg-card/60 transition-all text-left group"
+                      className="w-full flex items-center gap-3 p-3 rounded-2xl glass border-glow hover:bg-card/60 transition-all text-left group"
                     >
-                      <div className="h-10 w-10 rounded-full glass-strong flex items-center justify-center font-bold text-primary group-hover:scale-110 transition-transform">
+                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center font-bold text-xs text-primary-foreground group-hover:scale-110 transition-transform">
                         {usuario.nombre.charAt(0).toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{usuario.nombre}</p>
                         <p className="text-xs text-muted-foreground/70">
-                          {usuario.rol === 'DUEÑO' ? 'Dueño de la plataforma'
-                           : usuario.rol === 'ADMINISTRADOR' ? 'Administrador'
-                           : 'Usuario'}
+                          {usuario.rol === 'DUEÑO' ? 'Dueño de la plataforma' : usuario.rol === 'ADMINISTRADOR' ? 'Administrador' : 'Usuario'}
                         </p>
                       </div>
-                      <UserCircle className="h-5 w-5 text-muted-foreground/50 group-hover:text-primary transition-colors" />
+                      <UserCircle className="h-5 w-5 text-muted-foreground/30 group-hover:text-primary transition-colors" />
                     </button>
                   ))}
                 </div>
@@ -179,9 +149,8 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
               transition={{ duration: 0.2 }}
               className="flex flex-col items-center gap-6 py-4"
             >
-              {/* Avatar con glow */}
               <div className="relative">
-                <div className="h-20 w-20 rounded-full glass-strong flex items-center justify-center font-display text-2xl font-bold text-primary animate-pulse-neon">
+                <div className="h-20 w-20 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center font-display text-2xl font-bold text-primary-foreground animate-pulse-neon">
                   {usuarioSel.nombre.charAt(0).toUpperCase()}
                 </div>
               </div>
@@ -189,19 +158,12 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
               <div className="text-center">
                 <p className="font-display font-medium text-lg">{usuarioSel.nombre}</p>
                 <p className="text-xs text-muted-foreground/70 mt-0.5">
-                  {usuarioSel.rol === 'DUEÑO' ? 'Dueño de la plataforma'
-                   : usuarioSel.rol === 'ADMINISTRADOR' ? 'Administrador'
-                   : 'Usuario'}
+                  {usuarioSel.rol === 'DUEÑO' ? 'Dueño de la plataforma' : usuarioSel.rol === 'ADMINISTRADOR' ? 'Administrador' : 'Usuario'}
                 </p>
               </div>
 
               <div className="flex flex-col items-center gap-2">
-                <InputOTP
-                  maxLength={8}
-                  value={pin}
-                  onChange={setPin}
-                  autoFocus
-                >
+                <InputOTP maxLength={8} value={pin} onChange={setPin} autoFocus>
                   <InputOTPGroup>
                     <InputOTPSlot index={0} />
                     <InputOTPSlot index={1} />
@@ -209,26 +171,18 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
                     <InputOTPSlot index={3} />
                   </InputOTPGroup>
                 </InputOTP>
-                <p className="text-xs text-muted-foreground/60 mt-2">
-                  Ingrese su PIN de 4 a 8 dígitos
-                </p>
+                <p className="text-xs text-muted-foreground/60 mt-2">Ingrese su PIN de 4 a 8 dígitos</p>
               </div>
 
               <Button
                 onClick={handleAcceder}
                 disabled={pin.length < 4 || enviando}
-                className="btn-neon w-full h-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/30 transition-all"
+                className="btn-shimmer w-full h-12 rounded-2xl bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all"
               >
                 {enviando ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Verificando...
-                  </>
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Verificando...</>
                 ) : (
-                  <>
-                    <ShieldCheck className="mr-2 h-4 w-4" />
-                    Acceder
-                  </>
+                  <><ShieldCheck className="mr-2 h-4 w-4" />Acceder</>
                 )}
               </Button>
             </motion.div>

@@ -1,5 +1,5 @@
 // ===================================================================
-// THEME PROVIDER — siempre tema oscuro futurista
+// THEME PROVIDER — dual (claro/oscuro) con toggle
 // ===================================================================
 
 'use client'
@@ -10,13 +10,5 @@ import { ThemeProvider as NextThemesProvider } from 'next-themes'
 type ThemeProviderProps = React.ComponentProps<typeof NextThemesProvider>
 
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
-  return (
-    <NextThemesProvider
-      forcedTheme="dark"
-      enableSystem={false}
-      {...props}
-    >
-      {children}
-    </NextThemesProvider>
-  )
+  return <NextThemesProvider {...props}>{children}</NextThemesProvider>
 }
