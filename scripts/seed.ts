@@ -1,8 +1,10 @@
 // ===================================================================
 // SEED DE BASE DE DATOS
 // ===================================================================
-// Crea el usuario Dueño inicial (Reidel Alcantara, PIN 8504) y el
-// ejercicio contable por defecto (2026).
+// Crea:
+// 1. Ejercicios contables 2024, 2025, 2026
+// 2. Usuario Dueño (Reidel Alcantara, PIN 8504)
+// 3. Función para auto-crear ejercicios futuros
 //
 // Uso: bun run db:seed
 // ===================================================================
@@ -14,26 +16,61 @@ config({ path: '.env', override: true })
 import { db } from '../src/lib/db'
 import { hashearPin } from '../src/infrastructure/auth'
 
-async function main() {
-  console.log('🌱 Iniciando seed de ConstrucHub...')
+// ===================================================================
+// FUNCIÓN: Asegurar que existen ejercicios contables desde un año
+// inicial hasta el año actual + 1.
+// ===================================================================
+// Esta función se llama en el seed Y en el login para garantizar
+// que siempre existan ejercicios disponibles.
+// ===================================================================
+export async function asegurarEjercicios(anioInicial: number = 2024) {
+  const anioActual = new Date().getFullYear()
+  const anioFuturo = anioActual + 1
+  const ejercicios: Array<{ id: string; anio: number; activo: boolean }> = []
 
-  // 1. Crear el ejercicio contable 2026 si no existe.
-  const anio = 2026
-  let ejercicio = await db.ejercicioContable.findUnique({ where: { anio } })
-  if (!ejercicio) {
-    ejercicio = await db.ejercicioContable.create({
-      data: {
-        anio,
-        nombre: `Ejercicio ${anio}`,
-        activo: true, // El primer ejercicio se activa automáticamente.
-      },
-    })
-    console.log(`✅ Ejercicio contable creado: ${ejercicio.nombre} (activo)`)
-  } else {
-    console.log(`ℹ️  Ejercicio contable ${anio} ya existe`)
+  for (let anio = anioInicial; anio <= anioFuturo; anio++) {
+    let ejercicio = await db.ejercicioContable.findUnique({ where: { anio } })
+    if (!ejercicio) {
+      const activo = anio === anioActual
+      ejercicio = await db.ejercicioContable.create({
+        data: {
+          anio,
+          nombre: `Ejercicio ${anio}`,
+          activo,
+        },
+      })
+      console.log(`✅ Ejercicio creado: ${ejercicio.nombre} ${activo ? '(activo)' : ''}`)
+    } else {
+      console.log(`ℹ️  Ejercicio ${anio} ya existe`)
+    }
+    ejercicios.push(ejercicio)
   }
 
+  // Asegurar que el año actual esté activo (si no hay ninguno activo).
+  const hayActivo = ejercicios.some((e) => e.activo)
+  if (!hayActivo) {
+    const actual = ejercicios.find((e) => e.anio === anioActual)
+    if (actual) {
+      await db.ejercicioContable.update({
+        where: { id: actual.id },
+        data: { activo: true },
+      })
+      console.log(`✅ Ejercicio ${anioActual} activado automáticamente`)
+    }
+  }
+
+  return ejercicios
+}
+
+async function main() {
+  console.log('🌱 Iniciando seed de ConstrucHub...\n')
+
+  // 1. Crear ejercicios contables 2024, 2025, 2026, 2027 (futuro).
+  console.log('--- Ejercicios contables ---')
+  await asegurarEjercicios(2024)
+
   // 2. Crear al dueño Reidel Alcantara con PIN 8504 si no existe.
+  console.log('\n--- Usuario Dueño ---')
   const nombreDueño = 'Reidel Alcantara'
   let dueño = await db.usuario.findUnique({ where: { nombre: nombreDueño } })
   if (!dueño) {
@@ -52,8 +89,6 @@ async function main() {
   }
 
   console.log('\n🎉 Seed completado correctamente')
-  console.log('   Ejercicio activo:', ejercicio.anio)
-  console.log('   Dueño:', dueño.nombre)
 }
 
 main()

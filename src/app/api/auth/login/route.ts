@@ -9,10 +9,37 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarUsuarioUseCase, listarEjerciciosUseCase } from '@/infrastructure/container'
 import { establecerSesion } from '@/infrastructure/auth/session'
+import { db } from '@/lib/db'
 import type { SesionUsuario } from '@/domain/types'
+
+/**
+ * Asegura que existan ejercicios contables desde 2024 hasta el año actual + 1.
+ * Se ejecuta en cada login para garantizar que siempre haya ejercicios
+ * disponibles sin necesidad de crearlos manualmente.
+ */
+async function asegurarEjercicios() {
+  const anioActual = new Date().getFullYear()
+  const anioFuturo = anioActual + 1
+
+  for (let anio = 2024; anio <= anioFuturo; anio++) {
+    const existe = await db.ejercicioContable.findUnique({ where: { anio } })
+    if (!existe) {
+      await db.ejercicioContable.create({
+        data: {
+          anio,
+          nombre: `Ejercicio ${anio}`,
+          activo: anio === anioActual,
+        },
+      })
+    }
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
+    // Asegurar ejercicios contables antes del login.
+    await asegurarEjercicios()
+
     const body = await request.json()
     const { usuarioId, pin } = body as { usuarioId?: string; pin?: string }
 
