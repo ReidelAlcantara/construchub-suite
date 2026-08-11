@@ -1,29 +1,35 @@
 // ===================================================================
 // LAYOUT RAÍZ - ConstrucHub
 // ===================================================================
-// Configura los metadatos SEO, fuentes, temas (claro/oscuro) y los
-// providers globales (React Query, Toaster).
+// Fuentes: Outfit (display) + Inter (body) + JetBrains Mono (números)
+// Tema: oscuro futurista por defecto (sin toggle)
 // ===================================================================
 
 import type { Metadata, Viewport } from "next"
-import { Inter, Space_Grotesk } from "next/font/google"
+import { Inter, Outfit, JetBrains_Mono } from "next/font/google"
 import "./globals.css"
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { QueryProvider } from "@/presentation/providers"
-import { ThemeProvider } from "@/presentation/components/theme-provider"
 import { ServiceWorkerRegistration } from "@/presentation/components/sw-registration"
 
-// Inter para texto (legible en pantalla).
+// Inter para texto del cuerpo (legible en pantalla).
 const inter = Inter({
-  variable: "--font-inter",
+  variable: "--font-sans",
   subsets: ["latin"],
   display: "swap",
 })
 
-// Space Grotesk para titulares (le da personalidad moderna).
-const spaceGrotesk = Space_Grotesk({
+// Outfit para titulares (moderna, geométrica, futurista).
+const outfit = Outfit({
   variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
+})
+
+// JetBrains Mono para valores numéricos/moneda (tech look).
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
   subsets: ["latin"],
   display: "swap",
 })
@@ -46,7 +52,7 @@ export const metadata: Metadata = {
   applicationName: "ConstrucHub",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "ConstrucHub",
   },
   icons: {
@@ -61,7 +67,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#0a0e14",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -72,23 +78,16 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" className="dark" suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${spaceGrotesk.variable} antialiased bg-background text-foreground`}
+        className={`${inter.variable} ${outfit.variable} ${jetbrainsMono.variable} antialiased bg-background text-foreground`}
       >
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <QueryProvider>
-            {children}
-            <Toaster />
-            <SonnerToaster position="top-right" richColors />
-            <ServiceWorkerRegistration />
-          </QueryProvider>
-        </ThemeProvider>
+        <QueryProvider>
+          {children}
+          <Toaster />
+          <SonnerToaster position="top-right" richColors />
+          <ServiceWorkerRegistration />
+        </QueryProvider>
       </body>
     </html>
   )

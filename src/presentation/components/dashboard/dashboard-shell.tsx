@@ -257,13 +257,22 @@ export function DashboardShell() {
               setObjetoSeleccionado(null) // reset al cambiar de módulo
               setMobileOpen(false)
             }}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+            className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${
               activo
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                ? 'glass-strong text-primary border-glow'
+                : 'text-muted-foreground/70 hover:text-foreground hover:bg-card/40'
             }`}
           >
-            <Icon className="h-4 w-4" />
+            {/* Indicador lateral neón cuando está activo */}
+            {activo && (
+              <motion.div
+                layoutId="active-indicator"
+                className="absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1 rounded-r-full bg-primary"
+                style={{ boxShadow: '0 0 12px var(--primary)' }}
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              />
+            )}
+            <Icon className={`h-4 w-4 transition-transform ${activo ? 'scale-110' : 'group-hover:scale-105'}`} />
             {item.label}
           </button>
         )
@@ -273,8 +282,8 @@ export function DashboardShell() {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
-      {/* Barra superior: fija en la parte superior */}
-      <header className="flex-shrink-0 h-16 border-b border-border bg-background/80 backdrop-blur-md z-40">
+      {/* Barra superior con glassmorphism */}
+      <header className="flex-shrink-0 h-16 border-b border-border/50 glass z-40">
         <div className="flex items-center justify-between h-full px-4 sm:px-6">
           <div className="flex items-center gap-3">
             {/* Botón menú móvil */}
@@ -284,8 +293,8 @@ export function DashboardShell() {
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0">
-                <div className="flex items-center justify-between p-4 border-b border-border">
+              <SheetContent side="left" className="w-72 p-0 glass-strong border-r border-border/50">
+                <div className="flex items-center justify-between p-4 border-b border-border/50">
                   <Logo size={32} />
                   <Button
                     variant="ghost"
@@ -300,7 +309,7 @@ export function DashboardShell() {
               </SheetContent>
             </Sheet>
 
-            <Logo size={36} conTexto={false} className="hidden sm:flex" />
+            <Logo size={32} conTexto={false} className="hidden sm:flex" />
 
             {/* Selector de ejercicio contable */}
             <DropdownMenu>
@@ -394,17 +403,25 @@ export function DashboardShell() {
         </div>
       </header>
 
-      {/* Contenido: sidebar + main
-          Ambos contenedores tienen altura limitada (h-[calc(100vh-4rem)])
-          y scroll independiente. Así el sidebar no se mueve al hacer scroll
-          en el contenido principal, y viceversa. */}
+      {/* Contenido: sidebar + main */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar desktop: scroll independiente, fijo bajo el header */}
-        <aside className="hidden lg:flex w-60 flex-col border-r border-border bg-card/30 overflow-y-auto">
+        {/* Sidebar desktop futurista */}
+        <aside className="hidden lg:flex w-64 flex-col border-r border-border/50 bg-sidebar/50 backdrop-blur-xl overflow-y-auto">
+          {/* Logo en el sidebar */}
+          <div className="p-4 border-b border-border/30">
+            <Logo size={32} />
+          </div>
           {renderSidebar()}
+          {/* Footer del sidebar */}
+          <div className="mt-auto p-4 border-t border-border/30">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground/50">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
+              ConstrucHub v0.1.0
+            </div>
+          </div>
         </aside>
 
-        {/* Contenido principal: scroll independiente del sidebar */}
+        {/* Contenido principal */}
         <main className="flex-1 overflow-y-auto">
           <AnimatePresence mode="wait">
             <motion.div

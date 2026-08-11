@@ -1,11 +1,8 @@
 // ===================================================================
-// COMPONENTE: Contenedores y elementos futuristas reutilizables
+// COMPONENTE: Utilidades futuristas reutilizables
 // ===================================================================
-// Diseño visual novedoso para ConstrucHub:
-// - Glassmorphism (vidrio esmerilado con backdrop-blur)
-// - Gradientes sutiles con colores cálidos (ámbar/naranja)
-// - Bordes con glow al hover
-// - Animaciones suaves con framer-motion
+// Diseño: dark futurista con cian eléctrico y verde neón.
+// Glassmorphism premium + glow effects + gradientes.
 // ===================================================================
 
 'use client'
@@ -31,16 +28,15 @@ export function GlassCard({
   hover = false,
 }: GlassCardProps) {
   const glowClass = {
-    primary: 'hover:shadow-[0_0_30px_-5px_var(--primary)] hover:border-primary/40',
-    accent: 'hover:shadow-[0_0_30px_-5px_var(--accent)] hover:border-accent/40',
+    primary: 'hover:shadow-[0_0_30px_-5px_var(--primary)] hover:border-primary/30',
+    accent: 'hover:shadow-[0_0_30px_-5px_var(--accent)] hover:border-accent/30',
     none: '',
   }[glow]
 
   return (
     <div
       className={cn(
-        'relative rounded-2xl border border-border bg-card/40 backdrop-blur-md',
-        'transition-all duration-300',
+        'relative rounded-2xl glass border border-border/50 transition-all duration-300',
         hover && glowClass,
         className,
       )}
@@ -51,23 +47,23 @@ export function GlassCard({
 }
 
 // -------------------------------------------------------------------
-// GradientText: texto con gradiente
+// GradientText: texto con gradiente neón
 // -------------------------------------------------------------------
 interface GradientTextProps {
   children: ReactNode
   className?: string
-  variant?: 'primary' | 'accent' | 'mixed'
+  variant?: 'primary' | 'accent' | 'neon'
 }
 
 export function GradientText({
   children,
   className,
-  variant = 'mixed',
+  variant = 'neon',
 }: GradientTextProps) {
   const gradient = {
     primary: 'from-primary to-accent',
     accent: 'from-accent to-primary',
-    mixed: 'from-primary via-accent to-primary',
+    neon: 'from-primary via-accent to-primary',
   }[variant]
 
   return (
@@ -98,11 +94,11 @@ export function GlowBadge({
   className,
 }: GlowBadgeProps) {
   const variants = {
-    default: 'bg-primary/10 text-primary border-primary/30',
-    success: 'bg-green-500/10 text-green-500 border-green-500/30',
-    warning: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30',
-    danger: 'bg-destructive/10 text-destructive border-destructive/30',
-    info: 'bg-blue-500/10 text-blue-500 border-blue-500/30',
+    default: 'bg-primary/10 text-primary border-primary/20',
+    success: 'bg-accent/10 text-accent border-accent/20',
+    warning: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
+    danger: 'bg-destructive/10 text-destructive border-destructive/20',
+    info: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
   }[variant]
 
   return (
@@ -119,7 +115,7 @@ export function GlowBadge({
 }
 
 // -------------------------------------------------------------------
-// SectionTitle: título de sección con decoración futurista
+// SectionTitle: título de sección con decoración
 // -------------------------------------------------------------------
 interface SectionTitleProps {
   icon?: ReactNode
@@ -138,7 +134,7 @@ export function SectionTitle({
     <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
       <div className="flex items-center gap-3">
         {icon && (
-          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/30 flex items-center justify-center">
+          <div className="h-12 w-12 rounded-xl glass-strong flex items-center justify-center">
             {icon}
           </div>
         )}
@@ -147,7 +143,7 @@ export function SectionTitle({
             {title}
           </h2>
           {subtitle && (
-            <p className="text-sm text-muted-foreground mt-0.5">{subtitle}</p>
+            <p className="text-sm text-muted-foreground/70 mt-0.5">{subtitle}</p>
           )}
         </div>
       </div>
@@ -157,7 +153,7 @@ export function SectionTitle({
 }
 
 // -------------------------------------------------------------------
-// StatCard: tarjeta de estadística con icono
+// StatCard: tarjeta de estadística
 // -------------------------------------------------------------------
 interface StatCardProps {
   icon: ReactNode
@@ -177,27 +173,27 @@ export function StatCard({
   const colors = {
     primary: 'bg-primary/10 text-primary',
     accent: 'bg-accent/10 text-accent',
-    blue: 'bg-blue-500/10 text-blue-500',
+    blue: 'bg-blue-500/10 text-blue-400',
     red: 'bg-destructive/10 text-destructive',
-    green: 'bg-green-500/10 text-green-500',
+    green: 'bg-green-500/10 text-green-400',
   }[variant]
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-xl border border-border bg-card/40 backdrop-blur-sm p-4 flex items-center gap-3"
+      className="rounded-xl glass border border-border/50 p-4 flex items-center gap-3"
     >
       <div className={cn('h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0', colors)}>
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+        <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold">
           {label}
         </p>
         <p className="font-display text-lg font-bold truncate">{value}</p>
         {sublabel && (
-          <p className="text-[10px] text-muted-foreground truncate">{sublabel}</p>
+          <p className="text-[10px] text-muted-foreground/60 truncate">{sublabel}</p>
         )}
       </div>
     </motion.div>
@@ -205,9 +201,9 @@ export function StatCard({
 }
 
 // -------------------------------------------------------------------
-// FloatingButton: botón con efecto hover elevado
+// NeonButton: botón con efecto neón
 // -------------------------------------------------------------------
-interface FloatingButtonProps {
+interface NeonButtonProps {
   children: ReactNode
   onClick?: () => void
   className?: string
@@ -215,18 +211,17 @@ interface FloatingButtonProps {
   size?: 'sm' | 'md' | 'lg'
 }
 
-export function FloatingButton({
+export function NeonButton({
   children,
   onClick,
   className,
   variant = 'primary',
   size = 'md',
-}: FloatingButtonProps) {
+}: NeonButtonProps) {
   const variants = {
-    primary:
-      'bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20',
-    outline: 'border-2 border-primary/50 text-primary hover:bg-primary/10',
-    ghost: 'text-muted-foreground hover:text-foreground hover:bg-muted',
+    primary: 'btn-neon bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:shadow-primary/40',
+    outline: 'border-2 border-primary/30 text-primary hover:bg-primary/10 hover:border-primary/50',
+    ghost: 'text-muted-foreground/70 hover:text-foreground hover:bg-card/40',
   }[variant]
 
   const sizes = {
@@ -249,18 +244,5 @@ export function FloatingButton({
     >
       {children}
     </motion.button>
-  )
-}
-
-// -------------------------------------------------------------------
-// AnimatedBackground: fondo decorativo futurista
-// -------------------------------------------------------------------
-export function AnimatedBackground() {
-  return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-      <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
-      <div className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
-    </div>
   )
 }

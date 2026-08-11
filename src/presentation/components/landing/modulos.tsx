@@ -1,20 +1,13 @@
 // ===================================================================
-// COMPONENTE: Sección de Módulos
-// ===================================================================
-// Muestra las tarjetas de los módulos de ConstrucHub. Esta sección
-// se irá ampliando a medida que se desarrollen nuevos módulos.
+// COMPONENTE: Sección de Módulos (rediseño futurista)
 // ===================================================================
 
 'use client'
 
 import { motion } from 'framer-motion'
 import {
-  Building2,
-  Wallet,
-  Users,
-  CalendarRange,
-  BarChart3,
-  FileText,
+  Building2, Wallet, Users, CalendarRange, BarChart3, FileText,
+  Package, Calculator, Receipt, Settings, Camera, FolderOpen,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -26,63 +19,25 @@ interface Modulo {
   estado: 'disponible' | 'proximo'
 }
 
-// Catálogo de módulos. Los marcados como "proximo" se mostrarán
-// atenuados para indicar que están en desarrollo.
 const MODULOS: Modulo[] = [
-  {
-    id: 'obras',
-    titulo: 'Gestión de Obras',
-    descripcion:
-      'Administra obras del sector turístico con su ubicación, responsables y estado. Aísla datos por ejercicio contable.',
-    icon: Building2,
-    estado: 'disponible',
-  },
-  {
-    id: 'movimientos',
-    titulo: 'Movimientos Financieros',
-    descripcion:
-      'Registra ingresos, gastos, asignaciones y ajustes. Cada movimiento se asocia a un ejercicio y una obra.',
-    icon: Wallet,
-    estado: 'disponible',
-  },
-  {
-    id: 'usuarios',
-    titulo: 'Gestión de Usuarios',
-    descripcion:
-      'Panel administrativo para crear usuarios, asignar roles y PINs. Tres roles: Dueño, Administrador y Usuario.',
-    icon: Users,
-    estado: 'disponible',
-  },
-  {
-    id: 'ejercicios',
-    titulo: 'Ejercicios Contables',
-    descripcion:
-      'Aislamiento estricto de datos por años. Crea, activa y cierra ejercicios sin mezclar información.',
-    icon: CalendarRange,
-    estado: 'disponible',
-  },
-  {
-    id: 'reportes',
-    titulo: 'Reportes e Indicadores',
-    descripcion:
-      'Dashboards con KPIs del sector construcción turístico: avance de obras, presupuesto ejecutado, eficiencia.',
-    icon: BarChart3,
-    estado: 'proximo',
-  },
-  {
-    id: 'documentos',
-    titulo: 'Documentos y Adjuntos',
-    descripcion:
-      'Almacena planos, contratos y facturas en Vercel Blob. Asociación directa con obras y movimientos.',
-    icon: FileText,
-    estado: 'proximo',
-  },
+  { id: 'obras', titulo: 'Obras y Objetos', descripcion: 'Gestión completa de obras y sus objetos de obra con valores financieros.', icon: Building2, estado: 'disponible' },
+  { id: 'almacen', titulo: 'Almacén', descripcion: 'Vales de salida, ofertas y facturas comerciales en cascada.', icon: Package, estado: 'disponible' },
+  { id: 'presupuestos', titulo: 'Presupuestos', descripcion: 'Control de presupuestos y certificaciones de obra.', icon: Calculator, estado: 'disponible' },
+  { id: 'facturas', titulo: 'Facturas de Servicio', descripcion: '7 categorías de facturas con búsqueda y filtros.', icon: Receipt, estado: 'disponible' },
+  { id: 'configuracion', titulo: 'Configuración', descripcion: 'Listas desplegables preconfiguradas para toda la app.', icon: Settings, estado: 'disponible' },
+  { id: 'usuarios', titulo: 'Usuarios', descripcion: 'Gestión de usuarios con roles y PINs de acceso.', icon: Users, estado: 'disponible' },
+  { id: 'informes', titulo: 'Informes', descripcion: 'Reportes e indicadores de obras y certificaciones.', icon: BarChart3, estado: 'proximo' },
+  { id: 'fotos', titulo: 'Fotos de Obras', descripcion: 'Galería fotográfica del avance de las obras.', icon: Camera, estado: 'proximo' },
+  { id: 'expedientes', titulo: 'Expedientes', descripcion: 'Documentación completa de cada obra.', icon: FolderOpen, estado: 'proximo' },
 ]
 
 export function ModulosSection() {
   return (
     <section className="relative py-24" id="modulos">
-      <div className="mx-auto max-w-7xl px-6">
+      {/* Fondo decorativo */}
+      <div className="absolute inset-0 bg-dots opacity-30" aria-hidden />
+
+      <div className="relative mx-auto max-w-7xl px-6">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -90,17 +45,20 @@ export function ModulosSection() {
           transition={{ duration: 0.6 }}
           className="text-center max-w-3xl mx-auto mb-16"
         >
+          <div className="inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs font-medium text-primary mb-6">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
+            Arquitectura modular
+          </div>
           <h2 className="font-display text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Módulos integrados para tu operación
+            Módulos <span className="text-gradient-neon">integrados</span>
           </h2>
-          <p className="text-lg text-muted-foreground">
-            Cada módulo está diseñado para trabajar de forma autónoma y
-            conectarse con los demás. El aislamiento de datos por ejercicio
-            contable es transversal a toda la plataforma.
+          <p className="text-lg text-muted-foreground/80 font-light">
+            Cada módulo trabaja de forma autónoma y se conecta con los demás.
+            Aislamiento de datos por ejercicio contable transversal.
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {MODULOS.map((modulo, idx) => {
             const Icon = modulo.icon
             return (
@@ -109,23 +67,34 @@ export function ModulosSection() {
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-50px' }}
-                transition={{ duration: 0.5, delay: idx * 0.08 }}
-                className="group relative rounded-2xl border border-border bg-card/50 backdrop-blur-sm p-6 hover:border-primary/50 hover:bg-card transition-all duration-300"
+                transition={{ duration: 0.5, delay: idx * 0.06 }}
+                className="group relative rounded-2xl glass border-glow p-6 hover:bg-card/60 transition-all duration-300"
               >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                {/* Glow decorativo en hover */}
+                <div className="absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                  style={{
+                    background: 'radial-gradient(400px circle at 50% 0%, oklch(0.78 0.18 195 / 0.06), transparent 70%)',
+                  }}
+                />
+
+                <div className="relative flex items-start justify-between mb-4">
+                  <div className="h-12 w-12 rounded-xl glass-strong flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
                     <Icon className="h-6 w-6 text-primary" />
                   </div>
-                  {modulo.estado === 'proximo' && (
-                    <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-muted text-muted-foreground border border-border">
+                  {modulo.estado === 'proximo' ? (
+                    <span className="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full glass text-muted-foreground/60">
                       Próximamente
+                    </span>
+                  ) : (
+                    <span className="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-accent/10 text-accent border border-accent/20">
+                      Activo
                     </span>
                   )}
                 </div>
-                <h3 className="font-display text-xl font-semibold mb-2">
+                <h3 className="font-display text-lg font-semibold mb-2">
                   {modulo.titulo}
                 </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
+                <p className="text-sm text-muted-foreground/70 leading-relaxed">
                   {modulo.descripcion}
                 </p>
               </motion.div>

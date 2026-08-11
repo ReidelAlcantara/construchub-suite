@@ -6,7 +6,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-sans);
   --font-display: var(--font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -44,83 +44,100 @@
 }
 
 /* ============================================================
-   TEMA CLARO — tonos cálidos (ámbar/tierra) para evocar
-   construcción sin usar azul/índigo.
+   TEMA OSCURO FUTURISTA — fondo casi negro con acentos
+   cian eléctrico y verde neón. Inspirado en interfaces
+   sci-fi de vanguardia.
    ============================================================ */
 :root {
-  --radius: 0.75rem;
-  --background: oklch(0.985 0.005 75);
-  --foreground: oklch(0.18 0.01 50);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.01 50);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.01 50);
-  /* Ámbar oscuro como color principal */
-  --primary: oklch(0.55 0.18 50);
-  --primary-foreground: oklch(0.98 0.01 75);
-  --secondary: oklch(0.95 0.02 70);
-  --secondary-foreground: oklch(0.25 0.02 50);
-  --muted: oklch(0.95 0.01 70);
-  --muted-foreground: oklch(0.5 0.02 60);
-  /* Naranja cálido como acento */
-  --accent: oklch(0.7 0.19 55);
-  --accent-foreground: oklch(0.18 0.02 50);
-  --destructive: oklch(0.6 0.22 25);
-  --border: oklch(0.9 0.02 70);
-  --input: oklch(0.92 0.02 70);
-  --ring: oklch(0.55 0.18 50);
-  --chart-1: oklch(0.55 0.18 50);
-  --chart-2: oklch(0.7 0.19 55);
-  --chart-3: oklch(0.6 0.13 130);
-  --chart-4: oklch(0.65 0.18 30);
-  --chart-5: oklch(0.5 0.05 60);
-  --sidebar: oklch(0.97 0.01 70);
-  --sidebar-foreground: oklch(0.18 0.01 50);
-  --sidebar-primary: oklch(0.55 0.18 50);
-  --sidebar-primary-foreground: oklch(0.98 0.01 75);
-  --sidebar-accent: oklch(0.95 0.02 70);
-  --sidebar-accent-foreground: oklch(0.18 0.01 50);
-  --sidebar-border: oklch(0.9 0.02 70);
-  --sidebar-ring: oklch(0.55 0.18 50);
+  --radius: 0.875rem;
+
+  /* Fondo: negro profundo con un tinte cian muy sutil */
+  --background: oklch(0.08 0.01 220);
+  --foreground: oklch(0.95 0.01 220);
+
+  /* Cards: gris muy oscuro translúcido */
+  --card: oklch(0.12 0.015 220);
+  --card-foreground: oklch(0.95 0.01 220);
+
+  /* Popover: igual que card */
+  --popover: oklch(0.12 0.015 220);
+  --popover-foreground: oklch(0.95 0.01 220);
+
+  /* Primary: cian eléctrico brillante */
+  --primary: oklch(0.78 0.18 195);
+  --primary-foreground: oklch(0.1 0.01 220);
+
+  /* Secondary: gris oscuro con tinte cian */
+  --secondary: oklch(0.18 0.015 220);
+  --secondary-foreground: oklch(0.95 0.01 220);
+
+  /* Muted: gris medio */
+  --muted: oklch(0.16 0.01 220);
+  --muted-foreground: oklch(0.6 0.02 220);
+
+  /* Accent: verde neón */
+  --accent: oklch(0.8 0.22 145);
+  --accent-foreground: oklch(0.1 0.01 220);
+
+  /* Destructive: rojo coral */
+  --destructive: oklch(0.65 0.25 25);
+
+  /* Bordes e inputs: sutiles, translúcidos */
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.78 0.18 195);
+
+  /* Charts: paleta futurista */
+  --chart-1: oklch(0.78 0.18 195); /* cian */
+  --chart-2: oklch(0.8 0.22 145);  /* verde neón */
+  --chart-3: oklch(0.7 0.2 280);  /* púrpura */
+  --chart-4: oklch(0.75 0.2 50);  /* ámbar */
+  --chart-5: oklch(0.65 0.25 0);  /* rojo coral */
+
+  /* Sidebar: aún más oscuro que el fondo */
+  --sidebar: oklch(0.06 0.01 220);
+  --sidebar-foreground: oklch(0.85 0.01 220);
+  --sidebar-primary: oklch(0.78 0.18 195);
+  --sidebar-primary-foreground: oklch(0.1 0.01 220);
+  --sidebar-accent: oklch(0.15 0.02 220);
+  --sidebar-accent-foreground: oklch(0.95 0.01 220);
+  --sidebar-border: oklch(1 0 0 / 6%);
+  --sidebar-ring: oklch(0.78 0.18 195);
 }
 
-/* ============================================================
-   TEMA OSCURO — fondo carbón profundo con acentos ámbar.
-   ============================================================ */
+/* El tema dark es igual que el root (siempre oscuro) */
 .dark {
-  --background: oklch(0.12 0.005 60);
-  --foreground: oklch(0.97 0.005 75);
-  --card: oklch(0.16 0.008 60);
-  --card-foreground: oklch(0.97 0.005 75);
-  --popover: oklch(0.16 0.008 60);
-  --popover-foreground: oklch(0.97 0.005 75);
-  /* Ámbar dorado como color principal en oscuro */
-  --primary: oklch(0.75 0.18 65);
-  --primary-foreground: oklch(0.15 0.01 50);
-  --secondary: oklch(0.22 0.01 60);
-  --secondary-foreground: oklch(0.97 0.005 75);
-  --muted: oklch(0.22 0.01 60);
-  --muted-foreground: oklch(0.7 0.01 70);
-  /* Naranja cálido como acento */
-  --accent: oklch(0.7 0.2 55);
-  --accent-foreground: oklch(0.15 0.02 50);
-  --destructive: oklch(0.65 0.22 25);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.75 0.18 65);
-  --chart-1: oklch(0.75 0.18 65);
-  --chart-2: oklch(0.7 0.2 55);
-  --chart-3: oklch(0.7 0.15 145);
-  --chart-4: oklch(0.7 0.2 30);
-  --chart-5: oklch(0.55 0.05 60);
-  --sidebar: oklch(0.14 0.008 60);
-  --sidebar-foreground: oklch(0.97 0.005 75);
-  --sidebar-primary: oklch(0.75 0.18 65);
-  --sidebar-primary-foreground: oklch(0.15 0.01 50);
-  --sidebar-accent: oklch(0.22 0.01 60);
-  --sidebar-accent-foreground: oklch(0.97 0.005 75);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.75 0.18 65);
+  --background: oklch(0.08 0.01 220);
+  --foreground: oklch(0.95 0.01 220);
+  --card: oklch(0.12 0.015 220);
+  --card-foreground: oklch(0.95 0.01 220);
+  --popover: oklch(0.12 0.015 220);
+  --popover-foreground: oklch(0.95 0.01 220);
+  --primary: oklch(0.78 0.18 195);
+  --primary-foreground: oklch(0.1 0.01 220);
+  --secondary: oklch(0.18 0.015 220);
+  --secondary-foreground: oklch(0.95 0.01 220);
+  --muted: oklch(0.16 0.01 220);
+  --muted-foreground: oklch(0.6 0.02 220);
+  --accent: oklch(0.8 0.22 145);
+  --accent-foreground: oklch(0.1 0.01 220);
+  --destructive: oklch(0.65 0.25 25);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.78 0.18 195);
+  --chart-1: oklch(0.78 0.18 195);
+  --chart-2: oklch(0.8 0.22 145);
+  --chart-3: oklch(0.7 0.2 280);
+  --chart-4: oklch(0.75 0.2 50);
+  --chart-5: oklch(0.65 0.25 0);
+  --sidebar: oklch(0.06 0.01 220);
+  --sidebar-foreground: oklch(0.85 0.01 220);
+  --sidebar-primary: oklch(0.78 0.18 195);
+  --sidebar-primary-foreground: oklch(0.1 0.01 220);
+  --sidebar-accent: oklch(0.15 0.02 220);
+  --sidebar-accent-foreground: oklch(0.95 0.01 220);
+  --sidebar-border: oklch(1 0 0 / 6%);
+  --sidebar-ring: oklch(0.78 0.18 195);
 }
 
 @layer base {
@@ -130,81 +147,166 @@
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
+    /* Fondo con gradiente sutil futurista */
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, oklch(0.78 0.18 195 / 0.08), transparent),
+      radial-gradient(ellipse 60% 40% at 100% 100%, oklch(0.8 0.22 145 / 0.05), transparent);
+    background-attachment: fixed;
   }
 
-  /* Aplica tipografía display (Space Grotesk) a titulares */
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display), var(--font-inter), sans-serif;
-    letter-spacing: -0.02em;
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+    letter-spacing: -0.03em;
   }
 }
 
 /* ============================================================
-   Utilidades personalizadas para efectos visuales modernos.
+   UTILIDADES FUTURISTAS
    ============================================================ */
 
-/* Gradiente de texto para titulares destacados */
+/* Gradiente de texto neón */
 .text-gradient {
-  background: linear-gradient(
-    135deg,
-    var(--primary) 0%,
-    var(--accent) 100%
-  );
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
 }
 
-/* Efecto glassmorphism para tarjetas flotantes */
-.glass {
-  background: oklch(1 0 0 / 5%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid oklch(1 0 0 / 10%);
+/* Gradiente de texto cian → púrpura */
+.text-gradient-neon {
+  background: linear-gradient(135deg, oklch(0.78 0.18 195) 0%, oklch(0.7 0.2 280) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }
 
-/* Patrón de fondo tipo grid sutil */
+/* Glassmorphism premium */
+.glass {
+  background: oklch(1 0 0 / 4%);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid oklch(1 0 0 / 8%);
+}
+
+.glass-strong {
+  background: oklch(1 0 0 / 7%);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid oklch(1 0 0 / 12%);
+}
+
+/* Patrón de fondo tipo grid futurista */
 .bg-grid {
   background-image:
-    linear-gradient(to right, oklch(1 0 0 / 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(1 0 0 / 0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
+    linear-gradient(to right, oklch(0.78 0.18 195 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.78 0.18 195 / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
-/* Resplandor decorativo */
+/* Patrón de puntos */
+.bg-dots {
+  background-image: radial-gradient(oklch(0.78 0.18 195 / 0.1) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Glow neón */
 .glow-primary {
-  box-shadow: 0 0 80px -20px var(--primary);
+  box-shadow:
+    0 0 80px -20px var(--primary),
+    0 0 30px -10px var(--primary);
+}
+
+.glow-accent {
+  box-shadow:
+    0 0 80px -20px var(--accent),
+    0 0 30px -10px var(--accent);
+}
+
+.glow-subtle {
+  box-shadow: 0 0 40px -15px var(--primary);
+}
+
+/* Borde con glow al hover */
+.border-glow {
+  transition: all 0.3s ease;
+}
+.border-glow:hover {
+  border-color: oklch(0.78 0.18 195 / 0.4);
+  box-shadow: 0 0 30px -10px var(--primary);
 }
 
 /* Animación de aparición con desplazamiento */
 @keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
 .animate-fade-up {
-  animation: fade-up 0.6s ease-out forwards;
+  animation: fade-up 0.5s ease-out forwards;
 }
 
-/* Scrollbar moderno */
+/* Animación de pulso neón */
+@keyframes pulse-neon {
+  0%, 100% { box-shadow: 0 0 20px -5px var(--primary); }
+  50% { box-shadow: 0 0 40px -5px var(--primary), 0 0 10px -2px var(--primary); }
+}
+.animate-pulse-neon {
+  animation: pulse-neon 3s ease-in-out infinite;
+}
+
+/* Animación de gradiente flotante */
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient-shift 8s ease infinite;
+}
+
+/* Línea decoratoria futurista */
+.neon-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+}
+
+/* Scrollbar futurista */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 5px;
+  background: oklch(0.78 0.18 195 / 0.3);
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
+  background: oklch(0.78 0.18 195 / 0.5);
+}
+
+/* Input focus glow */
+input:focus, textarea:focus, select:focus {
+  box-shadow: 0 0 0 1px var(--primary), 0 0 20px -5px var(--primary);
+}
+
+/* Botón primario con efecto neón */
+.btn-neon {
+  position: relative;
+  overflow: hidden;
+}
+.btn-neon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.2), transparent);
+  transition: left 0.5s ease;
+}
+.btn-neon:hover::before {
+  left: 100%;
 }

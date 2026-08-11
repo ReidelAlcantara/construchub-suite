@@ -1,7 +1,5 @@
 // ===================================================================
-// COMPONENTE: Footer de la landing page
-// ===================================================================
-// Pie de página con copyright e información del proyecto.
+// COMPONENTE: Footer futurista
 // ===================================================================
 
 'use client'
@@ -12,16 +10,15 @@ export function Footer() {
   const anioActual = new Date().getFullYear()
 
   return (
-    <footer className="border-t border-border bg-card/30 mt-auto">
-      <div className="mx-auto max-w-7xl px-6 py-10">
+    <footer className="relative border-t border-border/30 mt-auto">
+      <div className="absolute inset-0 bg-grid opacity-20" aria-hidden />
+      <div className="relative mx-auto max-w-7xl px-6 py-10">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <Logo size={32} />
-          <div className="text-center sm:text-right text-xs text-muted-foreground">
-            <p>
-              © {anioActual} ConstrucHub · Sector construcción turística · Cuba
-            </p>
-            <p className="mt-1">
-              Desarrollado con Next.js · Neon PostgreSQL · Vercel
+          <div className="text-center sm:text-right text-xs text-muted-foreground/60 font-mono">
+            <p>© {anioActual} ConstrucHub · Sector construcción turística · Cuba</p>
+            <p className="mt-1 text-muted-foreground/40">
+              Next.js · Neon PostgreSQL · Vercel
             </p>
           </div>
         </div>

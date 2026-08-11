@@ -1,19 +1,12 @@
 // ===================================================================
-// COMPONENTE: Pantalla de Acceso (Login)
-// ===================================================================
-// Modal de pantalla completa con dos pasos:
-// 1. Selección de usuario de la lista de usuarios activos.
-// 2. Entrada del PIN mediante input-otp.
-//
-// El contenido se remonta con key cuando open pasa a true, lo que
-// reinicia el estado del formulario sin usar setState en effect.
+// COMPONENTE: Pantalla de Acceso (Login) — rediseño futurista
 // ===================================================================
 
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, X, ShieldCheck, Loader2, UserCircle } from 'lucide-react'
+import { ArrowLeft, X, ShieldCheck, Loader2, UserCircle, Zap } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -35,10 +28,7 @@ interface LoginDialogProps {
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden gap-0">
-        {/* key={open} fuerza el remount cuando el modal se abre/cierra.
-            Al remontar, todo el estado interno se reinicia automáticamente,
-            sin necesidad de llamar setState dentro de useEffect. */}
+      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 glass-strong border-primary/20">
         {open && (
           <LoginDialogContent
             key={`login-${open}`}
@@ -50,22 +40,14 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   )
 }
 
-// -------------------------------------------------------------------
-// Componente interno: contenido del modal de login.
-// Se monta fresco cada vez que el modal se abre.
-// -------------------------------------------------------------------
 function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const { usuariosAcceso, cargarUsuariosAcceso, iniciarSesion, cargandoUsuarios } =
     useAuthViewModel()
 
-  // Usuario seleccionado (paso 1 → paso 2).
   const [usuarioSel, setUsuarioSel] = useState<UsuarioPublico | null>(null)
-  // PIN ingresado.
   const [pin, setPin] = useState('')
-  // Estado de envío.
   const [enviando, setEnviando] = useState(false)
 
-  // Cargar usuarios al montar (efecto secundario de red, no de estado).
   const cargar = useCallback(() => {
     cargarUsuariosAcceso()
   }, [cargarUsuariosAcceso])
@@ -74,7 +56,6 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
     cargar()
   }, [cargar])
 
-  // Manejar envío del PIN.
   const handleAcceder = async () => {
     if (!usuarioSel || pin.length < 4) return
     setEnviando(true)
@@ -90,9 +71,20 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
     }
   }
 
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && pin.length >= 4 && !enviando) {
+        handleAcceder()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin, enviando, usuarioSel])
+
   return (
     <>
-      <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+      <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             {usuarioSel && (
@@ -132,7 +124,6 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
 
       <div className="p-6">
         <AnimatePresence mode="wait">
-          {/* Paso 1: Lista de usuarios */}
           {!usuarioSel && (
             <motion.div
               key="lista"
@@ -143,10 +134,8 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
             >
               {cargandoUsuarios ? (
                 <div className="flex flex-col items-center justify-center py-12 gap-3">
-                  <Loader2 className="h-6 w-8 animate-spin text-primary" />
-                  <p className="text-sm text-muted-foreground">
-                    Cargando usuarios...
-                  </p>
+                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  <p className="text-sm text-muted-foreground">Cargando usuarios...</p>
                 </div>
               ) : usuariosAcceso.length === 0 ? (
                 <div className="text-center py-12">
@@ -160,22 +149,20 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
                     <button
                       key={usuario.id}
                       onClick={() => setUsuarioSel(usuario)}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-border hover:border-primary/50 hover:bg-primary/5 transition-all text-left group"
+                      className="w-full flex items-center gap-3 p-3 rounded-xl glass border-glow hover:bg-card/60 transition-all text-left group"
                     >
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center font-bold text-primary group-hover:scale-105 transition-transform">
+                      <div className="h-10 w-10 rounded-full glass-strong flex items-center justify-center font-bold text-primary group-hover:scale-110 transition-transform">
                         {usuario.nombre.charAt(0).toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{usuario.nombre}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {usuario.rol === 'DUEÑO'
-                            ? 'Dueño de la plataforma'
-                            : usuario.rol === 'ADMINISTRADOR'
-                            ? 'Administrador'
-                            : 'Usuario'}
+                        <p className="text-xs text-muted-foreground/70">
+                          {usuario.rol === 'DUEÑO' ? 'Dueño de la plataforma'
+                           : usuario.rol === 'ADMINISTRADOR' ? 'Administrador'
+                           : 'Usuario'}
                         </p>
                       </div>
-                      <UserCircle className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                      <UserCircle className="h-5 w-5 text-muted-foreground/50 group-hover:text-primary transition-colors" />
                     </button>
                   ))}
                 </div>
@@ -183,7 +170,6 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
             </motion.div>
           )}
 
-          {/* Paso 2: Entrada del PIN */}
           {usuarioSel && (
             <motion.div
               key="pin"
@@ -193,18 +179,19 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
               transition={{ duration: 0.2 }}
               className="flex flex-col items-center gap-6 py-4"
             >
-              <div className="h-16 w-16 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center font-bold text-2xl text-primary">
-                {usuarioSel.nombre.charAt(0).toUpperCase()}
+              {/* Avatar con glow */}
+              <div className="relative">
+                <div className="h-20 w-20 rounded-full glass-strong flex items-center justify-center font-display text-2xl font-bold text-primary animate-pulse-neon">
+                  {usuarioSel.nombre.charAt(0).toUpperCase()}
+                </div>
               </div>
 
               <div className="text-center">
-                <p className="font-medium text-lg">{usuarioSel.nombre}</p>
-                <p className="text-xs text-muted-foreground">
-                  {usuarioSel.rol === 'DUEÑO'
-                    ? 'Dueño de la plataforma'
-                    : usuarioSel.rol === 'ADMINISTRADOR'
-                    ? 'Administrador'
-                    : 'Usuario'}
+                <p className="font-display font-medium text-lg">{usuarioSel.nombre}</p>
+                <p className="text-xs text-muted-foreground/70 mt-0.5">
+                  {usuarioSel.rol === 'DUEÑO' ? 'Dueño de la plataforma'
+                   : usuarioSel.rol === 'ADMINISTRADOR' ? 'Administrador'
+                   : 'Usuario'}
                 </p>
               </div>
 
@@ -222,7 +209,7 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
                     <InputOTPSlot index={3} />
                   </InputOTPGroup>
                 </InputOTP>
-                <p className="text-xs text-muted-foreground mt-2">
+                <p className="text-xs text-muted-foreground/60 mt-2">
                   Ingrese su PIN de 4 a 8 dígitos
                 </p>
               </div>
@@ -230,7 +217,7 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
               <Button
                 onClick={handleAcceder}
                 disabled={pin.length < 4 || enviando}
-                className="w-full h-12 rounded-xl"
+                className="btn-neon w-full h-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/30 transition-all"
               >
                 {enviando ? (
                   <>
