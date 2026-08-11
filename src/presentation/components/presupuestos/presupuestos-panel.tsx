@@ -22,13 +22,17 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   usePresupuestos,
+  useCrearPresupuesto,
   useEliminarPresupuesto,
   useCertificaciones,
+  useCrearCertificacion,
   useEliminarCertificacion,
   type PresupuestoItem,
   type CertificacionItem,
 } from '@/presentation/viewmodels/presupuestos.viewmodel'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
+import { PresupuestoFormDialog } from './presupuesto-form-dialog'
+import { CertificacionFormDialog } from './certificacion-form-dialog'
 import { toast } from 'sonner'
 import type { EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
@@ -122,8 +126,10 @@ export function PresupuestosPanel() {
 
 function PresupuestosList() {
   const { data: presupuestos = [], isLoading } = usePresupuestos()
+  const crear = useCrearPresupuesto()
   const eliminar = useEliminarPresupuesto()
   const [busqueda, setBusqueda] = useState('')
+  const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<PresupuestoItem | null>(null)
 
   const filtrados = presupuestos.filter((p) => {
@@ -157,7 +163,10 @@ function PresupuestosList() {
             </p>
           </div>
         </div>
-        <Button className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20">
+        <Button
+          onClick={() => setModalCrear(true)}
+          className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
+        >
           <Plus className="mr-2 h-4 w-4" />
           Nuevo Presupuesto
         </Button>
@@ -303,6 +312,22 @@ function PresupuestosList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal crear presupuesto */}
+      <PresupuestoFormDialog
+        open={modalCrear}
+        onOpenChange={setModalCrear}
+        cargando={crear.isPending}
+        onGuardar={async (input) => {
+          try {
+            await crear.mutateAsync(input)
+            toast.success('Presupuesto creado correctamente')
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error al crear presupuesto')
+          }
+        }}
+      />
     </div>
   )
 }
@@ -313,8 +338,10 @@ function PresupuestosList() {
 
 function CertificacionesList() {
   const { data: certificaciones = [], isLoading } = useCertificaciones()
+  const crear = useCrearCertificacion()
   const eliminar = useEliminarCertificacion()
   const [busqueda, setBusqueda] = useState('')
+  const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<CertificacionItem | null>(null)
 
   const filtrados = certificaciones.filter((c) => {
@@ -349,7 +376,10 @@ function CertificacionesList() {
             </p>
           </div>
         </div>
-        <Button className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20">
+        <Button
+          onClick={() => setModalCrear(true)}
+          className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
+        >
           <Plus className="mr-2 h-4 w-4" />
           Nueva Certificación
         </Button>
@@ -493,6 +523,22 @@ function CertificacionesList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal crear certificación */}
+      <CertificacionFormDialog
+        open={modalCrear}
+        onOpenChange={setModalCrear}
+        cargando={crear.isPending}
+        onGuardar={async (input) => {
+          try {
+            await crear.mutateAsync(input)
+            toast.success('Certificación creada correctamente')
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error al crear certificación')
+          }
+        }}
+      />
     </div>
   )
 }

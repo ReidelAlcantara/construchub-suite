@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   useVales,
+  useCrearVale,
   useEliminarVale,
   type ValeListaItem,
 } from '@/presentation/viewmodels/almacen-vales.viewmodel'
@@ -60,6 +61,7 @@ const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default'
 
 export function ValesList({ onSeleccionarVale }: ValesListProps) {
   const { data: vales = [], isLoading } = useVales()
+  const crearVale = useCrearVale()
   const eliminarVale = useEliminarVale()
 
   const [busqueda, setBusqueda] = useState('')
@@ -204,12 +206,15 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
       <ValeFormDialog
         open={modalCrear}
         onOpenChange={setModalCrear}
-        cargando={false}
+        cargando={crearVale.isPending}
         onGuardar={async (input) => {
-          // Aquí se conectaría con el hook useCrearVale
-          // Por simplicidad, se delega al componente padre
-          toast.success('Vale creado correctamente')
-          setModalCrear(false)
+          try {
+            await crearVale.mutateAsync(input)
+            toast.success('Vale creado correctamente')
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error al crear vale')
+          }
         }}
       />
     </div>

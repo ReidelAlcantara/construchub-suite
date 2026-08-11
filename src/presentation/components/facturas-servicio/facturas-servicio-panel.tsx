@@ -25,10 +25,12 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   useFacturasServicio,
+  useCrearFacturaServicio,
   useEliminarFacturaServicio,
   type FacturaServicioItem,
 } from '@/presentation/viewmodels/facturas-servicio.viewmodel'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
+import { FacturaServicioFormDialog } from './factura-servicio-form-dialog'
 import { toast } from 'sonner'
 import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
@@ -63,8 +65,10 @@ export function FacturasServicioPanel() {
   const { data: facturas = [], isLoading } = useFacturasServicio(
     categoriaActiva === 'TODAS' ? undefined : categoriaActiva,
   )
+  const crear = useCrearFacturaServicio()
   const eliminar = useEliminarFacturaServicio()
   const [busqueda, setBusqueda] = useState('')
+  const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<FacturaServicioItem | null>(null)
 
   const filtradas = facturas.filter((f) => {
@@ -151,7 +155,10 @@ export function FacturasServicioPanel() {
             </p>
           </div>
         </div>
-        <Button className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20">
+        <Button
+          onClick={() => setModalCrear(true)}
+          className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
+        >
           <Plus className="mr-2 h-4 w-4" />
           Nueva Factura
         </Button>
@@ -283,6 +290,25 @@ export function FacturasServicioPanel() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal crear factura de servicio */}
+      <FacturaServicioFormDialog
+        open={modalCrear}
+        onOpenChange={setModalCrear}
+        cargando={crear.isPending}
+        categoriaPredefinida={
+          categoriaActiva !== 'TODAS' ? categoriaActiva : null
+        }
+        onGuardar={async (input) => {
+          try {
+            await crear.mutateAsync(input)
+            toast.success('Factura creada correctamente')
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error al crear factura')
+          }
+        }}
+      />
     </div>
   )
 }
