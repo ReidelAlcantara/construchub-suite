@@ -64,7 +64,7 @@ export function useCrearObra() {
       return data.obra
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: OBRAS_KEY })
+      qc.refetchQueries({ queryKey: OBRAS_KEY })
     },
   })
 }
@@ -95,7 +95,7 @@ export function useActualizarObra() {
       return data.obra
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: OBRAS_KEY })
+      qc.refetchQueries({ queryKey: OBRAS_KEY })
     },
   })
 }
@@ -115,9 +115,9 @@ export function useEliminarObra() {
       return data
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: OBRAS_KEY })
+      qc.refetchQueries({ queryKey: OBRAS_KEY })
       // También invalidamos los objetos (pueden haber sido eliminados).
-      qc.invalidateQueries({ queryKey: ['objetos'] })
+      qc.refetchQueries({ queryKey: ['objetos'] })
     },
   })
 }

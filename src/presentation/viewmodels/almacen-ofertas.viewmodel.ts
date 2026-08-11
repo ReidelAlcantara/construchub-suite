@@ -74,9 +74,9 @@ export function useCrearOferta() {
       return data.oferta
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: OFERTAS_KEY })
-      qc.invalidateQueries({ queryKey: ['almacen', 'vales-disponibles'] })
-      qc.invalidateQueries({ queryKey: ['almacen', 'vales'] })
+      qc.refetchQueries({ queryKey: OFERTAS_KEY })
+      qc.refetchQueries({ queryKey: ['almacen', 'vales-disponibles'] })
+      qc.refetchQueries({ queryKey: ['almacen', 'vales'] })
     },
   })
 }
@@ -105,7 +105,7 @@ export function useActualizarOferta() {
       return data.oferta
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: OFERTAS_KEY })
+      qc.refetchQueries({ queryKey: OFERTAS_KEY })
     },
   })
 }
@@ -120,9 +120,9 @@ export function useEliminarOferta() {
       return data
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: OFERTAS_KEY })
-      qc.invalidateQueries({ queryKey: ['almacen', 'vales-disponibles'] })
-      qc.invalidateQueries({ queryKey: ['almacen', 'vales'] })
+      qc.refetchQueries({ queryKey: OFERTAS_KEY })
+      qc.refetchQueries({ queryKey: ['almacen', 'vales-disponibles'] })
+      qc.refetchQueries({ queryKey: ['almacen', 'vales'] })
     },
   })
 }
@@ -181,9 +181,9 @@ export function useCrearFactura() {
       return data.factura
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: FACTURAS_KEY })
-      qc.invalidateQueries({ queryKey: ['almacen', 'ofertas-disponibles'] })
-      qc.invalidateQueries({ queryKey: ['almacen', 'ofertas'] })
+      qc.refetchQueries({ queryKey: FACTURAS_KEY })
+      qc.refetchQueries({ queryKey: ['almacen', 'ofertas-disponibles'] })
+      qc.refetchQueries({ queryKey: ['almacen', 'ofertas'] })
     },
   })
 }
@@ -212,7 +212,7 @@ export function useActualizarFactura() {
       return data.factura
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: FACTURAS_KEY })
+      qc.refetchQueries({ queryKey: FACTURAS_KEY })
     },
   })
 }
@@ -227,9 +227,9 @@ export function useEliminarFactura() {
       return data
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: FACTURAS_KEY })
-      qc.invalidateQueries({ queryKey: ['almacen', 'ofertas-disponibles'] })
-      qc.invalidateQueries({ queryKey: ['almacen', 'ofertas'] })
+      qc.refetchQueries({ queryKey: FACTURAS_KEY })
+      qc.refetchQueries({ queryKey: ['almacen', 'ofertas-disponibles'] })
+      qc.refetchQueries({ queryKey: ['almacen', 'ofertas'] })
     },
   })
 }

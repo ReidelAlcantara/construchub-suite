@@ -58,7 +58,7 @@ export function useCrearFacturaServicio() {
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data.factura
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => qc.refetchQueries({ queryKey: KEY }),
   })
 }
 
@@ -71,6 +71,6 @@ export function useEliminarFacturaServicio() {
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => qc.refetchQueries({ queryKey: KEY }),
   })
 }

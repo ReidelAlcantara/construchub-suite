@@ -95,9 +95,9 @@ export function useCrearObjeto() {
       return data.objeto
     },
     onSuccess: (_data, variables) => {
-      qc.invalidateQueries({ queryKey: objetosKey(variables.obraId) })
+      qc.refetchQueries({ queryKey: objetosKey(variables.obraId) })
       // También invalidamos las obras (cambia el contador de objetos).
-      qc.invalidateQueries({ queryKey: ['obras'] })
+      qc.refetchQueries({ queryKey: ['obras'] })
     },
   })
 }
@@ -133,7 +133,7 @@ export function useActualizarObjeto(obraId: string) {
       return data.objeto
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: objetosKey(obraId) })
+      qc.refetchQueries({ queryKey: objetosKey(obraId) })
     },
   })
 }
@@ -153,8 +153,8 @@ export function useEliminarObjeto(obraId: string) {
       return data
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: objetosKey(obraId) })
-      qc.invalidateQueries({ queryKey: ['obras'] })
+      qc.refetchQueries({ queryKey: objetosKey(obraId) })
+      qc.refetchQueries({ queryKey: ['obras'] })
     },
   })
 }

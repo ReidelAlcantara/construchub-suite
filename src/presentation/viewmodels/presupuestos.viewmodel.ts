@@ -63,7 +63,7 @@ export function useCrearPresupuesto() {
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data.presupuesto
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: PRESUP_KEY }),
+    onSuccess: () => qc.refetchQueries({ queryKey: PRESUP_KEY }),
   })
 }
 
@@ -81,7 +81,7 @@ export function useActualizarPresupuesto() {
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data.presupuesto
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: PRESUP_KEY }),
+    onSuccess: () => qc.refetchQueries({ queryKey: PRESUP_KEY }),
   })
 }
 
@@ -94,7 +94,7 @@ export function useEliminarPresupuesto() {
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: PRESUP_KEY }),
+    onSuccess: () => qc.refetchQueries({ queryKey: PRESUP_KEY }),
   })
 }
 
@@ -155,10 +155,10 @@ export function useCrearCertificacion() {
       return data.certificacion
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CERT_KEY })
+      qc.refetchQueries({ queryKey: CERT_KEY })
       // Invalidar obras porque el pendientePorFacturar cambia
-      qc.invalidateQueries({ queryKey: ['obras'] })
-      qc.invalidateQueries({ queryKey: ['objetos'] })
+      qc.refetchQueries({ queryKey: ['obras'] })
+      qc.refetchQueries({ queryKey: ['objetos'] })
     },
   })
 }
@@ -178,9 +178,9 @@ export function useActualizarCertificacion() {
       return data.certificacion
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CERT_KEY })
-      qc.invalidateQueries({ queryKey: ['obras'] })
-      qc.invalidateQueries({ queryKey: ['objetos'] })
+      qc.refetchQueries({ queryKey: CERT_KEY })
+      qc.refetchQueries({ queryKey: ['obras'] })
+      qc.refetchQueries({ queryKey: ['objetos'] })
     },
   })
 }
@@ -195,9 +195,9 @@ export function useEliminarCertificacion() {
       return data
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CERT_KEY })
-      qc.invalidateQueries({ queryKey: ['obras'] })
-      qc.invalidateQueries({ queryKey: ['objetos'] })
+      qc.refetchQueries({ queryKey: CERT_KEY })
+      qc.refetchQueries({ queryKey: ['obras'] })
+      qc.refetchQueries({ queryKey: ['objetos'] })
     },
   })
 }

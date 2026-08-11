@@ -159,8 +159,8 @@ export function DashboardShell() {
       await seleccionarEjercicio(id, anio)
       // Invalidar queries para recargar datos con el nuevo ejercicio.
       // Esto afecta obras (stats de objetos) y objetos (lista de objetos).
-      queryClient.invalidateQueries({ queryKey: ['obras'] })
-      queryClient.invalidateQueries({ queryKey: ['objetos'] })
+      queryClient.refetchQueries({ queryKey: ['obras'] })
+      queryClient.refetchQueries({ queryKey: ['objetos'] })
       toast.success(`Ejercicio ${anio} seleccionado`)
     } catch (error) {
       toast.error(
