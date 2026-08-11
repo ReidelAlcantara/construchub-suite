@@ -85,9 +85,9 @@ export function useCrearConfiguracion() {
       return data.item
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: CONFIG_KEY })
+      qc.invalidateQueries({ queryKey: CONFIG_KEY })
       // Invalidar también los queries por tipo (cualquier tipo pudo cambiar).
-      qc.refetchQueries({ queryKey: ['configuracion'] })
+      qc.invalidateQueries({ queryKey: ['configuracion'] })
     },
   })
 }
@@ -117,8 +117,8 @@ export function useActualizarConfiguracion() {
       return data.item
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: CONFIG_KEY })
-      qc.refetchQueries({ queryKey: ['configuracion'] })
+      qc.invalidateQueries({ queryKey: CONFIG_KEY })
+      qc.invalidateQueries({ queryKey: ['configuracion'] })
     },
   })
 }
@@ -138,8 +138,8 @@ export function useEliminarConfiguracion() {
       return data
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: CONFIG_KEY })
-      qc.refetchQueries({ queryKey: ['configuracion'] })
+      qc.invalidateQueries({ queryKey: CONFIG_KEY })
+      qc.invalidateQueries({ queryKey: ['configuracion'] })
     },
   })
 }

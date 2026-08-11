@@ -41,6 +41,7 @@ import { AlmacenPanel } from '@/presentation/components/almacen/almacen-panel'
 import { PresupuestosPanel } from '@/presentation/components/presupuestos/presupuestos-panel'
 import { FacturasServicioPanel } from '@/presentation/components/facturas-servicio/facturas-servicio-panel'
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
+import { ExpedientesPanel } from '@/presentation/components/expedientes/expedientes-panel'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -85,8 +86,8 @@ export function DashboardShell() {
   const handleCambiarEjercicio = async (id: string, anio: number) => {
     try {
       await seleccionarEjercicio(id, anio)
-      queryClient.refetchQueries({ queryKey: ['obras'] })
-      queryClient.refetchQueries({ queryKey: ['objetos'] })
+      queryClient.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
+      queryClient.invalidateQueries({ queryKey: ['objetos'], refetchType: 'active' })
       toast.success(`Ejercicio ${anio} seleccionado`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al cambiar ejercicio')
@@ -116,7 +117,7 @@ export function DashboardShell() {
       case 'facturas-servicios': return <FacturasServicioPanel />
       case 'informes': return <ModuloEnConstruccion titulo="Informes" descripcion="Reportes e indicadores" icon={FileText} />
       case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
-      case 'expedientes': return <ModuloEnConstruccion titulo="Expedientes" descripcion="Documentación de obras" icon={FolderOpen} />
+      case 'expedientes': return <ExpedientesPanel />
       case 'configuracion': return <ConfiguracionPanel />
       case 'ejercicios': return <ModuloEnConstruccion titulo="Ejercicios Contables" descripcion="Selecciónelo desde la barra superior" icon={CalendarRange} />
       default: return null

@@ -64,7 +64,8 @@ export function useCrearObra() {
       return data.obra
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: OBRAS_KEY })
+      qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
     },
   })
 }
@@ -95,7 +96,8 @@ export function useActualizarObra() {
       return data.obra
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: OBRAS_KEY })
+      qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
     },
   })
 }
@@ -115,9 +117,10 @@ export function useEliminarObra() {
       return data
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: OBRAS_KEY })
-      // También invalidamos los objetos (pueden haber sido eliminados).
-      qc.refetchQueries({ queryKey: ['objetos'] })
+      qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['objetos'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expedientes'], refetchType: 'active' })
     },
   })
 }

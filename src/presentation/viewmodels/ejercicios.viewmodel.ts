@@ -54,7 +54,7 @@ export function useCrearEjercicio() {
       return data.ejercicio
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: EJERCICIOS_KEY })
+      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY })
     },
   })
 }
@@ -74,7 +74,7 @@ export function useActivarEjercicio() {
       return data.ejercicio
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: EJERCICIOS_KEY })
+      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY })
     },
   })
 }

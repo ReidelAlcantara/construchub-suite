@@ -50,9 +50,9 @@ export function useCrearUsuario() {
       return data.usuario
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: USUARIOS_KEY })
+      qc.invalidateQueries({ queryKey: USUARIOS_KEY })
       // También invalidamos la lista pública de acceso.
-      qc.refetchQueries({ queryKey: ['usuarios-acceso'] })
+      qc.invalidateQueries({ queryKey: ['usuarios-acceso'] })
     },
   })
 }
@@ -82,8 +82,8 @@ export function useActualizarUsuario() {
       return data.usuario
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: USUARIOS_KEY })
-      qc.refetchQueries({ queryKey: ['usuarios-acceso'] })
+      qc.invalidateQueries({ queryKey: USUARIOS_KEY })
+      qc.invalidateQueries({ queryKey: ['usuarios-acceso'] })
     },
   })
 }
@@ -103,8 +103,8 @@ export function useEliminarUsuario() {
       return data
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: USUARIOS_KEY })
-      qc.refetchQueries({ queryKey: ['usuarios-acceso'] })
+      qc.invalidateQueries({ queryKey: USUARIOS_KEY })
+      qc.invalidateQueries({ queryKey: ['usuarios-acceso'] })
     },
   })
 }

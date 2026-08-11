@@ -95,9 +95,10 @@ export function useCrearObjeto() {
       return data.objeto
     },
     onSuccess: (_data, variables) => {
-      qc.refetchQueries({ queryKey: objetosKey(variables.obraId) })
-      // También invalidamos las obras (cambia el contador de objetos).
-      qc.refetchQueries({ queryKey: ['obras'] })
+      qc.invalidateQueries({ queryKey: objetosKey(variables.obraId), refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expedientes'], refetchType: 'active' })
     },
   })
 }
@@ -133,7 +134,7 @@ export function useActualizarObjeto(obraId: string) {
       return data.objeto
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: objetosKey(obraId) })
+      qc.invalidateQueries({ queryKey: objetosKey(obraId), refetchType: 'active' })
     },
   })
 }
@@ -153,8 +154,10 @@ export function useEliminarObjeto(obraId: string) {
       return data
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: objetosKey(obraId) })
-      qc.refetchQueries({ queryKey: ['obras'] })
+      qc.invalidateQueries({ queryKey: objetosKey(obraId), refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expedientes'], refetchType: 'active' })
     },
   })
 }

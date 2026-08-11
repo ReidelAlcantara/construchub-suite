@@ -46,6 +46,7 @@ model Usuario {
   presupuestosObra  PresupuestoObra[]
   certificacionesObra CertificacionObra[]
   facturasServicio   FacturaServicio[]
+  documentosExpediente DocumentoExpediente[]
 
   @@index([rol])
   @@index([activo])
@@ -75,6 +76,7 @@ model EjercicioContable {
   presupuestosObra  PresupuestoObra[]
   certificacionesObra CertificacionObra[]
   facturasServicio   FacturaServicio[]
+  documentosExpediente DocumentoExpediente[]
 
   @@index([activo])
 }
@@ -169,6 +171,7 @@ model ObjetoObra {
   facturasComerciales FacturaComercial[]
   presupuestosObra PresupuestoObra[]
   certificacionesObra CertificacionObra[]
+  expediente   ExpedienteObra?
 
   @@index([obraId])
   @@index([ejercicioId])
@@ -716,4 +719,78 @@ model FacturaServicio {
   @@index([ejercicioId])
   @@index([fecha])
   @@index([estado, ejercicioId])
+}
+
+// ===================================================================
+// MÓDULO 7: EXPEDIENTES DE OBRA
+// ===================================================================
+// Cada objeto de obra tiene un expediente 1:1 que centraliza toda la
+// documentación: contrato, solicitud de trabajo, certificaciones,
+// actas, planos, licencias, especificaciones técnicas, libro de obra,
+// cronograma, control de calidad, presupuesto y liquidación.
+//
+// Se crea automáticamente al crear un ObjetoObra.
+// ===================================================================
+
+enum EstadoExpediente {
+  ABIERTO
+  EN_REVISION
+  CERRADO
+}
+
+enum TipoDocumentoExpediente {
+  CONTRATO
+  SOLICITUD_TRABAJO
+  CERTIFICACION
+  ACTA_INICIO
+  ACTA_INSPECCION
+  ACTA_ENTREGA_RECEPCION
+  PLANO
+  LICENCIA
+  ESPECIFICACION_TECNICA
+  CRONOGRAMA
+  CONTROL_CALIDAD
+  LIBRO_OBRA
+  PRESUPUESTO
+  LIQUIDACION
+  OTRO
+}
+
+model ExpedienteObra {
+  id              String            @id @default(cuid())
+  objetoObraId    String            @unique // 1:1 con ObjetoObra
+  estado          EstadoExpediente  @default(ABIERTO)
+  observaciones   String?
+  fechaApertura   DateTime          @default(now())
+  fechaCierre     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  objetoObra      ObjetoObra          @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  documentos      DocumentoExpediente[]
+
+  @@index([estado])
+}
+
+model DocumentoExpediente {
+  id              String                  @id @default(cuid())
+  expedienteId    String
+  tipo            TipoDocumentoExpediente
+  titulo          String
+  descripcion     String?
+  fecha           DateTime                @default(now())
+  url             String?  // URL del archivo (Vercel Blob en futuro)
+  nombreArchivo   String?
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  expediente      ExpedienteObra    @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([expedienteId])
+  @@index([tipo, expedienteId])
+  @@index([ejercicioId])
 }

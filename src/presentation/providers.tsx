@@ -1,13 +1,8 @@
 // ===================================================================
 // PROVIDER: React Query
 // ===================================================================
-// Configura el cliente de TanStack Query con valores por defecto
-// apropiados para la aplicación.
-//
-// staleTime: 0 significa que los datos siempre se consideran "obsoletos"
-// inmediatamente después de obtenerse. Esto garantiza que cuando
-// invalidateQueries se llama (al crear/editar/eliminar), el refetch
-// ocurre instantáneamente sin esperar a que pase el staleTime.
+// staleTime: 0 + refetchOnMount: 'always' garantiza refetch inmediato.
+// gcTime: Infinity para mantener cache de queries no activas disponible.
 // ===================================================================
 
 'use client'
@@ -21,18 +16,12 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            // No reintentar automáticamente en errores 4xx.
             retry: 1,
-            // Refrescar cuando la ventana recupera el foco.
             refetchOnWindowFocus: true,
-            // staleTime: 0 = los datos siempre se consideran obsoletos.
-            // Esto asegura que invalidateQueries dispare un refetch inmediato.
             staleTime: 0,
-            // Siempre refetchear cuando el componente se monta (incluso si hay cache).
-            refetchOnMount: true,
-          },
-          mutations: {
-            // Asegurar que las mutaciones siempre invaliden y refetcheen.
+            // 'always' = siempre refetchear al montar, incluso si hay cache fresco.
+            refetchOnMount: 'always' as const,
+            gcTime: 5 * 60 * 1000, // 5 minutos de cache para queries inactivos
           },
         },
       }),

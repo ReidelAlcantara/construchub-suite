@@ -1,0 +1,143 @@
+// ===================================================================
+// VIEWMODEL: Expedientes de Obra
+// ===================================================================
+
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { EstadoExpediente, TipoDocumentoExpediente } from '@/domain/types'
+
+const EXP_KEY = ['expedientes'] as const
+
+export interface DocumentoItem {
+  id: string
+  expedienteId: string
+  tipo: TipoDocumentoExpediente
+  titulo: string
+  descripcion: string | null
+  fecha: string
+  url: string | null
+  nombreArchivo: string | null
+  createdAt: string
+}
+
+export interface ExpedienteItem {
+  id: string
+  objetoObraId: string
+  estado: EstadoExpediente
+  observaciones: string | null
+  fechaApertura: string
+  fechaCierre: string | null
+  createdAt: string
+  updatedAt: string
+  objetoObra: {
+    id: string
+    nombre: string
+    constructorContratado: string
+    numeroContrato: string
+    valorContratoInicial: number | null
+    suplemento1: number | null
+    suplemento2: number | null
+    suplemento3: number | null
+    suplemento4: number | null
+    obra: { id: string; nombre: string; instalacionHotelera: string; cadenaHotelera: string }
+  }
+  documentos: DocumentoItem[]
+  totalDocumentos: number
+}
+
+export function useExpedientes() {
+  return useQuery({
+    queryKey: EXP_KEY,
+    queryFn: async () => {
+      const res = await fetch('/api/expedientes', { cache: 'no-store' })
+      if (!res.ok) throw new Error('Error al cargar expedientes')
+      const data = await res.json()
+      return data.expedientes as ExpedienteItem[]
+    },
+  })
+}
+
+export function useExpedientePorObjeto(objetoObraId: string | null) {
+  return useQuery({
+    queryKey: ['expediente', objetoObraId] as const,
+    queryFn: async () => {
+      if (!objetoObraId) return null
+      const res = await fetch(`/api/expedientes/objeto/${objetoObraId}`, { cache: 'no-store' })
+      if (!res.ok) throw new Error('Error al cargar expediente')
+      const data = await res.json()
+      return data.expediente as ExpedienteItem
+    },
+    enabled: !!objetoObraId,
+  })
+}
+
+export function useActualizarExpediente() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      objetoObraId: string
+      estado?: EstadoExpediente
+      observaciones?: string
+    }) => {
+      const res = await fetch(`/api/expedientes/objeto/${input.objetoObraId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado: input.estado, observaciones: input.observaciones }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error')
+      return data.expediente
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EXP_KEY })
+      qc.invalidateQueries({ queryKey: ['expediente'] })
+    },
+  })
+}
+
+export function useAgregarDocumento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      expedienteId: string
+      tipo: TipoDocumentoExpediente
+      titulo: string
+      descripcion?: string
+      fecha?: string
+      url?: string
+      nombreArchivo?: string
+    }) => {
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error')
+      return data.documento
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EXP_KEY })
+      qc.invalidateQueries({ queryKey: ['expediente'] })
+    },
+  })
+}
+
+export function useEliminarDocumento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { expedienteId: string; docId: string }) => {
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos/${input.docId}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error')
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EXP_KEY })
+      qc.invalidateQueries({ queryKey: ['expediente'] })
+    },
+  })
+}

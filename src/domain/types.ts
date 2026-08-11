@@ -421,6 +421,41 @@ export interface FacturaServicioConRelaciones extends FacturaServicio {
   nombreResponsable: string
 }
 
+// ===================================================================
+// MÓDULO 7: EXPEDIENTES DE OBRA
+// ===================================================================
+
+export type EstadoExpediente = 'ABIERTO' | 'EN_REVISION' | 'CERRADO'
+
+export type TipoDocumentoExpediente =
+  | 'CONTRATO'
+  | 'SOLICITUD_TRABAJO'
+  | 'CERTIFICACION'
+  | 'ACTA_INICIO'
+  | 'ACTA_INSPECCION'
+  | 'ACTA_ENTREGA_RECEPCION'
+  | 'PLANO'
+  | 'LICENCIA'
+  | 'ESPECIFICACION_TECNICA'
+  | 'CRONOGRAMA'
+  | 'CONTROL_CALIDAD'
+  | 'LIBRO_OBRA'
+  | 'PRESUPUESTO'
+  | 'LIQUIDACION'
+  | 'OTRO'
+
+export interface DocumentoExpediente {
+  id: string
+  expedienteId: string
+  tipo: TipoDocumentoExpediente
+  titulo: string
+  descripcion: string | null
+  fecha: Date
+  url: string | null
+  nombreArchivo: string | null
+  createdAt: Date
+}
+
 /**
  * Resultado de una operación que puede fallar.
  * Permite manejar errores de forma tipada sin excepciones.

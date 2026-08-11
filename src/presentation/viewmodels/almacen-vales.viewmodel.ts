@@ -100,7 +100,7 @@ export function useCrearVale() {
       return data.vale
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: VALES_KEY })
+      qc.invalidateQueries({ queryKey: VALES_KEY })
     },
   })
 }
@@ -131,7 +131,7 @@ export function useActualizarVale() {
       return data.vale
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: VALES_KEY })
+      qc.invalidateQueries({ queryKey: VALES_KEY })
     },
   })
 }
@@ -146,7 +146,7 @@ export function useEliminarVale() {
       return data
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: VALES_KEY })
+      qc.invalidateQueries({ queryKey: VALES_KEY })
     },
   })
 }
@@ -173,8 +173,8 @@ export function useAgregarMaterial(valeId: string) {
       return data.material
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: ['almacen', 'vales', valeId] })
-      qc.refetchQueries({ queryKey: VALES_KEY })
+      qc.invalidateQueries({ queryKey: ['almacen', 'vales', valeId] })
+      qc.invalidateQueries({ queryKey: VALES_KEY })
     },
   })
 }
@@ -201,7 +201,7 @@ export function useActualizarMaterial(valeId: string) {
       return data.material
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: ['almacen', 'vales', valeId] })
+      qc.invalidateQueries({ queryKey: ['almacen', 'vales', valeId] })
     },
   })
 }
@@ -218,8 +218,8 @@ export function useEliminarMaterial(valeId: string) {
       return data
     },
     onSuccess: () => {
-      qc.refetchQueries({ queryKey: ['almacen', 'vales', valeId] })
-      qc.refetchQueries({ queryKey: VALES_KEY })
+      qc.invalidateQueries({ queryKey: ['almacen', 'vales', valeId] })
+      qc.invalidateQueries({ queryKey: VALES_KEY })
     },
   })
 }
