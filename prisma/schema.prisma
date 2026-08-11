@@ -47,6 +47,7 @@ model Usuario {
   certificacionesObra CertificacionObra[]
   facturasServicio   FacturaServicio[]
   documentosExpediente DocumentoExpediente[]
+  bloqueosObra         BloqueoObra[]
 
   @@index([rol])
   @@index([activo])
@@ -112,6 +113,7 @@ model Obra {
   facturasComerciales FacturaComercial[]
   presupuestosObra PresupuestoObra[]
   certificacionesObra CertificacionObra[]
+  bloqueo          BloqueoObra?
 
   @@index([usuarioId])
   @@index([cadenaHotelera])
@@ -793,4 +795,43 @@ model DocumentoExpediente {
   @@index([expedienteId])
   @@index([tipo, expedienteId])
   @@index([ejercicioId])
+}
+
+// ===================================================================
+// SISTEMA DE BLOQUEO DE OBRAS
+// ===================================================================
+// Cuando un usuario abre una obra para trabajar, se crea un registro
+// de bloqueo. Otros usuarios ven un diálogo informativo y no pueden
+// acceder hasta que el primero libere el bloqueo o expire (30 min).
+// ===================================================================
+
+model BloqueoObra {
+  id              String   @id @default(cuid())
+  obraId          String
+  usuarioId       String   // Quién tiene el bloqueo
+  usuarioNombre   String   // Nombre del usuario (para mostrar)
+  fechaBloqueo    DateTime @default(now())
+  fechaExpiracion DateTime // 30 minutos desde fechaBloqueo
+  createdAt       DateTime @default(now())
+
+  obra            Obra     @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  usuario         Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([obraId]) // Solo un bloqueo por obra
+  @@index([obraId])
+  @@index([fechaExpiracion])
+}
+
+// ===================================================================
+// VERSIÓN DE LA APP (para notificación de deploy)
+// ===================================================================
+// Se actualiza automáticamente con cada deploy. La app consulta
+// este valor para saber si hay una nueva versión disponible.
+// ===================================================================
+
+model AppVersion {
+  id        String   @id @default(cuid())
+  version   String   @unique
+  deployAt  DateTime @default(now())
+  commit    String?
 }

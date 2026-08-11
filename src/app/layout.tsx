@@ -12,6 +12,7 @@ import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { QueryProvider } from "@/presentation/providers"
 import { ThemeProvider } from "@/presentation/components/theme-provider"
 import { ServiceWorkerRegistration } from "@/presentation/components/sw-registration"
+import { UpdateNotifier } from "@/presentation/components/update-notify/update-notifier"
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swap" })
 const outfit = Outfit({ variable: "--font-display", subsets: ["latin"], display: "swap" })
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Toaster />
             <SonnerToaster position="top-right" richColors />
             <ServiceWorkerRegistration />
+            <UpdateNotifier />
           </QueryProvider>
         </ThemeProvider>
       </body>

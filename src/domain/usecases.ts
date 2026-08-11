@@ -271,12 +271,9 @@ export class ListarObrasUseCase {
     if (!sesion.ejercicioId) {
       throw new Error('No hay un ejercicio contable activo')
     }
-    // Dueño y administrador ven todas las obras.
-    // Los usuarios solo ven las obras que les pertenecen.
-    if (sesion.rol === 'DUEÑO' || sesion.rol === 'ADMINISTRADOR') {
-      return this.obraRepo.listar(sesion.ejercicioId)
-    }
-    return this.obraRepo.listarPorUsuario(sesion.usuarioId, sesion.ejercicioId)
+    // Todos los usuarios ven las mismas obras.
+    // El aislamiento es por ejercicio contable, no por usuario.
+    return this.obraRepo.listar(sesion.ejercicioId)
   }
 }
 
@@ -346,11 +343,7 @@ export class ActualizarObraUseCase {
       throw new Error('Obra no encontrada')
     }
 
-    // Los usuarios normales solo pueden editar sus propias obras.
-    if (solicitadoPor.rol === 'USUARIO' && obra.usuarioId !== solicitadoPor.usuarioId) {
-      throw new Error('No tiene permisos para editar esta obra')
-    }
-
+    // Todos los usuarios pueden editar obras (mismos datos compartidos).
     // Validaciones de campos si están presentes.
     if (input.nombre !== undefined && input.nombre.trim().length < 3) {
       throw new Error('El nombre de la obra debe tener al menos 3 caracteres')
@@ -373,10 +366,7 @@ export class EliminarObraUseCase {
   constructor(private readonly obraRepo: IObraRepository) {}
 
   async ejecutar(id: string, solicitadoPor: SesionUsuario): Promise<void> {
-    if (solicitadoPor.rol !== 'DUEÑO' && solicitadoPor.rol !== 'ADMINISTRADOR') {
-      throw new Error('No tiene permisos para eliminar obras')
-    }
-
+    // Todos los usuarios pueden eliminar obras.
     const obra = await this.obraRepo.obtenerPorId(id)
     if (!obra) {
       throw new Error('Obra no encontrada')
@@ -485,13 +475,7 @@ export class ActualizarObjetoObraUseCase {
       throw new Error('Objeto de obra no encontrado')
     }
 
-    // Verificar permisos.
-    if (
-      solicitadoPor.rol === 'USUARIO' &&
-      objeto.usuarioId !== solicitadoPor.usuarioId
-    ) {
-      throw new Error('No tiene permisos para editar este objeto')
-    }
+    // Todos los usuarios pueden editar objetos.
 
     // Sanitizar valores financieros si están presentes.
     const inputSanitizado: typeof input = { ...input }
@@ -555,14 +539,7 @@ export class EliminarObjetoObraUseCase {
       throw new Error('Objeto de obra no encontrado')
     }
 
-    // Verificar permisos: dueño/admin pueden eliminar cualquiera;
-    // los usuarios solo los propios.
-    if (
-      solicitadoPor.rol === 'USUARIO' &&
-      objeto.usuarioId !== solicitadoPor.usuarioId
-    ) {
-      throw new Error('No tiene permisos para eliminar este objeto')
-    }
+    // Todos los usuarios pueden eliminar objetos.
 
     await this.objetoRepo.eliminar(id)
   }

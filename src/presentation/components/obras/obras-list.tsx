@@ -26,6 +26,7 @@ import {
   BedDouble,
   Layers,
   ArrowRight,
+  Lock,
 } from 'lucide-react'
 import {
   Card,
@@ -82,6 +83,27 @@ export function ObrasList({
 
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
+  const [obraBloqueada, setObraBloqueada] = useState<{ nombre: string; bloqueadoPor: string } | null>(null)
+
+  // Función para intentar acceder a una obra (verifica bloqueo)
+  const intentarAccederObra = async (obraId: string, obraNombre: string) => {
+    try {
+      const res = await fetch(`/api/obras/${obraId}/bloqueo`, { method: 'POST' })
+      if (res.status === 409) {
+        // Bloqueada por otro usuario
+        const data = await res.json()
+        setObraBloqueada({ nombre: obraNombre, bloqueadoPor: data.bloqueadoPor ?? 'otro usuario' })
+        return
+      }
+      if (res.ok) {
+        // Bloqueo exitoso, abrir la obra
+        onSeleccionarObra(obraId)
+      }
+    } catch {
+      // Si hay error de red, abrir igual (mejor UX)
+      onSeleccionarObra(obraId)
+    }
+  }
   const [obraEditar, setObraEditar] = useState<{
     id: string
     nombre: string
@@ -113,7 +135,11 @@ export function ObrasList({
     return (
       <ObraDetalle
         obraId={obraIdSeleccionada}
-        onVolver={() => onSeleccionarObra(null)}
+        onVolver={() => {
+          // Liberar el bloqueo al salir de la obra
+          fetch(`/api/obras/${obraIdSeleccionada}/bloqueo`, { method: 'DELETE' })
+          onSeleccionarObra(null)
+        }}
         onSeleccionarObjeto={(objetoId) => onSeleccionarObjeto(objetoId)}
       />
     )
@@ -252,7 +278,7 @@ export function ObrasList({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="group rounded-xl border border-border hover:border-primary/40 transition-all overflow-hidden cursor-pointer"
-                  onClick={() => onSeleccionarObra(obra.id)}
+                  onClick={() => intentarAccederObra(obra.id, obra.nombre)}
                 >
                   <div className="flex items-stretch">
                     {/* Indicador lateral coloreado */}
@@ -414,6 +440,29 @@ export function ObrasList({
               }}
             >
               Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Diálogo: obra bloqueada por otro usuario */}
+      <AlertDialog open={!!obraBloqueada} onOpenChange={(open) => !open && setObraBloqueada(null)}>
+        <AlertDialogContent className="glass-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-destructive" />
+              Obra en uso
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              La obra <strong>{obraBloqueada?.nombre}</strong> está siendo
+              trabajada por <strong>{obraBloqueada?.bloqueadoPor}</strong>.
+              Intente acceder más tarde o pida al usuario que libere la obra.
+              El bloqueo expira automáticamente en 30 minutos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setObraBloqueada(null)}>
+              Entendido
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
