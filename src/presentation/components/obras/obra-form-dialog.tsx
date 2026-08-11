@@ -77,7 +77,10 @@ function ObraFormContent({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const habitaciones = parseInt(habitacionesTotales, 10)
+    // Habitaciones es opcional: si está vacío, se envía 0.
+    const habitaciones = habitacionesTotales.trim() === ''
+      ? 0
+      : parseInt(habitacionesTotales, 10)
     if (Number.isNaN(habitaciones) || habitaciones < 0) return
 
     await onGuardar({
@@ -91,10 +94,7 @@ function ObraFormContent({
   const esValido =
     nombre.trim().length >= 3 &&
     instalacionHotelera.trim().length >= 3 &&
-    cadenaHotelera.trim().length >= 2 &&
-    habitacionesTotales !== '' &&
-    !Number.isNaN(parseInt(habitacionesTotales, 10)) &&
-    parseInt(habitacionesTotales, 10) >= 0
+    cadenaHotelera.trim().length >= 2
 
   return (
     <>
@@ -145,19 +145,18 @@ function ObraFormContent({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="obra-habitaciones">Habitaciones totales *</Label>
+          <Label htmlFor="obra-habitaciones">Habitaciones totales</Label>
           <Input
             id="obra-habitaciones"
             type="number"
             min={0}
             value={habitacionesTotales}
             onChange={(e) => setHabitacionesTotales(e.target.value)}
-            placeholder="Ej. 350"
+            placeholder="Ej. 350 (opcional)"
             inputMode="numeric"
-            required
           />
           <p className="text-xs text-muted-foreground">
-            Número total de habitaciones de la instalación hotelera.
+            Número total de habitaciones (opcional).
           </p>
         </div>
       </form>
