@@ -23,6 +23,7 @@ import {
   TrendingUp,
   TrendingDown,
   Wallet,
+  Download,
   Calculator,
   Building2,
   Hotel,
@@ -59,6 +60,7 @@ import {
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CertificacionesSeccion } from './certificaciones-seccion'
+import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
 
 interface ObjetoDetalleProps {
@@ -188,6 +190,45 @@ export function ObjetoDetalle({
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
+          <Button
+            variant="outline"
+            onClick={() => {
+              try {
+                exportarObjetoPDF({
+                  objeto: {
+                    id: objeto.id,
+                    nombre: objeto.nombre,
+                    constructorContratado: objeto.constructorContratado,
+                    numeroContrato: objeto.numeroContrato,
+                    valorContratoInicial: objeto.valorContratoInicial,
+                    suplemento1: objeto.suplemento1,
+                    suplemento2: objeto.suplemento2,
+                    suplemento3: objeto.suplemento3,
+                    suplemento4: objeto.suplemento4,
+                    valorTotalContratado: objeto.valorTotalContratado,
+                    totalCertificado: objeto.totalCertificado,
+                    pendientePorFacturar: objeto.pendientePorFacturar,
+                  },
+                  obra: {
+                    nombre: obra.nombre,
+                    instalacionHotelera: obra.instalacionHotelera,
+                    cadenaHotelera: obra.cadenaHotelera,
+                    habitacionesTotales: obra.habitacionesTotales,
+                  },
+                  ejercicioAnio: sesion.ejercicioAnio,
+                  nombreResponsable: objeto.nombreResponsable,
+                  certificaciones: [], // Las certificaciones se cargan en el componente de sección
+                })
+                toast.success('PDF generado correctamente')
+              } catch (error) {
+                toast.error('Error al generar PDF')
+              }
+            }}
+            className="h-10 btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Exportar PDF
+          </Button>
           <Button variant="outline" onClick={() => setModalEditar(true)} className="h-10">
             <Pencil className="mr-2 h-4 w-4" />
             Editar
