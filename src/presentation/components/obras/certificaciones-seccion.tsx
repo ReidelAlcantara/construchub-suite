@@ -1,0 +1,552 @@
+// ===================================================================
+// COMPONENTE: Sección de Certificaciones dentro del Objeto de Obra
+// ===================================================================
+// Lista las certificaciones asociadas al objeto de obra y permite
+// crear nuevas. Cada certificación descuenta del pendiente por
+// facturar del objeto.
+//
+// Campos (según indicaciones iniciales):
+//   - Fecha, Mes, Constructor, No. Contrato, No. Factura
+//   - Valor certificado, Descuento de materiales
+//   - Total Factura = Valor Certificado - Descuento Materiales
+//   - Elaborado por, Aprobado por, Observaciones
+// ===================================================================
+
+'use client'
+
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Plus, Trash2, Loader2, TrendingUp, Calendar, FileText,
+  Wallet, Calculator, ChevronRight, HardHat,
+} from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  useCertificaciones,
+  useCrearCertificacion,
+  useEliminarCertificacion,
+  type CertificacionItem,
+} from '@/presentation/viewmodels/presupuestos.viewmodel'
+import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
+import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+// === Helpers de formato con separadores de miles ===
+function formatWithThousands(numStr: string): string {
+  if (!numStr || numStr === '.') return ''
+  const parts = numStr.split('.')
+  let intPart = parts[0].replace(/^0+(?=\d)/, '')
+  const decPart = parts.length > 1 ? '.' + parts[1] : ''
+  intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return intPart + decPart
+}
+
+function parseFormatted(str: string): number | undefined {
+  if (!str || str.trim() === '') return undefined
+  const limpio = str.replace(/[,\s]/g, '')
+  const num = parseFloat(limpio)
+  return Number.isNaN(num) ? undefined : num
+}
+
+function formatCUP(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—'
+  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+// ===================================================================
+// Componente principal
+// ===================================================================
+
+interface CertificacionesSeccionProps {
+  objetoObraId: string
+  obraId: string
+  numeroContrato: string
+  constructorContratado: string
+}
+
+export function CertificacionesSeccion({
+  objetoObraId, obraId, numeroContrato, constructorContratado,
+}: CertificacionesSeccionProps) {
+  const { data: certificaciones = [], isLoading } = useCertificaciones()
+  const crear = useCrearCertificacion()
+  const eliminar = useEliminarCertificacion()
+
+  // Filtrar solo las certificaciones de este objeto de obra
+  const certsDelObjeto = certificaciones.filter((c) => c.objetoObraId === objetoObraId)
+
+  const [modalCrear, setModalCrear] = useState(false)
+  const [certEliminar, setCertEliminar] = useState<CertificacionItem | null>(null)
+
+  // Totales
+  const totalCertificado = certsDelObjeto.reduce((s, c) => s + c.totalFactura, 0)
+  const totalValorCert = certsDelObjeto.reduce((s, c) => s + c.valorCertificado, 0)
+  const totalDescuento = certsDelObjeto.reduce((s, c) => s + c.descuentoMateriales, 0)
+
+  return (
+    <div className="space-y-4">
+      {/* Encabezado */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 flex items-center justify-center">
+            <TrendingUp className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h3 className="font-display text-xl font-bold">
+              Certificaciones <GradientText>de Obra</GradientText>
+            </h3>
+            <p className="text-xs text-muted-foreground/70">
+              {certsDelObjeto.length} certificación(es) · Total: {formatCUP(totalCertificado)}
+            </p>
+          </div>
+        </div>
+        <Button
+          onClick={() => setModalCrear(true)}
+          className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          Nueva certificación
+        </Button>
+      </div>
+
+      {/* Stats rápidas */}
+      {certsDelObjeto.length > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          <StatMini icon={<Wallet className="h-3.5 w-3.5" />} label="Valor cert." value={formatCUP(totalValorCert)} />
+          <StatMini icon={<Calculator className="h-3.5 w-3.5" />} label="Desc. mat." value={formatCUP(totalDescuento)} />
+          <StatMini icon={<TrendingUp className="h-3.5 w-3.5" />} label="Total fact." value={formatCUP(totalCertificado)} highlight />
+        </div>
+      )}
+
+      {/* Lista de certificaciones */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        </div>
+      ) : certsDelObjeto.length === 0 ? (
+        <Card className="border-dashed border-2 border-border glass">
+          <CardContent className="p-8 text-center">
+            <TrendingUp className="h-12 w-12 mx-auto mb-3 text-muted-foreground/40" />
+            <p className="text-sm text-muted-foreground mb-1">
+              No hay certificaciones registradas para este objeto.
+            </p>
+            <p className="text-xs text-muted-foreground/60 mb-4">
+              Las certificaciones descuentan del pendiente por facturar del objeto de obra.
+            </p>
+            <Button onClick={() => setModalCrear(true)} size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              Crear primera certificación
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          <AnimatePresence>
+            {certsDelObjeto.map((cert, idx) => (
+              <CertCard
+                key={cert.id}
+                cert={cert}
+                idx={idx}
+                onEliminar={() => setCertEliminar(cert)}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+
+      {/* Modal crear */}
+      <CertFormDialog
+        open={modalCrear}
+        onOpenChange={setModalCrear}
+        cargando={crear.isPending}
+        obraId={obraId}
+        objetoObraId={objetoObraId}
+        numeroContratoDefault={numeroContrato}
+        constructorDefault={constructorContratado}
+        onGuardar={async (input) => {
+          try {
+            await crear.mutateAsync(input)
+            toast.success('Certificación creada correctamente')
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error al crear certificación')
+          }
+        }}
+      />
+
+      {/* Confirmar eliminación */}
+      <AlertDialog open={!!certEliminar} onOpenChange={(open) => !open && setCertEliminar(null)}>
+        <AlertDialogContent className="glass-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar certificación?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminará la certificación de <strong>{certEliminar?.mes}</strong>.
+              El pendiente por facturar se recalculará automáticamente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!certEliminar) return
+                try {
+                  await eliminar.mutateAsync(certEliminar.id)
+                  toast.success('Certificación eliminada')
+                  setCertEliminar(null)
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : 'Error')
+                }
+              }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+// ===================================================================
+// Card de certificación
+// ===================================================================
+
+function CertCard({
+  cert, idx, onEliminar,
+}: {
+  cert: CertificacionItem
+  idx: number
+  onEliminar: () => void
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      transition={{ duration: 0.3, delay: idx * 0.05 }}
+      whileHover={{ y: -2 }}
+      className="group glass rounded-2xl border-glow p-4"
+    >
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-primary/15 to-accent/15 flex items-center justify-center flex-shrink-0">
+            <TrendingUp className="h-4 w-4 text-primary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-display font-semibold text-sm">{cert.mes}</span>
+              <GlowBadge variant="info">{cert.estado}</GlowBadge>
+              {cert.numeroFactura && (
+                <span className="text-[10px] text-muted-foreground/60 font-mono">Fact. {cert.numeroFactura}</span>
+              )}
+            </div>
+            <p className="text-[10px] text-muted-foreground/60 mt-0.5 flex items-center gap-1">
+              <Calendar className="h-3 w-3" />
+              {formatDate(cert.fecha)}
+            </p>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-destructive hover:text-destructive opacity-0 group-hover:opacity-100"
+          onClick={onEliminar}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+
+      {/* Valores */}
+      <div className="grid grid-cols-3 gap-2">
+        <DatoFin label="Valor cert." valor={formatCUP(cert.valorCertificado)} />
+        <DatoFin label="Desc. mat." valor={formatCUP(cert.descuentoMateriales)} />
+        <DatoFin label="Total fact." valor={formatCUP(cert.totalFactura)} highlight />
+      </div>
+
+      {(cert.constructorItem?.nombre || cert.elaboradoPor?.nombre || cert.aprobadoPor?.nombre) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-2 pt-2 border-t border-border/30 text-[10px] text-muted-foreground/60">
+          {cert.constructorItem?.nombre && <span>Constructor: <strong className="text-foreground/80">{cert.constructorItem.nombre}</strong></span>}
+          {cert.elaboradoPor?.nombre && <span>Elaboró: <strong className="text-foreground/80">{cert.elaboradoPor.nombre}</strong></span>}
+          {cert.aprobadoPor?.nombre && <span>Aprobó: <strong className="text-foreground/80">{cert.aprobadoPor.nombre}</strong></span>}
+        </div>
+      )}
+    </motion.div>
+  )
+}
+
+// ===================================================================
+// Formulario de certificación (con separadores de miles)
+// ===================================================================
+
+function CertFormDialog({
+  open, onOpenChange, cargando, obraId, objetoObraId,
+  numeroContratoDefault, constructorDefault, onGuardar,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  cargando: boolean
+  obraId: string
+  objetoObraId: string
+  numeroContratoDefault: string
+  constructorDefault: string
+  onGuardar: (input: {
+    fecha: string
+    mes: string
+    obraId: string
+    objetoObraId: string
+    constructorId?: string
+    numeroContrato?: string
+    numeroFactura?: string
+    valorCertificado: number
+    descuentoMateriales?: number
+    elaboradoPorId?: string
+    aprobadoPorId?: string
+    observaciones?: string
+  }) => Promise<void>
+}) {
+  const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10))
+  const [mes, setMes] = useState(`${MESES[new Date().getMonth()]} ${new Date().getFullYear()}`)
+  const [constructorId, setConstructorId] = useState('')
+  const [numeroContrato, setNumeroContrato] = useState(numeroContratoDefault)
+  const [numeroFactura, setNumeroFactura] = useState('')
+  const [valorCertificado, setValorCertificado] = useState('')
+  const [descuentoMateriales, setDescuentoMateriales] = useState('0')
+  const [elaboradoPorId, setElaboradoPorId] = useState('')
+  const [aprobadoPorId, setAprobadoPorId] = useState('')
+  const [observaciones, setObservaciones] = useState('')
+
+  const { data: constructores = [] } = useConfiguracionPorTipo('CONSTRUCTOR')
+  const { data: elaboradoPor = [] } = useConfiguracionPorTipo('ELABORADO_POR')
+  const { data: aprobadoPor = [] } = useConfiguracionPorTipo('APROBADO_POR')
+
+  const totalFactura = (parseFormatted(valorCertificado) ?? 0) - (parseFormatted(descuentoMateriales) ?? 0)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const valCert = parseFormatted(valorCertificado)
+    if (!fecha || valCert === undefined) return
+    await onGuardar({
+      fecha,
+      mes: mes.trim(),
+      obraId,
+      objetoObraId,
+      constructorId: constructorId || undefined,
+      numeroContrato: numeroContrato.trim() || undefined,
+      numeroFactura: numeroFactura.trim() || undefined,
+      valorCertificado: valCert,
+      descuentoMateriales: parseFormatted(descuentoMateriales) ?? 0,
+      elaboradoPorId: elaboradoPorId || undefined,
+      aprobadoPorId: aprobadoPorId || undefined,
+      observaciones: observaciones.trim() || undefined,
+    })
+    // Reset
+    setValorCertificado('')
+    setDescuentoMateriales('0')
+    setNumeroFactura('')
+    setObservaciones('')
+  }
+
+  const handleNum = (setter: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    let val = e.target.value.replace(/[^\d.,]/g, '')
+    val = formatWithThousands(val)
+    setter(val)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg glass-strong">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Nueva Certificación de Obra
+          </DialogTitle>
+          <DialogDescription>
+            La certificación descuenta del pendiente por facturar del objeto de obra.
+            <br />
+            <span className="text-[10px]">Total Factura = Valor Certificado - Descuento de Materiales</span>
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+          {/* Fecha y mes */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Fecha *</Label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="pl-9" required />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Mes certificado *</Label>
+              <Input value={mes} onChange={(e) => setMes(e.target.value)} placeholder="Ej. Enero 2026" required />
+            </div>
+          </div>
+
+          {/* Constructor y contrato */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Constructor</Label>
+              <Select value={constructorId} onValueChange={setConstructorId}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                <SelectContent>
+                  {constructores.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">No. contrato</Label>
+              <Input value={numeroContrato} onChange={(e) => setNumeroContrato(e.target.value)} placeholder="C-2026-001" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">No. factura</Label>
+              <Input value={numeroFactura} onChange={(e) => setNumeroFactura(e.target.value)} placeholder="F-001" />
+            </div>
+          </div>
+
+          {/* Valores con separadores de miles */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+              <span className="h-px flex-1 bg-border" />
+              Valores (CUP)
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Valor certificado *</Label>
+                <Input
+                  type="text"
+                  value={valorCertificado}
+                  onChange={handleNum(setValorCertificado)}
+                  placeholder="0.00"
+                  inputMode="decimal"
+                  required
+                />
+                {valorCertificado && (
+                  <p className="text-[10px] text-primary font-mono">
+                    {formatCUP(parseFormatted(valorCertificado))}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Descuento materiales</Label>
+                <Input
+                  type="text"
+                  value={descuentoMateriales}
+                  onChange={handleNum(setDescuentoMateriales)}
+                  placeholder="0.00"
+                  inputMode="decimal"
+                />
+                {descuentoMateriales && descuentoMateriales !== '0' && (
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    {formatCUP(parseFormatted(descuentoMateriales))}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Total factura</Label>
+                <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2">
+                  <p className="font-display text-lg font-bold text-primary font-mono">
+                    {formatCUP(totalFactura)}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground/60">Calc. automático</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Personas */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Elaborado por</Label>
+              <Select value={elaboradoPorId} onValueChange={setElaboradoPorId}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                <SelectContent>
+                  {elaboradoPor.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Aprobado por</Label>
+              <Select value={aprobadoPorId} onValueChange={setAprobadoPorId}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                <SelectContent>
+                  {aprobadoPor.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Observaciones */}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Observaciones</Label>
+            <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Información adicional..." rows={2} />
+          </div>
+        </form>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={cargando}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={cargando || !fecha || !valorCertificado}
+            className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
+          >
+            {cargando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+            Crear certificación
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ===================================================================
+// Subcomponentes
+// ===================================================================
+
+function StatMini({ icon, label, value, highlight }: { icon: React.ReactNode; label: string; value: string; highlight?: boolean }) {
+  return (
+    <div className={cn('rounded-lg glass border border-border/50 px-3 py-2', highlight && 'border-primary/30')}>
+      <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground/60 font-semibold mb-0.5">
+        {icon}
+        {label}
+      </p>
+      <p className={cn('text-sm font-mono font-semibold', highlight && 'text-primary')}>{value}</p>
+    </div>
+  )
+}
+
+function DatoFin({ label, valor, highlight }: { label: string; valor: string; highlight?: boolean }) {
+  return (
+    <div className="rounded-lg bg-muted/20 border border-border/40 px-2 py-1.5">
+      <p className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold mb-0.5">{label}</p>
+      <p className={cn('text-[11px] font-mono font-semibold', highlight && 'text-primary')}>{valor}</p>
+    </div>
+  )
+}

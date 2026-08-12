@@ -58,6 +58,7 @@ import {
   useEliminarObjeto,
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
+import { CertificacionesSeccion } from './certificaciones-seccion'
 import { toast } from 'sonner'
 
 interface ObjetoDetalleProps {
@@ -459,21 +460,18 @@ export function ObjetoDetalle({
         </Card>
       </motion.div>
 
-      {/* === Placeholder para futuras estadísticas === */}
+      {/* === SECCIÓN DE CERTIFICACIONES === */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.25 }}
       >
-        <Card className="border-dashed">
-          <CardContent className="p-8 text-center">
-            <Layers className="h-10 w-10 mx-auto mb-3 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              Próximamente: estadísticas detalladas, ejecución física y
-              financiera, certificaciones, materiales, mano de obra y más.
-            </p>
-          </CardContent>
-        </Card>
+        <CertificacionesSeccion
+          objetoObraId={objeto.id}
+          obraId={obra.id}
+          numeroContrato={objeto.numeroContrato}
+          constructorContratado={objeto.constructorContratado}
+        />
       </motion.div>
 
       {/* Botón volver al final */}
