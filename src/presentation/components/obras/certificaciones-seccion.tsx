@@ -14,7 +14,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Loader2, TrendingUp, Calendar, FileText,
@@ -329,9 +329,6 @@ function CertFormDialog({
   }) => Promise<void>
 }) {
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10))
-  const [mes, setMes] = useState(`${MESES[new Date().getMonth()]} ${new Date().getFullYear()}`)
-  const [constructorId, setConstructorId] = useState('')
-  const [numeroContrato, setNumeroContrato] = useState(numeroContratoDefault)
   const [numeroFactura, setNumeroFactura] = useState('')
   const [valorCertificado, setValorCertificado] = useState('')
   const [descuentoMateriales, setDescuentoMateriales] = useState('0')
@@ -339,7 +336,12 @@ function CertFormDialog({
   const [aprobadoPorId, setAprobadoPorId] = useState('')
   const [observaciones, setObservaciones] = useState('')
 
-  const { data: constructores = [] } = useConfiguracionPorTipo('CONSTRUCTOR')
+  // El mes se deriva automáticamente de la fecha seleccionada
+  const mes = useMemo(() => {
+    const d = new Date(fecha + 'T00:00:00')
+    return `${MESES[d.getMonth()]} ${d.getFullYear()}`
+  }, [fecha])
+
   const { data: elaboradoPor = [] } = useConfiguracionPorTipo('ELABORADO_POR')
   const { data: aprobadoPor = [] } = useConfiguracionPorTipo('APROBADO_POR')
 
@@ -351,11 +353,11 @@ function CertFormDialog({
     if (!fecha || valCert === undefined) return
     await onGuardar({
       fecha,
-      mes: mes.trim(),
+      mes,
       obraId,
       objetoObraId,
-      constructorId: constructorId || undefined,
-      numeroContrato: numeroContrato.trim() || undefined,
+      // Constructor y contrato se toman del objeto de obra (no manuales)
+      numeroContrato: numeroContratoDefault || undefined,
       numeroFactura: numeroFactura.trim() || undefined,
       valorCertificado: valCert,
       descuentoMateriales: parseFormatted(descuentoMateriales) ?? 0,
@@ -392,35 +394,36 @@ function CertFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          {/* Fecha y mes */}
+          {/* Fecha (el mes se deriva automáticamente) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Fecha *</Label>
+              <Label className="text-xs">Fecha de la factura *</Label>
               <div className="relative">
                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="pl-9" required />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Mes certificado *</Label>
-              <Input value={mes} onChange={(e) => setMes(e.target.value)} placeholder="Ej. Enero 2026" required />
+              <Label className="text-xs">Mes certificado (auto)</Label>
+              <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2">
+                <p className="text-sm font-medium text-primary">{mes}</p>
+              </div>
             </div>
           </div>
 
-          {/* Constructor y contrato */}
+          {/* Datos del objeto (solo lectura - asociados a la obra) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Constructor</Label>
-              <Select value={constructorId} onValueChange={setConstructorId}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                <SelectContent>
-                  {constructores.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <Label className="text-xs">Constructor (de la obra)</Label>
+              <div className="rounded-lg bg-muted/20 border border-border/40 px-3 py-2">
+                <p className="text-sm font-medium truncate">{constructorDefault || '—'}</p>
+              </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">No. contrato</Label>
-              <Input value={numeroContrato} onChange={(e) => setNumeroContrato(e.target.value)} placeholder="C-2026-001" />
+              <Label className="text-xs">No. contrato (de la obra)</Label>
+              <div className="rounded-lg bg-muted/20 border border-border/40 px-3 py-2">
+                <p className="text-sm font-mono font-medium truncate">{numeroContratoDefault || '—'}</p>
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">No. factura</Label>
