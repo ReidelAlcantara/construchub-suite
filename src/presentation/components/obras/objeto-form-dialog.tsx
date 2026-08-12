@@ -3,7 +3,7 @@
 // ===================================================================
 // Modal con los campos:
 //   - Datos básicos: Nombre, Constructor contratado, Número de contrato
-//   - Valores y Suplementos (en CUP):
+//   - Valores y Suplementos (en CUP) con separadores de miles:
 //       * Valor Contrato Inicial
 //       * Suplemento 1, 2, 3, 4
 //
@@ -46,7 +46,6 @@ interface ObjetoFormDialogProps {
     valoresFinancieros: ValoresFinancierosInput
   }) => Promise<void>
   cargando: boolean
-  /** Si se proporciona, el formulario entra en modo edición. */
   objetoInicial?: {
     id: string
     nombre: string
@@ -58,11 +57,56 @@ interface ObjetoFormDialogProps {
     suplemento3?: number | null
     suplemento4?: number | null
   } | null
-  /** Contexto: nombre de la obra y año activo (para mostrar). */
   contexto?: {
     nombreObra: string
     ejercicioAnio: number | null
   } | null
+}
+
+// === Helpers para formato de miles ===
+
+/**
+ * Formatea un número con separadores de miles mientras se escribe.
+ * Ej: 3500000 → "3,500,000"
+ * Permite decimales con punto.
+ */
+function formatWithThousands(numStr: string): string {
+  // Si está vacío, devolver vacío
+  if (!numStr) return ''
+  // Si empieza con punto, devolver vacío (no permitir .5 al inicio)
+  if (numStr === '.') return ''
+  // Separar parte entera y decimal
+  const parts = numStr.split('.')
+  let intPart = parts[0]
+  const decPart = parts.length > 1 ? '.' + parts[1] : ''
+
+  // Remover ceros iniciales innecesarios (excepto si es solo "0")
+  intPart = intPart.replace(/^0+(?=\d)/, '')
+
+  // Añadir separadores de miles a la parte entera
+  intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+
+  return intPart + decPart
+}
+
+/**
+ * Convierte un string con separadores de miles a número.
+ * Ej: "3,500,000" → 3500000
+ */
+function parseFormatted(str: string): number | null {
+  if (!str || str.trim() === '') return null
+  // Remover comas y espacios
+  const limpio = str.replace(/[,\s]/g, '')
+  const num = parseFloat(limpio)
+  return Number.isNaN(num) ? null : num
+}
+
+/**
+ * Inicializa un valor desde props formateado con miles.
+ */
+function initValue(v?: number | null): string {
+  if (v === null || v === undefined) return ''
+  return formatWithThousands(String(v))
 }
 
 export function ObjetoFormDialog(props: ObjetoFormDialogProps) {
@@ -70,8 +114,6 @@ export function ObjetoFormDialog(props: ObjetoFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        {/* key fuerza el remount para reiniciar el estado del formulario
-            cuando el modal se abre. Esto evita setState en useEffect. */}
         {open && (
           <ObjetoFormContent
             key={`objeto-${props.objetoInicial?.id ?? 'new'}`}
@@ -99,23 +141,22 @@ function ObjetoFormContent({
     objetoInicial?.numeroContrato ?? '',
   )
 
-  // Campos financieros: usamos string para permitir input vacío.
-  // Si el valor es null en el objeto inicial, dejamos string vacío.
-  const fmt = (v?: number | null) => (v !== null && v !== undefined ? String(v) : '')
+  // Campos financieros: string formateado con separadores de miles.
   const [valorContratoInicial, setValorContratoInicial] = useState(
-    fmt(objetoInicial?.valorContratoInicial),
+    initValue(objetoInicial?.valorContratoInicial),
   )
-  const [suplemento1, setSuplemento1] = useState(fmt(objetoInicial?.suplemento1))
-  const [suplemento2, setSuplemento2] = useState(fmt(objetoInicial?.suplemento2))
-  const [suplemento3, setSuplemento3] = useState(fmt(objetoInicial?.suplemento3))
-  const [suplemento4, setSuplemento4] = useState(fmt(objetoInicial?.suplemento4))
+  const [suplemento1, setSuplemento1] = useState(initValue(objetoInicial?.suplemento1))
+  const [suplemento2, setSuplemento2] = useState(initValue(objetoInicial?.suplemento2))
+  const [suplemento3, setSuplemento3] = useState(initValue(objetoInicial?.suplemento3))
+  const [suplemento4, setSuplemento4] = useState(initValue(objetoInicial?.suplemento4))
 
-  // Helper: convierte string a number | null.
-  // String vacío = null (no especificado).
-  const parse = (s: string): number | null => {
-    if (s.trim() === '') return null
-    const n = parseFloat(s)
-    return Number.isNaN(n) ? null : n
+  // Handler para inputs numéricos con formato de miles.
+  const handleNumChange = (setter: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Permitir solo dígitos, comas y punto decimal
+    let val = e.target.value.replace(/[^\d.,]/g, '')
+    // Formatear con separadores de miles
+    val = formatWithThousands(val)
+    setter(val)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -125,11 +166,11 @@ function ObjetoFormContent({
       constructorContratado: constructorContratado.trim(),
       numeroContrato: numeroContrato.trim(),
       valoresFinancieros: {
-        valorContratoInicial: parse(valorContratoInicial),
-        suplemento1: parse(suplemento1),
-        suplemento2: parse(suplemento2),
-        suplemento3: parse(suplemento3),
-        suplemento4: parse(suplemento4),
+        valorContratoInicial: parseFormatted(valorContratoInicial),
+        suplemento1: parseFormatted(suplemento1),
+        suplemento2: parseFormatted(suplemento2),
+        suplemento3: parseFormatted(suplemento3),
+        suplemento4: parseFormatted(suplemento4),
       },
     })
   }
@@ -138,16 +179,6 @@ function ObjetoFormContent({
     nombre.trim().length >= 3 &&
     constructorContratado.trim().length >= 3 &&
     numeroContrato.trim().length >= 1
-
-  // Helper para validar que un campo numérico sea positivo o vacío.
-  const esNumValido = (s: string) => s.trim() === '' || (!Number.isNaN(parseFloat(s)) && parseFloat(s) >= 0)
-
-  const todosNumValidos =
-    esNumValido(valorContratoInicial) &&
-    esNumValido(suplemento1) &&
-    esNumValido(suplemento2) &&
-    esNumValido(suplemento3) &&
-    esNumValido(suplemento4)
 
   return (
     <>
@@ -212,15 +243,14 @@ function ObjetoFormContent({
 
         <Separator />
 
-        {/* === Sección: Valores y Suplementos (CUP) === */}
+        {/* === Sección: Valores y Suplementos (CUP) con separadores === */}
         <div className="space-y-3">
           <div>
             <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
               Valores y Suplementos (CUP)
             </h3>
             <p className="text-xs text-muted-foreground mt-1">
-              Todos los valores son opcionales. Puede completarlos ahora o
-              editarlos después.
+              Todos los valores son opcionales. Formato con separadores de miles.
             </p>
           </div>
 
@@ -228,14 +258,17 @@ function ObjetoFormContent({
             <Label htmlFor="objeto-contrato-inicial">Valor Contrato Inicial</Label>
             <Input
               id="objeto-contrato-inicial"
-              type="number"
-              min={0}
-              step="0.01"
+              type="text"
               value={valorContratoInicial}
-              onChange={(e) => setValorContratoInicial(e.target.value)}
+              onChange={handleNumChange(setValorContratoInicial)}
               placeholder="0.00"
               inputMode="decimal"
             />
+            {valorContratoInicial && (
+              <p className="text-xs text-primary font-mono">
+                {parseFormatted(valorContratoInicial)?.toLocaleString('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CUP
+              </p>
+            )}
           </div>
 
           {/* Suplementos en grid 2 columnas */}
@@ -244,11 +277,9 @@ function ObjetoFormContent({
               <Label htmlFor="objeto-sup1">Suplemento 1</Label>
               <Input
                 id="objeto-sup1"
-                type="number"
-                min={0}
-                step="0.01"
+                type="text"
                 value={suplemento1}
-                onChange={(e) => setSuplemento1(e.target.value)}
+                onChange={handleNumChange(setSuplemento1)}
                 placeholder="0.00"
                 inputMode="decimal"
               />
@@ -257,11 +288,9 @@ function ObjetoFormContent({
               <Label htmlFor="objeto-sup2">Suplemento 2</Label>
               <Input
                 id="objeto-sup2"
-                type="number"
-                min={0}
-                step="0.01"
+                type="text"
                 value={suplemento2}
-                onChange={(e) => setSuplemento2(e.target.value)}
+                onChange={handleNumChange(setSuplemento2)}
                 placeholder="0.00"
                 inputMode="decimal"
               />
@@ -270,11 +299,9 @@ function ObjetoFormContent({
               <Label htmlFor="objeto-sup3">Suplemento 3</Label>
               <Input
                 id="objeto-sup3"
-                type="number"
-                min={0}
-                step="0.01"
+                type="text"
                 value={suplemento3}
-                onChange={(e) => setSuplemento3(e.target.value)}
+                onChange={handleNumChange(setSuplemento3)}
                 placeholder="0.00"
                 inputMode="decimal"
               />
@@ -283,11 +310,9 @@ function ObjetoFormContent({
               <Label htmlFor="objeto-sup4">Suplemento 4</Label>
               <Input
                 id="objeto-sup4"
-                type="number"
-                min={0}
-                step="0.01"
+                type="text"
                 value={suplemento4}
-                onChange={(e) => setSuplemento4(e.target.value)}
+                onChange={handleNumChange(setSuplemento4)}
                 placeholder="0.00"
                 inputMode="decimal"
               />
@@ -308,7 +333,7 @@ function ObjetoFormContent({
         <Button
           type="button"
           onClick={handleSubmit}
-          disabled={!esValido || !todosNumValidos || cargando}
+          disabled={!esValido || cargando}
         >
           {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {objetoInicial ? 'Guardar cambios' : 'Crear objeto'}

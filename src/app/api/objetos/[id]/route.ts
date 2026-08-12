@@ -39,7 +39,8 @@ export async function PATCH(
       input.constructorContratado = body.constructorContratado
     if (body.numeroContrato !== undefined) input.numeroContrato = body.numeroContrato
 
-    // Recolectar valores financieros que vengan en el body.
+    // Recolectar valores financieros.
+    // Pueden venir en body.valoresFinancieros o directamente en body.
     const camposFin = [
       'valorContratoInicial',
       'suplemento1',
@@ -48,10 +49,19 @@ export async function PATCH(
       'suplemento4',
     ] as const
 
+    const fuenteValores = body.valoresFinancieros ?? body
     const valoresFinancieros: Record<string, number | null> = {}
     for (const campo of camposFin) {
-      if (body[campo] !== undefined) {
-        valoresFinancieros[campo] = body[campo]
+      if (fuenteValores[campo] !== undefined) {
+        const val = fuenteValores[campo]
+        // Limpiar separadores de miles si vienen como string formateado
+        if (typeof val === 'string') {
+          const limpio = val.replace(/[,\s]/g, '')
+          const num = parseFloat(limpio)
+          valoresFinancieros[campo] = Number.isNaN(num) ? null : num
+        } else {
+          valoresFinancieros[campo] = val
+        }
       }
     }
     if (Object.keys(valoresFinancieros).length > 0) {

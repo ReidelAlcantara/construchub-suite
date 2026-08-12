@@ -78,8 +78,8 @@ export async function POST(
       )
     }
 
-    // Recolectar valores financieros que vengan en el body.
-    // Los que no estén presentes se dejan como undefined (no se asignan).
+    // Recolectar valores financieros.
+    // El formulario los envía dentro de body.valoresFinancieros.
     const valoresFinancieros: Record<string, number | null> = {}
     const camposFin = [
       'valorContratoInicial',
@@ -88,9 +88,21 @@ export async function POST(
       'suplemento3',
       'suplemento4',
     ] as const
+
+    // Los valores pueden venir en body.valoresFinancieros (objeto anidado)
+    // o directamente en body (por compatibilidad).
+    const fuenteValores = body.valoresFinancieros ?? body
     for (const campo of camposFin) {
-      if (body[campo] !== undefined) {
-        valoresFinancieros[campo] = body[campo]
+      if (fuenteValores[campo] !== undefined) {
+        const val = fuenteValores[campo]
+        // Limpiar separadores de miles si vienen como string formateado
+        if (typeof val === 'string') {
+          const limpio = val.replace(/[,\s]/g, '')
+          const num = parseFloat(limpio)
+          valoresFinancieros[campo] = Number.isNaN(num) ? null : num
+        } else {
+          valoresFinancieros[campo] = val
+        }
       }
     }
 
