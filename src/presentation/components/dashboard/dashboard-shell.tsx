@@ -13,7 +13,7 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Building2, Package, Calculator, Receipt,
-  FileText, Camera, FolderOpen, CalendarRange, Users, Settings,
+  FileText, Camera, CalendarRange, Users, Settings,
   LogOut, Menu, X, ChevronDown, Sun, Moon, Sparkles,
   type LucideIcon,
 } from 'lucide-react'
@@ -41,7 +41,6 @@ import { AlmacenPanel } from '@/presentation/components/almacen/almacen-panel'
 import { PresupuestosPanel } from '@/presentation/components/presupuestos/presupuestos-panel'
 import { FacturasServicioPanel } from '@/presentation/components/facturas-servicio/facturas-servicio-panel'
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
-import { ExpedientesPanel } from '@/presentation/components/expedientes/expedientes-panel'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -59,7 +58,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'facturas-servicios', label: 'Fact. Servicio', icon: Receipt, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'informes', label: 'Informes', icon: FileText, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'fotos-obras', label: 'Fotos', icon: Camera, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
-  { id: 'expedientes', label: 'Expedientes', icon: FolderOpen, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'ejercicios', label: 'Ejercicios', icon: CalendarRange, roles: ['DUEÑO', 'ADMINISTRADOR'] },
   { id: 'usuarios', label: 'Usuarios', icon: Users, roles: ['DUEÑO', 'ADMINISTRADOR'] },
   { id: 'configuracion', label: 'Config', icon: Settings, roles: ['DUEÑO', 'ADMINISTRADOR'] },
@@ -117,9 +115,8 @@ export function DashboardShell() {
       case 'facturas-servicios': return <FacturasServicioPanel />
       case 'informes': return <ModuloEnConstruccion titulo="Informes" descripcion="Reportes e indicadores" icon={FileText} />
       case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
-      case 'expedientes': return <ExpedientesPanel />
-      case 'configuracion': return <ConfiguracionPanel />
       case 'ejercicios': return <ModuloEnConstruccion titulo="Ejercicios Contables" descripcion="Selecciónelo desde la barra superior" icon={CalendarRange} />
+      case 'configuracion': return <ConfiguracionPanel />
       default: return null
     }
   }
