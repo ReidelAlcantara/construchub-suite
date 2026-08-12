@@ -40,6 +40,7 @@ import { ConfiguracionPanel } from '@/presentation/components/configuracion/conf
 import { AlmacenPanel } from '@/presentation/components/almacen/almacen-panel'
 import { PresupuestosPanel } from '@/presentation/components/presupuestos/presupuestos-panel'
 import { FacturasServicioPanel } from '@/presentation/components/facturas-servicio/facturas-servicio-panel'
+import { EjerciciosPanel } from '@/presentation/components/ejercicios/ejercicios-panel'
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
 import { cn } from '@/lib/utils'
 
@@ -115,7 +116,7 @@ export function DashboardShell() {
       case 'facturas-servicios': return <FacturasServicioPanel />
       case 'informes': return <ModuloEnConstruccion titulo="Informes" descripcion="Reportes e indicadores" icon={FileText} />
       case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
-      case 'ejercicios': return <ModuloEnConstruccion titulo="Ejercicios Contables" descripcion="Selecciónelo desde la barra superior" icon={CalendarRange} />
+      case 'ejercicios': return <EjerciciosPanel />
       case 'configuracion': return <ConfiguracionPanel />
       default: return null
     }
