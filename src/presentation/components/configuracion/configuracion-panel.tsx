@@ -1,17 +1,10 @@
 // ===================================================================
-// COMPONENTE: Panel de Configuración
+// COMPONENTE: Panel de Configuración — rediseñado por secciones
 // ===================================================================
-// Gestión de las listas desplegables preconfiguradas que se usan en
-// toda la aplicación. Organizado por secciones (tipos):
-//   - Constructores
-//   - Clientes
-//   - Elaborado por
-//   - Aprobado por
-//   - Entregado a
-//   - Solicitado por
-//   - Servicios
-//
-// Permite crear, editar y desactivar items en cada sección.
+// Organizado en 3 secciones con pestañas:
+// 1. Listas desplegables (constructores, clientes, personas)
+// 2. Facturación (servicios, factor de certificación)
+// 3. Sistema (acceso rápido a usuarios y ejercicios)
 // ===================================================================
 
 'use client'
@@ -19,50 +12,24 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Plus,
-  Pencil,
-  Trash2,
-  HardHat,
-  Users,
-  UserCog,
-  CheckCircle,
-  PackageOpen,
-  Hand,
-  Briefcase,
-  Calculator,
-  Loader2,
-  Search,
-  Settings,
+  Plus, Pencil, Trash2, HardHat, Users, UserCog, CheckCircle,
+  PackageOpen, Hand, Briefcase, Calculator, Settings, Search,
+  Loader2, Building2, CalendarRange,
+  type LucideIcon,
 } from 'lucide-react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
   useConfiguracion,
@@ -70,254 +37,192 @@ import {
   useActualizarConfiguracion,
   useEliminarConfiguracion,
 } from '@/presentation/viewmodels/configuracion.viewmodel'
+import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { toast } from 'sonner'
 import type { TipoConfiguracion } from '@/domain/types'
+import { cn } from '@/lib/utils'
 
-// Configuración visual de cada tipo.
-const TIPO_CONFIG: Record<
-  TipoConfiguracion,
-  { label: string; descripcion: string; icon: typeof HardHat; color: string }
-> = {
-  CONSTRUCTOR: {
-    label: 'Constructores',
-    descripcion: 'Empresas constructoras para vales, presupuestos y certificaciones',
-    icon: HardHat,
-    color: 'bg-accent/10 text-accent',
-  },
-  CLIENTE: {
-    label: 'Clientes',
-    descripcion: 'Clientes que aparecen en vales, ofertas y facturas',
-    icon: Users,
-    color: 'bg-primary/10 text-primary',
-  },
-  ELABORADO_POR: {
-    label: 'Elaborado por',
-    descripcion: 'Personas que elaboran documentos',
-    icon: UserCog,
-    color: 'bg-blue-500/10 text-blue-500',
-  },
-  APROBADO_POR: {
-    label: 'Aprobado por',
-    descripcion: 'Personas que aprueban documentos',
-    icon: CheckCircle,
-    color: 'bg-green-500/10 text-green-500',
-  },
-  ENTREGADO_A: {
-    label: 'Entregado a',
-    descripcion: 'Personas a quienes se les entrega material',
-    icon: PackageOpen,
-    color: 'bg-purple-500/10 text-purple-500',
-  },
-  SOLICITADO_POR: {
-    label: 'Solicitado por',
-    descripcion: 'Personas que solicitan materiales o servicios',
-    icon: Hand,
-    color: 'bg-orange-500/10 text-orange-500',
-  },
-  SERVICIO: {
-    label: 'Servicios',
-    descripcion: 'Tipos de servicio para facturas de servicios',
-    icon: Briefcase,
-    color: 'bg-pink-500/10 text-pink-500',
-  },
-  FACTOR_CERTIFICACION: {
-    label: 'Factor de Certificación',
-    descripcion: 'Factor porcentual global aplicado a nuevas certificaciones (ej. 2.5 = 2.5%)',
-    icon: Calculator,
-    color: 'bg-violet-500/10 text-violet-500',
-  },
+// === Configuración de tipos por sección ===
+
+interface TipoCfg {
+  tipo: TipoConfiguracion
+  label: string
+  descripcion: string
+  icon: LucideIcon
+  color: string
 }
 
-const TIPOS = Object.keys(TIPO_CONFIG) as TipoConfiguracion[]
+const SECCIONES: {
+  id: 'listas' | 'facturacion' | 'sistema'
+  label: string
+  icon: LucideIcon
+  tipos: TipoCfg[]
+}[] = [
+  {
+    id: 'listas',
+    label: 'Listas desplegables',
+    icon: HardHat,
+    tipos: [
+      { tipo: 'CONSTRUCTOR', label: 'Constructores', descripcion: 'Empresas constructoras', icon: HardHat, color: 'bg-accent/10 text-accent' },
+      { tipo: 'CLIENTE', label: 'Clientes', descripcion: 'Clientes de vales y facturas', icon: Users, color: 'bg-primary/10 text-primary' },
+      { tipo: 'ENTREGADO_A', label: 'Entregado a', descripcion: 'Quién recibe materiales', icon: PackageOpen, color: 'bg-purple-500/10 text-purple-500' },
+      { tipo: 'SOLICITADO_POR', label: 'Solicitado por', descripcion: 'Quién solicita', icon: Hand, color: 'bg-orange-500/10 text-orange-500' },
+      { tipo: 'ELABORADO_POR', label: 'Elaborado por', descripcion: 'Quién elabora documentos', icon: UserCog, color: 'bg-blue-500/10 text-blue-500' },
+      { tipo: 'APROBADO_POR', label: 'Aprobado por', descripcion: 'Quién aprueba documentos', icon: CheckCircle, color: 'bg-green-500/10 text-green-500' },
+    ],
+  },
+  {
+    id: 'facturacion',
+    label: 'Facturación',
+    icon: Briefcase,
+    tipos: [
+      { tipo: 'SERVICIO', label: 'Servicios', descripcion: 'Tipos de servicio para facturas', icon: Briefcase, color: 'bg-pink-500/10 text-pink-500' },
+      { tipo: 'FACTOR_CERTIFICACION', label: 'Factor de Certificación', descripcion: 'Factor % global aplicado a certificaciones (ej. 2.5 = 2.5%)', icon: Calculator, color: 'bg-violet-500/10 text-violet-500' },
+    ],
+  },
+  {
+    id: 'sistema',
+    label: 'Sistema',
+    icon: Settings,
+    tipos: [],
+  },
+]
+
+const ALL_TIPOS = SECCIONES.flatMap((s) => s.tipos)
 
 export function ConfiguracionPanel() {
+  const { sesion } = useAuthViewModel()
   const { data: items = [], isLoading } = useConfiguracion()
   const crearItem = useCrearConfiguracion()
   const actualizarItem = useActualizarConfiguracion()
   const eliminarItem = useEliminarConfiguracion()
 
-  // Filtro de búsqueda por nombre (dentro de la sección activa).
+  const [seccion, setSeccion] = useState<'listas' | 'facturacion' | 'sistema'>('listas')
   const [busqueda, setBusqueda] = useState('')
+  const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; descripcion: string } | null } | null>(null)
+  const [itemEliminar, setItemEliminar] = useState<{ id: string; nombre: string; tipo: TipoConfiguracion } | null>(null)
 
-  // Modal crear/editar.
-  const [modalForm, setModalForm] = useState<{
-    tipo: TipoConfiguracion
-    item: { id?: string; nombre: string; descripcion: string } | null
-  } | null>(null)
+  if (!sesion) return null
 
-  // Diálogo eliminar.
-  const [itemEliminar, setItemEliminar] = useState<{
-    id: string
-    nombre: string
-    tipo: TipoConfiguracion
-  } | null>(null)
+  const esAdmin = sesion.rol === 'DUEÑO' || sesion.rol === 'ADMINISTRADOR'
+
+  if (!esAdmin) {
+    return (
+      <Card>
+        <CardContent className="p-12 text-center">
+          <p className="text-muted-foreground">No tiene permisos para acceder a este panel.</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const tiposSeccion = SECCIONES.find((s) => s.id === seccion)?.tipos ?? []
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto">
       {/* Encabezado */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        <div className="flex items-center gap-3 mb-2">
-          <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Settings className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">
-              Configuración
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              Gestione las listas desplegables usadas en toda la aplicación
-            </p>
-          </div>
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex items-center gap-3">
+        <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/30 flex items-center justify-center">
+          <Settings className="h-7 w-7 text-primary" />
+        </div>
+        <div>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">Configuración</h1>
+          <p className="text-sm text-muted-foreground">Gestione listas, factores y opciones del sistema</p>
         </div>
       </motion.div>
 
-      {/* Secciones por tipo */}
-      <div className="space-y-6">
-        {TIPOS.map((tipo, idx) => {
-          const cfg = TIPO_CONFIG[tipo]
-          const Icon = cfg.icon
-          const itemsTipo = items.filter((i) => i.tipo === tipo)
-          const itemsFiltrados = itemsTipo.filter((i) =>
-            i.nombre.toLowerCase().includes(busqueda.toLowerCase()),
-          )
-          const totalActivos = itemsTipo.filter((i) => i.activo).length
-
+      {/* Pestañas de secciones */}
+      <div className="flex gap-2 p-1.5 rounded-2xl glass border border-border/50 w-fit">
+        {SECCIONES.map((sec) => {
+          const Icon = sec.icon
+          const activo = seccion === sec.id
           return (
-            <motion.div
-              key={tipo}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: idx * 0.05 }}
+            <button
+              key={sec.id}
+              onClick={() => { setSeccion(sec.id); setBusqueda('') }}
+              className={cn(
+                'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all',
+                activo ? 'bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+              )}
             >
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${cfg.color}`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg flex items-center gap-2">
-                          {cfg.label}
-                          <Badge variant="outline" className="text-[10px]">
-                            {totalActivos} activo(s)
-                          </Badge>
-                        </CardTitle>
-                        <CardDescription>{cfg.descripcion}</CardDescription>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="relative w-full sm:w-48">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                        <Input
-                          placeholder="Buscar..."
-                          value={busqueda}
-                          onChange={(e) => setBusqueda(e.target.value)}
-                          className="pl-9 h-9 text-sm"
-                        />
-                      </div>
-                      <Button
-                        onClick={() =>
-                          setModalForm({
-                            tipo,
-                            item: { nombre: '', descripcion: '' },
-                          })
-                        }
-                        className="h-9"
-                      >
-                        <Plus className="mr-1 h-4 w-4" />
-                        Nuevo
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {isLoading ? (
-                    <div className="flex items-center justify-center py-6">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                    </div>
-                  ) : itemsFiltrados.length === 0 ? (
-                    <div className="text-center py-6">
-                      <p className="text-sm text-muted-foreground">
-                        {busqueda
-                          ? `No se encontraron items con "${busqueda}"`
-                          : 'No hay items registrados. Cree el primero.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {itemsFiltrados.map((item) => (
-                        <div
-                          key={item.id}
-                          className="group flex items-center justify-between rounded-lg border border-border hover:border-primary/40 transition-colors p-3"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium text-sm truncate">{item.nombre}</p>
-                              {!item.activo && (
-                                <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                                  Inactivo
-                                </Badge>
-                              )}
-                            </div>
-                            {item.descripcion && (
-                              <p className="text-xs text-muted-foreground truncate mt-0.5">
-                                {item.descripcion}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-0.5 flex-shrink-0">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={() =>
-                                setModalForm({
-                                  tipo,
-                                  item: {
-                                    id: item.id,
-                                    nombre: item.nombre,
-                                    descripcion: item.descripcion ?? '',
-                                  },
-                                })
-                              }
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
-                              onClick={() =>
-                                setItemEliminar({
-                                  id: item.id,
-                                  nombre: item.nombre,
-                                  tipo,
-                                })
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
+              <Icon className="h-4 w-4" />
+              {sec.label}
+            </button>
           )
         })}
       </div>
 
-      {/* === Modal crear/editar ===
-          Usamos key={`config-${modalForm?.item?.id ?? 'new'}`} para forzar
-          el remount del componente interno cuando cambia el item a editar.
-          Esto evita el anti-patrón de setState en useEffect. */}
+      <AnimatePresence mode="wait">
+        <motion.div key={seccion} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
+          {seccion === 'sistema' ? (
+            <SistemaSeccion onNavegarUsuarios={() => {}} onNavegarEjercicios={() => {}} />
+          ) : (
+            <div className="space-y-4">
+              {tiposSeccion.map((tipoCfg) => {
+                const itemsTipo = items.filter((i) => i.tipo === tipoCfg.tipo)
+                const itemsFiltrados = itemsTipo.filter((i) =>
+                  i.nombre.toLowerCase().includes(busqueda.toLowerCase()),
+                )
+                return (
+                  <Card key={tipoCfg.tipo} className="glass border-border/50">
+                    <div className="p-5">
+                      {/* Header del tipo */}
+                      <div className="flex items-center justify-between gap-3 mb-4">
+                        <div className="flex items-center gap-3">
+                          <div className={cn('h-10 w-10 rounded-lg flex items-center justify-center', tipoCfg.color)}>
+                            <tipoCfg.icon className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="font-display font-semibold text-base flex items-center gap-2">
+                              {tipoCfg.label}
+                              <Badge variant="outline" className="text-[10px]">{itemsTipo.length}</Badge>
+                            </h3>
+                            <p className="text-xs text-muted-foreground">{tipoCfg.descripcion}</p>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          className="h-8 bg-gradient-to-r from-primary to-accent text-primary-foreground"
+                          onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { nombre: '', descripcion: '' } })}
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" />
+                          Agregar
+                        </Button>
+                      </div>
+
+                      {/* Lista de items */}
+                      {itemsFiltrados.length === 0 ? (
+                        <p className="text-sm text-muted-foreground/60 py-2">No hay items registrados.</p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {itemsFiltrados.map((item) => (
+                            <div key={item.id} className="group flex items-center justify-between rounded-lg border border-border hover:border-primary/30 px-3 py-2 transition-colors">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-medium text-sm truncate">{item.nombre}</p>
+                                {item.descripcion && <p className="text-xs text-muted-foreground/60 truncate">{item.descripcion}</p>}
+                              </div>
+                              <div className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { id: item.id, nombre: item.nombre, descripcion: item.descripcion ?? '' } })}>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setItemEliminar({ id: item.id, nombre: item.nombre, tipo: tipoCfg.tipo })}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Modal crear/editar */}
       {modalForm && (
         <ConfigFormDialog
           key={`config-${modalForm.item?.id ?? 'new'}-${modalForm.tipo}`}
@@ -329,45 +234,27 @@ export function ConfiguracionPanel() {
           onGuardar={async (input) => {
             try {
               if (modalForm.item?.id) {
-                await actualizarItem.mutateAsync({
-                  id: modalForm.item.id,
-                  nombre: input.nombre,
-                  descripcion: input.descripcion || null,
-                })
+                await actualizarItem.mutateAsync({ id: modalForm.item.id, nombre: input.nombre, descripcion: input.descripcion || null })
                 toast.success('Item actualizado')
               } else {
-                await crearItem.mutateAsync({
-                  tipo: modalForm.tipo,
-                  nombre: input.nombre,
-                  descripcion: input.descripcion,
-                })
+                await crearItem.mutateAsync({ tipo: modalForm.tipo, nombre: input.nombre, descripcion: input.descripcion })
                 toast.success('Item creado')
               }
               setModalForm(null)
             } catch (error) {
-              toast.error(
-                error instanceof Error ? error.message : 'Error al guardar item',
-              )
+              toast.error(error instanceof Error ? error.message : 'Error al guardar')
             }
           }}
         />
       )}
 
-      {/* === Confirmar eliminación === */}
-      <AlertDialog
-        open={!!itemEliminar}
-        onOpenChange={(open) => !open && setItemEliminar(null)}
-      >
-        <AlertDialogContent>
+      {/* Confirmar eliminación */}
+      <AlertDialog open={!!itemEliminar} onOpenChange={(open) => !open && setItemEliminar(null)}>
+        <AlertDialogContent className="glass-strong">
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar item?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se eliminará permanentemente{' '}
-              <strong>{itemEliminar?.nombre}</strong> de la lista de{' '}
-              {itemEliminar ? TIPO_CONFIG[itemEliminar.tipo].label : ''}.
-              Esta acción no se puede deshacer. Si el item está siendo
-              usado en documentos existentes, considere desactivarlo en
-              lugar de eliminarlo.
+              Se eliminará <strong>{itemEliminar?.nombre}</strong> de {ALL_TIPOS.find((t) => t.tipo === itemEliminar?.tipo)?.label ?? ''}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -381,9 +268,7 @@ export function ConfiguracionPanel() {
                   toast.success('Item eliminado')
                   setItemEliminar(null)
                 } catch (error) {
-                  toast.error(
-                    error instanceof Error ? error.message : 'Error al eliminar',
-                  )
+                  toast.error(error instanceof Error ? error.message : 'Error')
                 }
               }}
             >
@@ -397,94 +282,139 @@ export function ConfiguracionPanel() {
 }
 
 // ===================================================================
-// Subcomponente: Formulario crear/editar item
+// Sección Sistema
 // ===================================================================
 
-interface ConfigFormDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  tipo?: TipoConfiguracion
-  itemInicial?: { id?: string; nombre: string; descripcion: string } | null
-  cargando: boolean
-  onGuardar: (input: { nombre: string; descripcion: string }) => Promise<void>
+function SistemaSeccion({ onNavegarUsuarios, onNavegarEjercicios }: { onNavegarUsuarios: () => void; onNavegarEjercicios: () => void }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Card className="glass border-border/50 border-glow cursor-pointer" onClick={onNavegarUsuarios}>
+        <div className="p-6 flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
+            <Users className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h3 className="font-display font-semibold">Gestión de Usuarios</h3>
+            <p className="text-sm text-muted-foreground">Crear, editar y gestionar usuarios del sistema</p>
+          </div>
+        </div>
+      </Card>
+      <Card className="glass border-border/50 border-glow cursor-pointer" onClick={onNavegarEjercicios}>
+        <div className="p-6 flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-accent/10 flex items-center justify-center">
+            <CalendarRange className="h-6 w-6 text-accent" />
+          </div>
+          <div>
+            <h3 className="font-display font-semibold">Ejercicios Contables</h3>
+            <p className="text-sm text-muted-foreground">Gestionar años y aislamiento de datos</p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+// ===================================================================
+// Formulario crear/editar item
+// ===================================================================
+
+const TIPO_LABELS: Record<TipoConfiguracion, string> = {
+  CONSTRUCTOR: 'Constructores',
+  CLIENTE: 'Clientes',
+  ELABORADO_POR: 'Elaborado por',
+  APROBADO_POR: 'Aprobado por',
+  ENTREGADO_A: 'Entregado a',
+  SOLICITADO_POR: 'Solicitado por',
+  SERVICIO: 'Servicios',
+  FACTOR_CERTIFICACION: 'Factor de Certificación',
 }
 
 function ConfigFormDialog({
-  open,
-  onOpenChange,
-  tipo,
-  itemInicial,
-  cargando,
-  onGuardar,
-}: ConfigFormDialogProps) {
-  // Inicialización directa desde props (sin useEffect).
-  // El componente se remonta con `key` cuando cambia el item, así que
-  // esta inicialización solo ocurre una vez por apertura del modal.
+  open, onOpenChange, tipo, itemInicial, cargando, onGuardar,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  tipo: TipoConfiguracion
+  itemInicial?: { id?: string; nombre: string; descripcion: string } | null
+  cargando: boolean
+  onGuardar: (input: { nombre: string; descripcion: string }) => Promise<void>
+}) {
   const [nombre, setNombre] = useState(itemInicial?.nombre ?? '')
   const [descripcion, setDescripcion] = useState(itemInicial?.descripcion ?? '')
+  const esFactor = tipo === 'FACTOR_CERTIFICACION'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (nombre.trim().length < 2) return
-    await onGuardar({
-      nombre: nombre.trim(),
-      descripcion: descripcion.trim(),
-    })
+    if (nombre.trim().length < (esFactor ? 1 : 2)) return
+
+    // Validar que sea numérico si es factor
+    if (esFactor) {
+      const num = parseFloat(nombre)
+      if (Number.isNaN(num)) return
+    }
+
+    await onGuardar({ nombre: nombre.trim(), descripcion: descripcion.trim() })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md glass-strong">
         <DialogHeader>
           <DialogTitle>
-            {itemInicial?.id ? 'Editar item' : 'Nuevo item'}{' '}
-            {tipo && `- ${TIPO_CONFIG[tipo].label}`}
+            {itemInicial?.id ? 'Editar' : 'Nuevo'} — {TIPO_LABELS[tipo]}
           </DialogTitle>
           <DialogDescription>
-            Complete los datos del item de configuración.
+            {esFactor
+              ? 'Ingrese el valor numérico del factor (ej. 2.5 = 2.5%). Se aplicará a todas las nuevas certificaciones.'
+              : 'Complete los datos del item.'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          <div className="space-y-2">
-            <Label htmlFor="config-nombre">Nombre *</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="config-nombre">
+              {esFactor ? 'Factor (%)' : 'Nombre *'}
+            </Label>
             <Input
               id="config-nombre"
+              type={esFactor ? 'number' : 'text'}
+              step={esFactor ? '0.01' : undefined}
+              min={esFactor ? 0 : undefined}
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ej. Constructora Almacenes Universal S.A."
+              placeholder={esFactor ? 'Ej. 2.5' : 'Ej. Constructora Universal S.A.'}
               autoFocus
               required
             />
+            {esFactor && (
+              <p className="text-xs text-muted-foreground/60">
+                Este factor se usará automáticamente en todas las certificaciones nuevas.
+              </p>
+            )}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="config-descripcion">Descripción (opcional)</Label>
-            <Textarea
-              id="config-descripcion"
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Información adicional sobre este item"
-              rows={3}
-            />
-          </div>
+          {!esFactor && (
+            <div className="space-y-1.5">
+              <Label htmlFor="config-descripcion">Descripción (opcional)</Label>
+              <Textarea
+                id="config-descripcion"
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder="Información adicional"
+                rows={2}
+              />
+            </div>
+          )}
         </form>
 
         <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={cargando}>Cancelar</Button>
           <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={cargando}
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="button"
             onClick={handleSubmit}
-            disabled={cargando || nombre.trim().length < 2}
+            disabled={cargando || nombre.trim().length < (esFactor ? 1 : 2)}
+            className="bg-gradient-to-r from-primary to-accent text-primary-foreground"
           >
             {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {itemInicial?.id ? 'Guardar cambios' : 'Crear item'}
+            {itemInicial?.id ? 'Guardar cambios' : 'Crear'}
           </Button>
         </DialogFooter>
       </DialogContent>

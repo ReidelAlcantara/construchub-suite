@@ -223,7 +223,7 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
 
         {/* Estado de certificaciones */}
         <ChartCard title="Estado de certificaciones" subtitle="Pagadas vs pendientes" delay={0.65}>
-          <div className="flex items-center justify-around h-full py-4">
+          <div className="flex items-center justify-around" style={{ minHeight: 220 }}>
             <div className="flex flex-col items-center gap-2">
               <div className="h-24 w-24 rounded-full bg-green-500/10 border-2 border-green-500/30 flex items-center justify-center">
                 <CheckCircle2 className="h-10 w-10 text-green-500" />
