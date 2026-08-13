@@ -18,7 +18,8 @@ import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Loader2, TrendingUp, Calendar, FileText,
-  Wallet, Calculator, ChevronRight, HardHat,
+  Wallet, Calculator, ChevronRight, HardHat, Pencil,
+  CheckCircle2, Clock, DollarSign,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -104,6 +105,28 @@ export function CertificacionesSeccion({
 
   const [modalCrear, setModalCrear] = useState(false)
   const [certEliminar, setCertEliminar] = useState<CertificacionItem | null>(null)
+  const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
+
+  // Función para alternar pagada/pendiente
+  const togglePagada = async (cert: CertificacionItem) => {
+    try {
+      const res = await fetch(`/api/certificaciones/${cert.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pagada: !cert.pagada }),
+      })
+      if (!res.ok) throw new Error('Error al actualizar')
+      toast.success(cert.pagada ? 'Marcada como pendiente' : 'Marcada como pagada')
+      // Forzar refetch
+      window.location.reload()
+    } catch {
+      toast.error('Error al cambiar estado de pago')
+    }
+  }
+
+  // Cargar factor global de configuración
+  const { data: factorGlobalItems = [] } = useConfiguracionPorTipo('FACTOR_CERTIFICACION')
+  const factorGlobal = factorGlobalItems.length > 0 ? parseFloat(factorGlobalItems[0].nombre) : null
 
   // Totales
   const totalCertificado = certsDelObjeto.reduce((s, c) => s + c.totalFactura, 0)
@@ -175,6 +198,8 @@ export function CertificacionesSeccion({
                 cert={cert}
                 idx={idx}
                 onEliminar={() => setCertEliminar(cert)}
+                onEditar={() => setCertEditar(cert)}
+                onTogglePagada={() => togglePagada(cert)}
               />
             ))}
           </AnimatePresence>
@@ -191,6 +216,7 @@ export function CertificacionesSeccion({
         numeroContratoDefault={numeroContrato}
         constructorDefault={constructorContratado}
         esAdmin={esAdmin}
+        factorGlobal={factorGlobal}
         onGuardar={async (input) => {
           try {
             await crear.mutateAsync(input)
@@ -201,6 +227,47 @@ export function CertificacionesSeccion({
           }
         }}
       />
+
+      {/* Modal editar */}
+      {certEditar && (
+        <CertFormDialog
+          open
+          onOpenChange={(open) => !open && setCertEditar(null)}
+          cargando={crear.isPending}
+          obraId={obraId}
+          objetoObraId={objetoObraId}
+          numeroContratoDefault={numeroContrato}
+          constructorDefault={constructorContratado}
+          esAdmin={esAdmin}
+          factorGlobal={factorGlobal}
+          certInicial={certEditar}
+          onGuardar={async (input) => {
+            try {
+              const res = await fetch(`/api/certificaciones/${certEditar.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  fecha: input.fecha,
+                  mes: input.mes,
+                  numeroFactura: input.numeroFactura,
+                  valorCertificado: input.valorCertificado,
+                  descuentoMateriales: input.descuentoMateriales,
+                  factor: input.factor,
+                  elaboradoPorId: input.elaboradoPorId,
+                  aprobadoPorId: input.aprobadoPorId,
+                  observaciones: input.observaciones,
+                }),
+              })
+              if (!res.ok) throw new Error('Error al actualizar')
+              toast.success('Certificación actualizada')
+              setCertEditar(null)
+              window.location.reload()
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Error al actualizar')
+            }
+          }}
+        />
+      )}
 
       {/* Confirmar eliminación */}
       <AlertDialog open={!!certEliminar} onOpenChange={(open) => !open && setCertEliminar(null)}>
@@ -241,11 +308,13 @@ export function CertificacionesSeccion({
 // ===================================================================
 
 function CertCard({
-  cert, idx, onEliminar,
+  cert, idx, onEliminar, onEditar, onTogglePagada,
 }: {
   cert: CertificacionItem
   idx: number
   onEliminar: () => void
+  onEditar: () => void
+  onTogglePagada: () => void
 }) {
   return (
     <motion.div
@@ -264,7 +333,17 @@ function CertCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-display font-semibold text-sm">{cert.mes}</span>
-              <GlowBadge variant="info">{cert.estado}</GlowBadge>
+              {cert.pagada ? (
+                <GlowBadge variant="success">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Pagada
+                </GlowBadge>
+              ) : (
+                <GlowBadge variant="warning">
+                  <Clock className="h-3 w-3" />
+                  Pendiente
+                </GlowBadge>
+              )}
               {cert.numeroFactura && (
                 <span className="text-[10px] text-muted-foreground/60 font-mono">Fact. {cert.numeroFactura}</span>
               )}
@@ -275,14 +354,39 @@ function CertCard({
             </p>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 text-destructive hover:text-destructive opacity-0 group-hover:opacity-100"
-          onClick={onEliminar}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        {/* Botones de acción (esquina superior derecha) */}
+        <div className="flex items-center gap-0.5 flex-shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+            onClick={onEditar}
+            title="Editar certificación"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+            onClick={onTogglePagada}
+            title={cert.pagada ? 'Marcar como pendiente' : 'Marcar como pagada'}
+          >
+            {cert.pagada
+              ? <Clock className="h-3.5 w-3.5 text-yellow-500" />
+              : <DollarSign className="h-3.5 w-3.5 text-green-500" />
+            }
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-destructive hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+            onClick={onEliminar}
+            title="Eliminar certificación"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
 
       {/* Valores */}
@@ -292,7 +396,7 @@ function CertCard({
         <DatoFin label="Total fact." valor={formatCUP(cert.totalFactura)} highlight />
       </div>
 
-      {/* Valor calculado por factor (solo si hay factor) */}
+      {/* Valor calculado por factor */}
       {cert.valorCalculado !== null && cert.factor !== null && (
         <div className="mt-2 flex items-center justify-between rounded-lg bg-primary/5 border border-primary/20 px-3 py-1.5">
           <span className="text-[10px] text-muted-foreground/70">
@@ -321,7 +425,7 @@ function CertCard({
 
 function CertFormDialog({
   open, onOpenChange, cargando, obraId, objetoObraId,
-  numeroContratoDefault, constructorDefault, esAdmin, onGuardar,
+  numeroContratoDefault, constructorDefault, esAdmin, factorGlobal, certInicial, onGuardar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -331,6 +435,8 @@ function CertFormDialog({
   numeroContratoDefault: string
   constructorDefault: string
   esAdmin: boolean
+  factorGlobal: number | null
+  certInicial?: CertificacionItem | null
   onGuardar: (input: {
     fecha: string
     mes: string
@@ -347,11 +453,21 @@ function CertFormDialog({
     observaciones?: string
   }) => Promise<void>
 }) {
-  const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10))
-  const [numeroFactura, setNumeroFactura] = useState('')
-  const [valorCertificado, setValorCertificado] = useState('')
-  const [descuentoMateriales, setDescuentoMateriales] = useState('0')
-  const [factor, setFactor] = useState('')
+  const [fecha, setFecha] = useState(
+    certInicial ? new Date(certInicial.fecha).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+  )
+  const [numeroFactura, setNumeroFactura] = useState(certInicial?.numeroFactura ?? '')
+  const [valorCertificado, setValorCertificado] = useState(
+    certInicial ? formatWithThousands(String(certInicial.valorCertificado)) : '',
+  )
+  const [descuentoMateriales, setDescuentoMateriales] = useState(
+    certInicial ? formatWithThousands(String(certInicial.descuentoMateriales)) : '0',
+  )
+  const [factor, setFactor] = useState(
+    certInicial?.factor !== null && certInicial?.factor !== undefined
+      ? String(certInicial.factor)
+      : (factorGlobal !== null ? String(factorGlobal) : ''),
+  )
   const [elaboradoPorId, setElaboradoPorId] = useState('')
   const [aprobadoPorId, setAprobadoPorId] = useState('')
   const [observaciones, setObservaciones] = useState('')
@@ -410,7 +526,7 @@ function CertFormDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-primary" />
-            Nueva Certificación de Obra
+            {certInicial ? 'Editar Certificación' : 'Nueva Certificación de Obra'}
           </DialogTitle>
           <DialogDescription>
             La certificación descuenta del pendiente por facturar del objeto de obra.
@@ -585,7 +701,7 @@ function CertFormDialog({
             className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
           >
             {cargando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-            Crear certificación
+            {certInicial ? 'Guardar cambios' : 'Crear certificación'}
           </Button>
         </DialogFooter>
       </DialogContent>

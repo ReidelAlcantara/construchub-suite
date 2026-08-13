@@ -29,6 +29,7 @@ import {
   PackageOpen,
   Hand,
   Briefcase,
+  Calculator,
   Loader2,
   Search,
   Settings,
@@ -118,6 +119,12 @@ const TIPO_CONFIG: Record<
     descripcion: 'Tipos de servicio para facturas de servicios',
     icon: Briefcase,
     color: 'bg-pink-500/10 text-pink-500',
+  },
+  FACTOR_CERTIFICACION: {
+    label: 'Factor de Certificación',
+    descripcion: 'Factor porcentual global aplicado a nuevas certificaciones (ej. 2.5 = 2.5%)',
+    icon: Calculator,
+    color: 'bg-violet-500/10 text-violet-500',
   },
 }
 

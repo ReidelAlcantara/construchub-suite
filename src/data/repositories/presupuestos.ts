@@ -72,6 +72,7 @@ function mapCertificacion(p: {
   valorCertificado: Decimal
   descuentoMateriales: Decimal
   factor: Decimal | null
+  pagada: boolean
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: string
@@ -94,6 +95,7 @@ function mapCertificacion(p: {
     valorCertificado: Number(p.valorCertificado),
     descuentoMateriales: Number(p.descuentoMateriales),
     factor: p.factor ? Number(p.factor) : null,
+    pagada: p.pagada,
     elaboradoPorId: p.elaboradoPorId,
     aprobadoPorId: p.aprobadoPorId,
     estado: p.estado as EstadoDocumento,

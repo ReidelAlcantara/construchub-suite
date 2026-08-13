@@ -170,6 +170,7 @@ export type TipoConfiguracion =
   | 'ENTREGADO_A'
   | 'SOLICITADO_POR'
   | 'SERVICIO'
+  | 'FACTOR_CERTIFICACION'
 
 export interface ConfiguracionItem {
   id: string
@@ -367,6 +368,8 @@ export interface CertificacionObra {
   descuentoMateriales: number
   /** Factor configurable por Dueño/Admin (ej. 2.5 = 2.5%) */
   factor: number | null
+  /** Estado de pago: false = pendiente, true = pagada */
+  pagada: boolean
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: EstadoDocumento

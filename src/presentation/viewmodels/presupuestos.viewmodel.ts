@@ -116,6 +116,7 @@ export interface CertificacionItem {
   valorCertificado: number
   descuentoMateriales: number
   factor: number | null
+  pagada: boolean
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: EstadoDocumento

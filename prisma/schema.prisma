@@ -264,6 +264,7 @@ enum TipoConfiguracion {
   ENTREGADO_A
   SOLICITADO_POR
   SERVICIO
+  FACTOR_CERTIFICACION
 }
 
 model ConfiguracionItem {
@@ -648,6 +649,9 @@ model CertificacionObra {
   factor              Decimal? @db.Decimal(5, 2)
   // totalFactura se calcula en runtime: valorCertificado - descuentoMateriales
   // valorCalculado se calcula en runtime: totalFactura * (factor / 100)
+
+  // Estado de pago: false = pendiente, true = pagada
+  pagada              Boolean  @default(false)
 
   // Aprobadores
   elaboradoPorId      String?
