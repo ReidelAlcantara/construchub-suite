@@ -200,6 +200,7 @@ export function CertificacionesSeccion({
                 onEliminar={() => setCertEliminar(cert)}
                 onEditar={() => setCertEditar(cert)}
                 onTogglePagada={() => togglePagada(cert)}
+                esAdmin={esAdmin}
               />
             ))}
           </AnimatePresence>
@@ -308,13 +309,14 @@ export function CertificacionesSeccion({
 // ===================================================================
 
 function CertCard({
-  cert, idx, onEliminar, onEditar, onTogglePagada,
+  cert, idx, onEliminar, onEditar, onTogglePagada, esAdmin,
 }: {
   cert: CertificacionItem
   idx: number
   onEliminar: () => void
   onEditar: () => void
   onTogglePagada: () => void
+  esAdmin: boolean
 }) {
   return (
     <motion.div
@@ -396,8 +398,8 @@ function CertCard({
         <DatoFin label="Total fact." valor={formatCUP(cert.totalFactura)} highlight />
       </div>
 
-      {/* Valor calculado por factor */}
-      {cert.valorCalculado !== null && cert.factor !== null && (
+      {/* Valor calculado por factor — solo visible para Dueño */}
+      {esAdmin && cert.valorCalculado !== null && cert.factor !== null && (
         <div className="mt-2 flex items-center justify-between rounded-lg bg-primary/5 border border-primary/20 px-3 py-1.5">
           <span className="text-[10px] text-muted-foreground/70">
             Factor: <span className="font-mono font-bold text-primary">{cert.factor}%</span>
@@ -463,11 +465,9 @@ function CertFormDialog({
   const [descuentoMateriales, setDescuentoMateriales] = useState(
     certInicial ? formatWithThousands(String(certInicial.descuentoMateriales)) : '0',
   )
-  const [factor, setFactor] = useState(
-    certInicial?.factor !== null && certInicial?.factor !== undefined
-      ? String(certInicial.factor)
-      : (factorGlobal !== null ? String(factorGlobal) : ''),
-  )
+  // El factor viene del global de configuración, no es input manual
+  const factorNum = certInicial?.factor ?? factorGlobal
+  const factor = factorNum !== null ? String(factorNum) : ''
   const [elaboradoPorId, setElaboradoPorId] = useState('')
   const [aprobadoPorId, setAprobadoPorId] = useState('')
   const [observaciones, setObservaciones] = useState('')
@@ -482,8 +482,7 @@ function CertFormDialog({
   const { data: aprobadoPor = [] } = useConfiguracionPorTipo('APROBADO_POR')
 
   const totalFactura = (parseFormatted(valorCertificado) ?? 0) - (parseFormatted(descuentoMateriales) ?? 0)
-  const factorNum = factor.trim() === '' ? null : parseFloat(factor)
-  const valorCalculado = (factorNum !== null && !Number.isNaN(factorNum))
+  const valorCalculado = factorNum !== null && !Number.isNaN(factorNum)
     ? totalFactura * (factorNum / 100)
     : null
 
@@ -509,7 +508,6 @@ function CertFormDialog({
     // Reset
     setValorCertificado('')
     setDescuentoMateriales('0')
-    setFactor('')
     setNumeroFactura('')
     setObservaciones('')
   }
@@ -624,39 +622,31 @@ function CertFormDialog({
             </div>
           </div>
 
-          {/* Factor (solo admin/dueño) */}
-          {esAdmin && (
+          {/* Factor global (solo lectura, viene de Configuración) */}
+          {factorNum !== null && (
             <div className="space-y-3 rounded-xl bg-primary/5 border border-primary/15 p-4">
               <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-primary font-semibold">
                 <Calculator className="h-3.5 w-3.5" />
-                Factor de cálculo (solo Dueño/Admin)
+                Factor global de certificación
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Factor (%)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    value={factor}
-                    onChange={(e) => setFactor(e.target.value)}
-                    placeholder="Ej. 2.5"
-                    inputMode="decimal"
-                  />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] text-muted-foreground/60 uppercase">Factor</p>
+                  <p className="font-display text-lg font-bold text-primary font-mono">
+                    {factorNum}%
+                  </p>
                   <p className="text-[10px] text-muted-foreground/60">
-                    Porcentaje a aplicar sobre el total factura
+                    Configurado globalmente
                   </p>
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Valor calculado</Label>
-                  <div className="rounded-lg bg-primary/10 border border-primary/30 px-3 py-2">
-                    <p className="font-display text-lg font-bold text-primary font-mono">
-                      {valorCalculado !== null ? formatCUP(valorCalculado) : '—'}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground/60">
-                      = Total factura × ({factor || '0'} / 100)
-                    </p>
-                  </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground/60 uppercase">Valor calculado</p>
+                  <p className="font-display text-lg font-bold text-primary font-mono">
+                    {valorCalculado !== null ? formatCUP(valorCalculado) : '—'}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground/60">
+                    = {formatCUP(totalFactura)} × {factorNum}%
+                  </p>
                 </div>
               </div>
             </div>
