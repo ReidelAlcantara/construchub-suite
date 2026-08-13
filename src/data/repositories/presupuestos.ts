@@ -71,6 +71,7 @@ function mapCertificacion(p: {
   numeroFactura: string | null
   valorCertificado: Decimal
   descuentoMateriales: Decimal
+  factor: Decimal | null
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: string
@@ -92,6 +93,7 @@ function mapCertificacion(p: {
     numeroFactura: p.numeroFactura,
     valorCertificado: Number(p.valorCertificado),
     descuentoMateriales: Number(p.descuentoMateriales),
+    factor: p.factor ? Number(p.factor) : null,
     elaboradoPorId: p.elaboradoPorId,
     aprobadoPorId: p.aprobadoPorId,
     estado: p.estado as EstadoDocumento,
@@ -283,6 +285,7 @@ export const certificacionRepository = {
         usuario: p.usuario,
         nombreResponsable: p.usuario.nombre,
         totalFactura: base.valorCertificado - base.descuentoMateriales,
+        valorCalculado: base.factor !== null ? (base.valorCertificado - base.descuentoMateriales) * (base.factor / 100) : null,
       }
     })
   },
@@ -305,6 +308,7 @@ export const certificacionRepository = {
       usuario: item.usuario,
       nombreResponsable: item.usuario.nombre,
       totalFactura: base.valorCertificado - base.descuentoMateriales,
+        valorCalculado: base.factor !== null ? (base.valorCertificado - base.descuentoMateriales) * (base.factor / 100) : null,
     }
   },
 
@@ -331,6 +335,7 @@ export const certificacionRepository = {
         usuario: p.usuario,
         nombreResponsable: p.usuario.nombre,
         totalFactura: base.valorCertificado - base.descuentoMateriales,
+        valorCalculado: base.factor !== null ? (base.valorCertificado - base.descuentoMateriales) * (base.factor / 100) : null,
       }
     })
   },
@@ -347,6 +352,7 @@ export const certificacionRepository = {
     numeroFactura?: string | null
     valorCertificado: number
     descuentoMateriales?: number
+    factor?: number | null
     elaboradoPorId?: string | null
     aprobadoPorId?: string | null
     ejercicioId: string

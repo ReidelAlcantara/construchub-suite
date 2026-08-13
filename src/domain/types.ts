@@ -365,6 +365,8 @@ export interface CertificacionObra {
   numeroFactura: string | null
   valorCertificado: number
   descuentoMateriales: number
+  /** Factor configurable por Dueño/Admin (ej. 2.5 = 2.5%) */
+  factor: number | null
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: EstadoDocumento
@@ -385,6 +387,8 @@ export interface CertificacionObraConRelaciones extends CertificacionObra {
   nombreResponsable: string
   // Campo calculado
   totalFactura: number
+  /** valorCalculado = totalFactura * (factor / 100), null si no hay factor */
+  valorCalculado: number | null
 }
 
 // ===================================================================

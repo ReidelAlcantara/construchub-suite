@@ -115,6 +115,7 @@ export interface CertificacionItem {
   numeroFactura: string | null
   valorCertificado: number
   descuentoMateriales: number
+  factor: number | null
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: EstadoDocumento
@@ -127,6 +128,7 @@ export interface CertificacionItem {
   usuario: { id: string; nombre: string }
   nombreResponsable: string
   totalFactura: number
+  valorCalculado: number | null
 }
 
 export function useCertificaciones() {

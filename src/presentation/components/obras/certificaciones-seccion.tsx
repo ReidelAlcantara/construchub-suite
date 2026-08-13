@@ -44,6 +44,7 @@ import {
   type CertificacionItem,
 } from '@/presentation/viewmodels/presupuestos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
+import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -91,9 +92,12 @@ interface CertificacionesSeccionProps {
 export function CertificacionesSeccion({
   objetoObraId, obraId, numeroContrato, constructorContratado,
 }: CertificacionesSeccionProps) {
+  const { sesion } = useAuthViewModel()
   const { data: certificaciones = [], isLoading } = useCertificaciones()
   const crear = useCrearCertificacion()
   const eliminar = useEliminarCertificacion()
+
+  const esAdmin = sesion?.rol === 'DUEÑO' || sesion?.rol === 'ADMINISTRADOR'
 
   // Filtrar solo las certificaciones de este objeto de obra
   const certsDelObjeto = certificaciones.filter((c) => c.objetoObraId === objetoObraId)
@@ -186,6 +190,7 @@ export function CertificacionesSeccion({
         objetoObraId={objetoObraId}
         numeroContratoDefault={numeroContrato}
         constructorDefault={constructorContratado}
+        esAdmin={esAdmin}
         onGuardar={async (input) => {
           try {
             await crear.mutateAsync(input)
@@ -287,6 +292,18 @@ function CertCard({
         <DatoFin label="Total fact." valor={formatCUP(cert.totalFactura)} highlight />
       </div>
 
+      {/* Valor calculado por factor (solo si hay factor) */}
+      {cert.valorCalculado !== null && cert.factor !== null && (
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-primary/5 border border-primary/20 px-3 py-1.5">
+          <span className="text-[10px] text-muted-foreground/70">
+            Factor: <span className="font-mono font-bold text-primary">{cert.factor}%</span>
+          </span>
+          <span className="text-xs font-mono font-bold text-primary">
+            {formatCUP(cert.valorCalculado)}
+          </span>
+        </div>
+      )}
+
       {(cert.constructorItem?.nombre || cert.elaboradoPor?.nombre || cert.aprobadoPor?.nombre) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-2 pt-2 border-t border-border/30 text-[10px] text-muted-foreground/60">
           {cert.constructorItem?.nombre && <span>Constructor: <strong className="text-foreground/80">{cert.constructorItem.nombre}</strong></span>}
@@ -304,7 +321,7 @@ function CertCard({
 
 function CertFormDialog({
   open, onOpenChange, cargando, obraId, objetoObraId,
-  numeroContratoDefault, constructorDefault, onGuardar,
+  numeroContratoDefault, constructorDefault, esAdmin, onGuardar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -313,6 +330,7 @@ function CertFormDialog({
   objetoObraId: string
   numeroContratoDefault: string
   constructorDefault: string
+  esAdmin: boolean
   onGuardar: (input: {
     fecha: string
     mes: string
@@ -323,6 +341,7 @@ function CertFormDialog({
     numeroFactura?: string
     valorCertificado: number
     descuentoMateriales?: number
+    factor?: number | null
     elaboradoPorId?: string
     aprobadoPorId?: string
     observaciones?: string
@@ -332,6 +351,7 @@ function CertFormDialog({
   const [numeroFactura, setNumeroFactura] = useState('')
   const [valorCertificado, setValorCertificado] = useState('')
   const [descuentoMateriales, setDescuentoMateriales] = useState('0')
+  const [factor, setFactor] = useState('')
   const [elaboradoPorId, setElaboradoPorId] = useState('')
   const [aprobadoPorId, setAprobadoPorId] = useState('')
   const [observaciones, setObservaciones] = useState('')
@@ -346,6 +366,10 @@ function CertFormDialog({
   const { data: aprobadoPor = [] } = useConfiguracionPorTipo('APROBADO_POR')
 
   const totalFactura = (parseFormatted(valorCertificado) ?? 0) - (parseFormatted(descuentoMateriales) ?? 0)
+  const factorNum = factor.trim() === '' ? null : parseFloat(factor)
+  const valorCalculado = (factorNum !== null && !Number.isNaN(factorNum))
+    ? totalFactura * (factorNum / 100)
+    : null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -361,6 +385,7 @@ function CertFormDialog({
       numeroFactura: numeroFactura.trim() || undefined,
       valorCertificado: valCert,
       descuentoMateriales: parseFormatted(descuentoMateriales) ?? 0,
+      factor: esAdmin ? (factorNum !== null && !Number.isNaN(factorNum) ? factorNum : null) : null,
       elaboradoPorId: elaboradoPorId || undefined,
       aprobadoPorId: aprobadoPorId || undefined,
       observaciones: observaciones.trim() || undefined,
@@ -368,6 +393,7 @@ function CertFormDialog({
     // Reset
     setValorCertificado('')
     setDescuentoMateriales('0')
+    setFactor('')
     setNumeroFactura('')
     setObservaciones('')
   }
@@ -481,6 +507,44 @@ function CertFormDialog({
               </div>
             </div>
           </div>
+
+          {/* Factor (solo admin/dueño) */}
+          {esAdmin && (
+            <div className="space-y-3 rounded-xl bg-primary/5 border border-primary/15 p-4">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-primary font-semibold">
+                <Calculator className="h-3.5 w-3.5" />
+                Factor de cálculo (solo Dueño/Admin)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Factor (%)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    value={factor}
+                    onChange={(e) => setFactor(e.target.value)}
+                    placeholder="Ej. 2.5"
+                    inputMode="decimal"
+                  />
+                  <p className="text-[10px] text-muted-foreground/60">
+                    Porcentaje a aplicar sobre el total factura
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Valor calculado</Label>
+                  <div className="rounded-lg bg-primary/10 border border-primary/30 px-3 py-2">
+                    <p className="font-display text-lg font-bold text-primary font-mono">
+                      {valorCalculado !== null ? formatCUP(valorCalculado) : '—'}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground/60">
+                      = Total factura × ({factor || '0'} / 100)
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Personas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

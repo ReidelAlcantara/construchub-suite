@@ -643,7 +643,11 @@ model CertificacionObra {
   // Valores financieros
   valorCertificado    Decimal  @db.Decimal(14, 2)
   descuentoMateriales Decimal  @db.Decimal(14, 2) @default(0)
+  // Factor configurable por Dueño/Administrador (ej. 2.5 = 2.5%)
+  // valorCalculado = totalFactura * (factor / 100)
+  factor              Decimal? @db.Decimal(5, 2)
   // totalFactura se calcula en runtime: valorCertificado - descuentoMateriales
+  // valorCalculado se calcula en runtime: totalFactura * (factor / 100)
 
   // Aprobadores
   elaboradoPorId      String?
