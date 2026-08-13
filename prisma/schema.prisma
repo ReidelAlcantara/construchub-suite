@@ -355,14 +355,15 @@ enum RefAdjunto {
 // MODELO: AdjuntoDocumento
 // -------------------------------------------------------------------
 // Archivos adjuntos (PDFs o imágenes) asociados a cualquier documento
-// del sistema. Se almacena la URL de Vercel Blob, no el archivo.
+// del sistema. Se almacena la URL de Cloudinary, no el archivo.
 // -------------------------------------------------------------------
 model AdjuntoDocumento {
   id            String       @id @default(cuid())
   tipo          TipoAdjunto
   refTipo       RefAdjunto    // A qué tipo de documento pertenece
   refId         String        // ID del documento referenciado
-  url           String        // URL pública en Vercel Blob
+  url           String        // URL pública en Cloudinary
+  publicId      String?       // public_id en Cloudinary (para eliminar/reemplazar)
   nombre        String        // Nombre original del archivo
   tamaño        Int           // Tamaño en bytes
   mimeType      String        // Tipo MIME (application/pdf, image/jpeg, etc.)

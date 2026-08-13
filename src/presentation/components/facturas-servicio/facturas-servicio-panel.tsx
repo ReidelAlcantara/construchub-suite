@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Receipt, Plus, Search, Trash2, Loader2, Calendar, Wallet,
   Utensils, BedDouble, Car, Truck, Box, Hammer, Mountain,
+  Paperclip,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,7 @@ import {
 } from '@/presentation/viewmodels/facturas-servicio.viewmodel'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { FacturaServicioFormDialog } from './factura-servicio-form-dialog'
+import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { toast } from 'sonner'
 import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
@@ -70,6 +72,7 @@ export function FacturasServicioPanel() {
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<FacturaServicioItem | null>(null)
+  const [facturaAdjuntos, setFacturaAdjuntos] = useState<FacturaServicioItem | null>(null)
 
   const filtradas = facturas.filter((f) => {
     const q = busqueda.toLowerCase()
@@ -216,6 +219,15 @@ export function FacturasServicioPanel() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          className="h-7 w-7"
+                          onClick={() => setFacturaAdjuntos(f)}
+                          title="Adjuntar / ver escáner"
+                        >
+                          <Paperclip className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-7 w-7 text-destructive hover:text-destructive"
                           onClick={() => setEliminarTarget(f)}
                         >
@@ -308,6 +320,15 @@ export function FacturasServicioPanel() {
             toast.error(error instanceof Error ? error.message : 'Error al crear factura')
           }
         }}
+      />
+
+      {/* Diálogo de adjuntos (escáner PDF) */}
+      <DialogoAdjuntos
+        open={!!facturaAdjuntos}
+        onOpenChange={(open) => !open && setFacturaAdjuntos(null)}
+        refTipo="FACTURA_SERVICIO"
+        refId={facturaAdjuntos?.id ?? ''}
+        titulo={facturaAdjuntos ? `Factura ${facturaAdjuntos.numeroFactura}` : ''}
       />
     </div>
   )

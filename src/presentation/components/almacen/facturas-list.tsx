@@ -18,6 +18,7 @@ import {
   HardHat,
   Link2,
   ChevronRight,
+  Paperclip,
 } from 'lucide-react'
 import {
   Card,
@@ -41,6 +42,7 @@ import {
   type FacturaListaItem,
 } from '@/presentation/viewmodels/almacen-ofertas.viewmodel'
 import { FacturaFormDialog } from './factura-form-dialog'
+import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import type { EstadoDocumento } from '@/domain/types'
@@ -59,6 +61,7 @@ export function FacturasList() {
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
   const [facturaEliminar, setFacturaEliminar] = useState<FacturaListaItem | null>(null)
+  const [facturaAdjuntos, setFacturaAdjuntos] = useState<FacturaListaItem | null>(null)
 
   const facturasFiltradas = facturas.filter((f) => {
     const q = busqueda.toLowerCase()
@@ -185,6 +188,15 @@ export function FacturasList() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => setFacturaAdjuntos(factura)}
+                          title="Adjuntar / ver escáner"
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8">
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -240,6 +252,15 @@ export function FacturasList() {
           toast.success('Factura creada correctamente')
           setModalCrear(false)
         }}
+      />
+
+      {/* Diálogo de adjuntos (escáner PDF) */}
+      <DialogoAdjuntos
+        open={!!facturaAdjuntos}
+        onOpenChange={(open) => !open && setFacturaAdjuntos(null)}
+        refTipo="FACTURA_COMERCIAL"
+        refId={facturaAdjuntos?.id ?? ''}
+        titulo={`Factura del ${facturaAdjuntos ? formatDate(facturaAdjuntos.fecha) : ''}`}
       />
 
       {/* Confirmar eliminación */}

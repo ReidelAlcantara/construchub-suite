@@ -1,0 +1,140 @@
+// ===================================================================
+// API ROUTE: /api/adjuntos
+// ===================================================================
+// Gestiona archivos adjuntos (PDFs, imágenes) asociados a cualquier
+// documento del sistema (facturas comerciales, facturas de servicio,
+// vales, ofertas, etc.).
+//
+// Endpoints:
+//   GET  /api/adjuntos?refTipo=FACTURA_COMERCIAL&refId=xxx
+//        → lista adjuntos del documento
+//
+//   POST /api/adjuntos  (multipart/form-data)
+//        fields: refTipo, refId, archivo (File)
+//        → sube a Cloudinary y guarda metadata en BD
+// ===================================================================
+
+import { NextRequest, NextResponse } from 'next/server'
+import { adjuntoDocumentoRepository } from '@/data/repositories/adjuntos'
+import { subirArchivoCloudinary } from '@/lib/cloudinary'
+import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import type { RefAdjunto, TipoAdjunto } from '@/domain/types'
+
+const REF_VALIDOS: RefAdjunto[] = [
+  'VALE_SALIDA',
+  'OFERTA_COMERCIAL',
+  'FACTURA_COMERCIAL',
+  'PRESUPUESTO_OBRA',
+  'CERTIFICACION_OBRA',
+  'FACTURA_SERVICIO',
+]
+
+const TAMANIO_MAX = 10 * 1024 * 1024 // 10 MB
+
+const MIME_PERMITIDOS = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]
+
+const CARPETA_POR_REF: Record<RefAdjunto, string> = {
+  VALE_SALIDA: 'construchub/vales',
+  OFERTA_COMERCIAL: 'construchub/ofertas',
+  FACTURA_COMERCIAL: 'construchub/facturas-comerciales',
+  PRESUPUESTO_OBRA: 'construchub/presupuestos',
+  CERTIFICACION_OBRA: 'construchub/certificaciones',
+  FACTURA_SERVICIO: 'construchub/facturas-servicio',
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
+    }
+    const { searchParams } = new URL(request.url)
+    const refTipo = searchParams.get('refTipo') as RefAdjunto | null
+    const refId = searchParams.get('refId')
+
+    if (!refTipo || !REF_VALIDOS.includes(refTipo)) {
+      return NextResponse.json({ error: 'refTipo inválido' }, { status: 400 })
+    }
+    if (!refId) {
+      return NextResponse.json({ error: 'refId requerido' }, { status: 400 })
+    }
+
+    const adjuntos = await adjuntoDocumentoRepository.listarPorReferencia(refTipo, refId)
+    return NextResponse.json({ adjuntos })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error'
+    return NextResponse.json({ error: mensaje }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const sesion = await obtenerSesionActual()
+    if (!sesion) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
+    }
+
+    const formData = await request.formData()
+    const refTipo = formData.get('refTipo') as RefAdjunto | null
+    const refId = formData.get('refId') as string | null
+    const archivo = formData.get('archivo') as File | null
+
+    if (!refTipo || !REF_VALIDOS.includes(refTipo)) {
+      return NextResponse.json({ error: 'refTipo inválido' }, { status: 400 })
+    }
+    if (!refId) {
+      return NextResponse.json({ error: 'refId requerido' }, { status: 400 })
+    }
+    if (!archivo || !(archivo instanceof File)) {
+      return NextResponse.json({ error: 'Archivo requerido' }, { status: 400 })
+    }
+    if (!MIME_PERMITIDOS.includes(archivo.type)) {
+      return NextResponse.json(
+        { error: `Tipo MIME no permitido: ${archivo.type}. Permitidos: PDF, JPEG, PNG, WebP, GIF` },
+        { status: 400 },
+      )
+    }
+    if (archivo.size > TAMANIO_MAX) {
+      return NextResponse.json(
+        { error: `El archivo excede el tamaño máximo de ${TAMANIO_MAX / 1024 / 1024} MB` },
+        { status: 400 },
+      )
+    }
+
+    // Leer buffer del archivo
+    const buffer = Buffer.from(await archivo.arrayBuffer())
+
+    // Subir a Cloudinary
+    const resultado = await subirArchivoCloudinary({
+      buffer,
+      nombre: archivo.name,
+      mimeType: archivo.type,
+      carpeta: CARPETA_POR_REF[refTipo],
+    })
+
+    // Guardar metadata en BD
+    const tipo: TipoAdjunto = archivo.type === 'application/pdf' ? 'PDF' : 'IMAGEN'
+    const nuevo = await adjuntoDocumentoRepository.crear({
+      tipo,
+      refTipo,
+      refId,
+      url: resultado.url,
+      nombre: archivo.name,
+      tamaño: resultado.tamaño,
+      mimeType: archivo.type,
+      publicId: resultado.publicId,
+      usuarioId: sesion.usuarioId,
+    })
+
+    return NextResponse.json({ adjunto: nuevo }, { status: 201 })
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'Error al subir archivo'
+    return NextResponse.json({ error: mensaje }, { status: 500 })
+  }
+}
