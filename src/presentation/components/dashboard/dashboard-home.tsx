@@ -8,12 +8,13 @@ import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import {
   Building2, Wallet, Package, Receipt, Calculator, TrendingUp,
-  TrendingDown, Users, FileText, HardHat, Layers,
+  TrendingDown, Users, FileText, HardHat, Layers, CheckCircle2,
+  Clock, DollarSign,
   type LucideIcon,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, Area, AreaChart,
+  PieChart, Pie, Cell, Area, AreaChart,
   RadialBarChart, RadialBar, Legend,
 } from 'recharts'
 import { Card, CardContent } from '@/components/ui/card'
@@ -49,7 +50,7 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
       if (!res.ok) throw new Error('Error al cargar estadísticas')
       return res.json()
     },
-    refetchInterval: 30000, // Refrescar cada 30s
+    refetchInterval: 30000,
   })
 
   if (!sesion) return null
@@ -88,194 +89,170 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
         <KPICard icon={Package} label="Vales" value={stats?.totales?.vales ?? 0} onClick={() => onNavegar('almacen')} delay={0.1} />
         <KPICard icon={Receipt} label="Fact. Serv." value={stats?.totales?.facturasServicio ?? 0} onClick={() => onNavegar('facturas-servicios')} delay={0.15} />
         <KPICard icon={Calculator} label="Presup." value={stats?.totales?.presupuestos ?? 0} onClick={() => onNavegar('presupuestos')} delay={0.2} />
-        <KPICard icon={TrendingUp} label="Certif." value={stats?.totales?.certificaciones ?? 0} onClick={() => onNavegar('presupuestos')} delay={0.25} />
+        <KPICard icon={TrendingUp} label="Certif." value={stats?.totales?.certificaciones ?? 0} onClick={() => onNavegar('obras')} delay={0.25} />
       </div>
 
       {/* === FINANZAS === */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <FinanceCard
-          icon={Wallet}
-          label="Total Contratado"
-          value={formatCUP(stats?.finanzas?.totalContratado ?? 0)}
-          color="primary"
-          delay={0.3}
-        />
-        <FinanceCard
-          icon={TrendingUp}
-          label="Total Certificado"
-          value={formatCUP(stats?.finanzas?.totalCertificado ?? 0)}
-          color="accent"
-          delay={0.35}
-        />
-        <FinanceCard
-          icon={pendientePositivo ? TrendingUp : TrendingDown}
-          label="Pendiente Fact."
-          value={formatCUP(Math.abs(stats?.finanzas?.totalPendiente ?? 0))}
-          color={pendientePositivo ? 'green' : 'red'}
-          delay={0.4}
-        />
-        <FinanceCard
-          icon={Receipt}
-          label="Total Servicios"
-          value={formatCUP(stats?.finanzas?.totalMontoServicios ?? 0)}
-          color="blue"
-          delay={0.45}
-        />
+        <FinanceCard icon={Wallet} label="Total Contratado" value={formatCUP(stats?.finanzas?.totalContratado ?? 0)} color="primary" delay={0.3} />
+        <FinanceCard icon={TrendingUp} label="Total Certificado" value={formatCUP(stats?.finanzas?.totalCertificado ?? 0)} color="accent" delay={0.35} />
+        <FinanceCard icon={pendientePositivo ? TrendingUp : TrendingDown} label="Pendiente Fact." value={formatCUP(Math.abs(stats?.finanzas?.totalPendiente ?? 0))} color={pendientePositivo ? 'green' : 'red'} delay={0.4} />
+        <FinanceCard icon={Receipt} label="Total Servicios" value={formatCUP(stats?.finanzas?.totalMontoServicios ?? 0)} color="blue" delay={0.45} />
       </div>
 
       {/* === GRÁFICOS === */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Tendencia mensual de certificaciones */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.5 }}
-        >
-          <Card className="glass border-border/50">
-            <CardContent className="p-6">
-              <h3 className="font-display text-lg font-semibold mb-1">Certificaciones mensuales</h3>
-              <p className="text-xs text-muted-foreground/60 mb-4">Valor certificado por mes (CUP)</p>
-              <ResponsiveContainer width="100%" height={220}>
-                <AreaChart data={stats?.tendenciaMensual ?? []}>
-                  <defs>
-                    <linearGradient id="colorCert" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#7c3aed" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" />
-                  <XAxis dataKey="mes" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip
-                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
-                    formatter={(v: number) => [formatCUP(v), 'Certificado']}
-                  />
-                  <Area type="monotone" dataKey="valor" stroke="#7c3aed" strokeWidth={2} fill="url(#colorCert)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
+        {/* Tendencia mensual */}
+        <ChartCard title="Certificaciones mensuales" subtitle="Valor certificado vs pagado (CUP)" delay={0.5}>
+          <ResponsiveContainer width="100%" height={220}>
+            <AreaChart data={stats?.tendenciaMensual ?? []}>
+              <defs>
+                <linearGradient id="colorCert" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.4} />
+                  <stop offset="95%" stopColor="#7c3aed" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="colorPagado" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
+                  <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" />
+              <XAxis dataKey="mes" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+              <Tooltip contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }} formatter={(v: number) => [formatCUP(v), '']} />
+              <Area type="monotone" dataKey="valor" name="Certificado" stroke="#7c3aed" strokeWidth={2} fill="url(#colorCert)" />
+              <Area type="monotone" dataKey="pagado" name="Pagado" stroke="#10b981" strokeWidth={2} fill="url(#colorPagado)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </ChartCard>
 
-        {/* Distribución por cadena hotelera */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.55 }}
-        >
-          <Card className="glass border-border/50">
-            <CardContent className="p-6">
-              <h3 className="font-display text-lg font-semibold mb-1">Obras por cadena hotelera</h3>
-              <p className="text-xs text-muted-foreground/60 mb-4">Distribución y valor contratado</p>
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={stats?.porCadena ?? []} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" horizontal={false} />
-                  <XAxis type="number" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000000).toFixed(1)}M`} />
-                  <YAxis type="category" dataKey="nombre" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} width={80} />
-                  <Tooltip
-                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
-                    formatter={(v: number) => [formatCUP(v), 'Contratado']}
-                  />
-                  <Bar dataKey="contratado" radius={[0, 8, 8, 0]}>
-                    {(stats?.porCadena ?? []).map((_: unknown, i: number) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      {/* === SEGUNDA FILA DE GRÁFICOS === */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Facturas de servicio por categoría */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.6 }}
-        >
-          <Card className="glass border-border/50">
-            <CardContent className="p-6">
-              <h3 className="font-display text-lg font-semibold mb-1">Facturas de servicio por categoría</h3>
-              <p className="text-xs text-muted-foreground/60 mb-4">Monto total en CUP</p>
-              <ResponsiveContainer width="100%" height={220}>
-                <PieChart>
-                  <Pie
-                    data={(stats?.porCategoriaServicio ?? []).map((c: { categoria: string; monto: number }) => ({
-                      name: CATEGORIA_LABELS[c.categoria] ?? c.categoria,
-                      value: c.monto,
-                    }))}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={90}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {(stats?.porCategoriaServicio ?? []).map((_: unknown, i: number) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
-                    formatter={(v: number) => [formatCUP(v), 'Monto']}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Resumen financiero radial */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.65 }}
-        >
-          <Card className="glass border-border/50">
-            <CardContent className="p-6">
-              <h3 className="font-display text-lg font-semibold mb-1">Ejecución financiera</h3>
-              <p className="text-xs text-muted-foreground/60 mb-4">% certificado vs contratado</p>
-              <ResponsiveContainer width="100%" height={220}>
+        {/* Ejecución financiera */}
+        <ChartCard title="Ejecución financiera" subtitle="% certificado y pagado del total contratado" delay={0.55}>
+          <div className="grid grid-cols-2 gap-4">
+            {/* Radial ejecución */}
+            <div className="flex flex-col items-center">
+              <ResponsiveContainer width="100%" height={140}>
                 <RadialBarChart
-                  innerRadius="40%"
+                  innerRadius="50%"
                   outerRadius="90%"
                   data={[{
-                    name: 'Certificado',
-                    value: stats?.finanzas?.totalContratado > 0
-                      ? Math.round((stats.finanzas.totalCertificado / stats.finanzas.totalContratado) * 100)
-                      : 0,
-                    fill: '#06b6d4',
+                    name: 'Ejecutado',
+                    value: stats?.finanzas?.porcentajeEjecucion ?? 0,
+                    fill: '#7c3aed',
                   }]}
                   startAngle={90}
                   endAngle={-270}
                 >
                   <RadialBar background dataKey="value" cornerRadius={10} />
-                  <Legend iconType="circle" layout="vertical" verticalAlign="middle" wrapperStyle={{ fontSize: '12px' }} />
                 </RadialBarChart>
               </ResponsiveContainer>
-              <div className="text-center -mt-4">
-                <p className="font-display text-3xl font-bold text-gradient">
-                  {stats?.finanzas?.totalContratado > 0
-                    ? Math.round((stats.finanzas.totalCertificado / stats.finanzas.totalContratado) * 100)
-                    : 0}%
-                </p>
-                <p className="text-xs text-muted-foreground/60">Certificado del total contratado</p>
+              <div className="text-center -mt-8">
+                <p className="font-display text-2xl font-bold text-gradient">{stats?.finanzas?.porcentajeEjecucion ?? 0}%</p>
+                <p className="text-[10px] text-muted-foreground/60">Ejecutado</p>
               </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+            </div>
+            {/* Radial pagado */}
+            <div className="flex flex-col items-center">
+              <ResponsiveContainer width="100%" height={140}>
+                <RadialBarChart
+                  innerRadius="50%"
+                  outerRadius="90%"
+                  data={[{
+                    name: 'Pagado',
+                    value: stats?.finanzas?.porcentajePagado ?? 0,
+                    fill: '#10b981',
+                  }]}
+                  startAngle={90}
+                  endAngle={-270}
+                >
+                  <RadialBar background dataKey="value" cornerRadius={10} />
+                </RadialBarChart>
+              </ResponsiveContainer>
+              <div className="text-center -mt-8">
+                <p className="font-display text-2xl font-bold text-green-500">{stats?.finanzas?.porcentajePagado ?? 0}%</p>
+                <p className="text-[10px] text-muted-foreground/60">Pagado</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t border-border/30 grid grid-cols-2 gap-3">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              <div>
+                <p className="text-[10px] text-muted-foreground/60 uppercase">Pagado</p>
+                <p className="font-mono text-sm font-bold">{formatCUP(stats?.finanzas?.totalPagado ?? 0)}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-yellow-500" />
+              <div>
+                <p className="text-[10px] text-muted-foreground/60 uppercase">Pendiente pago</p>
+                <p className="font-mono text-sm font-bold">{formatCUP(stats?.finanzas?.totalPendientePago ?? 0)}</p>
+              </div>
+            </div>
+          </div>
+        </ChartCard>
+      </div>
+
+      {/* === SEGUNDA FILA === */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Facturas de servicio por categoría */}
+        <ChartCard title="Facturas de servicio por categoría" subtitle="Monto total en CUP" delay={0.6}>
+          <ResponsiveContainer width="100%" height={220}>
+            <PieChart>
+              <Pie
+                data={(stats?.porCategoriaServicio ?? []).map((c: { categoria: string; monto: number }) => ({
+                  name: CATEGORIA_LABELS[c.categoria] ?? c.categoria,
+                  value: c.monto,
+                }))}
+                cx="50%"
+                cy="50%"
+                innerRadius={50}
+                outerRadius={90}
+                paddingAngle={3}
+                dataKey="value"
+              >
+                {(stats?.porCategoriaServicio ?? []).map((_: unknown, i: number) => (
+                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }} formatter={(v: number) => [formatCUP(v), 'Monto']} />
+              <Legend wrapperStyle={{ fontSize: '11px' }} />
+            </PieChart>
+          </ResponsiveContainer>
+        </ChartCard>
+
+        {/* Estado de certificaciones */}
+        <ChartCard title="Estado de certificaciones" subtitle="Pagadas vs pendientes" delay={0.65}>
+          <div className="flex items-center justify-around h-full py-4">
+            <div className="flex flex-col items-center gap-2">
+              <div className="h-24 w-24 rounded-full bg-green-500/10 border-2 border-green-500/30 flex items-center justify-center">
+                <CheckCircle2 className="h-10 w-10 text-green-500" />
+              </div>
+              <p className="font-display text-2xl font-bold text-green-500">{stats?.totales?.certificacionesPagadas ?? 0}</p>
+              <p className="text-xs text-muted-foreground/60 uppercase">Pagadas</p>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <div className="h-24 w-24 rounded-full bg-yellow-500/10 border-2 border-yellow-500/30 flex items-center justify-center">
+                <Clock className="h-10 w-10 text-yellow-500" />
+              </div>
+              <p className="font-display text-2xl font-bold text-yellow-500">
+                {(stats?.totales?.certificaciones ?? 0) - (stats?.totales?.certificacionesPagadas ?? 0)}
+              </p>
+              <p className="text-xs text-muted-foreground/60 uppercase">Pendientes</p>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <div className="h-24 w-24 rounded-full bg-primary/10 border-2 border-primary/30 flex items-center justify-center">
+                <TrendingUp className="h-10 w-10 text-primary" />
+              </div>
+              <p className="font-display text-2xl font-bold text-primary">{stats?.totales?.certificaciones ?? 0}</p>
+              <p className="text-xs text-muted-foreground/60 uppercase">Total</p>
+            </div>
+          </div>
+        </ChartCard>
       </div>
 
       {/* === ACCESOS DIRECTOS === */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.7 }}
-      >
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.7 }}>
         <h3 className="font-display text-lg font-semibold mb-3">Accesos directos</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <QuickAccess icon={Building2} label="Obras" onClick={() => onNavegar('obras')} />
@@ -294,29 +271,23 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
 // Subcomponentes
 // ===================================================================
 
-function KPICard({
-  icon: Icon,
-  label,
-  value,
-  onClick,
-  delay,
-}: {
-  icon: LucideIcon
-  label: string
-  value: number
-  onClick: () => void
-  delay: number
-}) {
+function ChartCard({ title, subtitle, delay, children }: { title: string; subtitle: string; delay: number; children: React.ReactNode }) {
   return (
-    <motion.button
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay }}
-      whileHover={{ y: -3, scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={onClick}
-      className="glass rounded-2xl p-4 border-glow text-left"
-    >
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay }}>
+      <Card className="glass border-border/50">
+        <CardContent className="p-6">
+          <h3 className="font-display text-lg font-semibold mb-1">{title}</h3>
+          <p className="text-xs text-muted-foreground/60 mb-4">{subtitle}</p>
+          {children}
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+function KPICard({ icon: Icon, label, value, onClick, delay }: { icon: LucideIcon; label: string; value: number; onClick: () => void; delay: number }) {
+  return (
+    <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay }} whileHover={{ y: -3, scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={onClick} className="glass rounded-2xl p-4 border-glow text-left">
       <Icon className="h-5 w-5 text-primary mb-2" />
       <p className="font-display text-2xl font-bold">{value}</p>
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60 mt-0.5">{label}</p>
@@ -324,34 +295,13 @@ function KPICard({
   )
 }
 
-function FinanceCard({
-  icon: Icon,
-  label,
-  value,
-  color,
-  delay,
-}: {
-  icon: LucideIcon
-  label: string
-  value: string
-  color: 'primary' | 'accent' | 'green' | 'red' | 'blue'
-  delay: number
-}) {
+function FinanceCard({ icon: Icon, label, value, color, delay }: { icon: LucideIcon; label: string; value: string; color: 'primary' | 'accent' | 'green' | 'red' | 'blue'; delay: number }) {
   const colors = {
-    primary: 'text-primary bg-primary/10',
-    accent: 'text-accent bg-accent/10',
-    green: 'text-green-500 bg-green-500/10',
-    red: 'text-red-500 bg-red-500/10',
-    blue: 'text-blue-500 bg-blue-500/10',
+    primary: 'text-primary bg-primary/10', accent: 'text-accent bg-accent/10',
+    green: 'text-green-500 bg-green-500/10', red: 'text-red-500 bg-red-500/10', blue: 'text-blue-500 bg-blue-500/10',
   }[color]
-
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay }}
-      className="glass rounded-2xl p-5 border-glow"
-    >
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay }} className="glass rounded-2xl p-5 border-glow">
       <div className={`h-10 w-10 rounded-xl ${colors} flex items-center justify-center mb-3`}>
         <Icon className="h-5 w-5" />
       </div>
@@ -361,22 +311,9 @@ function FinanceCard({
   )
 }
 
-function QuickAccess({
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  icon: LucideIcon
-  label: string
-  onClick: () => void
-}) {
+function QuickAccess({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
   return (
-    <motion.button
-      whileHover={{ y: -3 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={onClick}
-      className="glass rounded-xl p-4 flex flex-col items-center gap-2 border-glow"
-    >
+    <motion.button whileHover={{ y: -3 }} whileTap={{ scale: 0.98 }} onClick={onClick} className="glass rounded-xl p-4 flex flex-col items-center gap-2 border-glow">
       <Icon className="h-6 w-6 text-primary" />
       <span className="text-xs font-medium">{label}</span>
     </motion.button>

@@ -318,6 +318,7 @@ export class CrearObraUseCase {
       cadenaHotelera: input.cadenaHotelera.trim(),
       habitacionesTotales: input.habitacionesTotales,
       usuarioId: solicitadoPor.usuarioId,
+      ejercicioId: solicitadoPor.ejercicioId!,
     })
   }
 }

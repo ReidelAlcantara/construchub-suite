@@ -257,10 +257,9 @@ function mapObra(p: {
 
 export class PrismaObraRepository implements IObraRepository {
   async listar(ejercicioId: string): Promise<ObraConStats[]> {
-    // Obtenemos todas las obras con sus objetos filtrados por ejercicio.
-    // Usamos `include` con `where` para filtrar la relación y luego
-    // contamos los elementos devueltos.
+    // Filtrar obras por ejercicio contable
     const obras = await db.obra.findMany({
+      where: { ejercicioId },
       orderBy: { createdAt: 'desc' },
       include: {
         usuario: { select: { nombre: true } },
@@ -307,6 +306,7 @@ export class PrismaObraRepository implements IObraRepository {
     cadenaHotelera: string
     habitacionesTotales: number
     usuarioId: string
+    ejercicioId: string
   }): Promise<Obra> {
     const nueva = await db.obra.create({ data: input })
     return mapObra(nueva)

@@ -83,14 +83,12 @@ export interface IEjercicioRepository {
 // ===================================================================
 // REPOSITORIO: Obra
 // ===================================================================
-// Las obras son entidades globales (no se aíslan por ejercicio).
+// Las obras se aíslan por ejercicio contable.
 // ===================================================================
 
 export interface IObraRepository {
   /**
-   * Lista todas las obras con estadísticas (cantidad de objetos
-   * en el ejercicio indicado). El parámetro ejercicioId permite
-   * saber cuántos objetos tiene cada obra en el año activo.
+   * Lista las obras del ejercicio indicado con estadísticas.
    */
   listar(ejercicioId: string): Promise<ObraConStats[]>
 
@@ -107,6 +105,7 @@ export interface IObraRepository {
     cadenaHotelera: string
     habitacionesTotales: number
     usuarioId: string
+    ejercicioId: string
   }): Promise<Obra>
 
   /** Actualiza los datos de una obra. */

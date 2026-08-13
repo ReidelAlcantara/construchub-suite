@@ -78,6 +78,7 @@ model EjercicioContable {
   certificacionesObra CertificacionObra[]
   facturasServicio   FacturaServicio[]
   documentosExpediente DocumentoExpediente[]
+  obras              Obra[]
 
   @@index([activo])
 }
@@ -102,10 +103,12 @@ model Obra {
   cadenaHotelera       String
   habitacionesTotales  Int
   usuarioId            String   // Responsable de la obra
+  ejercicioId          String   // Aislamiento por ejercicio contable
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
-  usuario      Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   objetosObra  ObjetoObra[]
   movimientos  Movimiento[]
   valesSalida  ValeSalida[]
@@ -116,6 +119,7 @@ model Obra {
   bloqueo          BloqueoObra?
 
   @@index([usuarioId])
+  @@index([ejercicioId])
   @@index([cadenaHotelera])
   @@index([instalacionHotelera])
 }

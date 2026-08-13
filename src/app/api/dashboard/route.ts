@@ -1,13 +1,6 @@
 // ===================================================================
 // API ROUTE: /api/dashboard
 // ===================================================================
-// Devuelve estadísticas agregadas para el dashboard:
-// - Totales por módulo (obras, objetos, vales, ofertas, facturas, etc.)
-// - Distribución de obras por cadena hotelera
-// - Distribución de facturas de servicio por categoría
-// - Valores financieros (total contratado, certificado, pendiente)
-// - Tendencia mensual de certificaciones
-// ===================================================================
 
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
@@ -22,7 +15,6 @@ export async function GET() {
 
     const ejId = sesion.ejercicioId
 
-    // === Paralelizar consultas ===
     const [
       totalObras,
       totalObjetos,
@@ -36,9 +28,9 @@ export async function GET() {
       objetosData,
       facturasServicioData,
       certificacionesData,
-      valesPorMes,
+      certificacionesPagadas,
     ] = await Promise.all([
-      db.obra.count(),
+      db.obra.count({ where: { ejercicioId: ejId } }),
       db.objetoObra.count({ where: { ejercicioId: ejId } }),
       db.valeSalida.count({ where: { ejercicioId: ejId } }),
       db.ofertaComercial.count({ where: { ejercicioId: ejId } }),
@@ -47,7 +39,6 @@ export async function GET() {
       db.certificacionObra.count({ where: { ejercicioId: ejId } }),
       db.facturaServicio.count({ where: { ejercicioId: ejId } }),
       db.usuario.count({ where: { activo: true } }),
-      // Objetos con valores financieros
       db.objetoObra.findMany({
         where: { ejercicioId: ejId },
         select: {
@@ -58,86 +49,72 @@ export async function GET() {
           suplemento4: true,
           certificacionesObra: {
             where: { estado: { not: 'ANULADO' } },
-            select: { valorCertificado: true, descuentoMateriales: true },
+            select: { valorCertificado: true, descuentoMateriales: true, pagada: true },
           },
-          obra: { select: { cadenaHotelera: true } },
         },
       }),
-      // Facturas de servicio por categoría
       db.facturaServicio.groupBy({
         by: ['categoria'],
         where: { ejercicioId: ejId },
         _count: true,
         _sum: { monto: true },
       }),
-      // Certificaciones con fecha para tendencia mensual
       db.certificacionObra.findMany({
         where: { ejercicioId: ejId, estado: { not: 'ANULADO' } },
-        select: { fecha: true, valorCertificado: true, descuentoMateriales: true },
+        select: { fecha: true, valorCertificado: true, descuentoMateriales: true, pagada: true },
         orderBy: { fecha: 'asc' },
       }),
-      // Vales por mes
-      db.valeSalida.groupBy({
-        by: ['fecha'],
-        where: { ejercicioId: ejId },
-        _count: true,
-      }),
+      db.certificacionObra.count({ where: { ejercicioId: ejId, pagada: true } }),
     ])
 
-    // === Calcular valores financieros ===
     let totalContratado = 0
     let totalCertificado = 0
     let totalPendiente = 0
-
-    // Distribución por cadena hotelera
-    const porCadena: Record<string, { count: number; contratado: number }> = {}
+    let totalPagado = 0
+    let totalPendientePago = 0
 
     for (const obj of objetosData) {
       const contratoInicial = Number(obj.valorContratoInicial ?? 0)
       const suplementos =
-        Number(obj.suplemento1 ?? 0) +
-        Number(obj.suplemento2 ?? 0) +
-        Number(obj.suplemento3 ?? 0) +
-        Number(obj.suplemento4 ?? 0)
+        Number(obj.suplemento1 ?? 0) + Number(obj.suplemento2 ?? 0) +
+        Number(obj.suplemento3 ?? 0) + Number(obj.suplemento4 ?? 0)
       const contratado = contratoInicial + suplementos
 
       const certificado = obj.certificacionesObra.reduce((sum, c) => {
         return sum + (Number(c.valorCertificado) - Number(c.descuentoMateriales))
       }, 0)
 
+      const pagado = obj.certificacionesObra
+        .filter((c) => c.pagada)
+        .reduce((sum, c) => sum + (Number(c.valorCertificado) - Number(c.descuentoMateriales)), 0)
+
       totalContratado += contratado
       totalCertificado += certificado
       totalPendiente += contratado - certificado
-
-      const cadena = obj.obra.cadenaHotelera
-      if (!porCadena[cadena]) porCadena[cadena] = { count: 0, contratado: 0 }
-      porCadena[cadena].count++
-      porCadena[cadena].contratado += contratado
+      totalPagado += pagado
+      totalPendientePago += certificado - pagado
     }
 
-    // === Tendencia mensual de certificaciones ===
     const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-    const tendenciaMensual = Array(12).fill(0).map((_, i) => ({
-      mes: meses[i],
-      valor: 0,
-    }))
+    const tendenciaMensual = Array(12).fill(0).map((_, i) => ({ mes: meses[i], valor: 0, pagado: 0 }))
 
     for (const cert of certificacionesData) {
       const mes = new Date(cert.fecha).getMonth()
-      tendenciaMensual[mes].valor += Number(cert.valorCertificado) - Number(cert.descuentoMateriales)
+      const total = Number(cert.valorCertificado) - Number(cert.descuentoMateriales)
+      tendenciaMensual[mes].valor += total
+      if (cert.pagada) tendenciaMensual[mes].pagado += total
     }
 
-    // === Facturas de servicio por categoría ===
     const categoriasMap: Record<string, { count: number; monto: number }> = {}
     for (const fs of facturasServicioData) {
-      categoriasMap[fs.categoria] = {
-        count: fs._count,
-        monto: Number(fs._sum.monto ?? 0),
-      }
+      categoriasMap[fs.categoria] = { count: fs._count, monto: Number(fs._sum.monto ?? 0) }
     }
 
-    // Total facturas de servicio
     const totalMontoServicios = Object.values(categoriasMap).reduce((s, c) => s + c.monto, 0)
+
+    // Porcentaje de ejecución
+    const porcentajeEjecucion = totalContratado > 0 ? Math.round((totalCertificado / totalContratado) * 100) : 0
+    const porcentajePagado = totalCertificado > 0 ? Math.round((totalPagado / totalCertificado) * 100) : 0
 
     return NextResponse.json({
       totales: {
@@ -148,6 +125,7 @@ export async function GET() {
         facturasComerciales: totalFacturasComerciales,
         presupuestos: totalPresupuestos,
         certificaciones: totalCertificaciones,
+        certificacionesPagadas,
         facturasServicio: totalFacturasServicio,
         usuarios: totalUsuarios,
       },
@@ -155,13 +133,12 @@ export async function GET() {
         totalContratado,
         totalCertificado,
         totalPendiente,
+        totalPagado,
+        totalPendientePago,
         totalMontoServicios,
+        porcentajeEjecucion,
+        porcentajePagado,
       },
-      porCadena: Object.entries(porCadena).map(([nombre, data]) => ({
-        nombre,
-        count: data.count,
-        contratado: data.contratado,
-      })),
       porCategoriaServicio: Object.entries(categoriasMap).map(([categoria, data]) => ({
         categoria,
         count: data.count,
