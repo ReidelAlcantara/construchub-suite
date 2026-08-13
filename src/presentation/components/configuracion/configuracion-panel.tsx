@@ -90,7 +90,7 @@ const SECCIONES: {
 
 const ALL_TIPOS = SECCIONES.flatMap((s) => s.tipos)
 
-export function ConfiguracionPanel() {
+export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) => void }) {
   const { sesion } = useAuthViewModel()
   const { data: items = [], isLoading } = useConfiguracion()
   const crearItem = useCrearConfiguracion()
@@ -155,7 +155,7 @@ export function ConfiguracionPanel() {
       <AnimatePresence mode="wait">
         <motion.div key={seccion} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
           {seccion === 'sistema' ? (
-            <SistemaSeccion onNavegarUsuarios={() => {}} onNavegarEjercicios={() => {}} />
+            <SistemaSeccion onNavegarUsuarios={() => onNavegar?.('usuarios')} onNavegarEjercicios={() => onNavegar?.('ejercicios')} />
           ) : (
             <div className="space-y-4">
               {tiposSeccion.map((tipoCfg) => {

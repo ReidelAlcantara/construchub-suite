@@ -117,7 +117,7 @@ export function DashboardShell() {
       case 'informes': return <ModuloEnConstruccion titulo="Informes" descripcion="Reportes e indicadores" icon={FileText} />
       case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
       case 'ejercicios': return <EjerciciosPanel />
-      case 'configuracion': return <ConfiguracionPanel />
+      case 'configuracion': return <ConfiguracionPanel onNavegar={setVistaActiva} />
       default: return null
     }
   }
