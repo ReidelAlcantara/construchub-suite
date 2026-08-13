@@ -414,6 +414,9 @@ export class CrearObjetoObraUseCase {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      constructorNit?: string | null
+      entidadInversionistaNombre?: string | null
+      entidadInversionistaNit?: string | null
       obraId: string
       valoresFinancieros?: Partial<ValoresFinancierosObjeto>
     },
@@ -447,6 +450,9 @@ export class CrearObjetoObraUseCase {
       nombre: input.nombre.trim(),
       constructorContratado: input.constructorContratado.trim(),
       numeroContrato: input.numeroContrato.trim(),
+      constructorNit: input.constructorNit?.trim() || null,
+      entidadInversionistaNombre: input.entidadInversionistaNombre?.trim() || null,
+      entidadInversionistaNit: input.entidadInversionistaNit?.trim() || null,
       obraId: input.obraId,
       ejercicioId: solicitadoPor.ejercicioId,
       usuarioId: solicitadoPor.usuarioId,
@@ -467,6 +473,9 @@ export class ActualizarObjetoObraUseCase {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      constructorNit: string | null
+      entidadInversionistaNombre: string | null
+      entidadInversionistaNit: string | null
       valoresFinancieros: Partial<ValoresFinancierosObjeto>
     }>,
     solicitadoPor: SesionUsuario,
@@ -594,6 +603,7 @@ export class CrearConfiguracionUseCase {
     input: {
       tipo: TipoConfiguracion
       nombre: string
+      nit?: string | null
       descripcion?: string
     },
     solicitadoPor: SesionUsuario,
@@ -610,6 +620,7 @@ export class CrearConfiguracionUseCase {
     return this.configRepo.crear({
       tipo: input.tipo,
       nombre: input.nombre.trim(),
+      nit: input.nit?.trim() || null,
       descripcion: input.descripcion?.trim() ?? null,
       ejercicioId: solicitadoPor.ejercicioId,
       usuarioId: solicitadoPor.usuarioId,
@@ -625,7 +636,7 @@ export class ActualizarConfiguracionUseCase {
 
   async ejecutar(
     id: string,
-    input: Partial<{ nombre: string; descripcion: string; activo: boolean }>,
+    input: Partial<{ nombre: string; nit: string | null; descripcion: string; activo: boolean }>,
   ): Promise<ConfiguracionItem> {
     if (input.nombre !== undefined && input.nombre.trim().length < 2) {
       throw new Error('El nombre debe tener al menos 2 caracteres')

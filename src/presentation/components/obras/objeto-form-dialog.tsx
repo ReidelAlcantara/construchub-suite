@@ -26,7 +26,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import { Loader2 } from 'lucide-react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Loader2, HardHat, Building2 } from 'lucide-react'
+import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 
 interface ValoresFinancierosInput {
   valorContratoInicial?: number | null
@@ -43,6 +51,9 @@ interface ObjetoFormDialogProps {
     nombre: string
     constructorContratado: string
     numeroContrato: string
+    constructorNit?: string | null
+    entidadInversionistaNombre?: string | null
+    entidadInversionistaNit?: string | null
     valoresFinancieros: ValoresFinancierosInput
   }) => Promise<void>
   cargando: boolean
@@ -51,6 +62,9 @@ interface ObjetoFormDialogProps {
     nombre: string
     constructorContratado: string
     numeroContrato: string
+    constructorNit?: string | null
+    entidadInversionistaNombre?: string | null
+    entidadInversionistaNit?: string | null
     valorContratoInicial?: number | null
     suplemento1?: number | null
     suplemento2?: number | null
@@ -137,9 +151,35 @@ function ObjetoFormContent({
   const [constructorContratado, setConstructorContratado] = useState(
     objetoInicial?.constructorContratado ?? '',
   )
+  const [constructorNit, setConstructorNit] = useState(objetoInicial?.constructorNit ?? '')
+  const [entidadInversionistaNombre, setEntidadInversionistaNombre] = useState(
+    objetoInicial?.entidadInversionistaNombre ?? '',
+  )
+  const [entidadInversionistaNit, setEntidadInversionistaNit] = useState(
+    objetoInicial?.entidadInversionistaNit ?? '',
+  )
   const [numeroContrato, setNumeroContrato] = useState(
     objetoInicial?.numeroContrato ?? '',
   )
+
+  // Cargar lista de constructores desde configuración
+  const { data: constructores = [] } = useConfiguracionPorTipo('CONSTRUCTOR')
+
+  // Cuando se selecciona un constructor del dropdown, autocompletar nombre + NIT
+  const handleConstructorChange = (id: string) => {
+    const constructor = constructores.find((c) => c.id === id)
+    if (constructor) {
+      setConstructorContratado(constructor.nombre)
+      setConstructorNit(constructor.nit ?? '')
+    } else {
+      setConstructorContratado(id) // fallback: usar como texto libre
+    }
+  }
+
+  // Determinar el valor actual del Select (si el constructor coincide con uno configurado)
+  const constructorSeleccionadoId = constructores.find(
+    (c) => c.nombre === constructorContratado,
+  )?.id ?? ''
 
   // Campos financieros: string formateado con separadores de miles.
   const [valorContratoInicial, setValorContratoInicial] = useState(
@@ -165,6 +205,9 @@ function ObjetoFormContent({
       nombre: nombre.trim(),
       constructorContratado: constructorContratado.trim(),
       numeroContrato: numeroContrato.trim(),
+      constructorNit: constructorNit.trim() || null,
+      entidadInversionistaNombre: entidadInversionistaNombre.trim() || null,
+      entidadInversionistaNit: entidadInversionistaNit.trim() || null,
       valoresFinancieros: {
         valorContratoInicial: parseFormatted(valorContratoInicial),
         suplemento1: parseFormatted(suplemento1),
@@ -219,16 +262,86 @@ function ObjetoFormContent({
               required
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="objeto-constructor">Constructor contratado *</Label>
-            <Input
-              id="objeto-constructor"
-              value={constructorContratado}
-              onChange={(e) => setConstructorContratado(e.target.value)}
-              placeholder="Ej. Constructora Almacenes Universal S.A."
-              required
-            />
+
+          {/* Constructor contratado: dropdown de configuración + NIT autocompletado */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="objeto-constructor" className="flex items-center gap-1.5">
+                <HardHat className="h-3.5 w-3.5" />
+                Constructor contratado *
+              </Label>
+              {constructores.length > 0 ? (
+                <Select
+                  value={constructorSeleccionadoId}
+                  onValueChange={handleConstructorChange}
+                >
+                  <SelectTrigger id="objeto-constructor">
+                    <SelectValue placeholder="Seleccionar constructor..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {constructores.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        <span className="flex flex-col">
+                          <span>{c.nombre}</span>
+                          {c.nit && (
+                            <span className="text-[10px] text-muted-foreground">
+                              NIT: {c.nit}
+                            </span>
+                          )}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id="objeto-constructor"
+                  value={constructorContratado}
+                  onChange={(e) => setConstructorContratado(e.target.value)}
+                  placeholder="No hay constructores en configuración. Escriba manualmente."
+                  required
+                />
+              )}
+              <p className="text-[10px] text-muted-foreground">
+                Seleccione de la lista configurada o escriba manualmente si no existe.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="objeto-constructor-nit">NIT del constructor</Label>
+              <Input
+                id="objeto-constructor-nit"
+                value={constructorNit}
+                onChange={(e) => setConstructorNit(e.target.value)}
+                placeholder="Ej. 12345678901"
+              />
+            </div>
           </div>
+
+          {/* Entidad inversionista (nombre + NIT) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="objeto-entidad-nombre" className="flex items-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5" />
+                Entidad inversionista
+              </Label>
+              <Input
+                id="objeto-entidad-nombre"
+                value={entidadInversionistaNombre}
+                onChange={(e) => setEntidadInversionistaNombre(e.target.value)}
+                placeholder="Ej. Grupo Hotelero S.A."
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="objeto-entidad-nit">NIT entidad inversionista</Label>
+              <Input
+                id="objeto-entidad-nit"
+                value={entidadInversionistaNit}
+                onChange={(e) => setEntidadInversionistaNit(e.target.value)}
+                placeholder="Ej. 98765432101"
+              />
+            </div>
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="objeto-contrato">Número de contrato *</Label>
             <Input

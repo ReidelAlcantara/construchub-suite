@@ -14,6 +14,19 @@ import type { TipoConfiguracion } from '@/domain/types'
 
 const CONFIG_KEY = ['configuracion'] as const
 
+export interface ConfiguracionItemViewModel {
+  id: string
+  tipo: TipoConfiguracion
+  nombre: string
+  nit: string | null
+  descripcion: string | null
+  activo: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: string
+  updatedAt: string
+}
+
 /**
  * Hook para listar TODOS los items del ejercicio activo.
  * Para filtrar por tipo, usar useConfiguracionPorTipo.
@@ -28,17 +41,7 @@ export function useConfiguracion() {
         throw new Error(data.error ?? 'Error al cargar configuración')
       }
       const data = await res.json()
-      return data.items as Array<{
-        id: string
-        tipo: TipoConfiguracion
-        nombre: string
-        descripcion: string | null
-        activo: boolean
-        ejercicioId: string
-        usuarioId: string
-        createdAt: string
-        updatedAt: string
-      }>
+      return data.items as ConfiguracionItemViewModel[]
     },
   })
 }
@@ -57,7 +60,7 @@ export function useConfiguracionPorTipo(tipo: TipoConfiguracion) {
         throw new Error(data.error ?? 'Error al cargar items')
       }
       const data = await res.json()
-      return data.items as Array<{ id: string; nombre: string }>
+      return data.items as Array<{ id: string; nombre: string; nit: string | null }>
     },
   })
 }
@@ -71,6 +74,7 @@ export function useCrearConfiguracion() {
     mutationFn: async (input: {
       tipo: TipoConfiguracion
       nombre: string
+      nit?: string | null
       descripcion?: string
     }) => {
       const res = await fetch('/api/configuracion', {
@@ -101,6 +105,7 @@ export function useActualizarConfiguracion() {
     mutationFn: async (input: {
       id: string
       nombre?: string
+      nit?: string | null
       descripcion?: string | null
       activo?: boolean
     }) => {

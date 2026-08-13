@@ -144,6 +144,9 @@ export interface IObjetoObraRepository {
     nombre: string
     constructorContratado: string
     numeroContrato: string
+    constructorNit?: string | null
+    entidadInversionistaNombre?: string | null
+    entidadInversionistaNit?: string | null
     obraId: string
     ejercicioId: string
     usuarioId: string
@@ -157,6 +160,9 @@ export interface IObjetoObraRepository {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      constructorNit: string | null
+      entidadInversionistaNombre: string | null
+      entidadInversionistaNit: string | null
       valoresFinancieros: Partial<ValoresFinancierosObjeto>
     }>,
   ): Promise<ObjetoObra>
@@ -184,6 +190,7 @@ export interface IConfiguracionRepository {
   crear(input: {
     tipo: TipoConfiguracion
     nombre: string
+    nit?: string | null
     descripcion: string | null
     ejercicioId: string
     usuarioId: string
@@ -192,7 +199,7 @@ export interface IConfiguracionRepository {
   /** Actualiza un item de configuración. */
   actualizar(
     id: string,
-    input: Partial<{ nombre: string; descripcion: string; activo: boolean }>,
+    input: Partial<{ nombre: string; nit: string | null; descripcion: string; activo: boolean }>,
   ): Promise<ConfiguracionItem>
 
   /** Elimina un item de configuración. */

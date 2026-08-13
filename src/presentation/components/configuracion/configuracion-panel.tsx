@@ -99,7 +99,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
 
   const [seccion, setSeccion] = useState<'listas' | 'facturacion' | 'sistema'>('listas')
   const [busqueda, setBusqueda] = useState('')
-  const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; descripcion: string } | null } | null>(null)
+  const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; nit?: string | null; descripcion: string } | null } | null>(null)
   const [itemEliminar, setItemEliminar] = useState<{ id: string; nombre: string; tipo: TipoConfiguracion } | null>(null)
 
   if (!sesion) return null
@@ -183,7 +183,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
                         <Button
                           size="sm"
                           className="h-8 bg-gradient-to-r from-primary to-accent text-primary-foreground"
-                          onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { nombre: '', descripcion: '' } })}
+                          onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { nombre: '', nit: '', descripcion: '' } })}
                         >
                           <Plus className="mr-1 h-3.5 w-3.5" />
                           Agregar
@@ -199,10 +199,17 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
                             <div key={item.id} className="group flex items-center justify-between rounded-lg border border-border hover:border-primary/30 px-3 py-2 transition-colors">
                               <div className="min-w-0 flex-1">
                                 <p className="font-medium text-sm truncate">{item.nombre}</p>
-                                {item.descripcion && <p className="text-xs text-muted-foreground/60 truncate">{item.descripcion}</p>}
+                                {item.nit && (
+                                  <p className="text-[10px] text-muted-foreground/70 font-mono">
+                                    NIT: {item.nit}
+                                  </p>
+                                )}
+                                {item.descripcion && !item.nit && (
+                                  <p className="text-xs text-muted-foreground/60 truncate">{item.descripcion}</p>
+                                )}
                               </div>
                               <div className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { id: item.id, nombre: item.nombre, descripcion: item.descripcion ?? '' } })}>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { id: item.id, nombre: item.nombre, nit: item.nit, descripcion: item.descripcion ?? '' } })}>
                                   <Pencil className="h-3.5 w-3.5" />
                                 </Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setItemEliminar({ id: item.id, nombre: item.nombre, tipo: tipoCfg.tipo })}>
@@ -234,10 +241,10 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
           onGuardar={async (input) => {
             try {
               if (modalForm.item?.id) {
-                await actualizarItem.mutateAsync({ id: modalForm.item.id, nombre: input.nombre, descripcion: input.descripcion || null })
+                await actualizarItem.mutateAsync({ id: modalForm.item.id, nombre: input.nombre, nit: input.nit, descripcion: input.descripcion || null })
                 toast.success('Item actualizado')
               } else {
-                await crearItem.mutateAsync({ tipo: modalForm.tipo, nombre: input.nombre, descripcion: input.descripcion })
+                await crearItem.mutateAsync({ tipo: modalForm.tipo, nombre: input.nombre, nit: input.nit, descripcion: input.descripcion })
                 toast.success('Item creado')
               }
               setModalForm(null)
@@ -335,13 +342,16 @@ function ConfigFormDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   tipo: TipoConfiguracion
-  itemInicial?: { id?: string; nombre: string; descripcion: string } | null
+  itemInicial?: { id?: string; nombre: string; nit?: string | null; descripcion: string } | null
   cargando: boolean
-  onGuardar: (input: { nombre: string; descripcion: string }) => Promise<void>
+  onGuardar: (input: { nombre: string; nit?: string | null; descripcion: string }) => Promise<void>
 }) {
   const [nombre, setNombre] = useState(itemInicial?.nombre ?? '')
+  const [nit, setNit] = useState(itemInicial?.nit ?? '')
   const [descripcion, setDescripcion] = useState(itemInicial?.descripcion ?? '')
   const esFactor = tipo === 'FACTOR_CERTIFICACION'
+  // Mostrar NIT solo para tipos que lo necesitan (empresas / personas jurídicas)
+  const muestraNit = tipo === 'CONSTRUCTOR' || tipo === 'CLIENTE'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -353,7 +363,11 @@ function ConfigFormDialog({
       if (Number.isNaN(num)) return
     }
 
-    await onGuardar({ nombre: nombre.trim(), descripcion: descripcion.trim() })
+    await onGuardar({
+      nombre: nombre.trim(),
+      nit: muestraNit ? (nit.trim() || null) : null,
+      descripcion: descripcion.trim(),
+    })
   }
 
   return (
@@ -392,6 +406,24 @@ function ConfigFormDialog({
               </p>
             )}
           </div>
+
+          {/* Campo NIT para constructores y clientes */}
+          {muestraNit && !esFactor && (
+            <div className="space-y-1.5">
+              <Label htmlFor="config-nit">NIT (identificación tributaria)</Label>
+              <Input
+                id="config-nit"
+                type="text"
+                value={nit}
+                onChange={(e) => setNit(e.target.value)}
+                placeholder="Ej. 12345678901"
+              />
+              <p className="text-xs text-muted-foreground/60">
+                Se usará al autocompletar este item en formularios de obras y objetos.
+              </p>
+            </div>
+          )}
+
           {!esFactor && (
             <div className="space-y-1.5">
               <Label htmlFor="config-descripcion">Descripción (opcional)</Label>

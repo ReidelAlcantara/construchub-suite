@@ -14,7 +14,7 @@
 
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Loader2, TrendingUp, Calendar, FileText,
@@ -39,9 +39,16 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
+  SubirEscanerFacturaPendiente,
+  type SubirEscanerPendienteRef,
+} from '@/presentation/components/compartidos/subir-escaner-pendiente'
+import { SubirEscanerFactura } from '@/presentation/components/compartidos/subir-escaner-factura'
+import {
   useCertificaciones,
   useCrearCertificacion,
   useEliminarCertificacion,
+  useTogglePagadaCertificacion,
+  useActualizarCertificacion,
   type CertificacionItem,
 } from '@/presentation/viewmodels/presupuestos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
@@ -97,6 +104,8 @@ export function CertificacionesSeccion({
   const { data: certificaciones = [], isLoading } = useCertificaciones()
   const crear = useCrearCertificacion()
   const eliminar = useEliminarCertificacion()
+  const togglePagada = useTogglePagadaCertificacion()
+  const actualizar = useActualizarCertificacion()
 
   const esAdmin = sesion?.rol === 'DUEÑO' || sesion?.rol === 'ADMINISTRADOR'
 
@@ -106,21 +115,24 @@ export function CertificacionesSeccion({
   const [modalCrear, setModalCrear] = useState(false)
   const [certEliminar, setCertEliminar] = useState<CertificacionItem | null>(null)
   const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
+  const [certPagada, setCertPagada] = useState<CertificacionItem | null>(null)
 
-  // Función para alternar pagada/pendiente
-  const togglePagada = async (cert: CertificacionItem) => {
+  // Función para alternar pagada/pendiente (muestra diálogo de confirmación)
+  const handleTogglePagada = (cert: CertificacionItem) => {
+    setCertPagada(cert)
+  }
+
+  const confirmarTogglePagada = async () => {
+    if (!certPagada) return
     try {
-      const res = await fetch(`/api/certificaciones/${cert.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pagada: !cert.pagada }),
+      await togglePagada.mutateAsync({
+        id: certPagada.id,
+        pagada: !certPagada.pagada,
       })
-      if (!res.ok) throw new Error('Error al actualizar')
-      toast.success(cert.pagada ? 'Marcada como pendiente' : 'Marcada como pagada')
-      // Forzar refetch
-      window.location.reload()
-    } catch {
-      toast.error('Error al cambiar estado de pago')
+      toast.success(certPagada.pagada ? 'Marcada como pendiente' : 'Marcada como pagada')
+      setCertPagada(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al cambiar estado')
     }
   }
 
@@ -199,7 +211,7 @@ export function CertificacionesSeccion({
                 idx={idx}
                 onEliminar={() => setCertEliminar(cert)}
                 onEditar={() => setCertEditar(cert)}
-                onTogglePagada={() => togglePagada(cert)}
+                onTogglePagada={() => handleTogglePagada(cert)}
                 esAdmin={esAdmin}
               />
             ))}
@@ -220,9 +232,10 @@ export function CertificacionesSeccion({
         factorGlobal={factorGlobal}
         onGuardar={async (input) => {
           try {
-            await crear.mutateAsync(input)
+            const cert = await crear.mutateAsync(input)
             toast.success('Certificación creada correctamente')
             setModalCrear(false)
+            return { id: (cert as { id?: string })?.id }
           } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Error al crear certificación')
           }
@@ -244,25 +257,20 @@ export function CertificacionesSeccion({
           certInicial={certEditar}
           onGuardar={async (input) => {
             try {
-              const res = await fetch(`/api/certificaciones/${certEditar.id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  fecha: input.fecha,
-                  mes: input.mes,
-                  numeroFactura: input.numeroFactura,
-                  valorCertificado: input.valorCertificado,
-                  descuentoMateriales: input.descuentoMateriales,
-                  factor: input.factor,
-                  elaboradoPorId: input.elaboradoPorId,
-                  aprobadoPorId: input.aprobadoPorId,
-                  observaciones: input.observaciones,
-                }),
+              await actualizar.mutateAsync({
+                id: certEditar.id,
+                fecha: input.fecha,
+                mes: input.mes,
+                numeroFactura: input.numeroFactura,
+                valorCertificado: input.valorCertificado,
+                descuentoMateriales: input.descuentoMateriales,
+                factor: input.factor,
+                elaboradoPorId: input.elaboradoPorId,
+                aprobadoPorId: input.aprobadoPorId,
+                observaciones: input.observaciones,
               })
-              if (!res.ok) throw new Error('Error al actualizar')
               toast.success('Certificación actualizada')
               setCertEditar(null)
-              window.location.reload()
             } catch (error) {
               toast.error(error instanceof Error ? error.message : 'Error al actualizar')
             }
@@ -296,6 +304,52 @@ export function CertificacionesSeccion({
               }}
             >
               Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmar toggle pagada/pendiente */}
+      <AlertDialog open={!!certPagada} onOpenChange={(open) => !open && setCertPagada(null)}>
+        <AlertDialogContent className="glass-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {certPagada?.pagada ? '¿Marcar como pendiente?' : '¿Marcar como pagada?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {certPagada?.pagada ? (
+                <>
+                  La certificación de <strong>{certPagada?.mes}</strong> volverá a estar
+                  pendiente de pago.
+                </>
+              ) : (
+                <>
+                  Se marcará como <strong>pagada</strong> la certificación de{' '}
+                  <strong>{certPagada?.mes}</strong> por{' '}
+                  <strong className="text-primary">
+                    {formatCUP(certPagada?.totalFactura ?? 0)}
+                  </strong>.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className={cn(
+                'text-primary-foreground',
+                certPagada?.pagada
+                  ? 'bg-yellow-500 hover:bg-yellow-600'
+                  : 'bg-green-500 hover:bg-green-600',
+              )}
+              disabled={togglePagada.isPending}
+              onClick={confirmarTogglePagada}
+            >
+              {togglePagada.isPending
+                ? 'Procesando...'
+                : certPagada?.pagada
+                  ? 'Marcar pendiente'
+                  : 'Marcar pagada'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -453,8 +507,9 @@ function CertFormDialog({
     elaboradoPorId?: string
     aprobadoPorId?: string
     observaciones?: string
-  }) => Promise<void>
+  }) => Promise<{ id?: string } | void>
 }) {
+  const escanerRef = useRef<SubirEscanerPendienteRef>(null)
   const [fecha, setFecha] = useState(
     certInicial ? new Date(certInicial.fecha).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
   )
@@ -490,7 +545,7 @@ function CertFormDialog({
     e.preventDefault()
     const valCert = parseFormatted(valorCertificado)
     if (!fecha || valCert === undefined) return
-    await onGuardar({
+    const result = await onGuardar({
       fecha,
       mes,
       obraId,
@@ -505,6 +560,15 @@ function CertFormDialog({
       aprobadoPorId: aprobadoPorId || undefined,
       observaciones: observaciones.trim() || undefined,
     })
+    // Si se creó una certificación nueva (con id), commitear adjuntos pendientes
+    const certId = (result as { id?: string })?.id
+    if (certId && escanerRef.current) {
+      try {
+        await escanerRef.current.commit(certId)
+      } catch {
+        // No fallar el guardado si los adjuntos fallan
+      }
+    }
     // Reset
     setValorCertificado('')
     setDescuentoMateriales('0')
@@ -679,6 +743,22 @@ function CertFormDialog({
             <Label className="text-xs">Observaciones</Label>
             <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Información adicional..." rows={2} />
           </div>
+
+          {/* Escáner de la certificación (PDF o imagen) */}
+          {certInicial ? (
+            <SubirEscanerFactura
+              refTipo="CERTIFICACION_OBRA"
+              refId={certInicial.id}
+              compacto
+            />
+          ) : (
+            <SubirEscanerFacturaPendiente
+              ref={escanerRef}
+              refTipo="CERTIFICACION_OBRA"
+              carpeta="construchub/certificaciones"
+              compacto
+            />
+          )}
         </form>
 
         <DialogFooter>

@@ -153,6 +153,13 @@ model ObjetoObra {
   constructorContratado String
   numeroContrato        String
 
+  // === Identificación fiscal ===
+  // NIT del constructor contratado (identificación tributaria)
+  constructorNit        String?
+  // Entidad inversionista (cliente que invierte en la obra)
+  entidadInversionistaNombre String?
+  entidadInversionistaNit    String?
+
   // === Campos financieros (CUP) ===
   // Todos permiten null para soportar objetos creados sin valores
   // iniciales (se completan después).
@@ -275,6 +282,7 @@ model ConfiguracionItem {
   id            String           @id @default(cuid())
   tipo          TipoConfiguracion
   nombre        String
+  nit           String?          // NIT para constructores y entidades (identificación tributaria)
   descripcion   String?
   activo        Boolean          @default(true)
   ejercicioId   String           // Aislamiento por año

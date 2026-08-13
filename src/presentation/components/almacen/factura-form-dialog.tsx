@@ -4,7 +4,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Calendar, Save, X, Loader2, Receipt, Link2 } from 'lucide-react'
 import {
   Dialog,
@@ -29,6 +29,11 @@ import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import { useOfertasDisponibles } from '@/presentation/viewmodels/almacen-ofertas.viewmodel'
+import {
+  SubirEscanerFacturaPendiente,
+  type SubirEscanerPendienteRef,
+} from '@/presentation/components/compartidos/subir-escaner-pendiente'
+import { SubirEscanerFactura } from '@/presentation/components/compartidos/subir-escaner-factura'
 
 interface FacturaFormDialogProps {
   open: boolean
@@ -42,7 +47,7 @@ interface FacturaFormDialogProps {
     aprobadoPorId?: string
     obraId: string
     objetoObraId?: string
-  }) => Promise<void>
+  }) => Promise<{ id?: string } | void>
   cargando: boolean
   facturaInicial?: {
     id: string
@@ -98,11 +103,12 @@ function FacturaFormContent({
   const { data: clientes = [] } = useConfiguracionPorTipo('CLIENTE')
   const { data: elaboradoPor = [] } = useConfiguracionPorTipo('ELABORADO_POR')
   const { data: aprobadoPor = [] } = useConfiguracionPorTipo('APROBADO_POR')
+  const escanerRef = useRef<SubirEscanerPendienteRef>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!fecha || !ofertaId || !obraId) return
-    await onGuardar({
+    const result = await onGuardar({
       fecha,
       observaciones: observaciones.trim() || undefined,
       ofertaId,
@@ -112,6 +118,14 @@ function FacturaFormContent({
       obraId,
       objetoObraId: objetoObraId || undefined,
     })
+    const facturaId = (result as { id?: string })?.id
+    if (facturaId && escanerRef.current) {
+      try {
+        await escanerRef.current.commit(facturaId)
+      } catch {
+        // No fallar el guardado si los adjuntos fallan
+      }
+    }
   }
 
   const formatDate = (iso: string) =>
@@ -320,6 +334,22 @@ function FacturaFormContent({
             />
           </div>
         </div>
+
+        {/* Escáner de factura (PDF o imagen) */}
+        {facturaInicial ? (
+          <SubirEscanerFactura
+            refTipo="FACTURA_COMERCIAL"
+            refId={facturaInicial.id}
+            compacto
+          />
+        ) : (
+          <SubirEscanerFacturaPendiente
+            ref={escanerRef}
+            refTipo="FACTURA_COMERCIAL"
+            carpeta="construchub/facturas-comerciales"
+            compacto
+          />
+        )}
       </form>
 
       <DialogFooter>

@@ -188,6 +188,34 @@ export function useActualizarCertificacion() {
   })
 }
 
+/**
+ * Hook específico para alternar el estado `pagada` de una certificación.
+ * No recarga la página: usa invalidación de TanStack Query para mantener
+ * al usuario en el módulo actual.
+ */
+export function useTogglePagadaCertificacion() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, pagada }: { id: string; pagada: boolean }) => {
+      const res = await fetch(`/api/certificaciones/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pagada }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al actualizar')
+      return data.certificacion
+    },
+    onSuccess: () => {
+      // Refrescar certificaciones (lista + detalle) sin recargar la página
+      qc.invalidateQueries({ queryKey: CERT_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['objetos'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+    },
+  })
+}
+
 export function useEliminarCertificacion() {
   const qc = useQueryClient()
   return useMutation({

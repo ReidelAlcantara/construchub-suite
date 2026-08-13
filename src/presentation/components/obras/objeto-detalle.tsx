@@ -108,6 +108,7 @@ export function ObjetoDetalle({
   // Estado local para modales de editar y eliminar.
   const [modalEditar, setModalEditar] = useState(false)
   const [modalEliminar, setModalEliminar] = useState(false)
+  const [mostrarDialogoSobregiro, setMostrarDialogoSobregiro] = useState(false)
 
   if (!sesion) return null
 
@@ -479,19 +480,25 @@ export function ObjetoDetalle({
                   </p>
                 </div>
                 <p
-                  className={`text-xl font-display font-bold ${
+                  className={`text-xl font-display font-bold cursor-pointer ${
                     pendientePositivo
                       ? 'text-blue-500'
                       : pendienteNegativo
-                      ? 'text-destructive'
+                      ? 'text-destructive hover:underline'
                       : 'text-foreground'
                   }`}
+                  onClick={() => pendienteNegativo && setMostrarDialogoSobregiro(true)}
+                  title={pendienteNegativo ? 'Ver detalles del sobregiro' : undefined}
                 >
                   {formatCUP(objeto.pendientePorFacturar)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   {pendientePositivo && 'Pendiente por facturar (positivo)'}
-                  {pendienteNegativo && 'Facturado en exceso (negativo)'}
+                  {pendienteNegativo && (
+                    <span className="text-destructive font-medium cursor-pointer hover:underline" onClick={() => setMostrarDialogoSobregiro(true)}>
+                      Presupuesto sobregirado (ver detalles)
+                    </span>
+                  )}
                   {objeto.pendientePorFacturar === null &&
                     'Faltan datos para calcular'}
                 </p>
@@ -500,6 +507,32 @@ export function ObjetoDetalle({
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* === Diálogo: Presupuesto sobregirado === */}
+      <AlertDialog open={mostrarDialogoSobregiro} onOpenChange={setMostrarDialogoSobregiro}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <TrendingDown className="h-5 w-5" />
+              Presupuesto sobregirado
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              El objeto de obra <strong>{objeto.nombre}</strong> tiene un sobregiro de{' '}
+              <strong className="text-destructive">
+                {formatCUP(Math.abs(objeto.pendientePorFacturar ?? 0))}
+              </strong>{' '}
+              sobre el valor total contratado.
+              <br /><br />
+              Esto significa que las certificaciones registradas superan el presupuesto
+              total contratado (contrato inicial + suplementos). Revise las certificaciones
+              asociadas a este objeto o considere la creación de un suplemento adicional.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction>Entendido</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* === SECCIÓN DE CERTIFICACIONES === */}
       <motion.div

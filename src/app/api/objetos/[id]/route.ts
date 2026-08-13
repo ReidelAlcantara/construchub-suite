@@ -31,6 +31,9 @@ export async function PATCH(
       nombre?: string
       constructorContratado?: string
       numeroContrato?: string
+      constructorNit?: string | null
+      entidadInversionistaNombre?: string | null
+      entidadInversionistaNit?: string | null
       valoresFinancieros?: Record<string, number | null>
     } = {}
 
@@ -38,6 +41,11 @@ export async function PATCH(
     if (body.constructorContratado !== undefined)
       input.constructorContratado = body.constructorContratado
     if (body.numeroContrato !== undefined) input.numeroContrato = body.numeroContrato
+    if (body.constructorNit !== undefined) input.constructorNit = body.constructorNit
+    if (body.entidadInversionistaNombre !== undefined)
+      input.entidadInversionistaNombre = body.entidadInversionistaNombre
+    if (body.entidadInversionistaNit !== undefined)
+      input.entidadInversionistaNit = body.entidadInversionistaNit
 
     // Recolectar valores financieros.
     // Pueden venir en body.valoresFinancieros o directamente en body.

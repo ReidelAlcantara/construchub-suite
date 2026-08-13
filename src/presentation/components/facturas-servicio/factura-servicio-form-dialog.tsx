@@ -4,7 +4,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Calendar, Save, X, Loader2, Receipt, Wallet } from 'lucide-react'
 import {
   Dialog,
@@ -26,6 +26,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
+import {
+  SubirEscanerFacturaPendiente,
+  type SubirEscanerPendienteRef,
+} from '@/presentation/components/compartidos/subir-escaner-pendiente'
+import { SubirEscanerFactura } from '@/presentation/components/compartidos/subir-escaner-factura'
 import type { CategoriaFacturaServicio } from '@/domain/types'
 
 const CATEGORIAS: { id: CategoriaFacturaServicio; label: string }[] = [
@@ -48,7 +53,7 @@ interface FacturaServicioFormDialogProps {
     monto: number
     observaciones?: string
     servicioId?: string
-  }) => Promise<void>
+  }) => Promise<{ id?: string } | void>
   cargando: boolean
   categoriaPredefinida?: CategoriaFacturaServicio | null
   facturaInicial?: {
@@ -97,13 +102,14 @@ function FacturaServicioFormContent({
   const [monto, setMonto] = useState(facturaInicial ? String(facturaInicial.monto) : '')
   const [observaciones, setObservaciones] = useState(facturaInicial?.observaciones ?? '')
   const [servicioId, setServicioId] = useState(facturaInicial?.servicioId ?? '')
+  const escanerRef = useRef<SubirEscanerPendienteRef>(null)
 
   const { data: servicios = [] } = useConfiguracionPorTipo('SERVICIO')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!numeroFactura || !fecha || monto === '') return
-    await onGuardar({
+    const result = await onGuardar({
       categoria,
       numeroFactura: numeroFactura.trim(),
       fecha,
@@ -111,6 +117,15 @@ function FacturaServicioFormContent({
       observaciones: observaciones.trim() || undefined,
       servicioId: servicioId || undefined,
     })
+    // Si se creó una factura nueva (con id), commitear los adjuntos pendientes
+    const facturaId = (result as { id?: string })?.id
+    if (facturaId && escanerRef.current) {
+      try {
+        await escanerRef.current.commit(facturaId)
+      } catch {
+        // No fallar el guardado si los adjuntos fallan
+      }
+    }
   }
 
   const formatCUP = (n: number) =>
@@ -201,6 +216,24 @@ function FacturaServicioFormContent({
           <Label className="text-xs">Observaciones</Label>
           <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Información adicional..." rows={3} />
         </div>
+
+        {/* Escáner de factura (PDF o imagen) */}
+        {facturaInicial ? (
+          // Modo edición: la factura ya existe, subir directamente con refId
+          <SubirEscanerFactura
+            refTipo="FACTURA_SERVICIO"
+            refId={facturaInicial.id}
+            compacto
+          />
+        ) : (
+          // Modo creación: subir pendientes y commitear al guardar
+          <SubirEscanerFacturaPendiente
+            ref={escanerRef}
+            refTipo="FACTURA_SERVICIO"
+            carpeta="construchub/facturas-servicio"
+            compacto
+          />
+        )}
       </form>
 
       <DialogFooter>

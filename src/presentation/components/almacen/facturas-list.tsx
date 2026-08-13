@@ -39,6 +39,7 @@ import {
 import {
   useFacturas,
   useEliminarFactura,
+  useCrearFactura,
   type FacturaListaItem,
 } from '@/presentation/viewmodels/almacen-ofertas.viewmodel'
 import { FacturaFormDialog } from './factura-form-dialog'
@@ -57,6 +58,7 @@ const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default'
 export function FacturasList() {
   const { data: facturas = [], isLoading } = useFacturas()
   const eliminarFactura = useEliminarFactura()
+  const crearFactura = useCrearFactura()
 
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
@@ -246,11 +248,17 @@ export function FacturasList() {
       <FacturaFormDialog
         open={modalCrear}
         onOpenChange={setModalCrear}
-        cargando={false}
+        cargando={crearFactura.isPending}
         facturaInicial={null}
-        onGuardar={async () => {
-          toast.success('Factura creada correctamente')
-          setModalCrear(false)
+        onGuardar={async (input) => {
+          try {
+            const factura = await crearFactura.mutateAsync(input)
+            toast.success('Factura creada correctamente')
+            setModalCrear(false)
+            return { id: factura?.id }
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error al crear factura')
+          }
         }}
       />
 

@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight } from 'lucide-react'
+import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -333,8 +333,15 @@ function PresupuestosList() {
 }
 
 // ===================================================================
-// Subcomponente: Lista de Certificaciones
+// Subcomponente: Lista de Certificaciones (organizada por meses)
 // ===================================================================
+
+const MESES_NOMBRES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+] as const
+
+type TabMes = 'TODAS' | number
 
 function CertificacionesList() {
   const { data: certificaciones = [], isLoading } = useCertificaciones()
@@ -343,17 +350,56 @@ function CertificacionesList() {
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<CertificacionItem | null>(null)
+  const [tabMes, setTabMes] = useState<TabMes>('TODAS')
 
-  const filtrados = certificaciones.filter((c) => {
-    const q = busqueda.toLowerCase()
-    return (
-      c.obra.nombre.toLowerCase().includes(q) ||
-      c.objetoObra?.nombre.toLowerCase().includes(q) ||
-      c.mes.toLowerCase().includes(q) ||
-      c.numeroFactura?.toLowerCase().includes(q) ||
-      c.numeroContrato?.toLowerCase().includes(q)
-    )
-  })
+  // Filtrar por mes (basado en la fecha de la certificación)
+  const certPorMes = (mesIdx: number) =>
+    certificaciones.filter((c) => new Date(c.fecha).getMonth() === mesIdx)
+
+  // Aplicar búsqueda
+  const aplicarBusqueda = (lista: CertificacionItem[]) =>
+    lista.filter((c) => {
+      const q = busqueda.toLowerCase()
+      return (
+        c.obra.nombre.toLowerCase().includes(q) ||
+        c.objetoObra?.nombre.toLowerCase().includes(q) ||
+        c.mes.toLowerCase().includes(q) ||
+        c.numeroFactura?.toLowerCase().includes(q) ||
+        c.numeroContrato?.toLowerCase().includes(q)
+      )
+    })
+
+  // Lista filtrada según tab activo
+  const filtrados =
+    tabMes === 'TODAS'
+      ? aplicarBusqueda(certificaciones)
+      : aplicarBusqueda(certPorMes(tabMes))
+
+  // === Cálculos de estadísticas para el header ===
+  const stats = (() => {
+    const lista = tabMes === 'TODAS' ? certificaciones : certPorMes(tabMes)
+    const total = lista.reduce((s, c) => s + c.totalFactura, 0)
+    const totalCert = lista.reduce((s, c) => s + c.valorCertificado, 0)
+    const totalDesc = lista.reduce((s, c) => s + c.descuentoMateriales, 0)
+    const pagadas = lista.filter((c) => c.pagada)
+    const totalPagado = pagadas.reduce((s, c) => s + c.totalFactura, 0)
+    const totalPendiente = total - totalPagado
+    const cantidadPagadas = pagadas.length
+    const cantidadPendientes = lista.length - cantidadPagadas
+    return {
+      cantidad: lista.length,
+      total,
+      totalCert,
+      totalDesc,
+      totalPagado,
+      totalPendiente,
+      cantidadPagadas,
+      cantidadPendientes,
+    }
+  })()
+
+  // Contar certificaciones por mes (para mostrar badges en las tabs)
+  const countPorMes = (mesIdx: number) => certPorMes(mesIdx).length
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -385,6 +431,107 @@ function CertificacionesList() {
         </Button>
       </motion.div>
 
+      {/* === HEADER CON ESTADÍSTICAS GLOBALES === */}
+      {!isLoading && stats.cantidad > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.1 }}
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
+        >
+          <StatBox
+            label="Certificaciones"
+            value={String(stats.cantidad)}
+            icon={<TrendingUp className="h-3.5 w-3.5" />}
+            color="primary"
+          />
+          <StatBox
+            label="Valor Certificado"
+            value={formatCUP(stats.totalCert)}
+            icon={<Wallet className="h-3.5 w-3.5" />}
+            color="blue"
+          />
+          <StatBox
+            label="Desc. Materiales"
+            value={formatCUP(stats.totalDesc)}
+            icon={<Calculator className="h-3.5 w-3.5" />}
+            color="amber"
+          />
+          <StatBox
+            label="Total Facturas"
+            value={formatCUP(stats.total)}
+            icon={<TrendingUp className="h-3.5 w-3.5" />}
+            color="accent"
+            highlight
+          />
+          <StatBox
+            label="Pagado"
+            value={formatCUP(stats.totalPagado)}
+            icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+            color="green"
+            sub={`${stats.cantidadPagadas} pagada(s)`}
+          />
+          <StatBox
+            label="Pendiente Pago"
+            value={formatCUP(stats.totalPendiente)}
+            icon={<Clock className="h-3.5 w-3.5" />}
+            color="yellow"
+            sub={`${stats.cantidadPendientes} pendiente(s)`}
+          />
+        </motion.div>
+      )}
+
+      {/* === PESTAÑAS POR MES === */}
+      <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-card/40 border border-border backdrop-blur-sm">
+        <button
+          onClick={() => setTabMes('TODAS')}
+          className={cn(
+            'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all',
+            tabMes === 'TODAS'
+              ? 'bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+          )}
+        >
+          <TrendingUp className="h-3.5 w-3.5" />
+          General
+          <span className={cn(
+            'inline-flex items-center justify-center min-w-5 px-1.5 h-4 rounded-full text-[10px] font-bold',
+            tabMes === 'TODAS' ? 'bg-white/20' : 'bg-muted',
+          )}>
+            {certificaciones.length}
+          </span>
+        </button>
+        {MESES_NOMBRES.map((mes, idx) => {
+          const count = countPorMes(idx)
+          const activo = tabMes === idx
+          return (
+            <button
+              key={mes}
+              onClick={() => setTabMes(idx)}
+              disabled={count === 0}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all',
+                activo
+                  ? 'bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20'
+                  : count === 0
+                    ? 'text-muted-foreground/40 cursor-not-allowed'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+              )}
+            >
+              {mes.substring(0, 3)}
+              {count > 0 && (
+                <span className={cn(
+                  'inline-flex items-center justify-center min-w-5 px-1.5 h-4 rounded-full text-[10px] font-bold',
+                  activo ? 'bg-white/20' : 'bg-muted',
+                )}>
+                  {count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
       {certificaciones.length > 0 && (
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -406,7 +553,9 @@ function CertificacionesList() {
           <CardContent className="p-12 text-center">
             <TrendingUp className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
-              No hay certificaciones registradas.
+              {tabMes === 'TODAS'
+                ? 'No hay certificaciones registradas.'
+                : `No hay certificaciones en ${MESES_NOMBRES[tabMes as number]}.`}
             </p>
           </CardContent>
         </Card>
@@ -436,6 +585,12 @@ function CertificacionesList() {
                             {c.mes}
                           </span>
                           <GlowBadge variant={estadoCfg.variant}>{estadoCfg.label}</GlowBadge>
+                          {c.pagada && (
+                            <GlowBadge variant="success">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Pagada
+                            </GlowBadge>
+                          )}
                           {c.numeroFactura && (
                             <span className="text-xs text-muted-foreground font-mono">
                               Fact. {c.numeroFactura}
@@ -561,6 +716,61 @@ function DatoFin({
         {label}
       </p>
       <p className={cn('text-xs font-mono font-semibold truncate', colorClass)}>{valor}</p>
+    </div>
+  )
+}
+
+// ===================================================================
+// StatBox: tarjeta de estadística para el header de certificaciones
+// ===================================================================
+
+function StatBox({
+  label,
+  value,
+  icon,
+  color,
+  highlight,
+  sub,
+}: {
+  label: string
+  value: string
+  icon: React.ReactNode
+  color: 'primary' | 'accent' | 'blue' | 'amber' | 'green' | 'yellow'
+  highlight?: boolean
+  sub?: string
+}) {
+  const colorMap: Record<string, string> = {
+    primary: 'text-primary',
+    accent: 'text-accent',
+    blue: 'text-blue-500',
+    amber: 'text-amber-500',
+    green: 'text-green-500',
+    yellow: 'text-yellow-500',
+  }
+  const bgMap: Record<string, string> = {
+    primary: 'bg-primary/5 border-primary/20',
+    accent: 'bg-accent/5 border-accent/20',
+    blue: 'bg-blue-500/5 border-blue-500/20',
+    amber: 'bg-amber-500/5 border-amber-500/20',
+    green: 'bg-green-500/5 border-green-500/20',
+    yellow: 'bg-yellow-500/5 border-yellow-500/20',
+  }
+  return (
+    <div
+      className={cn(
+        'rounded-xl border px-3 py-2.5 backdrop-blur-sm transition-all',
+        bgMap[color],
+        highlight && 'ring-1 ring-primary/30 shadow-md shadow-primary/10',
+      )}
+    >
+      <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+        {icon}
+        {label}
+      </p>
+      <p className={cn('text-sm font-display font-bold font-mono truncate', colorMap[color])}>
+        {value}
+      </p>
+      {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
     </div>
   )
 }

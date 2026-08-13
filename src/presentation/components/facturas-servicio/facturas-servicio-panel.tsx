@@ -313,9 +313,10 @@ export function FacturasServicioPanel() {
         }
         onGuardar={async (input) => {
           try {
-            await crear.mutateAsync(input)
+            const factura = await crear.mutateAsync(input)
             toast.success('Factura creada correctamente')
             setModalCrear(false)
+            return { id: factura?.id }
           } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Error al crear factura')
           }

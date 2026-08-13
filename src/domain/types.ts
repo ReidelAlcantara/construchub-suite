@@ -126,6 +126,9 @@ export interface ObjetoObra extends ValoresFinancierosObjeto {
   nombre: string
   constructorContratado: string
   numeroContrato: string
+  constructorNit: string | null
+  entidadInversionistaNombre: string | null
+  entidadInversionistaNit: string | null
   obraId: string
   ejercicioId: string
   usuarioId: string
@@ -176,6 +179,7 @@ export interface ConfiguracionItem {
   id: string
   tipo: TipoConfiguracion
   nombre: string
+  nit: string | null
   descripcion: string | null
   activo: boolean
   ejercicioId: string

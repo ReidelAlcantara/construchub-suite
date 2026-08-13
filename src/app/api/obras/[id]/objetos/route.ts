@@ -51,6 +51,9 @@ export async function POST(
       nombre,
       constructorContratado,
       numeroContrato,
+      constructorNit,
+      entidadInversionistaNombre,
+      entidadInversionistaNit,
       valorContratoInicial,
       suplemento1,
       suplemento2,
@@ -60,6 +63,9 @@ export async function POST(
       nombre?: string
       constructorContratado?: string
       numeroContrato?: string
+      constructorNit?: string | null
+      entidadInversionistaNombre?: string | null
+      entidadInversionistaNit?: string | null
       // Valores financieros opcionales (CUP).
       valorContratoInicial?: number | null
       suplemento1?: number | null
@@ -111,6 +117,9 @@ export async function POST(
         nombre,
         constructorContratado,
         numeroContrato,
+        constructorNit: constructorNit?.trim() || null,
+        entidadInversionistaNombre: entidadInversionistaNombre?.trim() || null,
+        entidadInversionistaNit: entidadInversionistaNit?.trim() || null,
         obraId,
         valoresFinancieros:
           Object.keys(valoresFinancieros).length > 0

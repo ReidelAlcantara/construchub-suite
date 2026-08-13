@@ -345,6 +345,9 @@ function mapObjetoObra(p: {
   nombre: string
   constructorContratado: string
   numeroContrato: string
+  constructorNit: string | null
+  entidadInversionistaNombre: string | null
+  entidadInversionistaNit: string | null
   valorContratoInicial: Decimal | null
   suplemento1: Decimal | null
   suplemento2: Decimal | null
@@ -361,6 +364,9 @@ function mapObjetoObra(p: {
     nombre: p.nombre,
     constructorContratado: p.constructorContratado,
     numeroContrato: p.numeroContrato,
+    constructorNit: p.constructorNit,
+    entidadInversionistaNombre: p.entidadInversionistaNombre,
+    entidadInversionistaNit: p.entidadInversionistaNit,
     valorContratoInicial: p.valorContratoInicial ? Number(p.valorContratoInicial) : null,
     suplemento1: p.suplemento1 ? Number(p.suplemento1) : null,
     suplemento2: p.suplemento2 ? Number(p.suplemento2) : null,
@@ -465,6 +471,9 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
     nombre: string
     constructorContratado: string
     numeroContrato: string
+    constructorNit?: string | null
+    entidadInversionistaNombre?: string | null
+    entidadInversionistaNit?: string | null
     obraId: string
     ejercicioId: string
     usuarioId: string
@@ -488,6 +497,9 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       nombre: string
       constructorContratado: string
       numeroContrato: string
+      constructorNit: string | null
+      entidadInversionistaNombre: string | null
+      entidadInversionistaNit: string | null
       valoresFinancieros: Partial<ValoresFinancierosObjeto>
     }>,
   ): Promise<ObjetoObra> {
@@ -522,6 +534,7 @@ function mapConfiguracionItem(p: {
   id: string
   tipo: string
   nombre: string
+  nit: string | null
   descripcion: string | null
   activo: boolean
   ejercicioId: string
@@ -533,6 +546,7 @@ function mapConfiguracionItem(p: {
     id: p.id,
     tipo: p.tipo as TipoConfiguracion,
     nombre: p.nombre,
+    nit: p.nit,
     descripcion: p.descripcion,
     activo: p.activo,
     ejercicioId: p.ejercicioId,
@@ -565,6 +579,7 @@ export class PrismaConfiguracionRepository implements IConfiguracionRepository {
   async crear(input: {
     tipo: TipoConfiguracion
     nombre: string
+    nit?: string | null
     descripcion: string | null
     ejercicioId: string
     usuarioId: string
@@ -575,7 +590,7 @@ export class PrismaConfiguracionRepository implements IConfiguracionRepository {
 
   async actualizar(
     id: string,
-    input: Partial<{ nombre: string; descripcion: string; activo: boolean }>,
+    input: Partial<{ nombre: string; nit: string | null; descripcion: string; activo: boolean }>,
   ): Promise<ConfiguracionItem> {
     const actualizado = await db.configuracionItem.update({
       where: { id },
