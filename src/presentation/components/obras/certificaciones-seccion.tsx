@@ -282,10 +282,22 @@ export function CertificacionesSeccion({
       <AlertDialog open={!!certEliminar} onOpenChange={(open) => !open && setCertEliminar(null)}>
         <AlertDialogContent className="glass-strong">
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar certificación?</AlertDialogTitle>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-destructive" />
+              ¿Eliminar certificación?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Se eliminará la certificación de <strong>{certEliminar?.mes}</strong>.
-              El pendiente por facturar se recalculará automáticamente.
+              Se eliminará permanentemente la certificación de{' '}
+              <strong>{certEliminar?.mes}</strong>
+              {certEliminar?.numeroFactura && (
+                <> (Factura <strong className="font-mono">{certEliminar.numeroFactura}</strong>)</>
+              )}.
+              <br /><br />
+              <span className="text-destructive font-medium">
+                ⚠ Esta acción es irreversible.
+              </span>{' '}
+              Una vez eliminada, no se podrá recuperar el registro.
+              El pendiente por facturar del objeto de obra se recalculará automáticamente.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -303,7 +315,7 @@ export function CertificacionesSeccion({
                 }
               }}
             >
-              Eliminar
+              Sí, eliminar permanentemente
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -26,6 +26,7 @@ import {
   useEliminarPresupuesto,
   useCertificaciones,
   useCrearCertificacion,
+  useActualizarCertificacion,
   useEliminarCertificacion,
   type PresupuestoItem,
   type CertificacionItem,
@@ -346,9 +347,11 @@ type TabMes = 'TODAS' | number
 function CertificacionesList() {
   const { data: certificaciones = [], isLoading } = useCertificaciones()
   const crear = useCrearCertificacion()
+  const actualizar = useActualizarCertificacion()
   const eliminar = useEliminarCertificacion()
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
+  const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
   const [eliminarTarget, setEliminarTarget] = useState<CertificacionItem | null>(null)
   const [tabMes, setTabMes] = useState<TabMes>('TODAS')
 
@@ -607,7 +610,13 @@ function CertificacionesList() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => setCertEditar(c)}
+                        title="Editar certificación"
+                      >
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <Button
@@ -615,6 +624,7 @@ function CertificacionesList() {
                         size="icon"
                         className="h-8 w-8 text-destructive hover:text-destructive"
                         onClick={() => setEliminarTarget(c)}
+                        title="Eliminar certificación"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -651,11 +661,22 @@ function CertificacionesList() {
       <AlertDialog open={!!eliminarTarget} onOpenChange={(open) => !open && setEliminarTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar certificación?</AlertDialogTitle>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-destructive" />
+              ¿Eliminar certificación?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Se eliminará permanentemente la certificación de{' '}
-              <strong>{eliminarTarget?.mes}</strong>. El pendiente por facturar
-              del objeto de obra se recalculará automáticamente.
+              <strong>{eliminarTarget?.mes}</strong>
+              {eliminarTarget?.numeroFactura && (
+                <> (Factura <strong className="font-mono">{eliminarTarget.numeroFactura}</strong>)</>
+              )}.
+              <br /><br />
+              <span className="text-destructive font-medium">
+                ⚠ Esta acción es irreversible.
+              </span>{' '}
+              Una vez eliminada, no se podrá recuperar el registro.
+              El pendiente por facturar del objeto de obra se recalculará automáticamente.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -673,7 +694,7 @@ function CertificacionesList() {
                 }
               }}
             >
-              Eliminar
+              Sí, eliminar permanentemente
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -694,6 +715,54 @@ function CertificacionesList() {
           }
         }}
       />
+
+      {/* Modal editar certificación */}
+      {certEditar && (
+        <CertificacionFormDialog
+          open
+          onOpenChange={(open) => !open && setCertEditar(null)}
+          cargando={actualizar.isPending}
+          certificacionInicial={{
+            id: certEditar.id,
+            fecha: certEditar.fecha,
+            mes: certEditar.mes,
+            obraId: certEditar.obraId,
+            objetoObraId: certEditar.objetoObraId,
+            constructorId: certEditar.constructorId,
+            numeroContrato: certEditar.numeroContrato,
+            numeroFactura: certEditar.numeroFactura,
+            valorCertificado: certEditar.valorCertificado,
+            descuentoMateriales: certEditar.descuentoMateriales,
+            elaboradoPorId: certEditar.elaboradoPorId,
+            aprobadoPorId: certEditar.aprobadoPorId,
+            observaciones: certEditar.observaciones,
+          }}
+          onGuardar={async (input) => {
+            try {
+              await actualizar.mutateAsync({
+                id: certEditar.id,
+                fecha: input.fecha,
+                mes: input.mes,
+                obraId: input.obraId,
+                objetoObraId: input.objetoObraId,
+                constructorId: input.constructorId,
+                numeroContrato: input.numeroContrato,
+                numeroFactura: input.numeroFactura,
+                valorCertificado: input.valorCertificado,
+                descuentoMateriales: input.descuentoMateriales,
+                elaboradoPorId: input.elaboradoPorId,
+                aprobadoPorId: input.aprobadoPorId,
+                observaciones: input.observaciones,
+                estado: input.estado,
+              })
+              toast.success('Certificación actualizada')
+              setCertEditar(null)
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Error al actualizar')
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
