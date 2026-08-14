@@ -341,16 +341,24 @@ function ObjetoFormContent({
                 <Building2 className="h-3.5 w-3.5" />
                 Entidad inversionista
               </Label>
-              {entidadesInversionistas.length > 0 ? (
-                <Select
-                  value={entidadSeleccionadaId}
-                  onValueChange={handleEntidadChange}
-                >
-                  <SelectTrigger id="objeto-entidad-nombre" className="w-full">
-                    <SelectValue placeholder="Seleccionar entidad..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {entidadesInversionistas.map((e) => (
+              <Select
+                value={entidadSeleccionadaId}
+                onValueChange={handleEntidadChange}
+              >
+                <SelectTrigger id="objeto-entidad-nombre" className="w-full">
+                  <SelectValue placeholder={
+                    entidadesInversionistas.length === 0
+                      ? 'No hay entidades configuradas'
+                      : 'Seleccionar entidad...'
+                  } />
+                </SelectTrigger>
+                <SelectContent>
+                  {entidadesInversionistas.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-muted-foreground">
+                      Configure entidades en Configuración · Listas
+                    </div>
+                  ) : (
+                    entidadesInversionistas.map((e) => (
                       <SelectItem key={e.id} value={e.id}>
                         <div className="flex flex-col min-w-0 max-w-full">
                           <span className="truncate">{e.nombre}</span>
@@ -361,19 +369,14 @@ function ObjetoFormContent({
                           )}
                         </div>
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  id="objeto-entidad-nombre"
-                  value={entidadInversionistaNombre}
-                  onChange={(e) => setEntidadInversionistaNombre(e.target.value)}
-                  placeholder="No hay entidades en configuración. Escriba manualmente."
-                />
-              )}
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
               <p className="text-[10px] text-muted-foreground">
-                Configure entidades en Configuración · Listas para autocompletar el NIT.
+                {entidadesInversionistas.length === 0
+                  ? 'Configure entidades en Configuración · Listas para usar este campo.'
+                  : 'Al seleccionar, se autocompleta el NIT.'}
               </p>
             </div>
             <div className="space-y-2 min-w-0">
