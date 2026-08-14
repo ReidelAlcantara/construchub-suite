@@ -4,7 +4,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Calendar, Save, X, Loader2, TrendingUp, Calculator } from 'lucide-react'
 import {
   Dialog,
@@ -98,7 +98,11 @@ function CertificacionFormContent({
       ? new Date(certificacionInicial.fecha).toISOString().slice(0, 10)
       : new Date().toISOString().slice(0, 10),
   )
-  const [mes, setMes] = useState(certificacionInicial?.mes ?? `${MESES[new Date().getMonth()]} ${new Date().getFullYear()}`)
+  // El mes se deriva automáticamente de la fecha (no es editable)
+  const mes = useMemo(() => {
+    const d = new Date(fecha + 'T00:00:00')
+    return `${MESES[d.getMonth()]} ${d.getFullYear()}`
+  }, [fecha])
   const [obraId, setObraId] = useState(certificacionInicial?.obraId ?? '')
   const [objetoObraId, setObjetoObraId] = useState(certificacionInicial?.objetoObraId ?? '')
   const [constructorId, setConstructorId] = useState(certificacionInicial?.constructorId ?? '')
@@ -175,8 +179,10 @@ function CertificacionFormContent({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Mes certificado *</Label>
-              <Input value={mes} onChange={(e) => setMes(e.target.value)} placeholder="Ej. Enero 2026" required />
+              <Label className="text-xs">Mes certificado (auto)</Label>
+              <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2">
+                <p className="text-sm font-medium text-primary">{mes}</p>
+              </div>
             </div>
           </div>
         </div>

@@ -44,6 +44,7 @@ import { EjerciciosPanel } from '@/presentation/components/ejercicios/ejercicios
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
 import { InformeObjeto } from '@/presentation/components/informes/informe-objeto'
 import { InformesPanel } from '@/presentation/components/informes/informes-panel'
+import { InformeEjercicio } from '@/presentation/components/informes/informe-ejercicio'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -77,6 +78,7 @@ export function DashboardShell() {
   const [obraSeleccionada, setObraSeleccionada] = useState<string | null>(null)
   const [objetoSeleccionado, setObjetoSeleccionado] = useState<string | null>(null)
   const [objetoInforme, setObjetoInforme] = useState<string | null>(null)
+  const [vistaComparativa, setVistaComparativa] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => setMounted(true), [])
@@ -109,8 +111,17 @@ export function DashboardShell() {
           objetoId={objetoInforme}
           onVolver={() => {
             setObjetoInforme(null)
-            setVistaActiva('obras')
+            setVistaActiva('informes')
           }}
+        />
+      )
+    }
+    // Vista de comparativa de objetos del ejercicio
+    if (vistaActiva === 'informes' && vistaComparativa) {
+      return (
+        <InformeEjercicio
+          onVolver={() => setVistaComparativa(false)}
+          onVerObjeto={(id) => setObjetoInforme(id)}
         />
       )
     }
@@ -130,7 +141,7 @@ export function DashboardShell() {
       case 'almacen': return <AlmacenPanel />
       case 'presupuestos': return <PresupuestosPanel />
       case 'facturas-servicios': return <FacturasServicioPanel />
-      case 'informes': return <InformesPanel onSeleccionarObjeto={(id) => setObjetoInforme(id)} />
+      case 'informes': return <InformesPanel onSeleccionarObjeto={(id) => setObjetoInforme(id)} onVerComparativa={() => setVistaComparativa(true)} />
       case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
       case 'ejercicios': return <EjerciciosPanel />
       case 'configuracion': return <ConfiguracionPanel onNavegar={setVistaActiva} />
@@ -165,7 +176,7 @@ export function DashboardShell() {
                     return (
                       <button
                         key={item.id}
-                        onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null); setObjetoInforme(null); setMobileOpen(false) }}
+                        onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null); setObjetoInforme(null); setVistaComparativa(false); setMobileOpen(false) }}
                         className={cn(
                           'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
                           activo ? 'bg-primary/10 text-primary border-glow' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
@@ -283,7 +294,7 @@ export function DashboardShell() {
                 key={item.id}
                 whileHover={{ y: -6, scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null); setObjetoInforme(null) }}
+                onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null); setObjetoInforme(null); setVistaComparativa(false) }}
                 className={cn(
                   'relative flex flex-col items-center justify-center h-12 w-12 sm:h-14 sm:w-14 rounded-xl transition-all flex-shrink-0',
                   activo

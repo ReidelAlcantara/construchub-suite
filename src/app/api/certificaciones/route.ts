@@ -6,6 +6,20 @@ import { NextRequest, NextResponse } from 'next/server'
 import { certificacionRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 
+const MESES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+]
+
+/**
+ * Calcula el string del mes a partir de una fecha.
+ * Siempre devuelve "Mes Año" (ej: "Julio 2026"), independientemente
+ * de la zona horaria del servidor.
+ */
+function calcularMes(fecha: Date): string {
+  return `${MESES[fecha.getUTCMonth()]} ${fecha.getUTCFullYear()}`
+}
+
 export async function GET() {
   try {
     const sesion = await obtenerSesionActual()
@@ -27,10 +41,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Sin sesión o ejercicio activo' }, { status: 400 })
     }
     const body = await request.json()
-    const { fecha, ...rest } = body
+    const { fecha, mes, ...rest } = body
+    // Ignorar el 'mes' que manda el cliente (puede venir mal formateado).
+    // Recalcularlo a partir de la fecha usando UTC para evitar errores
+    // de zona horaria (ej: "Julio 5" en vez de "Julio 2026").
+    const fechaObj = new Date(fecha)
+    const mesCalculado = calcularMes(fechaObj)
     const nuevo = await certificacionRepository.crear({
       ...rest,
-      fecha: new Date(fecha),
+      fecha: fechaObj,
+      mes: mesCalculado,
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
     })

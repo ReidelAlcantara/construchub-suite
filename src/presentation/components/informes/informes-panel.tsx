@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 
 interface InformesPanelProps {
   onSeleccionarObjeto: (objetoId: string) => void
+  onVerComparativa?: () => void
 }
 
 function formatCUP(n: number | null | undefined): string {
@@ -37,7 +38,7 @@ function formatCUP(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' CUP'
 }
 
-export function InformesPanel({ onSeleccionarObjeto }: InformesPanelProps) {
+export function InformesPanel({ onSeleccionarObjeto, onVerComparativa }: InformesPanelProps) {
   const { data: obras = [], isLoading: cargandoObras } = useObras()
   const [obraId, setObraId] = useState<string>('')
   const { data: objetos = [], isLoading: cargandoObjetos } = useObjetosObra(obraId || null)
@@ -91,7 +92,8 @@ export function InformesPanel({ onSeleccionarObjeto }: InformesPanelProps) {
           icon={BarChart3}
           titulo="Comparativa de Objetos"
           descripcion="Ranking y comparativa de objetos del ejercicio"
-          estado="proximo"
+          estado="disponible"
+          onClick={onVerComparativa}
         />
         <TipoInformeCard
           icon={TrendingUp}
@@ -237,19 +239,27 @@ function TipoInformeCard({
   titulo,
   descripcion,
   estado,
+  onClick,
 }: {
   icon: LucideIcon
   titulo: string
   descripcion: string
   estado: 'disponible' | 'proximo'
+  onClick?: () => void
 }) {
+  const clickable = estado === 'disponible' && onClick
   return (
-    <div
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!clickable}
       className={cn(
-        'rounded-xl border p-4 transition-all',
-        estado === 'disponible'
-          ? 'border-primary/30 bg-primary/5 hover:bg-primary/10 cursor-default'
-          : 'border-border/40 bg-muted/20 opacity-70',
+        'rounded-xl border p-4 transition-all text-left',
+        clickable
+          ? 'border-primary/30 bg-primary/5 hover:bg-primary/10 hover:border-primary/50 cursor-pointer'
+          : estado === 'disponible'
+            ? 'border-primary/30 bg-primary/5 cursor-default'
+            : 'border-border/40 bg-muted/20 opacity-70 cursor-default',
       )}
     >
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -267,6 +277,6 @@ function TipoInformeCard({
       </div>
       <h3 className="font-display font-semibold text-sm mb-1">{titulo}</h3>
       <p className="text-xs text-muted-foreground leading-relaxed">{descripcion}</p>
-    </div>
+    </button>
   )
 }

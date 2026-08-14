@@ -130,3 +130,74 @@ export function useInformeObjeto(objetoId: string | null) {
     staleTime: 5 * 60 * 1000, // 5 min de caché
   })
 }
+
+// ===================================================================
+// Informe comparativo de ejercicio (cross-objeto)
+// ===================================================================
+
+export interface ObjetoComparativa {
+  id: string
+  nombre: string
+  constructorContratado: string
+  constructorNit: string | null
+  entidadInversionistaNombre: string | null
+  entidadInversionistaNit: string | null
+  numeroContrato: string
+  obra: { id: string; nombre: string; instalacionHotelera: string; cadenaHotelera: string }
+  usuario: { id: string; nombre: string }
+  valorContratoInicial: number
+  suplementos: number
+  valorTotalContratado: number
+  totalCertificado: number
+  totalPagado: number
+  totalPendientePago: number
+  pendientePorFacturar: number
+  sobregirado: boolean
+  porcentajeEjecucion: number
+  porcentajePagado: number
+  cantidadCertificaciones: number
+  estado: 'sobregirado' | 'en_presupuesto' | 'sin_certificar' | 'totalmente_certificado'
+}
+
+export interface InformeEjercicioData {
+  ejercicio: { id: string; anio: number | null }
+  objetos: ObjetoComparativa[]
+  ranking: ObjetoComparativa[]
+  distribucion: {
+    sobregirado: number
+    en_presupuesto: number
+    sin_certificar: number
+    totalmente_certificado: number
+  }
+  topConstructores: Array<{
+    nombre: string
+    totalContratado: number
+    totalCertificado: number
+    cantidadObjetos: number
+  }>
+  totales: {
+    cantidadObjetos: number
+    valorTotalContratado: number
+    totalCertificado: number
+    totalPagado: number
+    totalPendientePago: number
+    pendientePorFacturar: number
+    porcentajeEjecucion: number
+    porcentajePagado: number
+  }
+}
+
+export function useInformeEjercicio() {
+  return useQuery({
+    queryKey: ['informe-ejercicio'],
+    queryFn: async (): Promise<InformeEjercicioData> => {
+      const res = await fetch('/api/informes/ejercicio', { cache: 'no-store' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar informe')
+      }
+      return res.json()
+    },
+    staleTime: 5 * 60 * 1000, // 5 min de caché
+  })
+}

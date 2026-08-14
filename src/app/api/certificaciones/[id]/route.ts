@@ -6,6 +6,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { certificacionRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 
+const MESES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+]
+
+function calcularMes(fecha: Date): string {
+  return `${MESES[fecha.getUTCMonth()]} ${fecha.getUTCFullYear()}`
+}
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -31,9 +40,15 @@ export async function PATCH(
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
     const body = await request.json()
-    const { fecha, ...rest } = body
-    const input = { ...rest }
-    if (fecha !== undefined) input.fecha = new Date(fecha)
+    const { fecha, mes, ...rest } = body
+    const input: Record<string, unknown> = { ...rest }
+    if (fecha !== undefined) {
+      const fechaObj = new Date(fecha)
+      input.fecha = fechaObj
+      // Recalcular el mes a partir de la fecha (ignorar el 'mes' que
+      // manda el cliente para evitar formatos incorrectos como "Julio 5").
+      input.mes = calcularMes(fechaObj)
+    }
     const actualizado = await certificacionRepository.actualizar(id, input)
     return NextResponse.json({ certificacion: actualizado })
   } catch (error) {
