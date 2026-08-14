@@ -5,7 +5,7 @@
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
-import { almacenValeRepository } from '@/data/repositories/almacen'
+import { almacenValeRepository, inventarioRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 
 export async function GET() {
@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
       aprobadoPorId,
       obraId,
       objetoObraId,
+      materiales,
     } = body as {
       fecha?: string
       observaciones?: string
@@ -57,6 +58,13 @@ export async function POST(request: NextRequest) {
       aprobadoPorId?: string
       obraId?: string
       objetoObraId?: string
+      materiales?: Array<{
+        referencia: string
+        descripcion: string
+        um: string
+        cantidad: number
+        costoMN: number
+      }>
     }
 
     if (!fecha || !obraId) {
@@ -66,6 +74,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // === Crear el vale ===
     const nuevo = await almacenValeRepository.crear({
       fecha: new Date(fecha),
       observaciones: observaciones ?? null,
@@ -79,6 +88,28 @@ export async function POST(request: NextRequest) {
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
     })
+
+    // === Si hay materiales, agregarlos al vale y descontar inventario ===
+    if (materiales && materiales.length > 0) {
+      for (const mat of materiales) {
+        // Agregar el material al vale
+        await almacenValeRepository.agregarMaterial({
+          valeId: nuevo.id,
+          codigo: mat.referencia,
+          descripcion: mat.descripcion,
+          um: mat.um,
+          cantidad: mat.cantidad,
+          observaciones: `${mat.costoMN.toFixed(2)} CUP`,
+        })
+
+        // Descontar del inventario
+        await inventarioRepository.descontar(
+          mat.referencia,
+          sesion.ejercicioId!,
+          mat.cantidad,
+        )
+      }
+    }
 
     return NextResponse.json({ vale: nuevo }, { status: 201 })
   } catch (error) {

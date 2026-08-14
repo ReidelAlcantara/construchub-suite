@@ -197,6 +197,19 @@ export interface ConfiguracionItem {
 
 export type EstadoDocumento = 'BORRADOR' | 'EMITIDO' | 'APROBADO' | 'ANULADO'
 
+export interface InventarioItem {
+  id: string
+  referencia: string
+  descripcion: string
+  um: string
+  cantidad: number
+  disponible: number
+  costoMN: number
+  ejercicioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
 export type TipoAdjunto = 'PDF' | 'IMAGEN'
 
 export type RefAdjunto =

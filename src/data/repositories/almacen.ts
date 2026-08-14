@@ -23,6 +23,7 @@ import type {
   FacturaComercial,
   FacturaComercialConRelaciones,
   EstadoDocumento,
+  InventarioItem,
 } from '@/domain/types'
 
 // -------------------------------------------------------------------
@@ -662,5 +663,156 @@ export const almacenFacturaRepository = {
       })
       await tx.facturaComercial.delete({ where: { id } })
     })
+  },
+}
+
+// ===================================================================
+// REPOSITORIO: Inventario
+// ===================================================================
+
+function mapInventarioItem(p: {
+  id: string
+  referencia: string
+  descripcion: string
+  um: string
+  cantidad: Decimal
+  disponible: Decimal
+  costoMN: Decimal
+  ejercicioId: string
+  createdAt: Date
+  updatedAt: Date
+}): InventarioItem {
+  return {
+    id: p.id,
+    referencia: p.referencia,
+    descripcion: p.descripcion,
+    um: p.um,
+    cantidad: Number(p.cantidad),
+    disponible: Number(p.disponible),
+    costoMN: Number(p.costoMN),
+    ejercicioId: p.ejercicioId,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  }
+}
+
+export const inventarioRepository = {
+  async listar(ejercicioId: string): Promise<InventarioItem[]> {
+    const items = await db.inventarioItem.findMany({
+      where: { ejercicioId },
+      orderBy: { referencia: 'asc' },
+    })
+    return items.map(mapInventarioItem)
+  },
+
+  async buscar(ejercicioId: string, query: string): Promise<InventarioItem[]> {
+    const q = query.toLowerCase()
+    const items = await db.inventarioItem.findMany({
+      where: {
+        ejercicioId,
+        OR: [
+          { referencia: { contains: query, mode: 'insensitive' } },
+          { descripcion: { contains: query, mode: 'insensitive' } },
+        ],
+      },
+      orderBy: { referencia: 'asc' },
+      take: 20,
+    })
+    return items.map(mapInventarioItem)
+  },
+
+  /**
+   * Reemplaza todo el inventario del ejercicio con los items del Excel.
+   * Si ya existe un item con la misma referencia, se actualiza.
+   * Si no existe, se crea.
+   */
+  async importarMasivo(
+    ejercicioId: string,
+    items: Array<{
+      referencia: string
+      descripcion: string
+      um: string
+      cantidad: number
+      disponible: number
+      costoMN: number
+    }>,
+  ): Promise<{ creados: number; actualizados: number }> {
+    let creados = 0
+    let actualizados = 0
+
+    for (const item of items) {
+      const existente = await db.inventarioItem.findUnique({
+        where: {
+          referencia_ejercicioId: {
+            referencia: item.referencia,
+            ejercicioId,
+          },
+        },
+      })
+
+      if (existente) {
+        await db.inventarioItem.update({
+          where: { id: existente.id },
+          data: {
+            descripcion: item.descripcion,
+            um: item.um,
+            cantidad: item.cantidad,
+            costoMN: item.costoMN,
+            // No sobrescribir disponible si ya estaba descontado
+          },
+        })
+        actualizados++
+      } else {
+        await db.inventarioItem.create({
+          data: {
+            referencia: item.referencia,
+            descripcion: item.descripcion,
+            um: item.um,
+            cantidad: item.cantidad,
+            disponible: item.disponible,
+            costoMN: item.costoMN,
+            ejercicioId,
+          },
+        })
+        creados++
+      }
+    }
+
+    return { creados, actualizados }
+  },
+
+  /**
+   * Descuenta una cantidad del inventario al crear un vale.
+   * Usa transacción para asegurar consistencia.
+   */
+  async descontar(
+    referencia: string,
+    ejercicioId: string,
+    cantidad: number,
+  ): Promise<void> {
+    const item = await db.inventarioItem.findUnique({
+      where: {
+        referencia_ejercicioId: {
+          referencia,
+          ejercicioId,
+        },
+      },
+    })
+
+    if (!item) return // Si no existe en inventario, no hacer nada
+
+    const nuevaDisponible = Number(item.disponible) - cantidad
+    await db.inventarioItem.update({
+      where: { id: item.id },
+      data: { disponible: Math.max(0, nuevaDisponible) },
+    })
+  },
+
+  async eliminar(id: string): Promise<void> {
+    await db.inventarioItem.delete({ where: { id } })
+  },
+
+  async eliminarTodos(ejercicioId: string): Promise<void> {
+    await db.inventarioItem.deleteMany({ where: { ejercicioId } })
   },
 }

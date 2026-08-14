@@ -16,7 +16,7 @@ import { Package, FileText, Receipt, Boxes } from 'lucide-react'
 import { ValesList } from './vales-list'
 import { OfertasList } from './ofertas-list'
 import { FacturasList } from './facturas-list'
-import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
+import { InventarioPanel } from './inventario-panel'
 import { cn } from '@/lib/utils'
 
 type Tab = 'vales' | 'ofertas' | 'facturas' | 'inventario'
@@ -95,13 +95,7 @@ export function AlmacenPanel() {
           )}
           {tabActiva === 'ofertas' && <OfertasList />}
           {tabActiva === 'facturas' && <FacturasList />}
-          {tabActiva === 'inventario' && (
-            <ModuloEnConstruccion
-              titulo="Inventario"
-              descripcion="Control de existencias de materiales en almacén"
-              icon={Boxes}
-            />
-          )}
+          {tabActiva === 'inventario' && <InventarioPanel />}
         </motion.div>
       </AnimatePresence>
     </div>

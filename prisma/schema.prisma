@@ -79,6 +79,7 @@ model EjercicioContable {
   facturasServicio   FacturaServicio[]
   documentosExpediente DocumentoExpediente[]
   obras              Obra[]
+  inventarioItems    InventarioItem[]
 
   @@index([activo])
 }
@@ -566,6 +567,38 @@ model FacturaComercial {
   @@index([obraId])
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: InventarioItem
+// -------------------------------------------------------------------
+// Items del inventario del almacén. Se importan desde Excel con las
+// columnas: REFERENCIA, DESCRIPCION, UM, CANTIDAD, DISP., COSTO MN.
+//
+// - CANTIDAD: total recibido en el inventario
+// - disponible: cantidad disponible (se descuenta al crear vales)
+// - costoMN: costo unitario en moneda nacional (CUP)
+//
+// Aislado por ejercicio contable.
+// -------------------------------------------------------------------
+model InventarioItem {
+  id           String   @id @default(cuid())
+  referencia   String              // Columna REFERENCIA (código del item)
+  descripcion  String              // Columna DESCRIPCION
+  um           String              // Columna UM (unidad de medida)
+  cantidad     Decimal  @db.Decimal(14, 2)  // Columna CANTIDAD (total recibido)
+  disponible   Decimal  @db.Decimal(14, 2)  // Columna DISP. (disponible actual)
+  costoMN      Decimal  @db.Decimal(14, 2)  // Columna COSTO MN (costo unitario CUP)
+  ejercicioId  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+
+  @@unique([referencia, ejercicioId])  // No duplicar referencia en el mismo ejercicio
+  @@index([ejercicioId])
+  @@index([referencia])
+  @@index([descripcion])
 }
 
 // ===================================================================
