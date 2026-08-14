@@ -69,6 +69,8 @@ interface ObjetoDetalleProps {
   onVolver: () => void
   /** Avisar al padre que el objeto fue eliminado (para navegar atrás). */
   onEliminado?: () => void
+  /** Ver informe completo del objeto. */
+  onVerInforme?: () => void
 }
 
 /**
@@ -98,6 +100,7 @@ export function ObjetoDetalle({
   objetoId,
   onVolver,
   onEliminado,
+  onVerInforme,
 }: ObjetoDetalleProps) {
   const { sesion } = useAuthViewModel()
   const { data: obras = [] } = useObras()
@@ -230,6 +233,17 @@ export function ObjetoDetalle({
             <Download className="mr-2 h-4 w-4" />
             Exportar PDF
           </Button>
+          {onVerInforme && (
+            <Button
+              variant="outline"
+              onClick={onVerInforme}
+              className="h-10"
+              title="Ver informe completo del objeto"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Ver Informe
+            </Button>
+          )}
           <Button variant="outline" onClick={() => setModalEditar(true)} className="h-10">
             <Pencil className="mr-2 h-4 w-4" />
             Editar

@@ -67,6 +67,8 @@ interface ObrasListProps {
   /** Si se pasa junto con obraIdSeleccionada, muestra el detalle del objeto. */
   objetoIdSeleccionado: string | null
   onSeleccionarObjeto: (id: string | null) => void
+  /** Ver informe completo del objeto. */
+  onVerInformeObjeto?: (objetoId: string) => void
 }
 
 export function ObrasList({
@@ -74,6 +76,7 @@ export function ObrasList({
   onSeleccionarObra,
   objetoIdSeleccionado,
   onSeleccionarObjeto,
+  onVerInformeObjeto,
 }: ObrasListProps) {
   const { sesion } = useAuthViewModel()
   const { data: obras = [], isLoading } = useObras()
@@ -126,6 +129,7 @@ export function ObrasList({
         objetoId={objetoIdSeleccionado}
         onVolver={() => onSeleccionarObjeto(null)}
         onEliminado={() => onSeleccionarObjeto(null)}
+        onVerInforme={onVerInformeObjeto ? () => onVerInformeObjeto(objetoIdSeleccionado) : undefined}
       />
     )
   }
