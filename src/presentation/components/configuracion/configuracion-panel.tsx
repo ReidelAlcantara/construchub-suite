@@ -101,7 +101,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
 
   const [seccion, setSeccion] = useState<'listas' | 'facturacion' | 'sistema'>('listas')
   const [busqueda, setBusqueda] = useState('')
-  const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; nit?: string | null; descripcion: string } | null } | null>(null)
+  const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; nit?: string | null; factor?: number | null; descripcion: string } | null } | null>(null)
   const [itemEliminar, setItemEliminar] = useState<{ id: string; nombre: string; tipo: TipoConfiguracion } | null>(null)
   const [mostrarChangelog, setMostrarChangelog] = useState(false)
 
@@ -195,7 +195,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
                         <Button
                           size="sm"
                           className="h-8 bg-gradient-to-r from-primary to-accent text-primary-foreground"
-                          onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { nombre: '', nit: '', descripcion: '' } })}
+                          onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { nombre: '', nit: '', factor: null, descripcion: '' } })}
                         >
                           <Plus className="mr-1 h-3.5 w-3.5" />
                           Agregar
@@ -216,12 +216,17 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
                                     NIT: {item.nit}
                                   </p>
                                 )}
-                                {item.descripcion && !item.nit && (
+                                {item.factor != null && (
+                                  <p className="text-[10px] text-primary/80 font-mono">
+                                    Factor: {item.factor}%
+                                  </p>
+                                )}
+                                {item.descripcion && !item.nit && item.factor == null && (
                                   <p className="text-xs text-muted-foreground/60 truncate">{item.descripcion}</p>
                                 )}
                               </div>
                               <div className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { id: item.id, nombre: item.nombre, nit: item.nit, descripcion: item.descripcion ?? '' } })}>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { id: item.id, nombre: item.nombre, nit: item.nit, factor: item.factor, descripcion: item.descripcion ?? '' } })}>
                                   <Pencil className="h-3.5 w-3.5" />
                                 </Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setItemEliminar({ id: item.id, nombre: item.nombre, tipo: tipoCfg.tipo })}>
@@ -253,10 +258,10 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
           onGuardar={async (input) => {
             try {
               if (modalForm.item?.id) {
-                await actualizarItem.mutateAsync({ id: modalForm.item.id, nombre: input.nombre, nit: input.nit, descripcion: input.descripcion || null })
+                await actualizarItem.mutateAsync({ id: modalForm.item.id, nombre: input.nombre, nit: input.nit, factor: input.factor, descripcion: input.descripcion || null })
                 toast.success('Item actualizado')
               } else {
-                await crearItem.mutateAsync({ tipo: modalForm.tipo, nombre: input.nombre, nit: input.nit, descripcion: input.descripcion })
+                await crearItem.mutateAsync({ tipo: modalForm.tipo, nombre: input.nombre, nit: input.nit, factor: input.factor, descripcion: input.descripcion })
                 toast.success('Item creado')
               }
               setModalForm(null)
@@ -382,30 +387,42 @@ function ConfigFormDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   tipo: TipoConfiguracion
-  itemInicial?: { id?: string; nombre: string; nit?: string | null; descripcion: string } | null
+  itemInicial?: { id?: string; nombre: string; nit?: string | null; factor?: number | null; descripcion: string } | null
   cargando: boolean
-  onGuardar: (input: { nombre: string; nit?: string | null; descripcion: string }) => Promise<void>
+  onGuardar: (input: { nombre: string; nit?: string | null; factor?: number | null; descripcion: string }) => Promise<void>
 }) {
   const [nombre, setNombre] = useState(itemInicial?.nombre ?? '')
   const [nit, setNit] = useState(itemInicial?.nit ?? '')
+  const [factor, setFactor] = useState(itemInicial?.factor != null ? String(itemInicial.factor) : '')
   const [descripcion, setDescripcion] = useState(itemInicial?.descripcion ?? '')
   const esFactor = tipo === 'FACTOR_CERTIFICACION'
   // Mostrar NIT solo para tipos que lo necesitan (empresas / personas jurídicas)
   const muestraNit = tipo === 'CONSTRUCTOR' || tipo === 'CLIENTE' || tipo === 'ENTIDAD_INVERSIONISTA'
+  // Mostrar factor personalizado solo para CONSTRUCTOR
+  const muestraFactorConstructor = tipo === 'CONSTRUCTOR'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (nombre.trim().length < (esFactor ? 1 : 2)) return
 
-    // Validar que sea numérico si es factor
+    // Validar que sea numérico si es factor global
     if (esFactor) {
       const num = parseFloat(nombre)
       if (Number.isNaN(num)) return
     }
 
+    // Validar que sea numérico si es factor de constructor (opcional)
+    let factorValue: number | null = null
+    if (muestraFactorConstructor && factor.trim() !== '') {
+      const num = parseFloat(factor)
+      if (Number.isNaN(num)) return
+      factorValue = num
+    }
+
     await onGuardar({
       nombre: nombre.trim(),
       nit: muestraNit ? (nit.trim() || null) : null,
+      factor: muestraFactorConstructor ? factorValue : undefined,
       descripcion: descripcion.trim(),
     })
   }
@@ -460,6 +477,27 @@ function ConfigFormDialog({
               />
               <p className="text-xs text-muted-foreground/60">
                 Se usará al autocompletar este item en formularios de obras y objetos.
+              </p>
+            </div>
+          )}
+
+          {/* Campo factor personalizado solo para constructores */}
+          {muestraFactorConstructor && !esFactor && (
+            <div className="space-y-1.5">
+              <Label htmlFor="config-factor">Factor personalizado (%) — opcional</Label>
+              <Input
+                id="config-factor"
+                type="number"
+                step="0.01"
+                min={0}
+                value={factor}
+                onChange={(e) => setFactor(e.target.value)}
+                placeholder="Ej. 3.5 (dejar vacío para usar el factor global)"
+              />
+              <p className="text-xs text-muted-foreground/60">
+                Si se especifica, este constructor usará su propio factor en
+                certificaciones en vez del factor global. Dejar vacío para
+                usar el global.
               </p>
             </div>
           )}

@@ -191,6 +191,7 @@ export interface IConfiguracionRepository {
     tipo: TipoConfiguracion
     nombre: string
     nit?: string | null
+    factor?: number | null
     descripcion: string | null
     ejercicioId: string
     usuarioId: string
@@ -199,7 +200,7 @@ export interface IConfiguracionRepository {
   /** Actualiza un item de configuración. */
   actualizar(
     id: string,
-    input: Partial<{ nombre: string; nit: string | null; descripcion: string; activo: boolean }>,
+    input: Partial<{ nombre: string; nit: string | null; factor: number | null; descripcion: string; activo: boolean }>,
   ): Promise<ConfiguracionItem>
 
   /** Elimina un item de configuración. */

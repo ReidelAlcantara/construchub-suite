@@ -68,10 +68,11 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { tipo, nombre, nit, descripcion } = body as {
+    const { tipo, nombre, nit, factor, descripcion } = body as {
       tipo?: TipoConfiguracion
       nombre?: string
       nit?: string
+      factor?: number | null
       descripcion?: string
     }
 
@@ -93,6 +94,7 @@ export async function POST(request: NextRequest) {
         tipo,
         nombre,
         nit: nit?.trim() || null,
+        factor: factor !== undefined ? factor : null,
         descripcion: descripcion?.trim() || undefined,
       },
       sesion,

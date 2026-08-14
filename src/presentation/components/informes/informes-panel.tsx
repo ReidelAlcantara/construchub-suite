@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 interface InformesPanelProps {
   onSeleccionarObjeto: (objetoId: string) => void
   onVerComparativa?: () => void
+  onVerCertificaciones?: () => void
 }
 
 function formatCUP(n: number | null | undefined): string {
@@ -38,7 +39,7 @@ function formatCUP(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' CUP'
 }
 
-export function InformesPanel({ onSeleccionarObjeto, onVerComparativa }: InformesPanelProps) {
+export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCertificaciones }: InformesPanelProps) {
   const { data: obras = [], isLoading: cargandoObras } = useObras()
   const [obraId, setObraId] = useState<string>('')
   const { data: objetos = [], isLoading: cargandoObjetos } = useObjetosObra(obraId || null)
@@ -99,7 +100,8 @@ export function InformesPanel({ onSeleccionarObjeto, onVerComparativa }: Informe
           icon={TrendingUp}
           titulo="Estado de Certificaciones"
           descripcion="Tabla pivote mes × objeto con heatmap"
-          estado="proximo"
+          estado="disponible"
+          onClick={onVerCertificaciones}
         />
       </motion.div>
 

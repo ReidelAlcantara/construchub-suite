@@ -13,7 +13,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import {
   Plus,
@@ -108,6 +108,43 @@ export function ObrasList({
       onSeleccionarObra(obraId)
     }
   }
+
+  // === Heartbeat: mantener el bloqueo activo mientras se visualiza la obra ===
+  // Envía POST cada 30s para refrescar la expiración (TTL backend = 2 min).
+  // Si el usuario cierra la pestaña sin liberar, el bloqueo expira en ~2 min.
+  const heartbeatRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    if (!obraIdSeleccionada) return
+
+    // Enviar heartbeat cada 30s
+    const sendHeartbeat = async () => {
+      try {
+        await fetch(`/api/obras/${obraIdSeleccionada}/bloqueo`, { method: 'POST' })
+      } catch {
+        // Silencioso
+      }
+    }
+
+    // Enviar inmediatamente y luego cada 30s
+    sendHeartbeat()
+    heartbeatRef.current = setInterval(sendHeartbeat, 30 * 1000)
+
+    // Liberar el bloqueo al cerrar la pestaña o navegar away
+    const handleBeforeUnload = () => {
+      // fetch con keepalive funciona aunque la pestaña se cierre
+      fetch(`/api/obras/${obraIdSeleccionada}/bloqueo`, {
+        method: 'DELETE',
+        keepalive: true,
+      }).catch(() => {})
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+
+    return () => {
+      if (heartbeatRef.current) clearInterval(heartbeatRef.current)
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [obraIdSeleccionada])
   const [obraEditar, setObraEditar] = useState<{
     id: string
     nombre: string
@@ -461,7 +498,8 @@ export function ObrasList({
               La obra <strong>{obraBloqueada?.nombre}</strong> está siendo
               trabajada por <strong>{obraBloqueada?.bloqueadoPor}</strong>.
               Intente acceder más tarde o pida al usuario que libere la obra.
-              El bloqueo expira automáticamente en 30 minutos.
+              El bloqueo se libera automáticamente cuando el usuario cierra
+              la obra o en unos 2 minutos de inactividad.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

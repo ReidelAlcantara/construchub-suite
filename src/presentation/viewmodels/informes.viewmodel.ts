@@ -201,3 +201,60 @@ export function useInformeEjercicio() {
     staleTime: 5 * 60 * 1000, // 5 min de caché
   })
 }
+
+// ===================================================================
+// Informe de Certificaciones (tabla pivote mes × objeto)
+// ===================================================================
+
+export interface ObjetoPivote {
+  objetoId: string
+  objetoNombre: string
+  obraNombre: string
+  constructorNombre: string | null
+  meses: number[]
+  total: number
+  totalPagado: number
+  totalPendiente: number
+  cantidadCertificaciones: number
+}
+
+export interface InformeCertificacionesData {
+  ejercicio: { id: string; anio: number | null }
+  meses: string[]
+  objetos: ObjetoPivote[]
+  totalesPorMes: number[]
+  intensidadMeses: number[]
+  totales: {
+    cantidadObjetos: number
+    cantidadCertificaciones: number
+    totalCertificado: number
+    totalPagado: number
+    totalPendiente: number
+  }
+  distribucionPago: {
+    pagadas: number
+    pendientes: number
+  }
+}
+
+export function useInformeCertificaciones(filtros?: { obraId?: string; pagada?: boolean }) {
+  const params = new URLSearchParams()
+  if (filtros?.obraId) params.set('obraId', filtros.obraId)
+  if (filtros?.pagada !== undefined) params.set('pagada', String(filtros.pagada))
+
+  const query = params.toString()
+  const url = `/api/informes/certificaciones${query ? `?${query}` : ''}`
+
+  return useQuery({
+    queryKey: ['informe-certificaciones', filtros?.obraId ?? '', filtros?.pagada ?? ''],
+    queryFn: async (): Promise<InformeCertificacionesData> => {
+      const res = await fetch(url, { cache: 'no-store' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar informe')
+      }
+      return res.json()
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+}

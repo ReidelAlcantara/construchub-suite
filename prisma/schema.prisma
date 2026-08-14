@@ -285,6 +285,7 @@ model ConfiguracionItem {
   tipo          TipoConfiguracion
   nombre        String
   nit           String?          // NIT para constructores y entidades (identificación tributaria)
+  factor        Decimal? @db.Decimal(5, 2)  // Factor personalizado para constructores (anula el global)
   descripcion   String?
   activo        Boolean          @default(true)
   ejercicioId   String           // Aislamiento por año

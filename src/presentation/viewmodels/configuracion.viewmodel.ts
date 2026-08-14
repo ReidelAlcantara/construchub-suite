@@ -19,6 +19,7 @@ export interface ConfiguracionItemViewModel {
   tipo: TipoConfiguracion
   nombre: string
   nit: string | null
+  factor: number | null
   descripcion: string | null
   activo: boolean
   ejercicioId: string
@@ -60,7 +61,7 @@ export function useConfiguracionPorTipo(tipo: TipoConfiguracion) {
         throw new Error(data.error ?? 'Error al cargar items')
       }
       const data = await res.json()
-      return data.items as Array<{ id: string; nombre: string; nit: string | null }>
+      return data.items as Array<{ id: string; nombre: string; nit: string | null; factor: number | null }>
     },
   })
 }
@@ -75,6 +76,7 @@ export function useCrearConfiguracion() {
       tipo: TipoConfiguracion
       nombre: string
       nit?: string | null
+      factor?: number | null
       descripcion?: string
     }) => {
       const res = await fetch('/api/configuracion', {
@@ -106,6 +108,7 @@ export function useActualizarConfiguracion() {
       id: string
       nombre?: string
       nit?: string | null
+      factor?: number | null
       descripcion?: string | null
       activo?: boolean
     }) => {

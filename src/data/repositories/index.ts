@@ -535,6 +535,7 @@ function mapConfiguracionItem(p: {
   tipo: string
   nombre: string
   nit: string | null
+  factor: Decimal | null
   descripcion: string | null
   activo: boolean
   ejercicioId: string
@@ -547,6 +548,7 @@ function mapConfiguracionItem(p: {
     tipo: p.tipo as TipoConfiguracion,
     nombre: p.nombre,
     nit: p.nit,
+    factor: p.factor ? Number(p.factor) : null,
     descripcion: p.descripcion,
     activo: p.activo,
     ejercicioId: p.ejercicioId,
@@ -580,6 +582,7 @@ export class PrismaConfiguracionRepository implements IConfiguracionRepository {
     tipo: TipoConfiguracion
     nombre: string
     nit?: string | null
+    factor?: number | null
     descripcion: string | null
     ejercicioId: string
     usuarioId: string
@@ -590,7 +593,7 @@ export class PrismaConfiguracionRepository implements IConfiguracionRepository {
 
   async actualizar(
     id: string,
-    input: Partial<{ nombre: string; nit: string | null; descripcion: string; activo: boolean }>,
+    input: Partial<{ nombre: string; nit: string | null; factor: number | null; descripcion: string; activo: boolean }>,
   ): Promise<ConfiguracionItem> {
     const actualizado = await db.configuracionItem.update({
       where: { id },

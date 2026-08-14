@@ -142,6 +142,14 @@ export function CertificacionesSeccion({
   const { data: factorGlobalItems = [] } = useConfiguracionPorTipo('FACTOR_CERTIFICACION')
   const factorGlobal = factorGlobalItems.length > 0 ? parseFloat(factorGlobalItems[0].nombre) : null
 
+  // Cargar constructores para verificar si tienen factor personalizado
+  const { data: constructoresConfig = [] } = useConfiguracionPorTipo('CONSTRUCTOR')
+  // Buscar el constructor del objeto por nombre para obtener su factor personalizado
+  const constructorConfig = constructoresConfig.find((c) => c.nombre === constructorContratado)
+  const factorConstructor = constructorConfig?.factor ?? null
+  // El factor efectivo es: factor del constructor (si tiene) > factor global
+  const factorEfectivo = factorConstructor !== null ? factorConstructor : factorGlobal
+
   // Totales
   const totalCertificado = certsDelObjeto.reduce((s, c) => s + c.totalFactura, 0)
   const totalValorCert = certsDelObjeto.reduce((s, c) => s + c.valorCertificado, 0)
@@ -233,7 +241,8 @@ export function CertificacionesSeccion({
         numeroContratoDefault={numeroContrato}
         constructorDefault={constructorContratado}
         esAdmin={esAdmin}
-        factorGlobal={factorGlobal}
+        factorGlobal={factorEfectivo}
+        factorConstructor={factorConstructor}
         onGuardar={async (input) => {
           try {
             const cert = await crear.mutateAsync(input)
@@ -257,7 +266,8 @@ export function CertificacionesSeccion({
           numeroContratoDefault={numeroContrato}
           constructorDefault={constructorContratado}
           esAdmin={esAdmin}
-          factorGlobal={factorGlobal}
+          factorGlobal={factorEfectivo}
+          factorConstructor={factorConstructor}
           certInicial={certEditar}
           onGuardar={async (input) => {
             try {
@@ -497,7 +507,7 @@ function CertCard({
 
 function CertFormDialog({
   open, onOpenChange, cargando, obraId, objetoObraId,
-  numeroContratoDefault, constructorDefault, esAdmin, factorGlobal, certInicial, onGuardar,
+  numeroContratoDefault, constructorDefault, esAdmin, factorGlobal, factorConstructor, certInicial, onGuardar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -508,6 +518,7 @@ function CertFormDialog({
   constructorDefault: string
   esAdmin: boolean
   factorGlobal: number | null
+  factorConstructor: number | null
   certInicial?: CertificacionItem | null
   onGuardar: (input: {
     fecha: string
@@ -716,7 +727,9 @@ function CertFormDialog({
                     {factorNum}%
                   </p>
                   <p className="text-[10px] text-muted-foreground/60">
-                    Configurado globalmente
+                    {factorConstructor !== null
+                      ? 'Factor personalizado del constructor'
+                      : 'Configurado globalmente'}
                   </p>
                 </div>
                 <div>

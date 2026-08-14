@@ -2,15 +2,20 @@
 // API ROUTE: /api/obras/[id]/bloqueo
 // ===================================================================
 // GET    -> verifica si la obra está bloqueada por otro usuario
-// POST   -> bloquea la obra para el usuario actual (30 min)
-// DELETE -> libera el bloqueo de la obra
+// POST   -> bloquea/refresca el bloqueo para el usuario actual (2 min)
+//           El frontend envía un heartbeat cada 30s para mantenerlo activo.
+//           Si no se refresca en 2 min, expira automáticamente.
+// DELETE -> libera el bloqueo de la obra (al cerrar la pestaña/navegar)
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 
-const BLOQUEO_MINUTOS = 30
+// TTL corto: 2 minutos. El heartbeat del frontend refresca cada 30s.
+// Si el usuario cierra la pestaña sin liberar, el bloqueo expira en ~2 min.
+// Con beforeunload, la liberación es inmediata al cerrar.
+const BLOQUEO_SEGUNDOS = 120
 
 export async function GET(
   _request: NextRequest,
@@ -40,12 +45,19 @@ export async function GET(
       return NextResponse.json({ bloqueado: false, propio: true })
     }
 
+    // Calcular segundos restantes hasta expiración
+    const segundosRestantes = Math.max(
+      0,
+      Math.round((bloqueo.fechaExpiracion.getTime() - Date.now()) / 1000),
+    )
+
     return NextResponse.json({
       bloqueado: true,
       propio: false,
       bloqueadoPor: bloqueo.usuarioNombre,
       fechaBloqueo: bloqueo.fechaBloqueo,
       fechaExpiracion: bloqueo.fechaExpiracion,
+      segundosRestantes,
     })
   } catch (error) {
     return NextResponse.json({ error: 'Error' }, { status: 500 })
@@ -76,9 +88,9 @@ export async function POST(
       )
     }
 
-    // Crear o actualizar el bloqueo
+    // Crear o actualizar el bloqueo (heartbeat: refresca la expiración)
     const ahora = new Date()
-    const expiracion = new Date(ahora.getTime() + BLOQUEO_MINUTOS * 60 * 1000)
+    const expiracion = new Date(ahora.getTime() + BLOQUEO_SEGUNDOS * 1000)
 
     await db.bloqueoObra.upsert({
       where: { obraId },
@@ -97,7 +109,7 @@ export async function POST(
       },
     })
 
-    return NextResponse.json({ ok: true, expiraEn: expiracion })
+    return NextResponse.json({ ok: true, expiraEn: expiracion, ttlSegundos: BLOQUEO_SEGUNDOS })
   } catch (error) {
     return NextResponse.json({ error: 'Error al bloquear' }, { status: 500 })
   }

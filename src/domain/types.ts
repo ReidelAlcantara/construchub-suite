@@ -182,6 +182,7 @@ export interface ConfiguracionItem {
   tipo: TipoConfiguracion
   nombre: string
   nit: string | null
+  factor: number | null  // Factor personalizado para constructores (anula el global)
   descripcion: string | null
   activo: boolean
   ejercicioId: string

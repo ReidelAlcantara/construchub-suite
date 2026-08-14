@@ -25,9 +25,10 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const { nombre, nit, descripcion, activo } = body as {
+    const { nombre, nit, factor, descripcion, activo } = body as {
       nombre?: string
       nit?: string | null
+      factor?: number | null
       descripcion?: string
       activo?: boolean
     }
@@ -35,6 +36,7 @@ export async function PATCH(
     const input: Record<string, unknown> = {}
     if (nombre !== undefined) input.nombre = nombre
     if (nit !== undefined) input.nit = nit
+    if (factor !== undefined) input.factor = factor
     if (descripcion !== undefined) input.descripcion = descripcion
     if (activo !== undefined) input.activo = activo
 
