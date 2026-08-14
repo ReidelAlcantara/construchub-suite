@@ -2,7 +2,7 @@
 // COMPONENTE: Sección "Por qué ConstrucHub"
 // ===================================================================
 // Destaca los diferenciales de la plataforma: aislamiento de datos,
-// roles, PWA, despliegue en Vercel + Neon.
+// roles, PWA, despliegue en Vercel + Neon + Cloudinary.
 // ===================================================================
 
 'use client'
@@ -15,6 +15,8 @@ import {
   Cloud,
   Lock,
   Layers,
+  Image as ImageIcon,
+  FileCheck,
 } from 'lucide-react'
 
 const DIFERENCIALES = [
@@ -37,6 +39,18 @@ const DIFERENCIALES = [
       'Los PINs nunca se almacenan en claro. Usamos bcrypt con salt de 10 rondas y cookies HTTP-only.',
   },
   {
+    icon: ImageIcon,
+    titulo: 'Escaneos de facturas en la nube',
+    descripcion:
+      'Subida de PDFs e imágenes de facturas y certificaciones directamente a Cloudinary (25 GB gratis + entrega por CDN global).',
+  },
+  {
+    icon: FileCheck,
+    titulo: 'Certificaciones con factor global',
+    descripcion:
+      'Sistema configurable de factor de certificación aplicado automáticamente. Estados de pago (pagada/pendiente) con totales por mes.',
+  },
+  {
     icon: Smartphone,
     titulo: 'PWA + APK nativa',
     descripcion:
@@ -46,7 +60,7 @@ const DIFERENCIALES = [
     icon: Cloud,
     titulo: 'Despliegue escalable',
     descripcion:
-      'Montada sobre Vercel + Neon (PostgreSQL serverless) + Vercel Blob. Escala sin configuración adicional.',
+      'Montada sobre Vercel + Neon (PostgreSQL serverless) + Cloudinary (almacenamiento de archivos). Escala sin configuración adicional.',
   },
   {
     icon: Layers,
@@ -74,7 +88,8 @@ export function DiferencialesSection() {
           </h2>
           <p className="text-lg text-muted-foreground">
             Cada decisión técnica responde a las necesidades reales de gestión
-            de obras en el contexto turístico cubano.
+            de obras en el contexto turístico cubano. Sistema en producción
+            con módulos completos y funcionales.
           </p>
         </motion.div>
 

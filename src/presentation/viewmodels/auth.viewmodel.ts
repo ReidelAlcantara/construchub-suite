@@ -24,7 +24,7 @@ interface AuthState {
   // Acciones del viewmodel.
   cargarSesion: () => Promise<void>
   cargarUsuariosAcceso: () => Promise<void>
-  iniciarSesion: (usuarioId: string, pin: string) => Promise<{ ok: boolean; error?: string }>
+  iniciarSesion: (usuarioId: string, pin: string) => Promise<{ ok: boolean; error?: string; sesion?: SesionUsuario }>
   cerrarSesion: () => Promise<void>
   seleccionarEjercicio: (ejercicioId: string, ejercicioAnio: number) => void
 }
@@ -86,8 +86,9 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
       if (!res.ok) {
         return { ok: false, error: data.error ?? 'Error al iniciar sesión' }
       }
-      set({ sesion: data.sesion as SesionUsuario })
-      return { ok: true }
+      const sesion = data.sesion as SesionUsuario
+      set({ sesion })
+      return { ok: true, sesion }
     } catch {
       return { ok: false, error: 'Error de conexión. Intente nuevamente.' }
     }

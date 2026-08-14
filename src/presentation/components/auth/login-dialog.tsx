@@ -6,13 +6,14 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, X, ShieldCheck, Loader2, UserCircle } from 'lucide-react'
+import { ArrowLeft, ShieldCheck, Loader2, UserCircle } from 'lucide-react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
+import { WelcomeScreen } from '@/presentation/components/splash/welcome-screen'
 import { toast } from 'sonner'
 import type { UsuarioPublico } from '@/domain/types'
 
@@ -22,23 +23,50 @@ interface LoginDialogProps {
 }
 
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
+  const [bienvenida, setBienvenida] = useState<{ nombre: string; ejercicioAnio: number | null } | null>(null)
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 glass-strong border-primary/20 rounded-3xl">
-        {/* Glow decorativo en la parte superior */}
-        <div className="absolute -top-20 left-1/2 -translate-x-1/2 h-40 w-40 rounded-full blur-3xl opacity-20 pointer-events-none" style={{ background: 'var(--primary)' }} />
-        {open && (
-          <LoginDialogContent
-            key={`login-${open}`}
-            onOpenChange={onOpenChange}
+    <>
+      {/* Pantalla de bienvenida post-login (overlay global) */}
+      <AnimatePresence>
+        {bienvenida && (
+          <WelcomeScreen
+            nombre={bienvenida.nombre}
+            ejercicioAnio={bienvenida.ejercicioAnio}
+            duracion={2200}
+            onComplete={() => setBienvenida(null)}
           />
         )}
-      </DialogContent>
-    </Dialog>
+      </AnimatePresence>
+
+      <Dialog open={open && !bienvenida} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-md p-0 overflow-hidden gap-0 glass-strong border-primary/20 rounded-3xl">
+          {/* Glow decorativo en la parte superior */}
+          <div className="absolute -top-20 left-1/2 -translate-x-1/2 h-40 w-40 rounded-full blur-3xl opacity-20 pointer-events-none" style={{ background: 'var(--primary)' }} />
+          {open && !bienvenida && (
+            <LoginDialogContent
+              key={`login-${open}`}
+              onOpenChange={onOpenChange}
+              onLoginExitoso={(nombre, ejercicioAnio) => {
+                // Cerrar el diálogo Y mostrar la pantalla de bienvenida
+                onOpenChange(false)
+                setBienvenida({ nombre, ejercicioAnio })
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
-function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+function LoginDialogContent({
+  onOpenChange,
+  onLoginExitoso,
+}: {
+  onOpenChange: (open: boolean) => void
+  onLoginExitoso: (nombre: string, ejercicioAnio: number | null) => void
+}) {
   const { usuariosAcceso, cargarUsuariosAcceso, iniciarSesion, cargandoUsuarios } = useAuthViewModel()
 
   const [usuarioSel, setUsuarioSel] = useState<UsuarioPublico | null>(null)
@@ -55,7 +83,8 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
     setEnviando(false)
     if (resultado.ok) {
       toast.success(`Bienvenido, ${usuarioSel.nombre}`)
-      onOpenChange(false)
+      // Disparar pantalla de bienvenida con el año del ejercicio
+      onLoginExitoso(usuarioSel.nombre, resultado.sesion?.ejercicioAnio ?? null)
     } else {
       toast.error(resultado.error ?? 'No se pudo iniciar sesión')
       setPin('')
@@ -74,25 +103,20 @@ function LoginDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =>
   return (
     <>
       <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/30">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {usuarioSel && (
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setUsuarioSel(null); setPin('') }}>
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            )}
-            <div>
-              <DialogTitle className="text-lg font-display">
-                {usuarioSel ? 'Ingrese su PIN' : 'Seleccione su usuario'}
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                {usuarioSel ? `${usuarioSel.nombre} · ${usuarioSel.rol}` : 'Acceso restringido a usuarios autorizados'}
-              </DialogDescription>
-            </div>
+        <div className="flex items-center gap-3">
+          {usuarioSel && (
+            <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={() => { setUsuarioSel(null); setPin('') }}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <div>
+            <DialogTitle className="text-lg font-display">
+              {usuarioSel ? 'Ingrese su PIN' : 'Seleccione su usuario'}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {usuarioSel ? `${usuarioSel.nombre} · ${usuarioSel.rol}` : 'Acceso restringido a usuarios autorizados'}
+            </DialogDescription>
           </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onOpenChange(false)}>
-            <X className="h-4 w-4" />
-          </Button>
         </div>
       </DialogHeader>
 

@@ -72,9 +72,9 @@ export function Hero({ onAcceder }: HeroProps) {
             transition={{ duration: 0.6, delay: 0.4 }}
             className="text-xl sm:text-2xl lg:text-3xl text-muted-foreground max-w-3xl leading-relaxed font-light mb-12"
           >
-            Gestión inteligente de obras, presupuestos y certificaciones.
-            Diseñada para el sector de la construcción turística con
-            aislamiento de datos por ejercicio contable.
+            Gestión inteligente de obras, presupuestos, certificaciones y facturas.
+            Diseñada para el sector de la construcción turística con aislamiento
+            de datos por ejercicio contable y escaneos en la nube.
           </motion.p>
 
           <motion.div
@@ -112,8 +112,8 @@ export function Hero({ onAcceder }: HeroProps) {
             className="mt-20 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl"
           >
             {[
-              { label: 'Módulos', value: '9' },
-              { label: 'Categorías', value: '7+' },
+              { label: 'Módulos activos', value: '8' },
+              { label: 'Categorías', value: '7' },
               { label: 'Aislamiento', value: '100%' },
               { label: 'Ejercicios', value: '∞' },
             ].map((stat, i) => (

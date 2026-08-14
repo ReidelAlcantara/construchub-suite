@@ -18,7 +18,7 @@ export function Footer() {
           <div className="text-center sm:text-right text-xs text-muted-foreground/60 font-mono">
             <p>© {anioActual} ConstrucHub · Sector construcción turística · Cuba</p>
             <p className="mt-1 text-muted-foreground/40">
-              Next.js · Neon PostgreSQL · Vercel
+              Next.js · Neon PostgreSQL · Vercel · Cloudinary
             </p>
           </div>
         </div>

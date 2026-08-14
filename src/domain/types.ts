@@ -62,9 +62,10 @@ export interface SesionUsuario {
 // ===================================================================
 // ENTIDAD: Obra
 // ===================================================================
-// Una obra es una entidad GLOBAL: se crea una vez y es válida para
-// todos los ejercicios contables (años). NO se aísla por año.
-// Pertenece a un usuario responsable.
+// Una obra pertenece a un usuario responsable y está asociada al
+// ejercicio contable activo en el momento de su creación. Las obras
+// se aíslan por ejercicio contable (año) al igual que el resto de
+// las entidades del sistema.
 // ===================================================================
 
 export interface Obra {

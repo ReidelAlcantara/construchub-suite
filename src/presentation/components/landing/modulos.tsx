@@ -20,15 +20,16 @@ interface Modulo {
 }
 
 const MODULOS: Modulo[] = [
-  { id: 'obras', titulo: 'Obras y Objetos', descripcion: 'Gestión completa de obras y sus objetos de obra con valores financieros.', icon: Building2, estado: 'disponible' },
-  { id: 'almacen', titulo: 'Almacén', descripcion: 'Vales de salida, ofertas y facturas comerciales en cascada.', icon: Package, estado: 'disponible' },
-  { id: 'presupuestos', titulo: 'Presupuestos', descripcion: 'Control de presupuestos y certificaciones de obra.', icon: Calculator, estado: 'disponible' },
-  { id: 'facturas', titulo: 'Facturas de Servicio', descripcion: '7 categorías de facturas con búsqueda y filtros.', icon: Receipt, estado: 'disponible' },
-  { id: 'configuracion', titulo: 'Configuración', descripcion: 'Listas desplegables preconfiguradas para toda la app.', icon: Settings, estado: 'disponible' },
-  { id: 'usuarios', titulo: 'Usuarios', descripcion: 'Gestión de usuarios con roles y PINs de acceso.', icon: Users, estado: 'disponible' },
-  { id: 'informes', titulo: 'Informes', descripcion: 'Reportes e indicadores de obras y certificaciones.', icon: BarChart3, estado: 'proximo' },
-  { id: 'fotos', titulo: 'Fotos de Obras', descripcion: 'Galería fotográfica del avance de las obras.', icon: Camera, estado: 'proximo' },
-  { id: 'expedientes', titulo: 'Expedientes', descripcion: 'Documentación completa de cada obra.', icon: FolderOpen, estado: 'proximo' },
+  { id: 'obras', titulo: 'Obras y Objetos', descripcion: 'Gestión completa de obras y sus objetos con valores financieros, constructores y entidad inversionista con NIT.', icon: Building2, estado: 'disponible' },
+  { id: 'almacen', titulo: 'Almacén', descripcion: 'Vales de salida, ofertas y facturas comerciales en cascada. Adjuntos de escaneos PDF en Cloudinary.', icon: Package, estado: 'disponible' },
+  { id: 'presupuestos', titulo: 'Presupuestos', descripcion: 'Control de presupuestos y certificaciones organizadas por mes, con factor global configurable.', icon: Calculator, estado: 'disponible' },
+  { id: 'facturas', titulo: 'Facturas de Servicio', descripcion: '7 categorías (Alimentación, Alojamiento, TaxiCuba, Transcargo, EPROB, Materiales, Escambray) con adjuntos.', icon: Receipt, estado: 'disponible' },
+  { id: 'expedientes', titulo: 'Expedientes', descripcion: 'Documentación completa de cada obra con tipos personalizados y descripciones.', icon: FolderOpen, estado: 'disponible' },
+  { id: 'configuracion', titulo: 'Configuración', descripcion: 'Listas desplegables (constructores, clientes, personas, servicios) con NIT para empresas.', icon: Settings, estado: 'disponible' },
+  { id: 'usuarios', titulo: 'Usuarios', descripcion: 'Gestión de usuarios con roles (Dueño, Administrador, Usuario) y PINs hasheados con bcrypt.', icon: Users, estado: 'disponible' },
+  { id: 'ejercicios', titulo: 'Ejercicios Contables', descripcion: 'Aislamiento de datos por año. Activar, cerrar y reabrir ejercicios.', icon: CalendarRange, estado: 'disponible' },
+  { id: 'informes', titulo: 'Informes', descripcion: 'Reportes e indicadores avanzados de obras y certificaciones.', icon: BarChart3, estado: 'proximo' },
+  { id: 'fotos', titulo: 'Fotos de Obras', descripcion: 'Galería fotográfica del avance de las obras en el tiempo.', icon: Camera, estado: 'proximo' },
 ]
 
 export function ModulosSection() {
@@ -53,8 +54,9 @@ export function ModulosSection() {
             Módulos <span className="text-gradient-neon">integrados</span>
           </h2>
           <p className="text-lg text-muted-foreground/80 font-light">
-            Cada módulo trabaja de forma autónoma y se conecta con los demás.
-            Aislamiento de datos por ejercicio contable transversal.
+            8 módulos activos listos para producción. Cada uno trabaja de forma
+            autónoma y se conecta con los demás. Aislamiento de datos por
+            ejercicio contable transversal.
           </p>
         </motion.div>
 

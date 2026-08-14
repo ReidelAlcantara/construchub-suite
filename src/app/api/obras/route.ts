@@ -1,9 +1,10 @@
 // ===================================================================
 // API ROUTE: /api/obras
 // ===================================================================
-// Gestión de obras (entidad global, no se aísla por ejercicio).
-// GET  -> lista obras con stats del ejercicio activo
-// POST -> crea una nueva obra
+// Gestión de obras. Las obras se aíslan por ejercicio contable
+// (año activo en la sesión del usuario).
+// GET  -> lista obras del ejercicio activo con stats
+// POST -> crea una nueva obra en el ejercicio activo
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
