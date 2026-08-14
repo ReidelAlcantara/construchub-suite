@@ -254,7 +254,7 @@ export function InformeCertificaciones({ onVolver }: InformeCertificacionesProps
                 <XAxis dataKey="mes" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => formatCompact(v)} />
                 <Tooltip
-                  contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
+                  contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                   formatter={(v: number) => [formatCUP(v), '']}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />

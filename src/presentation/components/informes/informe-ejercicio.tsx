@@ -226,7 +226,7 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                     <XAxis type="number" stroke="oklch(0.6 0.01 280)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => formatCompact(v)} />
                     <YAxis type="category" dataKey="name" stroke="oklch(0.6 0.01 280)" fontSize={10} tickLine={false} axisLine={false} width={100} />
                     <Tooltip
-                      contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
+                      contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                       formatter={(v: number, _name: string, props: { payload?: { fullName?: string } }) => [formatCUP(v), props?.payload?.fullName ?? '']}
                     />
                     <Bar dataKey="value" radius={[0, 6, 6, 0]}>
@@ -273,7 +273,7 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                         ))}
                       </Pie>
                       <Tooltip
-                        contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
+                        contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                         formatter={(v: number) => [`${v} objeto(s)`, '']}
                       />
                       <Legend wrapperStyle={{ fontSize: '11px' }} />

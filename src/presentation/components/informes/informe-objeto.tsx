@@ -282,7 +282,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                   <XAxis dataKey="name" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                   <Tooltip
-                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
+                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                     formatter={(v: number) => [formatCUP(v), '']}
                   />
                   <Bar dataKey="value" radius={[8, 8, 0, 0]}>
@@ -322,7 +322,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                     ))}
                   </Pie>
                   <Tooltip
-                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
+                    contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                     formatter={(v: number) => [formatCUP(v), '']}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
@@ -359,7 +359,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                 <XAxis dataKey="mes" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
-                  contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px' }}
+                  contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                   formatter={(v: number) => [formatCUP(v), '']}
                 />
                 <Area type="monotone" dataKey="pagado" name="Pagado" stroke="#10b981" strokeWidth={2} fill="url(#colorPagado)" />
