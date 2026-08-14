@@ -54,6 +54,7 @@ import {
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -101,6 +102,7 @@ export function CertificacionesSeccion({
   objetoObraId, obraId, numeroContrato, constructorContratado,
 }: CertificacionesSeccionProps) {
   const { sesion } = useAuthViewModel()
+  const { offline } = usePuedeEscribir()
   const { data: certificaciones = [], isLoading } = useCertificaciones()
   const crear = useCrearCertificacion()
   const eliminar = useEliminarCertificacion()
@@ -164,6 +166,8 @@ export function CertificacionesSeccion({
         </div>
         <Button
           onClick={() => setModalCrear(true)}
+          disabled={offline}
+          title={offline ? 'No disponible sin conexión' : undefined}
           className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
         >
           <Plus className="mr-2 h-4 w-4" />

@@ -58,6 +58,7 @@ import { ObraFormDialog } from './obra-form-dialog'
 import { ObraDetalle } from './obra-detalle'
 import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 
 interface ObrasListProps {
   /** Si se pasa, muestra el detalle de la obra seleccionada en vez de la lista. */
@@ -82,6 +83,7 @@ export function ObrasList({
   const crearObra = useCrearObra()
   const actualizarObra = useActualizarObra()
   const eliminarObra = useEliminarObra()
+  const { puede: puedeEscribir, offline } = usePuedeEscribir()
 
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
@@ -189,7 +191,7 @@ export function ObrasList({
               : `${obras.length} obra(s) registrada(s) · Ejercicio activo: ${sesion.ejercicioAnio}`}
           </p>
         </div>
-        <Button onClick={() => setModalCrear(true)} className="h-11">
+        <Button onClick={() => setModalCrear(true)} disabled={offline} className="h-11" title={offline ? 'No disponible sin conexión' : undefined}>
           <Plus className="mr-2 h-4 w-4" />
           Nueva obra
         </Button>

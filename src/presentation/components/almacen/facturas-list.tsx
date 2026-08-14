@@ -46,6 +46,7 @@ import { FacturaFormDialog } from './factura-form-dialog'
 import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import type { EstadoDocumento } from '@/domain/types'
 
 const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
@@ -59,6 +60,7 @@ export function FacturasList() {
   const { data: facturas = [], isLoading } = useFacturas()
   const eliminarFactura = useEliminarFactura()
   const crearFactura = useCrearFactura()
+  const { offline } = usePuedeEscribir()
 
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
@@ -107,6 +109,8 @@ export function FacturasList() {
         </div>
         <Button
           onClick={() => setModalCrear(true)}
+          disabled={offline}
+          title={offline ? 'No disponible sin conexión' : undefined}
           className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow"
         >
           <Plus className="mr-2 h-4 w-4" />

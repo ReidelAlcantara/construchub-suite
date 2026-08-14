@@ -34,6 +34,7 @@ import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { FacturaServicioFormDialog } from './factura-servicio-form-dialog'
 import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { toast } from 'sonner'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
 
@@ -68,6 +69,7 @@ export function FacturasServicioPanel() {
     categoriaActiva === 'TODAS' ? undefined : categoriaActiva,
   )
   const crear = useCrearFacturaServicio()
+  const { offline } = usePuedeEscribir()
   const eliminar = useEliminarFacturaServicio()
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
@@ -160,6 +162,8 @@ export function FacturasServicioPanel() {
         </div>
         <Button
           onClick={() => setModalCrear(true)}
+          disabled={offline}
+          title={offline ? 'No disponible sin conexión' : undefined}
           className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
         >
           <Plus className="mr-2 h-4 w-4" />

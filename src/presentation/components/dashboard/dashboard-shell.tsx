@@ -45,6 +45,7 @@ import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo
 import { InformeObjeto } from '@/presentation/components/informes/informe-objeto'
 import { InformesPanel } from '@/presentation/components/informes/informes-panel'
 import { InformeEjercicio } from '@/presentation/components/informes/informe-ejercicio'
+import { ConexionIndicator, OfflineBanner, usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -225,6 +226,9 @@ export function DashboardShell() {
 
           {/* Right: theme toggle + user */}
           <div className="flex items-center gap-2">
+            {/* Indicador de conexión */}
+            <ConexionIndicator />
+
             {/* Theme toggle */}
             {mounted && (
               <Button
@@ -266,6 +270,9 @@ export function DashboardShell() {
           </div>
         </div>
       </header>
+
+      {/* Banner offline (debajo del header cuando no hay conexión) */}
+      <OfflineBanner />
 
       {/* === CONTENIDO PRINCIPAL === */}
       <main className="flex-1 overflow-y-auto px-4 py-4 pb-32">

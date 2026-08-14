@@ -35,6 +35,7 @@ import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { PresupuestoFormDialog } from './presupuesto-form-dialog'
 import { CertificacionFormDialog } from './certificacion-form-dialog'
 import { toast } from 'sonner'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import type { EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
 
@@ -129,6 +130,7 @@ function PresupuestosList() {
   const { data: presupuestos = [], isLoading } = usePresupuestos()
   const crear = useCrearPresupuesto()
   const eliminar = useEliminarPresupuesto()
+  const { offline } = usePuedeEscribir()
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<PresupuestoItem | null>(null)
@@ -166,6 +168,8 @@ function PresupuestosList() {
         </div>
         <Button
           onClick={() => setModalCrear(true)}
+          disabled={offline}
+          title={offline ? 'No disponible sin conexión' : undefined}
           className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -349,6 +353,7 @@ function CertificacionesList() {
   const crear = useCrearCertificacion()
   const actualizar = useActualizarCertificacion()
   const eliminar = useEliminarCertificacion()
+  const { offline } = usePuedeEscribir()
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
   const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
@@ -427,6 +432,8 @@ function CertificacionesList() {
         </div>
         <Button
           onClick={() => setModalCrear(true)}
+          disabled={offline}
+          title={offline ? 'No disponible sin conexión' : undefined}
           className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
         >
           <Plus className="mr-2 h-4 w-4" />
