@@ -223,8 +223,8 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                     margin={{ top: 5, right: 20, left: 5, bottom: 5 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" horizontal={false} />
-                    <XAxis type="number" stroke="oklch(0.6 0.01 280)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => formatCompact(v)} />
-                    <YAxis type="category" dataKey="name" stroke="oklch(0.6 0.01 280)" fontSize={10} tickLine={false} axisLine={false} width={100} />
+                    <XAxis type="number" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => formatCompact(v)} />
+                    <YAxis type="category" dataKey="name" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} width={100} />
                     <Tooltip
                       contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                       formatter={(v: number, _name: string, props: { payload?: { fullName?: string } }) => [formatCUP(v), props?.payload?.fullName ?? '']}
@@ -276,7 +276,7 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                         contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                         formatter={(v: number) => [`${v} objeto(s)`, '']}
                       />
-                      <Legend wrapperStyle={{ fontSize: '11px' }} />
+                      <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-border/30">

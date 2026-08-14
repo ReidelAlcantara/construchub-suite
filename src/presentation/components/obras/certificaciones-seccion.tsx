@@ -144,10 +144,16 @@ export function CertificacionesSeccion({
 
   // Cargar constructores para verificar si tienen factor personalizado
   const { data: constructoresConfig = [] } = useConfiguracionPorTipo('CONSTRUCTOR')
-  // Buscar el constructor del objeto por nombre para obtener su factor personalizado
-  const constructorConfig = constructoresConfig.find((c) => c.nombre === constructorContratado)
+  // Buscar el constructor del objeto por nombre (comparación insensible a mayúsculas/espacios)
+  // para obtener su factor personalizado
+  const constructorConfig = constructoresConfig.find((c) => {
+    const a = c.nombre.trim().toLowerCase()
+    const b = constructorContratado.trim().toLowerCase()
+    return a === b || a.includes(b) || b.includes(a)
+  })
   const factorConstructor = constructorConfig?.factor ?? null
-  // El factor efectivo es: factor del constructor (si tiene) > factor global
+  // El factor efectivo es: si el constructor tiene factor propio → usar ese
+  // Si no → usar el factor global (default para todos)
   const factorEfectivo = factorConstructor !== null ? factorConstructor : factorGlobal
 
   // Totales

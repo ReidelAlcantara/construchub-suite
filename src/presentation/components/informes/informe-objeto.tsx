@@ -279,8 +279,8 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={barData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" />
-                  <XAxis dataKey="name" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                  <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                   <Tooltip
                     contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                     formatter={(v: number) => [formatCUP(v), '']}
@@ -325,7 +325,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                     contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                     formatter={(v: number) => [formatCUP(v), '']}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>
@@ -356,8 +356,8 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" />
-                <XAxis dataKey="mes" stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="oklch(0.6 0.01 280)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <XAxis dataKey="mes" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
                   contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                   formatter={(v: number) => [formatCUP(v), '']}
