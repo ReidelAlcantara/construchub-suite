@@ -162,8 +162,9 @@ function ObjetoFormContent({
     objetoInicial?.numeroContrato ?? '',
   )
 
-  // Cargar lista de constructores desde configuración
+  // Cargar listas desde configuración
   const { data: constructores = [] } = useConfiguracionPorTipo('CONSTRUCTOR')
+  const { data: entidadesInversionistas = [] } = useConfiguracionPorTipo('ENTIDAD_INVERSIONISTA')
 
   // Cuando se selecciona un constructor del dropdown, autocompletar nombre + NIT
   const handleConstructorChange = (id: string) => {
@@ -179,6 +180,22 @@ function ObjetoFormContent({
   // Determinar el valor actual del Select (si el constructor coincide con uno configurado)
   const constructorSeleccionadoId = constructores.find(
     (c) => c.nombre === constructorContratado,
+  )?.id ?? ''
+
+  // Cuando se selecciona una entidad inversionista del dropdown, autocompletar nombre + NIT
+  const handleEntidadChange = (id: string) => {
+    const entidad = entidadesInversionistas.find((e) => e.id === id)
+    if (entidad) {
+      setEntidadInversionistaNombre(entidad.nombre)
+      setEntidadInversionistaNit(entidad.nit ?? '')
+    } else {
+      setEntidadInversionistaNombre(id) // fallback: usar como texto libre
+    }
+  }
+
+  // Determinar el valor actual del Select de entidad (si coincide con una configurada)
+  const entidadSeleccionadaId = entidadesInversionistas.find(
+    (e) => e.nombre === entidadInversionistaNombre,
   )?.id ?? ''
 
   // Campos financieros: string formateado con separadores de miles.
@@ -265,7 +282,7 @@ function ObjetoFormContent({
 
           {/* Constructor contratado: dropdown de configuración + NIT autocompletado */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="objeto-constructor" className="flex items-center gap-1.5">
                 <HardHat className="h-3.5 w-3.5" />
                 Constructor contratado *
@@ -275,20 +292,20 @@ function ObjetoFormContent({
                   value={constructorSeleccionadoId}
                   onValueChange={handleConstructorChange}
                 >
-                  <SelectTrigger id="objeto-constructor">
+                  <SelectTrigger id="objeto-constructor" className="w-full">
                     <SelectValue placeholder="Seleccionar constructor..." />
                   </SelectTrigger>
                   <SelectContent>
                     {constructores.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        <span className="flex flex-col">
-                          <span>{c.nombre}</span>
+                        <div className="flex flex-col min-w-0 max-w-full">
+                          <span className="truncate">{c.nombre}</span>
                           {c.nit && (
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[10px] text-muted-foreground truncate">
                               NIT: {c.nit}
                             </span>
                           )}
-                        </span>
+                        </div>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -306,7 +323,7 @@ function ObjetoFormContent({
                 Seleccione de la lista configurada o escriba manualmente si no existe.
               </p>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="objeto-constructor-nit">NIT del constructor</Label>
               <Input
                 id="objeto-constructor-nit"
@@ -317,21 +334,49 @@ function ObjetoFormContent({
             </div>
           </div>
 
-          {/* Entidad inversionista (nombre + NIT) */}
+          {/* Entidad inversionista (dropdown de configuración + NIT autocompletado) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="objeto-entidad-nombre" className="flex items-center gap-1.5">
                 <Building2 className="h-3.5 w-3.5" />
                 Entidad inversionista
               </Label>
-              <Input
-                id="objeto-entidad-nombre"
-                value={entidadInversionistaNombre}
-                onChange={(e) => setEntidadInversionistaNombre(e.target.value)}
-                placeholder="Ej. Grupo Hotelero S.A."
-              />
+              {entidadesInversionistas.length > 0 ? (
+                <Select
+                  value={entidadSeleccionadaId}
+                  onValueChange={handleEntidadChange}
+                >
+                  <SelectTrigger id="objeto-entidad-nombre" className="w-full">
+                    <SelectValue placeholder="Seleccionar entidad..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {entidadesInversionistas.map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        <div className="flex flex-col min-w-0 max-w-full">
+                          <span className="truncate">{e.nombre}</span>
+                          {e.nit && (
+                            <span className="text-[10px] text-muted-foreground truncate">
+                              NIT: {e.nit}
+                            </span>
+                          )}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id="objeto-entidad-nombre"
+                  value={entidadInversionistaNombre}
+                  onChange={(e) => setEntidadInversionistaNombre(e.target.value)}
+                  placeholder="No hay entidades en configuración. Escriba manualmente."
+                />
+              )}
+              <p className="text-[10px] text-muted-foreground">
+                Configure entidades en Configuración · Listas para autocompletar el NIT.
+              </p>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="objeto-entidad-nit">NIT entidad inversionista</Label>
               <Input
                 id="objeto-entidad-nit"

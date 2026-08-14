@@ -19,6 +19,7 @@ import type { TipoConfiguracion } from '@/domain/types'
 const TIPOS_VALIDOS: TipoConfiguracion[] = [
   'CONSTRUCTOR',
   'CLIENTE',
+  'ENTIDAD_INVERSIONISTA',
   'ELABORADO_POR',
   'APROBADO_POR',
   'ENTREGADO_A',

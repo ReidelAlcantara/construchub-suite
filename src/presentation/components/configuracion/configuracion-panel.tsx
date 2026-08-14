@@ -63,8 +63,9 @@ const SECCIONES: {
     label: 'Listas desplegables',
     icon: HardHat,
     tipos: [
-      { tipo: 'CONSTRUCTOR', label: 'Constructores', descripcion: 'Empresas constructoras', icon: HardHat, color: 'bg-accent/10 text-accent' },
-      { tipo: 'CLIENTE', label: 'Clientes', descripcion: 'Clientes de vales y facturas', icon: Users, color: 'bg-primary/10 text-primary' },
+      { tipo: 'CONSTRUCTOR', label: 'Constructores', descripcion: 'Empresas constructoras con NIT', icon: HardHat, color: 'bg-accent/10 text-accent' },
+      { tipo: 'CLIENTE', label: 'Clientes', descripcion: 'Clientes de vales y facturas con NIT', icon: Users, color: 'bg-primary/10 text-primary' },
+      { tipo: 'ENTIDAD_INVERSIONISTA', label: 'Entidades Inversionistas', descripcion: 'Entidades que invierten en obras (con NIT)', icon: Building2, color: 'bg-cyan-500/10 text-cyan-500' },
       { tipo: 'ENTREGADO_A', label: 'Entregado a', descripcion: 'Quién recibe materiales', icon: PackageOpen, color: 'bg-purple-500/10 text-purple-500' },
       { tipo: 'SOLICITADO_POR', label: 'Solicitado por', descripcion: 'Quién solicita', icon: Hand, color: 'bg-orange-500/10 text-orange-500' },
       { tipo: 'ELABORADO_POR', label: 'Elaborado por', descripcion: 'Quién elabora documentos', icon: UserCog, color: 'bg-blue-500/10 text-blue-500' },
@@ -328,6 +329,7 @@ function SistemaSeccion({ onNavegarUsuarios, onNavegarEjercicios }: { onNavegarU
 const TIPO_LABELS: Record<TipoConfiguracion, string> = {
   CONSTRUCTOR: 'Constructores',
   CLIENTE: 'Clientes',
+  ENTIDAD_INVERSIONISTA: 'Entidades Inversionistas',
   ELABORADO_POR: 'Elaborado por',
   APROBADO_POR: 'Aprobado por',
   ENTREGADO_A: 'Entregado a',
@@ -351,7 +353,7 @@ function ConfigFormDialog({
   const [descripcion, setDescripcion] = useState(itemInicial?.descripcion ?? '')
   const esFactor = tipo === 'FACTOR_CERTIFICACION'
   // Mostrar NIT solo para tipos que lo necesitan (empresas / personas jurídicas)
-  const muestraNit = tipo === 'CONSTRUCTOR' || tipo === 'CLIENTE'
+  const muestraNit = tipo === 'CONSTRUCTOR' || tipo === 'CLIENTE' || tipo === 'ENTIDAD_INVERSIONISTA'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

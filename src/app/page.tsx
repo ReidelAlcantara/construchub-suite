@@ -2,10 +2,15 @@
 // PÁGINA PRINCIPAL - ConstrucHub
 // ===================================================================
 // Esta página actúa como orquestador de las vistas principales:
-// 1. SplashScreen (al iniciar la app, mientras se verifica la sesión)
+// 1. SplashScreen (al iniciar la app, durante su duración mínima)
 // 2. WelcomeScreen (post-login, antes de mostrar el dashboard)
 // 3. Landing page (cuando no hay sesión)
 // 4. Dashboard (cuando hay sesión activa)
+//
+// El SplashScreen se muestra SIEMPRE al menos su duración mínima,
+// sin importar cuándo termine la verificación de sesión. Esto evita
+// que desaparezca antes de tiempo cuando no hay sesión (caso típico
+// en que cargarSesion() responde en ~100ms).
 //
 // force-dynamic: la página usa cookies de sesión y no puede ser
 // prerenderizada estáticamente.
@@ -28,21 +33,30 @@ import { SplashScreen } from '@/presentation/components/splash/splash-screen'
 export default function Home() {
   const { sesion, cargando, cargarSesion } = useAuthViewModel()
   const [loginOpen, setLoginOpen] = useState(false)
-  // El SplashScreen se muestra UNA sola vez por sesión del navegador
-  const [splashInicialMostrado, setSplashInicialMostrado] = useState(false)
+  // showSplash: el splash se muestra hasta que onComplete se dispara
+  // (después de su duración mínima), sin importar cuándo termine cargarSesion.
+  const [showSplash, setShowSplash] = useState(true)
 
   useEffect(() => {
     cargarSesion()
   }, [cargarSesion])
 
-  // Mostrar SplashScreen solo en la primera carga (no en cada render)
-  if (cargando && !splashInicialMostrado) {
+  // El splash SIEMPRE se muestra al menos su duración (1500ms).
+  // La verificación de sesión (cargarSesion) corre en paralelo;
+  // cuando el splash termina, oculta y revela landing/dashboard.
+  if (showSplash) {
     return (
       <SplashScreen
         duracion={1500}
-        onComplete={() => setSplashInicialMostrado(true)}
+        onComplete={() => setShowSplash(false)}
       />
     )
+  }
+
+  // Mientras el splash se muestra, cargando pudo haber terminado ya.
+  // Si todavía está cargando (poco probable), mostrar spinner simple.
+  if (cargando) {
+    return null
   }
 
   // Si hay sesión activa, mostrar el dashboard.

@@ -169,6 +169,7 @@ export interface ObjetoObraConStats extends ObjetoObra {
 export type TipoConfiguracion =
   | 'CONSTRUCTOR'
   | 'CLIENTE'
+  | 'ENTIDAD_INVERSIONISTA'
   | 'ELABORADO_POR'
   | 'APROBADO_POR'
   | 'ENTREGADO_A'
