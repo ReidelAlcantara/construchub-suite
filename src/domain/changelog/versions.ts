@@ -1,0 +1,149 @@
+// ===================================================================
+// DATOS DE VERSIONES — ConstrucHub
+// ===================================================================
+// Historial completo de versiones con cambios agrupados.
+// Se usa en:
+//   - ChangelogPanel (módulo Configuración)
+//   - UpdateNotifier (diálogo "de versión X a versión Y")
+//
+// Formato de versión: SemVer (MAJOR.MINOR.PATCH)
+//   - MAJOR: cambios breaking
+//   - MINOR: nuevas funcionalidades
+//   - PATCH: correcciones de bugs
+// ===================================================================
+
+export interface CambioVersion {
+  tipo: 'feature' | 'fix' | 'refactor' | 'breaking'
+  descripcion: string
+}
+
+export interface VersionInfo {
+  version: string
+  fecha: string // ISO date
+  titulo: string
+  cambios: CambioVersion[]
+}
+
+export const VERSION_ACTUAL = '1.4.0'
+
+export const VERSIONES: VersionInfo[] = [
+  // === v1.4.0 — Actual ===
+  {
+    version: '1.4.0',
+    fecha: '2026-08-15',
+    titulo: 'Changelog + ajustes de UI',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Changelog completo en Configuración con historial de versiones' },
+      { tipo: 'feature', descripcion: 'Diálogo de actualización muestra "de versión X a versión Y" con cambios' },
+      { tipo: 'fix', descripcion: 'Eliminar flecha decorativa del borde derecho de tarjetas de obra' },
+      { tipo: 'fix', descripcion: 'Botones de certificaciones siempre visibles (sin depender de hover)' },
+      { tipo: 'fix', descripcion: 'Eliminar flecha "Ver detalle" de tarjetas de objetos (ya son clickeables)' },
+    ],
+  },
+  // === v1.3.0 — Informes ===
+  {
+    version: '1.3.0',
+    fecha: '2026-08-14',
+    titulo: 'Módulo Informes + edición de certificaciones',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Informes: Ficha de Objeto de Obra con gráficos + PDF' },
+      { tipo: 'feature', descripcion: 'Comparativa de Objetos del ejercicio con ranking, top constructores y tabla ordenable' },
+      { tipo: 'feature', descripcion: 'Edición de certificaciones en módulo Presupuestos (botón lápiz funcional)' },
+      { tipo: 'feature', descripcion: 'Diálogos de eliminación con aviso explícito de irreversibilidad' },
+      { tipo: 'fix', descripcion: 'Bug "Julio 5" en certificaciones: mes se recalcula en backend con UTC' },
+    ],
+  },
+  // === v1.2.0 — Splash + landing ===
+  {
+    version: '1.2.0',
+    fecha: '2026-08-13',
+    titulo: 'Splash screen + WelcomeScreen + landing actualizado',
+    cambios: [
+      { tipo: 'feature', descripcion: 'SplashScreen con logo animado al iniciar la app (1.5s)' },
+      { tipo: 'feature', descripcion: 'WelcomeScreen post-login con avatar, partículas y año del ejercicio' },
+      { tipo: 'feature', descripcion: 'Landing actualizado con features reales (8 módulos activos)' },
+      { tipo: 'fix', descripcion: 'Botón X duplicado en formulario de login (PIN)' },
+      { tipo: 'fix', descripcion: 'Select dropdown overflow: nombres largos ya no se superponen' },
+      { tipo: 'fix', descripcion: 'ENTIDAD_INVERSIONISTA como tipo configurable con NIT' },
+      { tipo: 'fix', descripcion: 'Entidad inversionista siempre es Select (no Input libre)' },
+    ],
+  },
+  // === v1.1.0 — Cloudinary + adjuntos ===
+  {
+    version: '1.1.0',
+    fecha: '2026-08-12',
+    titulo: 'Escaneos de facturas en Cloudinary + NIT + entidad inversionista',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Subida de escaneos PDF/imágenes a Cloudinary desde formularios' },
+      { tipo: 'feature', descripcion: 'Modo pendiente: subir adjuntos antes de crear el documento' },
+      { tipo: 'feature', descripcion: 'Campo NIT para constructores y clientes en Configuración' },
+      { tipo: 'feature', descripcion: 'Entidad inversionista (nombre + NIT) en objetos de obra' },
+      { tipo: 'feature', descripcion: 'Dropdown de constructores desde configuración con autocompletado de NIT' },
+      { tipo: 'feature', descripcion: 'Botón 📎 en listas de facturas para ver/subir adjuntos' },
+      { tipo: 'feature', descripcion: 'Certificaciones organizadas por pestañas mensuales (Ene–Dic)' },
+      { tipo: 'fix', descripcion: 'Bug "marcar como pagada" redirigía al dashboard — ahora se queda en el módulo' },
+      { tipo: 'fix', descripcion: 'Diálogo "presupuesto sobregirado" cuando pendiente es negativo' },
+    ],
+  },
+  // === v1.0.0 — Lanzamiento ===
+  {
+    version: '1.0.0',
+    fecha: '2026-08-10',
+    titulo: 'Lanzamiento oficial — ConstrucHub v1.0',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Obras y Objetos con aislamiento por ejercicio contable' },
+      { tipo: 'feature', descripcion: 'Módulo Almacén: Vales, Ofertas y Facturas Comerciales en cascada' },
+      { tipo: 'feature', descripcion: 'Módulo Presupuestos con certificaciones y factor global' },
+      { tipo: 'feature', descripcion: 'Módulo Facturas de Servicio (7 categorías)' },
+      { tipo: 'feature', descripcion: 'Módulo Configuración con listas desplegables (constructores, clientes, etc.)' },
+      { tipo: 'feature', descripcion: 'Módulo Usuarios con roles (Dueño, Administrador, Usuario) y PIN bcrypt' },
+      { tipo: 'feature', descripcion: 'Módulo Ejercicios Contables (activar, cerrar, reabrir)' },
+      { tipo: 'feature', descripcion: 'Dashboard con gráficos (área, radiales, pie, estado certificaciones)' },
+      { tipo: 'feature', descripcion: 'Export PDF de objeto de obra con jsPDF' },
+      { tipo: 'feature', descripcion: 'Sistema de bloqueo de obras (30 min) con diálogo informativo' },
+      { tipo: 'feature', descripcion: 'Notificación de deploy con UpdateNotifier' },
+      { tipo: 'feature', descripcion: 'PWA + dock flotante inferior estilo macOS' },
+      { tipo: 'feature', descripcion: 'Tema dual light/dark con glassmorphism y neón' },
+      { tipo: 'feature', descripcion: 'Separadores de miles en campos financieros' },
+      { tipo: 'feature', descripcion: 'Factor global de certificación configurable' },
+    ],
+  },
+  // === v0.1.0 — Inicial ===
+  {
+    version: '0.1.0',
+    fecha: '2026-08-05',
+    titulo: 'Inicialización del proyecto',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Setup inicial: Next.js 16 + TypeScript + Prisma + Neon PostgreSQL' },
+      { tipo: 'feature', descripcion: 'Clean Architecture + MVVM con shadcn/ui y Tailwind' },
+      { tipo: 'feature', descripcion: 'Autenticación con JWT + PIN hasheado con bcrypt' },
+    ],
+  },
+]
+
+/**
+ * Obtiene la información de una versión específica.
+ */
+export function obtenerVersion(version: string): VersionInfo | undefined {
+  return VERSIONES.find((v) => v.version === version)
+}
+
+/**
+ * Obtiene todas las versiones entre dos versiones (excluyendo la anterior,
+ * incluyendo la nueva). Útil para mostrar "qué cambió desde tu versión".
+ */
+export function obtenerCambiosEntreVersiones(
+  versionAnterior: string,
+  versionNueva: string,
+): VersionInfo[] {
+  const idxAnterior = VERSIONES.findIndex((v) => v.version === versionAnterior)
+  const idxNueva = VERSIONES.findIndex((v) => v.version === versionNueva)
+
+  if (idxAnterior === -1 || idxNueva === -1 || idxAnterior >= idxNueva) {
+    // Si no encuentra la anterior, devolver solo la nueva
+    return idxNueva !== -1 ? [VERSIONES[idxNueva]] : []
+  }
+
+  // Devolver las versiones entre (sin incluir) la anterior y (incluyendo) la nueva
+  return VERSIONES.slice(idxAnterior + 1, idxNueva + 1)
+}

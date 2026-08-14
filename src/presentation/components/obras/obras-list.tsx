@@ -25,7 +25,6 @@ import {
   Hotel,
   BedDouble,
   Layers,
-  ArrowRight,
   Lock,
 } from 'lucide-react'
 import {
@@ -359,7 +358,6 @@ export function ObrasList({
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
-                          <ArrowRight className="h-4 w-4 text-muted-foreground ml-1 group-hover:translate-x-0.5 transition-transform" />
                         </div>
                       </div>
                     </div>

@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Pencil, Trash2, HardHat, Users, UserCog, CheckCircle,
   PackageOpen, Hand, Briefcase, Calculator, Settings, Search,
-  Loader2, Building2, CalendarRange,
+  Loader2, Building2, CalendarRange, GitBranch,
   type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -40,6 +40,7 @@ import {
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { toast } from 'sonner'
 import type { TipoConfiguracion } from '@/domain/types'
+import { ChangelogPanel } from '@/presentation/components/changelog/changelog-panel'
 import { cn } from '@/lib/utils'
 
 // === Configuración de tipos por sección ===
@@ -102,8 +103,14 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
   const [busqueda, setBusqueda] = useState('')
   const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; nit?: string | null; descripcion: string } | null } | null>(null)
   const [itemEliminar, setItemEliminar] = useState<{ id: string; nombre: string; tipo: TipoConfiguracion } | null>(null)
+  const [mostrarChangelog, setMostrarChangelog] = useState(false)
 
   if (!sesion) return null
+
+  // Si se solicitó ver el changelog, mostrarlo en vez del panel principal
+  if (mostrarChangelog) {
+    return <ChangelogPanelVista onVolver={() => setMostrarChangelog(false)} />
+  }
 
   const esAdmin = sesion.rol === 'DUEÑO' || sesion.rol === 'ADMINISTRADOR'
 
@@ -156,7 +163,11 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
       <AnimatePresence mode="wait">
         <motion.div key={seccion} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
           {seccion === 'sistema' ? (
-            <SistemaSeccion onNavegarUsuarios={() => onNavegar?.('usuarios')} onNavegarEjercicios={() => onNavegar?.('ejercicios')} />
+            <SistemaSeccion
+              onNavegarUsuarios={() => onNavegar?.('usuarios')}
+              onNavegarEjercicios={() => onNavegar?.('ejercicios')}
+              onVerChangelog={() => setMostrarChangelog(true)}
+            />
           ) : (
             <div className="space-y-4">
               {tiposSeccion.map((tipoCfg) => {
@@ -293,9 +304,17 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
 // Sección Sistema
 // ===================================================================
 
-function SistemaSeccion({ onNavegarUsuarios, onNavegarEjercicios }: { onNavegarUsuarios: () => void; onNavegarEjercicios: () => void }) {
+function SistemaSeccion({
+  onNavegarUsuarios,
+  onNavegarEjercicios,
+  onVerChangelog,
+}: {
+  onNavegarUsuarios: () => void
+  onNavegarEjercicios: () => void
+  onVerChangelog?: () => void
+}) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <Card className="glass border-border/50 border-glow cursor-pointer" onClick={onNavegarUsuarios}>
         <div className="p-6 flex items-center gap-4">
           <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -318,8 +337,27 @@ function SistemaSeccion({ onNavegarUsuarios, onNavegarEjercicios }: { onNavegarU
           </div>
         </div>
       </Card>
+      <Card className="glass border-border/50 border-glow cursor-pointer" onClick={onVerChangelog}>
+        <div className="p-6 flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-violet-500/10 flex items-center justify-center">
+            <GitBranch className="h-6 w-6 text-violet-500" />
+          </div>
+          <div>
+            <h3 className="font-display font-semibold">Historial de Versiones</h3>
+            <p className="text-sm text-muted-foreground">Changelog completo de la aplicación</p>
+          </div>
+        </div>
+      </Card>
     </div>
   )
+}
+
+/**
+ * Wrapper que renderiza el ChangelogPanel dentro del ConfiguracionPanel.
+ * Se usa cuando el usuario hace clic en "Historial de Versiones".
+ */
+function ChangelogPanelVista({ onVolver }: { onVolver: () => void }) {
+  return <ChangelogPanel onVolver={onVolver} />
 }
 
 // ===================================================================
