@@ -427,7 +427,7 @@ function CertCard({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
             onClick={onEditar}
             title="Editar certificación"
           >
@@ -436,7 +436,7 @@ function CertCard({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="h-7 w-7 hover:bg-muted/60 transition-colors"
             onClick={onTogglePagada}
             title={cert.pagada ? 'Marcar como pendiente' : 'Marcar como pagada'}
           >
@@ -448,7 +448,7 @@ function CertCard({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-destructive hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+            className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors"
             onClick={onEliminar}
             title="Eliminar certificación"
           >

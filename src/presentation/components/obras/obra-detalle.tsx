@@ -38,7 +38,6 @@ import {
   Wallet,
   Calculator,
   ChevronDown,
-  ArrowRight,
 } from 'lucide-react'
 import {
   Card,
@@ -592,6 +591,18 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
             className="flex items-center gap-1"
             onClick={(e) => e.stopPropagation()}
           >
+            {expandido && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={onAbrirDetalle}
+                title="Ver detalle completo del objeto"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Ver detalle
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -756,11 +767,7 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
         )}
       </AnimatePresence>
 
-      {/* === Footer con CTA "Ver detalle" ===
-          Pie de la tarjeta con un botón discreto que lleva al detalle
-          completo del objeto. Aparece cuando está colapsada para
-          indicar que hay más información disponible.
-      */}
+      {/* === Footer con pendiente (sin flecha — la tarjeta es clickeable) */}
       {!expandido && (
         <div
           className="px-4 py-2 border-t border-border/50 bg-muted/10 flex items-center justify-between text-xs"
@@ -778,29 +785,9 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
               'Sin datos financieros completos'
             )}
           </span>
-          <button
-            onClick={onAbrirDetalle}
-            className="flex items-center gap-1 text-primary hover:gap-2 transition-all font-medium"
-          >
-            Ver detalle
-            <ArrowRight className="h-3 w-3" />
-          </button>
-        </div>
-      )}
-
-      {/* Cuando está expandida, mostrar el CTA "Ver detalle completo" al final */}
-      {expandido && (
-        <div
-          className="px-4 py-2.5 border-t border-border/50 bg-primary/5 flex items-center justify-end"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={onAbrirDetalle}
-            className="flex items-center gap-1.5 text-sm text-primary hover:gap-2.5 transition-all font-medium"
-          >
-            Ver detalle completo del objeto
-            <ArrowRight className="h-4 w-4" />
-          </button>
+          <span className="text-[10px] text-muted-foreground/60">
+            Click para expandir
+          </span>
         </div>
       )}
     </motion.div>
