@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.7.0'
+export const VERSION_ACTUAL = '1.8.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.7.0 — Actual ===
+  // === v1.8.0 — Actual ===
+  {
+    version: '1.8.0',
+    fecha: '2026-08-16',
+    titulo: 'Panel de Notificaciones con alertas automáticas',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Sistema de notificaciones con campana en barra superior (badge de no leídas)' },
+      { tipo: 'feature', descripcion: 'Alerta automática: contratos sobregirados (pendiente por facturar negativo)' },
+      { tipo: 'feature', descripcion: 'Alerta automática: certificaciones pendientes de pago con total' },
+      { tipo: 'feature', descripcion: 'Alerta automática: inventario agotado o bajo stock (<20% del total)' },
+      { tipo: 'feature', descripcion: 'Alerta automática: obras sin actividad en 30 días' },
+      { tipo: 'feature', descripcion: 'Panel desplegable con lista de notificaciones, iconos por tipo y colores' },
+      { tipo: 'feature', descripcion: 'Marcar individual o todas como leídas' },
+      { tipo: 'feature', descripcion: 'Clic en notificación → navega a la vista relacionada' },
+      { tipo: 'feature', descripcion: 'Deduplicación: no crea alertas duplicadas el mismo día' },
+      { tipo: 'feature', descripcion: 'Refresco automático cada 1 minuto' },
+    ],
+  },
+  // === v1.7.0 ===
   {
     version: '1.7.0',
     fecha: '2026-08-16',

@@ -48,6 +48,7 @@ import { InformeEjercicio } from '@/presentation/components/informes/informe-eje
 import { InformeCertificaciones } from '@/presentation/components/informes/informe-certificaciones'
 import { InformeFactorCalculado } from '@/presentation/components/informes/informe-factor-calculado'
 import { FotosObrasPanel } from '@/presentation/components/fotos-obras/fotos-obras-panel'
+import { CampanaNotificaciones } from '@/presentation/components/notificaciones/campana-notificaciones'
 import { ConexionIndicator, OfflineBanner, usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { cn } from '@/lib/utils'
 
@@ -241,8 +242,11 @@ export function DashboardShell() {
             </DropdownMenu>
           </div>
 
-          {/* Right: theme toggle + user */}
+          {/* Right: notifications + connection + theme toggle + user */}
           <div className="flex items-center gap-2">
+            {/* Campana de notificaciones */}
+            <CampanaNotificaciones onNavegar={setVistaActiva} />
+
             {/* Indicador de conexión */}
             <ConexionIndicator />
 

@@ -49,6 +49,7 @@ model Usuario {
   documentosExpediente DocumentoExpediente[]
   bloqueosObra         BloqueoObra[]
   fotosObra            FotoObra[]
+  notificaciones       Notificacion[]
 
   @@index([rol])
   @@index([activo])
@@ -82,6 +83,7 @@ model EjercicioContable {
   obras              Obra[]
   inventarioItems    InventarioItem[]
   fotosObra          FotoObra[]
+  notificaciones     Notificacion[]
 
   @@index([activo])
 }
@@ -947,4 +949,49 @@ model AppVersion {
   version   String   @unique
   deployAt  DateTime @default(now())
   commit    String?
+}
+
+// ===================================================================
+// MODELO: Notificacion
+// ===================================================================
+// Sistema de notificaciones para alertar a los usuarios sobre:
+//   - Contratos sobregirados (pendiente por facturar negativo)
+//   - Certificaciones pendientes de pago
+//   - Obras sin actividad
+//   - Inventario bajo
+//   - Actualizaciones del sistema
+//
+// Las notificaciones se generan automáticamente al consultar el
+// endpoint GET /api/notificaciones (que escanea anomalías en tiempo
+// real) y también pueden crearse manualmente.
+// ===================================================================
+
+enum TipoNotificacion {
+  SOBREGIRO         // Contrato sobregirado
+  PENDIENTE_PAGO    // Certificaciones pendientes de pago
+  SIN_ACTIVIDAD     // Obra/objeto sin actividad
+  INVENTARIO_BAJO   // Item de inventario agotado o bajo
+  SISTEMA           // Notificación del sistema (actualización, etc.)
+  INFO              // Información general
+}
+
+model Notificacion {
+  id           String           @id @default(cuid())
+  tipo         TipoNotificacion
+  titulo       String
+  mensaje      String
+  leida        Boolean          @default(false)
+  link         String?                     // Vista a la que navigar (ej: 'obras')
+  refId        String?                     // ID del elemento relacionado
+  ejercicioId  String?
+  usuarioId    String?                     // null = para todos los usuarios
+  createdAt    DateTime         @default(now())
+
+  ejercicio    EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: Cascade)
+  usuario      Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, leida])
+  @@index([ejercicioId])
+  @@index([tipo])
+  @@index([createdAt])
 }
