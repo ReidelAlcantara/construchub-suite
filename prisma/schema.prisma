@@ -754,26 +754,34 @@ model ModeloPrecons3 {
   ejercicioId     String
   usuarioId       String
 
-  // Las 19 filas del modelo PRECONS 3
+  // Las 22 filas del modelo PRECONS 3 (Resolución 153/2025 Anexo I)
+  // SECCIÓN PRIMERA: Gastos directos de producción
   fila1           Decimal? @db.Decimal(14, 2)  // Materias primas y materiales
   fila2           Decimal? @db.Decimal(14, 2)  // Mano de obra
   fila3           Decimal? @db.Decimal(14, 2)  // Uso de equipos
   fila4           Decimal? @db.Decimal(14, 2)  // Otros gastos directos
-  fila5           Decimal? @db.Decimal(14, 2)  // Subtotal costos directos (1+2+3+4)
+  fila5           Decimal? @db.Decimal(14, 2)  // Subtotal de gastos directos (1+2+3+4)
+  // SECCIÓN SEGUNDA: Gastos indirectos y margen
   fila6           Decimal? @db.Decimal(14, 2)  // Gastos indirectos
-  fila7           Decimal? @db.Decimal(14, 2)  // Subtotal (5+6)
+  fila7           Decimal? @db.Decimal(14, 2)  // Subtotal costo total (5+6)
   fila8           Decimal? @db.Decimal(14, 2)  // Utilidad
-  fila9           Decimal? @db.Decimal(14, 2)  // Subtotal (7+8)
-  fila10          Decimal? @db.Decimal(14, 2)  // Impuesto sobre las ventas
-  fila11          Decimal? @db.Decimal(14, 2)  // Impuesto sobre el trabajo
-  fila12          Decimal? @db.Decimal(14, 2)  // Contribución seguridad social
+  fila9           Decimal? @db.Decimal(14, 2)  // Costo total + utilidad (7+8)
+  // SECCIÓN TERCERA: Impuestos
+  fila10          Decimal? @db.Decimal(14, 2)  // Impuesto sobre el trabajo
+  fila11          Decimal? @db.Decimal(14, 2)  // Contribución a la seguridad social
+  fila12          Decimal? @db.Decimal(14, 2)  // Otros impuestos/contribuciones
   fila13          Decimal? @db.Decimal(14, 2)  // Total impuestos (10+11+12)
-  fila14          Decimal? @db.Decimal(14, 2)  // Otros componentes
-  fila15          Decimal? @db.Decimal(14, 2)  // Componente 15
-  fila16          Decimal? @db.Decimal(14, 2)  // Componente 16
-  fila17          Decimal? @db.Decimal(14, 2)  // Componente 17
-  fila18          Decimal? @db.Decimal(14, 2)  // Componente 18
-  fila19          Decimal? @db.Decimal(14, 2)  // Precio total del servicio (TOTAL)
+  fila14          Decimal? @db.Decimal(14, 2)  // Subtotal con impuestos (9+13)
+  // SECCIÓN CUARTA: Componentes del precio
+  fila15          Decimal? @db.Decimal(14, 2)  // Materiales entregados por el inversionista
+  fila16          Decimal? @db.Decimal(14, 2)  // Otros componentes del precio
+  fila17          Decimal? @db.Decimal(14, 2)  // Precio del Servicio de Construcción (15+16)
+  fila18          Decimal? @db.Decimal(14, 2)  // A Cobrar (17 - 1.2)
+  fila19          Decimal? @db.Decimal(14, 2)  // Impuesto sobre las ventas a aportar a la ONAT (% x 18)
+  // SECCIÓN QUINTA: Resumen final
+  fila20          Decimal? @db.Decimal(14, 2)  // Otros componentes finales
+  fila21          Decimal? @db.Decimal(14, 2)  // Impuesto s/ventas a aportar ONAT (10% Serv. Const.)
+  fila22          Decimal? @db.Decimal(14, 2)  // Total (debe coincidir con valor contratado)
 
   observaciones   String?
   createdAt       DateTime          @default(now())
@@ -783,7 +791,7 @@ model ModeloPrecons3 {
   ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
-  @@unique([objetoObraId, tipo])  // Un modelo por tipo por objeto
+  @@unique([objetoObraId, tipo])
   @@index([ejercicioId])
   @@index([objetoObraId])
 }

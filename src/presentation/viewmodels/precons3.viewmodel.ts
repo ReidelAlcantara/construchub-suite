@@ -98,25 +98,33 @@ export function useEliminarModeloPrecons3() {
   })
 }
 
-// Definición de las 19 filas PRECONS 3
+// Definición de las 22 filas PRECONS 3 (Resolución 153/2025 Anexo I)
 export const FILAS_PRECONS3 = [
+  // SECCIÓN PRIMERA: Gastos directos de producción
   { num: 1, label: 'Materias primas y materiales', tipo: 'directo' },
   { num: 2, label: 'Mano de obra', tipo: 'directo' },
   { num: 3, label: 'Uso de equipos', tipo: 'directo' },
   { num: 4, label: 'Otros gastos directos', tipo: 'directo' },
-  { num: 5, label: 'Subtotal de costos directos', tipo: 'subtotal' },
+  { num: 5, label: 'Subtotal de gastos directos (1+2+3+4)', tipo: 'subtotal' },
+  // SECCIÓN SEGUNDA: Gastos indirectos y margen
   { num: 6, label: 'Gastos indirectos', tipo: 'indirecto' },
-  { num: 7, label: 'Subtotal', tipo: 'subtotal' },
+  { num: 7, label: 'Subtotal costo total (5+6)', tipo: 'subtotal' },
   { num: 8, label: 'Utilidad', tipo: 'margen' },
-  { num: 9, label: 'Subtotal', tipo: 'subtotal' },
-  { num: 10, label: 'Impuesto sobre las ventas', tipo: 'impuesto' },
-  { num: 11, label: 'Impuesto sobre el trabajo', tipo: 'impuesto' },
-  { num: 12, label: 'Contribución a la seguridad social', tipo: 'impuesto' },
-  { num: 13, label: 'Total de impuestos', tipo: 'subtotal' },
-  { num: 14, label: 'Otros componentes del precio', tipo: 'varios' },
-  { num: 15, label: 'Componente 15', tipo: 'varios' },
-  { num: 16, label: 'Componente 16', tipo: 'varios' },
-  { num: 17, label: 'Componente 17', tipo: 'varios' },
-  { num: 18, label: 'Componente 18', tipo: 'varios' },
-  { num: 19, label: 'Precio total del servicio', tipo: 'total' },
+  { num: 9, label: 'Costo total + utilidad (7+8)', tipo: 'subtotal' },
+  // SECCIÓN TERCERA: Impuestos
+  { num: 10, label: 'Impuesto sobre el trabajo', tipo: 'impuesto' },
+  { num: 11, label: 'Contribución a la seguridad social', tipo: 'impuesto' },
+  { num: 12, label: 'Otros impuestos y contribuciones', tipo: 'impuesto' },
+  { num: 13, label: 'Total de impuestos (10+11+12)', tipo: 'subtotal' },
+  { num: 14, label: 'Subtotal con impuestos (9+13)', tipo: 'subtotal' },
+  // SECCIÓN CUARTA: Componentes del precio
+  { num: 15, label: 'Materiales entregados por el inversionista', tipo: 'varios' },
+  { num: 16, label: 'Otros componentes del precio', tipo: 'varios' },
+  { num: 17, label: 'Precio del Servicio de Construcción (15+16)', tipo: 'subtotal' },
+  { num: 18, label: 'A Cobrar (17 - 1.2)', tipo: 'varios' },
+  { num: 19, label: 'Impuesto s/ventas a aportar a la ONAT (% x 18)', tipo: 'impuesto' },
+  // SECCIÓN QUINTA: Resumen final
+  { num: 20, label: 'Otros componentes finales', tipo: 'varios' },
+  { num: 21, label: 'Impuesto s/ventas a aportar ONAT (10% Serv. Const.)', tipo: 'impuesto' },
+  { num: 22, label: 'Total (debe coincidir con valor contratado)', tipo: 'total' },
 ] as const

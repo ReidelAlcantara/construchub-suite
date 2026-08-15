@@ -2,8 +2,13 @@
 // API ROUTE: /api/precons3/importar
 // ===================================================================
 // Importa un modelo PRECONS 3 desde Excel.
-// El importador detecta las filas por número (Fila 1, Fila 2, ... Fila 19)
-// y acepta variaciones en los encabezados.
+//
+// El importador es inteligente:
+//   - Lee TODAS las hojas del Excel
+//   - Compara cada hoja y elige la que tenga más filas PRECONS 3 detectadas
+//   - Acepta variaciones en los encabezados (Fila 1, F1, fila 1, etc.)
+//   - Detecta automáticamente la fila de headers
+//   - Soporta 22 filas (Resolución 153/2025 Anexo I)
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -25,20 +30,21 @@ function parsearNumero(valor: unknown): number | null {
   return null
 }
 
-// Buscar en qué columna está cada fila (1-19)
+// Buscar en qué columna está cada fila (1-22)
 function detectarFilas(headers: string[]): Record<number, number> {
   const headersNorm = headers.map(normalizar)
   const mapa: Record<number, number> = {}
 
-  for (let fila = 1; fila <= 19; fila++) {
-    // Patrones: "FILA 1", "F1", "1", "FILA 1. MATERIAS PRIMAS"
+  for (let fila = 1; fila <= 22; fila++) {
     const patrones = [
       `FILA ${fila}`,
+      `FILA${fila}`,
       `F${fila}`,
       `${fila}`,
     ]
     for (const patron of patrones) {
       const patronNorm = normalizar(patron)
+      // Coincidencia exacta o que empiece con el patrón
       const idx = headersNorm.findIndex((h) => h === patronNorm || h.startsWith(patronNorm))
       if (idx !== -1) {
         mapa[fila] = idx
@@ -48,6 +54,38 @@ function detectarFilas(headers: string[]): Record<number, number> {
   }
 
   return mapa
+}
+
+// Analiza una hoja y devuelve cuántas filas PRECONS 3 detecta + los datos
+function analizarHoja(rows: unknown[][]): {
+  puntaje: number
+  headerRowIdx: number
+  colMap: Record<number, number>
+  dataRow: unknown[] | null
+} {
+  let mejorPuntaje = 0
+  let mejorHeaderIdx = 0
+  let mejorColMap: Record<number, number> = {}
+
+  for (let i = 0; i < Math.min(10, rows.length); i++) {
+    const headers = (rows[i] ?? []).map((c) => String(c ?? '').trim())
+    const colMap = detectarFilas(headers)
+    const puntaje = Object.keys(colMap).length
+    if (puntaje > mejorPuntaje) {
+      mejorPuntaje = puntaje
+      mejorHeaderIdx = i
+      mejorColMap = colMap
+    }
+  }
+
+  const dataRow = rows[mejorHeaderIdx + 1] ?? null
+
+  return {
+    puntaje: mejorPuntaje,
+    headerRowIdx: mejorHeaderIdx,
+    colMap: mejorColMap,
+    dataRow,
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -71,51 +109,59 @@ export async function POST(request: NextRequest) {
 
     const buffer = await archivo.arrayBuffer()
     const workbook = XLSX.read(buffer, { type: 'array' })
-    const primeraHoja = workbook.SheetNames[0]
-    if (!primeraHoja) {
-      return NextResponse.json({ error: 'El archivo no tiene hojas' }, { status: 400 })
+
+    // === Analizar TODAS las hojas del Excel ===
+    let mejorHoja = ''
+    let mejorAnalisis: { puntaje: number; headerRowIdx: number; colMap: Record<number, number>; dataRow: unknown[] | null } = {
+      puntaje: 0, headerRowIdx: 0, colMap: {}, dataRow: null,
     }
+    let mejorSheetName = ''
 
-    const sheet = workbook.Sheets[primeraHoja]
-    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as unknown[][]
+    const hojasAnalizadas: Array<{ nombre: string; puntaje: number; filasDetectadas: number }> = []
 
-    if (rows.length < 2) {
-      return NextResponse.json({ error: 'El archivo debe tener headers y al menos una fila de datos' }, { status: 400 })
-    }
+    for (const sheetName of workbook.SheetNames) {
+      const sheet = workbook.Sheets[sheetName]
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as unknown[][]
+      if (rows.length < 2) {
+        hojasAnalizadas.push({ nombre: sheetName, puntaje: 0, filasDetectadas: 0 })
+        continue
+      }
 
-    // Buscar la fila de headers (puede estar en cualquier posición)
-    let headerRowIdx = 0
-    let mejorPuntaje = 0
+      const analisis = analizarHoja(rows)
+      hojasAnalizadas.push({
+        nombre: sheetName,
+        puntaje: analisis.puntaje,
+        filasDetectadas: Object.keys(analisis.colMap).length,
+      })
 
-    for (let i = 0; i < Math.min(5, rows.length); i++) {
-      const headers = (rows[i] ?? []).map((c) => String(c ?? '').trim())
-      const mapa = detectarFilas(headers)
-      const puntaje = Object.keys(mapa).length
-      if (puntaje > mejorPuntaje) {
-        mejorPuntaje = puntaje
-        headerRowIdx = i
+      if (analisis.puntaje > mejorAnalisis.puntaje) {
+        mejorAnalisis = analisis
+        mejorSheetName = sheetName
+        mejorHoja = sheetName
       }
     }
 
-    const headers = (rows[headerRowIdx] ?? []).map((c) => String(c ?? '').trim())
-    const colMap = detectarFilas(headers)
-
-    if (Object.keys(colMap).length < 5) {
+    // Si no encontró ninguna hoja con suficientes filas
+    if (mejorAnalisis.puntaje < 5) {
       return NextResponse.json({
-        error: 'No se detectaron suficientes filas PRECONS 3. Asegúrese de que el Excel tenga columnas "Fila 1", "Fila 2", ... o "F1", "F2", ...',
-        headersDetectados: headers,
+        error: 'No se detectaron suficientes filas PRECONS 3 en ninguna hoja del Excel. Asegúrese de que el Excel tenga columnas identificables como "Fila 1", "Fila 2", ... o "F1", "F2", ... hasta "F22"',
+        hojasAnalizadas,
       }, { status: 400 })
     }
 
-    // Tomar la primera fila de datos
-    const dataRow = rows[headerRowIdx + 1]
-    if (!dataRow) {
-      return NextResponse.json({ error: 'No hay fila de datos' }, { status: 400 })
+    // === Extraer valores de la mejor hoja ===
+    const { colMap, headerRowIdx, dataRow } = mejorAnalisis
+
+    if (!dataRow || dataRow.length === 0) {
+      return NextResponse.json({ error: 'No hay fila de datos en la hoja seleccionada' }, { status: 400 })
     }
 
-    // Extraer valores de las 19 filas
+    const headers = (XLSX.utils.sheet_to_json(workbook.Sheets[mejorSheetName], { header: 1, defval: '' }) as unknown[][])[headerRowIdx] ?? []
+    const headersStr = headers.map((c) => String(c ?? '').trim())
+
+    // Extraer valores de las 22 filas
     const filas: Record<string, number | null> = {}
-    for (let fila = 1; fila <= 19; fila++) {
+    for (let fila = 1; fila <= 22; fila++) {
       const colIdx = colMap[fila]
       if (colIdx !== undefined) {
         filas[`fila${fila}`] = parsearNumero(dataRow[colIdx])
@@ -124,7 +170,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Guardar en BD (upsert)
+    // === Guardar en BD (upsert) ===
     const existente = await db.modeloPrecons3.findUnique({
       where: { objetoObraId_tipo: { objetoObraId, tipo: tipo as never } },
     })
@@ -139,14 +185,21 @@ export async function POST(request: NextRequest) {
 
     let modelo
     if (existente) {
-      modelo = await db.modeloPrecons3.update({ where: { id: existente.id }, data })
+      modelo = await db.modeloPrecons3.update({ where: { id: existente.id }, data: data as never })
     } else {
-      modelo = await db.modeloPrecons3.create({ data })
+      modelo = await db.modeloPrecons3.create({ data: data as never })
     }
 
     return NextResponse.json({
       ok: true,
+      hojaSeleccionada: mejorSheetName,
+      totalHojas: workbook.SheetNames.length,
+      hojasAnalizadas,
       filasDetectadas: Object.keys(colMap).length,
+      columnasMapeadas: Object.entries(colMap).map(([fila, colIdx]) => ({
+        fila: parseInt(fila),
+        columna: headersStr[colIdx] ?? `Columna ${colIdx}`,
+      })),
       filas,
       modelo,
     }, { status: 201 })

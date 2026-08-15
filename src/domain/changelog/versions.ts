@@ -24,10 +24,27 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.9.0'
+export const VERSION_ACTUAL = '1.9.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.9.0 — Actual ===
+  // === v1.9.1 — Actual ===
+  {
+    version: '1.9.1',
+    fecha: '2026-08-16',
+    titulo: 'PRECONS 3: 22 filas + importador multi-página inteligente',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Modelo actualizado de 19 a 22 filas con etiquetas correctas (Resolución 153/2025 Anexo I)' },
+      { tipo: 'feature', descripcion: 'Fila 21: Impuesto s/ventas a aportar ONAT (10% Serv. Const.)' },
+      { tipo: 'feature', descripcion: 'Fila 22: Total (valida contra valor contratado del objeto)' },
+      { tipo: 'feature', descripcion: 'Importador Excel multi-página: lee todas las hojas y elige la correcta' },
+      { tipo: 'feature', descripcion: 'Importador inteligente: detecta filas incluso si el Excel no es idéntico al modelo' },
+      { tipo: 'feature', descripcion: 'Respuesta del importador muestra hoja seleccionada + análisis de todas las hojas' },
+      { tipo: 'feature', descripcion: 'Validación visual: fila 22 vs valor contratado (verde/rojo)' },
+      { tipo: 'fix', descripcion: 'Fila 19 ahora es Impuesto s/ventas a aportar ONAT (% x 18), no el total' },
+      { tipo: 'fix', descripcion: 'Reetiquetado correcto de las 22 filas con secciones (gastos directos, indirectos, impuestos, componentes, resumen)' },
+    ],
+  },
+  // === v1.9.0 ===
   {
     version: '1.9.0',
     fecha: '2026-08-16',

@@ -99,10 +99,10 @@ export function ModeloPrecons3Panel({
     : (suplementos[`suplemento${tipoSeleccionado.split('_')[1]}` as keyof typeof suplementos] ?? null)
 
   // Total de la fila 19
-  const totalFila19 = modeloActual?.filas?.fila19 ?? filasEdit.fila19 ?? null
+  const totalFila22 = modeloActual?.filas?.fila22 ?? filasEdit.fila22 ?? null
 
-  // Validación: ¿coincide con el valor contratado?
-  const coincide = totalFila19 !== null && valorEsperado !== null && Math.abs(totalFila19 - valorEsperado) < 0.01
+  // Validación: ¿coincide la fila 22 con el valor contratado?
+  const coincide = totalFila22 !== null && valorEsperado !== null && Math.abs(totalFila22 - valorEsperado) < 0.01
 
   const handleEditar = () => {
     if (modeloActual) {
@@ -213,7 +213,7 @@ export function ModeloPrecons3Panel({
       </div>
 
       {/* Validación */}
-      {totalFila19 !== null && valorEsperado !== null && (
+      {totalFila22 !== null && valorEsperado !== null && (
         <motion.div
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
@@ -227,8 +227,8 @@ export function ModeloPrecons3Panel({
           {coincide ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           <span>
             {coincide
-              ? `✓ El total PRECONS 3 (${formatCUP(totalFila19)}) coincide con el valor contratado (${formatCUP(valorEsperado)})`
-              : `⚠ El total PRECONS 3 (${formatCUP(totalFila19)}) NO coincide con el valor contratado (${formatCUP(valorEsperado)}). Diferencia: ${formatCUP(Math.abs(totalFila19 - valorEsperado))}`
+              ? `✓ El total PRECONS 3 (fila 22: ${formatCUP(totalFila22)}) coincide con el valor contratado (${formatCUP(valorEsperado)})`
+              : `⚠ El total PRECONS 3 (fila 22: ${formatCUP(totalFila22)}) NO coincide con el valor contratado (${formatCUP(valorEsperado)}). Diferencia: ${formatCUP(Math.abs(totalFila22 - valorEsperado))}`
             }
           </span>
         </motion.div>

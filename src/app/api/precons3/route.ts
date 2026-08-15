@@ -22,7 +22,8 @@ function mapModelo(p: {
   fila10: Decimal | null; fila11: Decimal | null; fila12: Decimal | null
   fila13: Decimal | null; fila14: Decimal | null; fila15: Decimal | null
   fila16: Decimal | null; fila17: Decimal | null; fila18: Decimal | null
-  fila19: Decimal | null
+  fila19: Decimal | null; fila20: Decimal | null; fila21: Decimal | null
+  fila22: Decimal | null
   observaciones: string | null
   createdAt: Date; updatedAt: Date
 }) {
@@ -38,7 +39,8 @@ function mapModelo(p: {
       fila10: toNum(p.fila10), fila11: toNum(p.fila11), fila12: toNum(p.fila12),
       fila13: toNum(p.fila13), fila14: toNum(p.fila14), fila15: toNum(p.fila15),
       fila16: toNum(p.fila16), fila17: toNum(p.fila17), fila18: toNum(p.fila18),
-      fila19: toNum(p.fila19),
+      fila19: toNum(p.fila19), fila20: toNum(p.fila20), fila21: toNum(p.fila21),
+      fila22: toNum(p.fila22),
     },
     observaciones: p.observaciones,
     createdAt: p.createdAt.toISOString(),
@@ -97,8 +99,8 @@ export async function POST(request: NextRequest) {
       observaciones: observaciones ?? null,
     }
 
-    // Mapear filas
-    for (let i = 1; i <= 19; i++) {
+    // Mapear filas (22 filas)
+    for (let i = 1; i <= 22; i++) {
       const key = `fila${i}`
       if (filas && filas[key] !== undefined) {
         data[key] = filas[key] !== null ? filas[key] : null
