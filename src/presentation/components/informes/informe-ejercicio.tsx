@@ -30,6 +30,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useInformeEjercicio } from '@/presentation/viewmodels/informes.viewmodel'
+import { exportarInformeEjercicioPDF } from './export-ejercicio-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -59,6 +60,20 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
   const [filtroEstado, setFiltroEstado] = useState<string>('todos')
   const [sortKey, setSortKey] = useState<SortKey>('totalCertificado')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [exportando, setExportando] = useState(false)
+
+  const handleExportarPDF = () => {
+    if (!informe) return
+    setExportando(true)
+    try {
+      exportarInformeEjercicioPDF(informe)
+      toast.success('PDF generado correctamente')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al generar PDF')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   const objetosFiltrados = useMemo(() => {
     if (!informe) return []
@@ -164,6 +179,14 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
             </p>
           </div>
         </div>
+        <Button
+          onClick={handleExportarPDF}
+          disabled={exportando}
+          className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
+        >
+          {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+          Exportar PDF
+        </Button>
       </motion.div>
 
       {/* === KPIs GLOBALES === */}

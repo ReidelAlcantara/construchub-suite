@@ -14,7 +14,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ArrowLeft, Loader2, AlertTriangle, TrendingUp, Wallet,
+  ArrowLeft, Download, Loader2, AlertTriangle, TrendingUp, Wallet,
   CheckCircle2, Clock, Calendar,
 } from 'lucide-react'
 import {
@@ -29,7 +29,9 @@ import {
 } from '@/components/ui/select'
 import { useInformeCertificaciones } from '@/presentation/viewmodels/informes.viewmodel'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
+import { exportarInformeCertificacionesPDF } from './export-certificaciones-pdf'
 import { GradientText } from '@/presentation/components/ui-futurista'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
 interface InformeCertificacionesProps {
@@ -50,6 +52,20 @@ export function InformeCertificaciones({ onVolver }: InformeCertificacionesProps
   const { data: obras = [] } = useObras()
   const [obraFiltro, setObraFiltro] = useState<string>('todas')
   const [pagoFiltro, setPagoFiltro] = useState<string>('todos')
+  const [exportando, setExportando] = useState(false)
+
+  const handleExportarPDF = () => {
+    if (!informe) return
+    setExportando(true)
+    try {
+      exportarInformeCertificacionesPDF(informe)
+      toast.success('PDF generado correctamente')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al generar PDF')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   const filtros = {
     obraId: obraFiltro !== 'todas' ? obraFiltro : undefined,
@@ -113,6 +129,14 @@ export function InformeCertificaciones({ onVolver }: InformeCertificacionesProps
             Ejercicio {informe.ejercicio.anio} · {totales.cantidadCertificaciones} certificación(es) en {totales.cantidadObjetos} objeto(s)
           </p>
         </div>
+        <Button
+          onClick={handleExportarPDF}
+          disabled={exportando}
+          className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
+        >
+          {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+          Exportar PDF
+        </Button>
       </motion.div>
 
       {/* === KPIs === */}

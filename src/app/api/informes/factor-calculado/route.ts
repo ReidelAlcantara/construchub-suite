@@ -40,6 +40,7 @@ export async function GET(_request: NextRequest) {
         ejercicioId,
         estado: { not: 'ANULADO' },
         factor: { not: null },
+        pagada: false,  // SOLO pendientes de pago
       },
       orderBy: { fecha: 'asc' },
       include: {

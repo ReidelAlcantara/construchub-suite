@@ -24,10 +24,22 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.9.1'
+export const VERSION_ACTUAL = '1.9.2'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.9.1 — Actual ===
+  // === v1.9.2 — Actual ===
+  {
+    version: '1.9.2',
+    fecha: '2026-08-16',
+    titulo: 'Exportación PDF de informes + factor solo pendientes',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Exportación PDF profesional del Informe de Factor Calculado (con tabla detallada por constructor + total general)' },
+      { tipo: 'feature', descripcion: 'Exportación PDF del Informe Comparativo de Objetos (tabla completa con totales)' },
+      { tipo: 'feature', descripcion: 'Exportación PDF del Estado de Certificaciones (tabla pivote mensual)' },
+      { tipo: 'fix', descripcion: 'Informe Factor Calculado ahora filtra solo certificaciones pendientes de pago (pagada: false)' },
+    ],
+  },
+  // === v1.9.1 ===
   {
     version: '1.9.1',
     fecha: '2026-08-16',

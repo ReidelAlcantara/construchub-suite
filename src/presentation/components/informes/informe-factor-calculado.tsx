@@ -13,14 +13,16 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft, Loader2, AlertTriangle, Calculator, TrendingUp,
-  HardHat, Building2, Calendar, Wallet, ChevronDown, ChevronRight, Globe,
+  HardHat, Building2, Calendar, Wallet, ChevronDown, ChevronRight, Globe, Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useInformeFactorCalculado, type ConstructorFactorGroup } from '@/presentation/viewmodels/informes.viewmodel'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
+import { exportarInformeFactorCalculadoPDF } from './export-factor-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
 interface InformeFactorCalculadoProps {
@@ -39,6 +41,20 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
   const { sesion } = useAuthViewModel()
   const { data: informe, isLoading, error } = useInformeFactorCalculado(sesion?.rol)
   const [constructorExpandido, setConstructorExpandido] = useState<string | null>(null)
+  const [exportando, setExportando] = useState(false)
+
+  const handleExportarPDF = async () => {
+    if (!informe) return
+    setExportando(true)
+    try {
+      await exportarInformeFactorCalculadoPDF(informe)
+      toast.success('PDF generado correctamente')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al generar PDF')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -83,9 +99,17 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
             </Badge>
           </h1>
           <p className="text-xs text-muted-foreground">
-            Ejercicio {informe.ejercicio.anio} · {totales.cantidadCertificaciones} certificación(es) con factor
+            Ejercicio {informe.ejercicio.anio} · {totales.cantidadCertificaciones} certificación(es) pendientes con factor
           </p>
         </div>
+        <Button
+          onClick={handleExportarPDF}
+          disabled={exportando}
+          className="ml-auto h-10 bg-gradient-to-r from-primary to-accent text-primary-foreground"
+        >
+          {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+          Exportar PDF
+        </Button>
       </motion.div>
 
       {/* === KPIs === */}
