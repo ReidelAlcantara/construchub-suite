@@ -53,39 +53,25 @@ export function UpdateNotifier() {
 
     const checkVersion = async () => {
       try {
-        const res = await fetch('/api/version', { cache: 'no-store' })
-        if (!res.ok) return
-        const data = await res.json()
-        const serverVersion = data.version as string
-
-        // Si la versión del servidor es '0.0.0' (no registrada), no hacer nada
-        if (serverVersion === '0.0.0') return
-
         const localVersion = localStorage.getItem(CURRENT_VERSION_KEY)
 
-        // Si no hay versión local o es diferente a la del servidor
-        if (localVersion && localVersion !== serverVersion && localVersion !== VERSION_ACTUAL) {
-          // Hay una actualización real
-          const cambiosEntre = obtenerCambiosEntreVersiones(localVersion, VERSION_ACTUAL)
-          if (mounted) {
-            setVersionAnterior(localVersion)
-            setVersionNueva(VERSION_ACTUAL)
-            setCambios(cambiosEntre)
-            setShowDialog(true)
-          }
-        } else if (!localVersion) {
-          // Primera visita: guardar la versión actual
+        // Si no hay versión local (primera visita), guardar y salir
+        if (!localVersion) {
           localStorage.setItem(CURRENT_VERSION_KEY, VERSION_ACTUAL)
-        } else if (localVersion !== VERSION_ACTUAL) {
-          // La versión local no coincide con VERSION_ACTUAL pero podría ser
-          // una versión no registrada en el changelog (ej: '2026.8.15.1020')
-          // Mostrar diálogo genérico
-          if (mounted) {
-            setVersionAnterior(localVersion)
-            setVersionNueva(VERSION_ACTUAL)
-            setCambios([])
-            setShowDialog(true)
-          }
+          return
+        }
+
+        // Si la versión local coincide con la actual, no hay actualización
+        if (localVersion === VERSION_ACTUAL) return
+
+        // La versión local es diferente a VERSION_ACTUAL → hay actualización
+        // (el usuario tenía una versión anterior y ahora tiene la nueva)
+        const cambiosEntre = obtenerCambiosEntreVersiones(localVersion, VERSION_ACTUAL)
+        if (mounted) {
+          setVersionAnterior(localVersion)
+          setVersionNueva(VERSION_ACTUAL)
+          setCambios(cambiosEntre)
+          setShowDialog(true)
         }
       } catch {
         // Silencioso: si hay error, no molestar al usuario

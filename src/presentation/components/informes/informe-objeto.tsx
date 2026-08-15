@@ -283,7 +283,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                   <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                   <Tooltip
                     contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                    formatter={(v: number) => [formatCUP(v), '']}
+                    formatter={(v: number, name: string) => [formatCUP(v), name]}
                   />
                   <Bar dataKey="value" radius={[8, 8, 0, 0]}>
                     {barData.map((entry, idx) => (
@@ -323,7 +323,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                   </Pie>
                   <Tooltip
                     contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                    formatter={(v: number) => [formatCUP(v), '']}
+                    formatter={(v: number, name: string) => [formatCUP(v), name]}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
                 </PieChart>
@@ -360,7 +360,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                 <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
                   contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                  formatter={(v: number) => [formatCUP(v), '']}
+                  formatter={(v: number, name: string) => [formatCUP(v), name]}
                 />
                 <Area type="monotone" dataKey="pagado" name="Pagado" stroke="#10b981" strokeWidth={2} fill="url(#colorPagado)" />
                 <Area type="monotone" dataKey="pendiente" name="Pendiente" stroke="#f59e0b" strokeWidth={2} fill="url(#colorPendiente)" />

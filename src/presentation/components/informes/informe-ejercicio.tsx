@@ -224,7 +224,16 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" horizontal={false} />
                     <XAxis type="number" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => formatCompact(v)} />
-                    <YAxis type="category" dataKey="name" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} width={100} />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      stroke="var(--muted-foreground)"
+                      fontSize={10}
+                      tickLine={false}
+                      axisLine={false}
+                      width={140}
+                      tickFormatter={(value: string) => value.length > 18 ? value.substring(0, 18) + '…' : value}
+                    />
                     <Tooltip
                       contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
                       formatter={(v: number, _name: string, props: { payload?: { fullName?: string } }) => [formatCUP(v), props?.payload?.fullName ?? '']}
@@ -274,7 +283,7 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                       </Pie>
                       <Tooltip
                         contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                        formatter={(v: number) => [`${v} objeto(s)`, '']}
+                        formatter={(v: number, name: string) => [`${v} objeto(s)`, name]}
                       />
                       <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
                     </PieChart>

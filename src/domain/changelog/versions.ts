@@ -24,10 +24,34 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.4.0'
+export const VERSION_ACTUAL = '1.5.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.4.0 — Actual ===
+  // === v1.5.0 — Actual ===
+  {
+    version: '1.5.0',
+    fecha: '2026-08-16',
+    titulo: 'Módulo Inventario + fixes de gráficos y UpdateNotifier',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Inventario del Almacén con importación Excel inteligente' },
+      { tipo: 'feature', descripcion: 'Selección de suministros desde inventario en formulario de vales' },
+      { tipo: 'feature', descripcion: 'Descuento automático de inventario al crear vales' },
+      { tipo: 'feature', descripcion: 'Factor personalizado por constructor (anula el global)' },
+      { tipo: 'feature', descripcion: 'Fase 3 Informes: Estado de Certificaciones (tabla pivote + heatmap)' },
+      { tipo: 'feature', descripcion: 'Bloqueo de obras en tiempo real (heartbeat + beforeunload)' },
+      { tipo: 'feature', descripcion: 'Indicador de conexión online/offline + bloqueo de escritura' },
+      { tipo: 'feature', descripcion: 'Changelog en Configuración + diálogo de actualización con cambios' },
+      { tipo: 'fix', descripcion: 'Diálogo de actualización no aparecía (lógica simplificada)' },
+      { tipo: 'fix', descripcion: 'Tooltips de gráficos con texto invisible (color: white)' },
+      { tipo: 'fix', descripcion: 'Ejes y leyendas de gráficos adaptativos al tema (var(--muted-foreground))' },
+      { tipo: 'fix', descripcion: 'Texto cortado en BarChart Top 10 (width ampliado + truncado)' },
+      { tipo: 'fix', descripcion: 'Tooltip del PieChart sin texto (formatter con name)' },
+      { tipo: 'fix', descripcion: 'Bug "Julio 5" en certificaciones: mes recalculado en backend con UTC' },
+      { tipo: 'fix', descripcion: 'Botones de certificaciones siempre visibles (sin hover)' },
+      { tipo: 'fix', descripcion: 'Flecha decorativa eliminada de tarjetas de obra' },
+    ],
+  },
+  // === v1.4.0 ===
   {
     version: '1.4.0',
     fecha: '2026-08-15',

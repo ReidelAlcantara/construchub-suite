@@ -255,7 +255,7 @@ export function InformeCertificaciones({ onVolver }: InformeCertificacionesProps
                 <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => formatCompact(v)} />
                 <Tooltip
                   contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                  formatter={(v: number) => [formatCUP(v), '']}
+                  formatter={(v: number, name: string) => [formatCUP(v), name]}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
                 <Bar dataKey="certificado" name="Certificado" fill="#7c3aed" radius={[4, 4, 0, 0]} />

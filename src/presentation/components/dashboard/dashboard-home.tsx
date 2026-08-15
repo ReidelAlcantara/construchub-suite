@@ -119,7 +119,7 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 5%)" />
               <XAxis dataKey="mes" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
               <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }} formatter={(v: number) => [formatCUP(v), '']} />
+              <Tooltip contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }} formatter={(v: number, name: string) => [formatCUP(v), name]} />
               <Area type="monotone" dataKey="valor" name="Certificado" stroke="#7c3aed" strokeWidth={2} fill="url(#colorCert)" />
               <Area type="monotone" dataKey="pagado" name="Pagado" stroke="#10b981" strokeWidth={2} fill="url(#colorPagado)" />
             </AreaChart>
