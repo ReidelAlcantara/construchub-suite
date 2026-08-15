@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.5.1'
+export const VERSION_ACTUAL = '1.6.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.5.1 — Actual ===
+  // === v1.6.0 — Actual ===
+  {
+    version: '1.6.0',
+    fecha: '2026-08-16',
+    titulo: 'Informe de Factor Calculado (solo Dueño) + fixes gráficos',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Informe de Factor Calculado exclusivo para Dueño con detalle por certificación y constructor' },
+      { tipo: 'feature', descripcion: 'Agrupación por constructor con subtotales expandibles' },
+      { tipo: 'feature', descripcion: 'Total general destacado con suma de todos los valores calculados' },
+      { tipo: 'feature', descripcion: 'Resumen de factores: global + constructores personalizados' },
+      { tipo: 'feature', descripcion: 'Indicador de origen del factor (global vs constructor) por certificación' },
+      { tipo: 'fix', descripcion: 'PieChart tooltips: nameKey + labelStyle + itemStyle para texto visible' },
+      { tipo: 'fix', descripcion: 'Legend con formatter adaptativo al tema (var(--foreground))' },
+      { tipo: 'fix', descripcion: 'BarChart Top 10: texto del eje Y ampliado (width 140 + truncado)' },
+      { tipo: 'fix', descripcion: 'Botones editar/eliminar en Configuración siempre visibles' },
+      { tipo: 'fix', descripcion: 'Factor personalizado de constructor solo visible para Dueño/Admin' },
+    ],
+  },
+  // === v1.5.1 ===
   {
     version: '1.5.1',
     fecha: '2026-08-16',

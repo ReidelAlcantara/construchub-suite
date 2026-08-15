@@ -258,3 +258,66 @@ export function useInformeCertificaciones(filtros?: { obraId?: string; pagada?: 
     staleTime: 5 * 60 * 1000,
   })
 }
+
+// ===================================================================
+// Informe de Factor Calculado (solo Dueño)
+// ===================================================================
+
+export interface CertFactorItem {
+  id: string
+  fecha: string
+  mes: string
+  obraNombre: string
+  objetoNombre: string
+  constructorNombre: string
+  numeroFactura: string | null
+  valorCertificado: number
+  descuentoMateriales: number
+  totalFactura: number
+  factor: number
+  factorOrigen: 'global' | 'constructor'
+  valorCalculado: number
+}
+
+export interface ConstructorFactorGroup {
+  constructorNombre: string
+  cantidadCertificaciones: number
+  totalFacturado: number
+  totalCalculado: number
+  factor: number | null
+  factorOrigen: 'global' | 'constructor' | 'mixto'
+  certificaciones: CertFactorItem[]
+}
+
+export interface InformeFactorCalculadoData {
+  ejercicio: { id: string; anio: number | null }
+  factorGlobal: number | null
+  certificaciones: CertFactorItem[]
+  porConstructor: ConstructorFactorGroup[]
+  totales: {
+    cantidadCertificaciones: number
+    cantidadConstructores: number
+    totalGeneralFacturado: number
+    totalGeneralCalculado: number
+  }
+  resumenFactores: {
+    global: number | null
+    constructoresPersonalizados: Array<{ nombre: string; factor: number }>
+  }
+}
+
+export function useInformeFactorCalculado(rol?: string) {
+  return useQuery({
+    queryKey: ['informe-factor-calculado'],
+    queryFn: async (): Promise<InformeFactorCalculadoData> => {
+      const res = await fetch('/api/informes/factor-calculado', { cache: 'no-store' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar informe')
+      }
+      return res.json()
+    },
+    enabled: rol === 'DUEÑO',
+    staleTime: 5 * 60 * 1000,
+  })
+}

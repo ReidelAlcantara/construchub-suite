@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   FileText, Loader2, Building2, HardHat, ChevronRight, Search,
-  TrendingUp, BarChart3, FileBarChart, type LucideIcon,
+  TrendingUp, BarChart3, FileBarChart, Calculator, type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
+import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { GradientText } from '@/presentation/components/ui-futurista'
 import { cn } from '@/lib/utils'
 
@@ -32,6 +33,7 @@ interface InformesPanelProps {
   onSeleccionarObjeto: (objetoId: string) => void
   onVerComparativa?: () => void
   onVerCertificaciones?: () => void
+  onVerFactorCalculado?: () => void
 }
 
 function formatCUP(n: number | null | undefined): string {
@@ -39,7 +41,9 @@ function formatCUP(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' CUP'
 }
 
-export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCertificaciones }: InformesPanelProps) {
+export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCertificaciones, onVerFactorCalculado }: InformesPanelProps) {
+  const { sesion } = useAuthViewModel()
+  const esDueno = sesion?.rol === 'DUEÑO'
   const { data: obras = [], isLoading: cargandoObras } = useObras()
   const [obraId, setObraId] = useState<string>('')
   const { data: objetos = [], isLoading: cargandoObjetos } = useObjetosObra(obraId || null)
@@ -81,7 +85,10 @@ export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCert
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.1 }}
-        className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+        className={cn(
+          "grid grid-cols-1 sm:grid-cols-3 gap-3",
+          esDueno && "lg:grid-cols-4"
+        )}
       >
         <TipoInformeCard
           icon={FileBarChart}
@@ -103,6 +110,15 @@ export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCert
           estado="disponible"
           onClick={onVerCertificaciones}
         />
+        {esDueno && (
+          <TipoInformeCard
+            icon={Calculator}
+            titulo="Factor Calculado"
+            descripcion="Valores calculados del factor por certificación y constructor (solo Dueño)"
+            estado="disponible"
+            onClick={onVerFactorCalculado}
+          />
+        )}
       </motion.div>
 
       {/* Selector de obra + objeto */}
