@@ -6,10 +6,13 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock } from 'lucide-react'
+import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock, TableProperties } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,6 +39,9 @@ import { PresupuestoFormDialog } from './presupuesto-form-dialog'
 import { CertificacionFormDialog } from './certificacion-form-dialog'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
+import { ModeloPrecons3Panel } from '@/presentation/components/precons3/modelo-precons3-panel'
+import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
+import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import type { EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
 
@@ -55,7 +61,7 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-type Tab = 'presupuestos' | 'certificaciones'
+type Tab = 'presupuestos' | 'certificaciones' | 'precons3'
 
 export function PresupuestosPanel() {
   const [tab, setTab] = useState<Tab>('presupuestos')
@@ -85,6 +91,7 @@ export function PresupuestosPanel() {
         {([
           { id: 'presupuestos', label: 'Presupuestos', icon: FileText },
           { id: 'certificaciones', label: 'Certificaciones', icon: TrendingUp },
+          { id: 'precons3', label: 'PRECONS 3', icon: TableProperties },
         ] as const).map((t) => {
           const Icon = t.icon
           const activo = tab === t.id
@@ -116,6 +123,7 @@ export function PresupuestosPanel() {
         >
           {tab === 'presupuestos' && <PresupuestosList />}
           {tab === 'certificaciones' && <CertificacionesList />}
+          {tab === 'precons3' && <Precons3List />}
         </motion.div>
       </AnimatePresence>
     </div>
@@ -847,6 +855,130 @@ function StatBox({
         {value}
       </p>
       {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
+    </div>
+  )
+}
+
+// ===================================================================
+// Subcomponente: Lista PRECONS 3 (selector de obra + objeto)
+// ===================================================================
+
+function Precons3List() {
+  const { data: obras = [], isLoading: cargandoObras } = useObras()
+  const [obraId, setObraId] = useState<string>('')
+  const { data: objetos = [], isLoading: cargandoObjetos } = useObjetosObra(obraId || null)
+  const [objetoId, setObjetoId] = useState<string>('')
+
+  const objetoSeleccionado = objetos.find((o) => o.id === objetoId)
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      >
+        <div className="flex items-center gap-3">
+          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/30 flex items-center justify-center">
+            <TableProperties className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h2 className="font-display text-2xl font-bold tracking-tight">
+              Modelo <GradientText>PRECONS 3</GradientText>
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Resolución 153/2025 · Cálculo de precio de construcción y montaje
+            </p>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Selector de obra + objeto */}
+      <Card className="glass border-border/50">
+        <CardContent className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">1. Seleccione la obra</label>
+              {cargandoObras ? (
+                <div className="flex items-center gap-2 py-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  <span className="text-sm text-muted-foreground">Cargando obras...</span>
+                </div>
+              ) : (
+                <Select value={obraId} onValueChange={(v) => { setObraId(v); setObjetoId('') }}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Seleccionar obra..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {obras.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>{o.nombre}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">2. Seleccione el objeto de obra</label>
+              {cargandoObjetos ? (
+                <div className="flex items-center gap-2 py-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  <span className="text-sm text-muted-foreground">Cargando objetos...</span>
+                </div>
+              ) : objetos.length === 0 ? (
+                <div className="text-center py-2 text-sm text-muted-foreground">
+                  Esta obra no tiene objetos en el ejercicio activo.
+                </div>
+              ) : (
+                <Select value={objetoId} onValueChange={setObjetoId}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Seleccionar objeto..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {objetos.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        <div className="flex flex-col min-w-0 max-w-full">
+                          <span className="truncate">{o.nombre}</span>
+                          <span className="text-[10px] text-muted-foreground truncate">
+                            {o.numeroContrato} · {o.constructorContratado}
+                          </span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Panel PRECONS 3 */}
+      {objetoId && objetoSeleccionado && (
+        <ModeloPrecons3Panel
+          objetoObraId={objetoId}
+          valorContratado={objetoSeleccionado.valorContratoInicial ?? null}
+          suplementos={{
+            suplemento1: objetoSeleccionado.suplemento1,
+            suplemento2: objetoSeleccionado.suplemento2,
+            suplemento3: objetoSeleccionado.suplemento3,
+            suplemento4: objetoSeleccionado.suplemento4,
+          }}
+        />
+      )}
+
+      {!objetoId && (
+        <Card className="border-dashed border-2 border-border bg-card/30">
+          <CardContent className="p-12 text-center">
+            <TableProperties className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
+            <p className="text-sm text-muted-foreground">
+              Seleccione una obra y un objeto de obra para ver o crear su modelo PRECONS 3.
+            </p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

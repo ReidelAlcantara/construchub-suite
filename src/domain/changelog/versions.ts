@@ -24,10 +24,27 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.8.0'
+export const VERSION_ACTUAL = '1.9.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.8.0 — Actual ===
+  // === v1.9.0 — Actual ===
+  {
+    version: '1.9.0',
+    fecha: '2026-08-16',
+    titulo: 'Modelo PRECONS 3 (Resolución 153/2025 Cuba)',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Modelo PRECONS 3 completo: 19 filas para cálculo de precio de construcción y montaje' },
+      { tipo: 'feature', descripcion: 'Importador Excel inteligente: detecta filas por número (Fila 1..19, F1..F19)' },
+      { tipo: 'feature', descripcion: 'Edición manual de las 19 filas con separadores de miles' },
+      { tipo: 'feature', descripcion: 'Validación: total (fila 19) vs valor contratado del objeto (badge verde/rojo)' },
+      { tipo: 'feature', descripcion: 'Soporte para contrato inicial + suplementos 1-4 (selector de tipo)' },
+      { tipo: 'feature', descripcion: 'Tabla con subtotales destacados (filas 5, 7, 9, 13) y total (fila 19)' },
+      { tipo: 'feature', descripcion: 'Eliminación con confirmación irreversible' },
+      { tipo: 'feature', descripcion: 'Tercera pestaña "PRECONS 3" en módulo Control de Presupuestos' },
+      { tipo: 'feature', descripcion: 'Selector de obra → objeto → modelo PRECONS 3 vinculado' },
+    ],
+  },
+  // === v1.8.0 ===
   {
     version: '1.8.0',
     fecha: '2026-08-16',

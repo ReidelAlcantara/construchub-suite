@@ -50,6 +50,7 @@ model Usuario {
   bloqueosObra         BloqueoObra[]
   fotosObra            FotoObra[]
   notificaciones       Notificacion[]
+  modelosPrecons3      ModeloPrecons3[]
 
   @@index([rol])
   @@index([activo])
@@ -84,6 +85,7 @@ model EjercicioContable {
   inventarioItems    InventarioItem[]
   fotosObra          FotoObra[]
   notificaciones     Notificacion[]
+  modelosPrecons3    ModeloPrecons3[]
 
   @@index([activo])
 }
@@ -245,6 +247,7 @@ model ObjetoObra {
   certificacionesObra CertificacionObra[]
   expediente   ExpedienteObra?
   fotosObra    FotoObra[]
+  modelosPrecons3 ModeloPrecons3[]
 
   @@index([obraId])
   @@index([ejercicioId])
@@ -720,6 +723,69 @@ model PresupuestoObra {
   @@index([obraId])
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: ModeloPrecons3
+// -------------------------------------------------------------------
+// Modelo de cálculo PRECONS 3 (Resolución 153/2025 de Cuba).
+// Estructura de 19 filas para calcular el precio de los servicios
+// de construcción y montaje.
+//
+// Se vincula a un ObjetoObra y puede ser de tipo CONTRATO_INICIAL
+// o SUPLEMENTO_1..4. El total (fila 19) debe coincidir con el
+// valor contratado del objeto de obra.
+//
+// Se puede importar desde Excel.
+// -------------------------------------------------------------------
+
+enum TipoModeloPrecons3 {
+  CONTRATO_INICIAL
+  SUPLEMENTO_1
+  SUPLEMENTO_2
+  SUPLEMENTO_3
+  SUPLEMENTO_4
+}
+
+model ModeloPrecons3 {
+  id              String            @id @default(cuid())
+  tipo            TipoModeloPrecons3 @default(CONTRATO_INICIAL)
+  objetoObraId    String
+  ejercicioId     String
+  usuarioId       String
+
+  // Las 19 filas del modelo PRECONS 3
+  fila1           Decimal? @db.Decimal(14, 2)  // Materias primas y materiales
+  fila2           Decimal? @db.Decimal(14, 2)  // Mano de obra
+  fila3           Decimal? @db.Decimal(14, 2)  // Uso de equipos
+  fila4           Decimal? @db.Decimal(14, 2)  // Otros gastos directos
+  fila5           Decimal? @db.Decimal(14, 2)  // Subtotal costos directos (1+2+3+4)
+  fila6           Decimal? @db.Decimal(14, 2)  // Gastos indirectos
+  fila7           Decimal? @db.Decimal(14, 2)  // Subtotal (5+6)
+  fila8           Decimal? @db.Decimal(14, 2)  // Utilidad
+  fila9           Decimal? @db.Decimal(14, 2)  // Subtotal (7+8)
+  fila10          Decimal? @db.Decimal(14, 2)  // Impuesto sobre las ventas
+  fila11          Decimal? @db.Decimal(14, 2)  // Impuesto sobre el trabajo
+  fila12          Decimal? @db.Decimal(14, 2)  // Contribución seguridad social
+  fila13          Decimal? @db.Decimal(14, 2)  // Total impuestos (10+11+12)
+  fila14          Decimal? @db.Decimal(14, 2)  // Otros componentes
+  fila15          Decimal? @db.Decimal(14, 2)  // Componente 15
+  fila16          Decimal? @db.Decimal(14, 2)  // Componente 16
+  fila17          Decimal? @db.Decimal(14, 2)  // Componente 17
+  fila18          Decimal? @db.Decimal(14, 2)  // Componente 18
+  fila19          Decimal? @db.Decimal(14, 2)  // Precio total del servicio (TOTAL)
+
+  observaciones   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  objetoObra      ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([objetoObraId, tipo])  // Un modelo por tipo por objeto
+  @@index([ejercicioId])
+  @@index([objetoObraId])
 }
 
 // -------------------------------------------------------------------
