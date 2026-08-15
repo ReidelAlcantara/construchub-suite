@@ -316,6 +316,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                     outerRadius={90}
                     paddingAngle={3}
                     dataKey="value"
+                    nameKey="name"
                   >
                     {pieData.map((entry, idx) => (
                       <Cell key={idx} fill={entry.color} />
@@ -323,9 +324,19 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                   </Pie>
                   <Tooltip
                     contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                    formatter={(v: number, name: string) => [formatCUP(v), name]}
+                    labelStyle={{ color: 'white', fontWeight: 'bold', marginBottom: '4px' }}
+                    itemStyle={{ color: 'white' }}
+                    formatter={(v: number, _name: string, entry: { payload?: { name?: string } }) => {
+                      const label = entry?.payload?.name ?? ''
+                      return [formatCUP(v), label]
+                    }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
+                  <Legend
+                    wrapperStyle={{ fontSize: '11px' }}
+                    formatter={(value: string) => (
+                      <span style={{ color: 'var(--foreground)' }}>{value}</span>
+                    )}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>

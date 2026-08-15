@@ -225,7 +225,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
                                   <p className="text-xs text-muted-foreground/60 truncate">{item.descripcion}</p>
                                 )}
                               </div>
-                              <div className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-0.5 flex-shrink-0">
                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setModalForm({ tipo: tipoCfg.tipo, item: { id: item.id, nombre: item.nombre, nit: item.nit, factor: item.factor, descripcion: item.descripcion ?? '' } })}>
                                   <Pencil className="h-3.5 w-3.5" />
                                 </Button>
@@ -254,6 +254,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
           onOpenChange={(open) => !open && setModalForm(null)}
           tipo={modalForm.tipo}
           itemInicial={modalForm.item}
+          esAdmin={esAdmin}
           cargando={crearItem.isPending || actualizarItem.isPending}
           onGuardar={async (input) => {
             try {
@@ -382,12 +383,13 @@ const TIPO_LABELS: Record<TipoConfiguracion, string> = {
 }
 
 function ConfigFormDialog({
-  open, onOpenChange, tipo, itemInicial, cargando, onGuardar,
+  open, onOpenChange, tipo, itemInicial, esAdmin, cargando, onGuardar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   tipo: TipoConfiguracion
   itemInicial?: { id?: string; nombre: string; nit?: string | null; factor?: number | null; descripcion: string } | null
+  esAdmin?: boolean
   cargando: boolean
   onGuardar: (input: { nombre: string; nit?: string | null; factor?: number | null; descripcion: string }) => Promise<void>
 }) {
@@ -398,8 +400,8 @@ function ConfigFormDialog({
   const esFactor = tipo === 'FACTOR_CERTIFICACION'
   // Mostrar NIT solo para tipos que lo necesitan (empresas / personas jurídicas)
   const muestraNit = tipo === 'CONSTRUCTOR' || tipo === 'CLIENTE' || tipo === 'ENTIDAD_INVERSIONISTA'
-  // Mostrar factor personalizado solo para CONSTRUCTOR
-  const muestraFactorConstructor = tipo === 'CONSTRUCTOR'
+  // Mostrar factor personalizado solo para CONSTRUCTOR y solo para Dueño/Admin
+  const muestraFactorConstructor = tipo === 'CONSTRUCTOR' && (esAdmin ?? false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

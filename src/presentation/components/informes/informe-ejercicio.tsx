@@ -276,6 +276,7 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                         outerRadius={85}
                         paddingAngle={3}
                         dataKey="value"
+                        nameKey="name"
                       >
                         {pieData.map((entry, idx) => (
                           <Cell key={idx} fill={entry.color} />
@@ -283,9 +284,19 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
                       </Pie>
                       <Tooltip
                         contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
-                        formatter={(v: number, name: string) => [`${v} objeto(s)`, name]}
+                        labelStyle={{ color: 'white', fontWeight: 'bold', marginBottom: '4px' }}
+                        itemStyle={{ color: 'white' }}
+                        formatter={(v: number, _name: string, entry: { payload?: { name?: string } }) => {
+                          const label = entry?.payload?.name ?? ''
+                          return [`${v} objeto(s)`, label]
+                        }}
                       />
-                      <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
+                      <Legend
+                        wrapperStyle={{ fontSize: '11px' }}
+                        formatter={(value: string) => (
+                          <span style={{ color: 'var(--foreground)' }}>{value}</span>
+                        )}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-border/30">

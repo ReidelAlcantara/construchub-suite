@@ -210,13 +210,27 @@ export function DashboardHome({ onNavegar }: DashboardHomeProps) {
                 outerRadius={90}
                 paddingAngle={3}
                 dataKey="value"
+                nameKey="name"
               >
                 {(stats?.porCategoriaServicio ?? []).map((_: unknown, i: number) => (
                   <Cell key={i} fill={COLORS[i % COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }} formatter={(v: number) => [formatCUP(v), 'Monto']} />
-              <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--foreground)' }} />
+              <Tooltip
+                contentStyle={{ background: 'oklch(0.15 0.01 280)', border: '1px solid oklch(1 0 0 / 10%)', borderRadius: '12px', fontSize: '12px', color: 'white' }}
+                labelStyle={{ color: 'white', fontWeight: 'bold', marginBottom: '4px' }}
+                itemStyle={{ color: 'white' }}
+                formatter={(v: number, _name: string, entry: { payload?: { name?: string } }) => {
+                  const label = entry?.payload?.name ?? 'Monto'
+                  return [formatCUP(v), label]
+                }}
+              />
+              <Legend
+                wrapperStyle={{ fontSize: '11px' }}
+                formatter={(value: string) => (
+                  <span style={{ color: 'var(--foreground)' }}>{value}</span>
+                )}
+              />
             </PieChart>
           </ResponsiveContainer>
         </ChartCard>

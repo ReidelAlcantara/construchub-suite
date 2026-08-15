@@ -24,10 +24,23 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.5.0'
+export const VERSION_ACTUAL = '1.5.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.5.0 — Actual ===
+  // === v1.5.1 — Actual ===
+  {
+    version: '1.5.1',
+    fecha: '2026-08-16',
+    titulo: 'Fixes de gráficos + edición de items + factor solo Dueño',
+    cambios: [
+      { tipo: 'fix', descripcion: 'Botones editar/eliminar en Configuración ahora siempre visibles (no requieren hover)' },
+      { tipo: 'fix', descripcion: 'Factor personalizado de constructor solo visible para Dueño/Administrador' },
+      { tipo: 'fix', descripcion: 'PieChart "Distribución por estado": tooltip ahora muestra texto correctamente (nameKey + labelStyle + itemStyle)' },
+      { tipo: 'fix', descripcion: 'Legend de todos los gráficos con color adaptativo al tema via formatter' },
+      { tipo: 'fix', descripcion: 'BarChart "Top 10": texto del eje Y ampliado (width 140 + truncado con …)' },
+    ],
+  },
+  // === v1.5.0 ===
   {
     version: '1.5.0',
     fecha: '2026-08-16',
