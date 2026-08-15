@@ -324,12 +324,19 @@ function ObjetoFormContent({
               </p>
             </div>
             <div className="space-y-2 min-w-0">
-              <Label htmlFor="objeto-constructor-nit">NIT del constructor</Label>
+              <Label htmlFor="objeto-constructor-nit">
+                NIT del constructor
+                {constructorSeleccionadoId && constructorNit && (
+                  <span className="ml-1.5 text-[10px] text-primary font-normal">(autocompletado)</span>
+                )}
+              </Label>
               <Input
                 id="objeto-constructor-nit"
                 value={constructorNit}
                 onChange={(e) => setConstructorNit(e.target.value)}
                 placeholder="Ej. 12345678901"
+                readOnly={!!constructorSeleccionadoId && !!constructorNit}
+                className={constructorSeleccionadoId && constructorNit ? 'bg-muted/30 text-muted-foreground' : ''}
               />
             </div>
           </div>
@@ -380,12 +387,19 @@ function ObjetoFormContent({
               </p>
             </div>
             <div className="space-y-2 min-w-0">
-              <Label htmlFor="objeto-entidad-nit">NIT entidad inversionista</Label>
+              <Label htmlFor="objeto-entidad-nit">
+                NIT entidad inversionista
+                {entidadSeleccionadaId && entidadInversionistaNit && (
+                  <span className="ml-1.5 text-[10px] text-primary font-normal">(autocompletado)</span>
+                )}
+              </Label>
               <Input
                 id="objeto-entidad-nit"
                 value={entidadInversionistaNit}
                 onChange={(e) => setEntidadInversionistaNit(e.target.value)}
                 placeholder="Ej. 98765432101"
+                readOnly={!!entidadSeleccionadaId && !!entidadInversionistaNit}
+                className={entidadSeleccionadaId && entidadInversionistaNit ? 'bg-muted/30 text-muted-foreground' : ''}
               />
             </div>
           </div>

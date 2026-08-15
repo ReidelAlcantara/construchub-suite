@@ -24,10 +24,21 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.6.0'
+export const VERSION_ACTUAL = '1.6.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.6.0 — Actual ===
+  // === v1.6.1 — Actual ===
+  {
+    version: '1.6.1',
+    fecha: '2026-08-16',
+    titulo: 'NIT autocompletado readOnly + indicador visual',
+    cambios: [
+      { tipo: 'fix', descripcion: 'NIT de constructor y entidad inversionista se autocompleta al seleccionar del dropdown y es readOnly (no editable manualmente)' },
+      { tipo: 'fix', descripcion: 'Indicador visual "(autocompletado)" en labels de NIT cuando vienen de la configuración' },
+      { tipo: 'fix', descripcion: 'Fondo gris en inputs readOnly para diferenciar de campos editables' },
+    ],
+  },
+  // === v1.6.0 ===
   {
     version: '1.6.0',
     fecha: '2026-08-16',
