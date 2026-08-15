@@ -48,6 +48,7 @@ model Usuario {
   facturasServicio   FacturaServicio[]
   documentosExpediente DocumentoExpediente[]
   bloqueosObra         BloqueoObra[]
+  fotosObra            FotoObra[]
 
   @@index([rol])
   @@index([activo])
@@ -80,6 +81,7 @@ model EjercicioContable {
   documentosExpediente DocumentoExpediente[]
   obras              Obra[]
   inventarioItems    InventarioItem[]
+  fotosObra          FotoObra[]
 
   @@index([activo])
 }
@@ -119,11 +121,64 @@ model Obra {
   presupuestosObra PresupuestoObra[]
   certificacionesObra CertificacionObra[]
   bloqueo          BloqueoObra?
+  fotosObra        FotoObra[]
 
   @@index([usuarioId])
   @@index([ejercicioId])
   @@index([cadenaHotelera])
   @@index([instalacionHotelera])
+}
+
+// ===================================================================
+// MODELO: FotoObra
+// ===================================================================
+// Registro fotográfico de avance de obras. Permite llevar control
+// visual mensual, semanal o detallado de los objetos de obra en
+// ejecución. Las fotos se suben a Cloudinary.
+//
+// Campos:
+//   - url: URL pública de Cloudinary
+//   - publicId: ID en Cloudinary (para eliminar)
+//   - descripcion: comentario sobre la foto
+//   - fecha: fecha en que se tomó la foto
+//   - periodo: 'SEMANAL' | 'MENSUAL' | 'DETALLADO'
+//   - obraId / objetoObraId: a qué obra/objeto pertenece
+// ===================================================================
+
+enum PeriodoFoto {
+  SEMANAL
+  MENSUAL
+  DETALLADO
+}
+
+model FotoObra {
+  id              String       @id @default(cuid())
+  url             String                    // URL de Cloudinary
+  publicId        String?                   // public_id en Cloudinary
+  nombre          String                    // Nombre original del archivo
+  tamaño          Int                       // Bytes
+  mimeType        String                    // image/jpeg, image/png, etc.
+  descripcion     String?                   // Comentario sobre la foto
+  fecha           DateTime      @default(now()) // Fecha de la foto
+  periodo         PeriodoFoto   @default(DETALLADO) // Tipo de registro
+
+  obraId          String
+  objetoObraId    String?                   // Opcional: si es de un objeto específico
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime      @default(now())
+
+  obra            Obra           @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  objetoObra      ObjetoObra?    @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([periodo, ejercicioId])
+  @@index([fecha])
 }
 
 // ===================================================================
@@ -187,6 +242,7 @@ model ObjetoObra {
   presupuestosObra PresupuestoObra[]
   certificacionesObra CertificacionObra[]
   expediente   ExpedienteObra?
+  fotosObra    FotoObra[]
 
   @@index([obraId])
   @@index([ejercicioId])

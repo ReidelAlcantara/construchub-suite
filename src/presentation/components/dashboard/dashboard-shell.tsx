@@ -47,6 +47,7 @@ import { InformesPanel } from '@/presentation/components/informes/informes-panel
 import { InformeEjercicio } from '@/presentation/components/informes/informe-ejercicio'
 import { InformeCertificaciones } from '@/presentation/components/informes/informe-certificaciones'
 import { InformeFactorCalculado } from '@/presentation/components/informes/informe-factor-calculado'
+import { FotosObrasPanel } from '@/presentation/components/fotos-obras/fotos-obras-panel'
 import { ConexionIndicator, OfflineBanner, usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { cn } from '@/lib/utils'
 
@@ -159,7 +160,7 @@ export function DashboardShell() {
       case 'presupuestos': return <PresupuestosPanel />
       case 'facturas-servicios': return <FacturasServicioPanel />
       case 'informes': return <InformesPanel onSeleccionarObjeto={(id) => setObjetoInforme(id)} onVerComparativa={() => setVistaComparativa(true)} onVerCertificaciones={() => setVistaCertificaciones(true)} onVerFactorCalculado={() => setVistaFactorCalculado(true)} />
-      case 'fotos-obras': return <ModuloEnConstruccion titulo="Fotos de Obras" descripcion="Galería fotográfica" icon={Camera} />
+      case 'fotos-obras': return <FotosObrasPanel />
       case 'ejercicios': return <EjerciciosPanel />
       case 'configuracion': return <ConfiguracionPanel onNavegar={setVistaActiva} />
       default: return null

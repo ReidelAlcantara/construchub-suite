@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.6.1'
+export const VERSION_ACTUAL = '1.7.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.6.1 — Actual ===
+  // === v1.7.0 — Actual ===
+  {
+    version: '1.7.0',
+    fecha: '2026-08-16',
+    titulo: 'Módulo Fotos de Obras — registro fotográfico de avance',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Fotos de Obras completo: galería visual con subida a Cloudinary' },
+      { tipo: 'feature', descripcion: 'Registro por periodo: Semanal, Mensual o Detallado' },
+      { tipo: 'feature', descripcion: 'Galería agrupada por mes con badges de periodo' },
+      { tipo: 'feature', descripcion: 'Lightbox con navegación entre fotos + info detallada' },
+      { tipo: 'feature', descripcion: 'Drag & drop de imágenes + barra de progreso de subida' },
+      { tipo: 'feature', descripcion: 'Filtros por obra y por periodo' },
+      { tipo: 'feature', descripcion: 'Edición de descripción y periodo después de subir' },
+      { tipo: 'feature', descripcion: 'Eliminación con confirmación irreversible (borra de Cloudinary también)' },
+      { tipo: 'feature', descripcion: 'Asociación opcional con objeto de obra específico' },
+      { tipo: 'feature', descripcion: 'NIT autocompletado readOnly en formulario de objeto de obra' },
+    ],
+  },
+  // === v1.6.1 ===
   {
     version: '1.6.1',
     fecha: '2026-08-16',
