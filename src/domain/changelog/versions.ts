@@ -24,10 +24,22 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.9.2'
+export const VERSION_ACTUAL = '1.9.3'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.9.2 — Actual ===
+  // === v1.9.3 — Actual ===
+  {
+    version: '1.9.3',
+    fecha: '2026-08-16',
+    titulo: 'Optimización de rendimiento + bloqueo solo en edición',
+    cambios: [
+      { tipo: 'fix', descripcion: 'Optimización de TanStack Query: staleTime 30s + refetchOnWindowFocus false → actualizaciones instantáneas (antes 6-7s)' },
+      { tipo: 'fix', descripcion: 'Eliminados window.location.reload() en ejercicios-panel (cerrar/reabrir/eliminar)' },
+      { tipo: 'fix', descripcion: 'Bloqueo de obras ahora solo aplica al editar (crear/editar/eliminar objetos), no al visualizar' },
+      { tipo: 'fix', descripcion: 'Hooks useCerrarEjercicio, useReabrirEjercicio, useEliminarEjercicio añadidos al viewmodel' },
+    ],
+  },
+  // === v1.9.2 ===
   {
     version: '1.9.2',
     fecha: '2026-08-16',

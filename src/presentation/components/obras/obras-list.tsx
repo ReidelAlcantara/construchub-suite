@@ -89,27 +89,27 @@ export function ObrasList({
   const [modalCrear, setModalCrear] = useState(false)
   const [obraBloqueada, setObraBloqueada] = useState<{ nombre: string; bloqueadoPor: string } | null>(null)
 
-  // Función para intentar acceder a una obra (verifica bloqueo)
-  const intentarAccederObra = async (obraId: string, obraNombre: string) => {
+  // Función para abrir una obra (sin bloquear — el bloqueo se hace al editar)
+  const abrirObra = (obraId: string) => {
+    onSeleccionarObra(obraId)
+  }
+
+  // Función para intentar adquirir bloqueo antes de editar
+  const intentarBloquearParaEditar = async (obraId: string, obraNombre: string): Promise<boolean> => {
     try {
       const res = await fetch(`/api/obras/${obraId}/bloqueo`, { method: 'POST' })
       if (res.status === 409) {
-        // Bloqueada por otro usuario
         const data = await res.json()
         setObraBloqueada({ nombre: obraNombre, bloqueadoPor: data.bloqueadoPor ?? 'otro usuario' })
-        return
+        return false
       }
-      if (res.ok) {
-        // Bloqueo exitoso, abrir la obra
-        onSeleccionarObra(obraId)
-      }
+      return res.ok
     } catch {
-      // Si hay error de red, abrir igual (mejor UX)
-      onSeleccionarObra(obraId)
+      return true // Si hay error de red, permitir (mejor UX)
     }
   }
 
-  // === Heartbeat: mantener el bloqueo activo mientras se visualiza la obra ===
+  // === Heartbeat: mantener el bloqueo activo mientras se edita la obra ===
   // Envía POST cada 30s para refrescar la expiración (TTL backend = 2 min).
   // Si el usuario cierra la pestaña sin liberar, el bloqueo expira en ~2 min.
   const heartbeatRef = useRef<NodeJS.Timeout | null>(null)
@@ -183,6 +183,9 @@ export function ObrasList({
           onSeleccionarObra(null)
         }}
         onSeleccionarObjeto={(objetoId) => onSeleccionarObjeto(objetoId)}
+        onIntentarEditar={async (obraNombre) => {
+          return intentarBloquearParaEditar(obraIdSeleccionada, obraNombre)
+        }}
       />
     )
   }
@@ -320,7 +323,7 @@ export function ObrasList({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="group rounded-xl border border-border hover:border-primary/40 transition-all overflow-hidden cursor-pointer"
-                  onClick={() => intentarAccederObra(obra.id, obra.nombre)}
+                  onClick={() => abrirObra(obra.id)}
                 >
                   <div className="flex items-stretch">
                     {/* Indicador lateral coloreado */}

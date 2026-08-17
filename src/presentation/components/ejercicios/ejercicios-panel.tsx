@@ -35,35 +35,12 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   useEjercicios, useCrearEjercicio, useActivarEjercicio,
+  useCerrarEjercicio, useReabrirEjercicio, useEliminarEjercicio,
 } from '@/presentation/viewmodels/ejercicios.viewmodel'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
-import { db } from '@/lib/db'
 import { cn } from '@/lib/utils'
-
-// === API para cerrar/reabrir/eliminar (no existen en viewmodel aún) ===
-
-async function cerrarEjercicio(id: string) {
-  const res = await fetch(`/api/ejercicios/${id}/cerrar`, { method: 'POST' })
-  const data = await res.json()
-  if (!res.ok) throw new Error(data.error ?? 'Error al cerrar')
-  return data
-}
-
-async function reabrirEjercicio(id: string) {
-  const res = await fetch(`/api/ejercicios/${id}/reabrir`, { method: 'POST' })
-  const data = await res.json()
-  if (!res.ok) throw new Error(data.error ?? 'Error al reabrir')
-  return data
-}
-
-async function eliminarEjercicio(id: string) {
-  const res = await fetch(`/api/ejercicios/${id}`, { method: 'DELETE' })
-  const data = await res.json()
-  if (!res.ok) throw new Error(data.error ?? 'Error al eliminar')
-  return data
-}
 
 interface EjercicioItem {
   id: string
@@ -78,6 +55,9 @@ export function EjerciciosPanel() {
   const { sesion, seleccionarEjercicio } = useAuthViewModel()
   const crearEjercicio = useCrearEjercicio()
   const activarEjercicio = useActivarEjercicio()
+  const cerrarMutation = useCerrarEjercicio()
+  const reabrirMutation = useReabrirEjercicio()
+  const eliminarMutation = useEliminarEjercicio()
 
   const [modalCrear, setModalCrear] = useState(false)
   const [ejercicioEliminar, setEjercicioEliminar] = useState<EjercicioItem | null>(null)
@@ -101,10 +81,8 @@ export function EjerciciosPanel() {
   const handleCerrar = async (ej: EjercicioItem) => {
     setProcesando(ej.id)
     try {
-      await cerrarEjercicio(ej.id)
+      await cerrarMutation.mutateAsync(ej.id)
       toast.success(`Ejercicio ${ej.anio} cerrado`)
-      // Forzar refetch
-      window.location.reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al cerrar')
     } finally {
@@ -115,9 +93,8 @@ export function EjerciciosPanel() {
   const handleReabrir = async (ej: EjercicioItem) => {
     setProcesando(ej.id)
     try {
-      await reabrirEjercicio(ej.id)
+      await reabrirMutation.mutateAsync(ej.id)
       toast.success(`Ejercicio ${ej.anio} reabierto`)
-      window.location.reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al reabrir')
     } finally {
@@ -129,10 +106,9 @@ export function EjerciciosPanel() {
     if (!ejercicioEliminar) return
     setProcesando(ejercicioEliminar.id)
     try {
-      await eliminarEjercicio(ejercicioEliminar.id)
+      await eliminarMutation.mutateAsync(ejercicioEliminar.id)
       toast.success(`Ejercicio ${ejercicioEliminar.anio} eliminado`)
       setEjercicioEliminar(null)
-      window.location.reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al eliminar')
     } finally {

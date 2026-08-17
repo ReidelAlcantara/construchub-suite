@@ -74,6 +74,8 @@ interface ObraDetalleProps {
   onVolver: () => void
   /** Callback al hacer clic en un objeto → navega a la vista de detalle. */
   onSeleccionarObjeto: (objetoId: string) => void
+  /** Intenta adquirir bloqueo antes de editar. Devuelve true si se puede editar. */
+  onIntentarEditar?: (obraNombre: string) => Promise<boolean>
 }
 
 /**
@@ -99,7 +101,7 @@ function formatNumero(valor: number | null | undefined): string {
   }).format(valor)
 }
 
-export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetalleProps) {
+export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarEditar }: ObraDetalleProps) {
   const { sesion } = useAuthViewModel()
   const { data: obras = [] } = useObras()
   const { data: objetos = [], isLoading } = useObjetosObra(obraId)
@@ -197,7 +199,13 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
             </div>
           </div>
 
-          <Button onClick={() => setModalCrear(true)} className="h-11 self-start">
+          <Button onClick={async () => {
+            if (onIntentarEditar) {
+              const puede = await onIntentarEditar(obra.nombre)
+              if (!puede) return
+            }
+            setModalCrear(true)
+          }} className="h-11 self-start">
             <Plus className="mr-2 h-4 w-4" />
             Nuevo objeto
           </Button>
@@ -327,7 +335,13 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
                 Los objetos son donde se llevan las estadísticas: constructor,
                 contrato, valores y suplementos.
               </p>
-              <Button onClick={() => setModalCrear(true)}>
+              <Button onClick={async () => {
+                if (onIntentarEditar) {
+                  const puede = await onIntentarEditar(obra.nombre)
+                  if (!puede) return
+                }
+                setModalCrear(true)
+              }}>
                 <Plus className="mr-2 h-4 w-4" />
                 Crear primer objeto
               </Button>
@@ -339,7 +353,11 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
                   key={objeto.id}
                   objeto={objeto}
                   onAbrirDetalle={() => onSeleccionarObjeto(objeto.id)}
-                  onEditar={() =>
+                  onEditar={async () => {
+                    if (onIntentarEditar) {
+                      const puede = await onIntentarEditar(obra.nombre)
+                      if (!puede) return
+                    }
                     setObjetoEditar({
                       id: objeto.id,
                       nombre: objeto.nombre,
@@ -351,13 +369,17 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto }: ObraDetal
                       suplemento3: objeto.suplemento3,
                       suplemento4: objeto.suplemento4,
                     })
-                  }
-                  onEliminar={() =>
+                  }}
+                  onEliminar={async () => {
+                    if (onIntentarEditar) {
+                      const puede = await onIntentarEditar(obra.nombre)
+                      if (!puede) return
+                    }
                     setObjetoEliminar({
                       id: objeto.id,
                       nombre: objeto.nombre,
                     })
-                  }
+                  }}
                 />
               ))}
             </div>

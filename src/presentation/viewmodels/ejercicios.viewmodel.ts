@@ -74,7 +74,55 @@ export function useActivarEjercicio() {
       return data.ejercicio
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY })
+      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY, refetchType: 'active' })
+    },
+  })
+}
+
+export function useCerrarEjercicio() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/ejercicios/${id}/cerrar`, { method: 'POST' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cerrar')
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY, refetchType: 'active' })
+    },
+  })
+}
+
+export function useReabrirEjercicio() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/ejercicios/${id}/reabrir`, { method: 'POST' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al reabrir')
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY, refetchType: 'active' })
+    },
+  })
+}
+
+export function useEliminarEjercicio() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/ejercicios/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al eliminar')
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EJERCICIOS_KEY, refetchType: 'active' })
     },
   })
 }
