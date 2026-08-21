@@ -24,10 +24,30 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.9.3'
+export const VERSION_ACTUAL = '1.10.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.9.3 — Actual ===
+  // === v1.10.0 — Actual ===
+  {
+    version: '1.10.0',
+    fecha: '2026-08-22',
+    titulo: 'Cartas Límites por Especialidad + Estructura de Áreas de Ejecución',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nuevo módulo Cartas Límites por Especialidad (basado en NC 1134:2012 y Resolución 153/2025 del MICONS): un objeto puede tener una carta por cada especialidad (Arquitectura, Estructural, Eléctrica, Hidrosanitaria, Climatización, Ventilación, Comunicaciones, Gas, Urbanismo, Especial)' },
+      { tipo: 'feature', descripcion: 'Cada carta límite incluye partidas con código, descripción, unidad, cantidad, precio unitario y valor total calculado automáticamente' },
+      { tipo: 'feature', descripcion: 'Cartas con flujo de estados BORRADOR → EMITIDO → APROBADO, fecha de emisión, elaborado por, aprobado por y observaciones' },
+      { tipo: 'feature', descripcion: 'Tabla de partidas editable inline: haga clic en el lápiz para editar cualquier campo directamente sin abrir un modal' },
+      { tipo: 'feature', descripcion: 'Nuevo módulo Estructura de Áreas de Ejecución: árbol jerárquico Área → Sub-área → Cantidades por tipo de trabajo' },
+      { tipo: 'feature', descripcion: 'Catálogo inteligente de 17 tipos de trabajo predefinidos (Piso, Enchape paredes, Pintura, Cielo falso, Carpintería, Hormigón, Acero, etc.) con unidad sugerida + opción de tipo personalizado' },
+      { tipo: 'feature', descripcion: 'Vinculación opcional de cada cantidad con una especialidad de carta límite (permite cruzar datos entre módulos)' },
+      { tipo: 'feature', descripcion: 'Resumen agregado por tipo de trabajo: totales de cantidad y valor consolidados a nivel de objeto' },
+      { tipo: 'feature', descripcion: 'Árbol expandible/colapsable con conectores visuales, soporte hasta 4 niveles de profundidad' },
+      { tipo: 'feature', descripcion: 'Integración de ambos paneles en el detalle de cada objeto de obra, debajo de Certificaciones' },
+      { tipo: 'refactor', descripcion: 'Modelos Prisma CartaLimite, CartaLimiteItem, AreaEjecucion y AreaCantidad con borrado en cascada y aislamiento por ejercicio contable' },
+      { tipo: 'refactor', descripcion: 'Valor total de cada carta y área se recalcula automáticamente al añadir/editar/eliminar ítems' },
+    ],
+  },
+  // === v1.9.3 ===
   {
     version: '1.9.3',
     fecha: '2026-08-16',

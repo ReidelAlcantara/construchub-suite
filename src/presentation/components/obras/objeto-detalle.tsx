@@ -60,6 +60,8 @@ import {
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CertificacionesSeccion } from './certificaciones-seccion'
+import { CartasLimitesPanel } from './cartas-limites-panel'
+import { AreasEstructuraPanel } from './areas-estructura-panel'
 import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
 
@@ -560,6 +562,24 @@ export function ObjetoDetalle({
           numeroContrato={objeto.numeroContrato}
           constructorContratado={objeto.constructorContratado}
         />
+      </motion.div>
+
+      {/* === SECCIÓN: CARTAS LÍMITES POR ESPECIALIDAD === */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.3 }}
+      >
+        <CartasLimitesPanel objetoObraId={objeto.id} />
+      </motion.div>
+
+      {/* === SECCIÓN: ESTRUCTURA DE ÁREAS DE EJECUCIÓN === */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.35 }}
+      >
+        <AreasEstructuraPanel objetoObraId={objeto.id} />
       </motion.div>
 
       {/* Botón volver al final */}

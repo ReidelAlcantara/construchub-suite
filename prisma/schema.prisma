@@ -51,6 +51,8 @@ model Usuario {
   fotosObra            FotoObra[]
   notificaciones       Notificacion[]
   modelosPrecons3      ModeloPrecons3[]
+  cartasLimites       CartaLimite[]
+  areasEjecucion      AreaEjecucion[]
 
   @@index([rol])
   @@index([activo])
@@ -86,6 +88,8 @@ model EjercicioContable {
   fotosObra          FotoObra[]
   notificaciones     Notificacion[]
   modelosPrecons3    ModeloPrecons3[]
+  cartasLimites     CartaLimite[]
+  areasEjecucion    AreaEjecucion[]
 
   @@index([activo])
 }
@@ -248,12 +252,174 @@ model ObjetoObra {
   expediente   ExpedienteObra?
   fotosObra    FotoObra[]
   modelosPrecons3 ModeloPrecons3[]
+  cartasLimites   CartaLimite[]
+  areasEjecucion  AreaEjecucion[]
 
   @@index([obraId])
   @@index([ejercicioId])
   @@index([usuarioId])
   @@index([obraId, ejercicioId])
   @@index([ejercicioId, usuarioId])
+}
+
+// ===================================================================
+// MÓDULO: Cartas Límites por Especialidad
+// ===================================================================
+// Una Carta Límite es el documento técnico-normativo (basado en la
+// NC 1134:2012 y Resoluciones del MICONS) que establece el valor
+// límite de gasto por especialidad para un objeto de obra.
+// Un objeto puede tener múltiples cartas límites (una por especialidad).
+//
+// Cada carta contiene ítems (partidas) con código, descripción,
+// unidad, cantidad, precio unitario y valor total.
+//
+// Normativa cubana de referencia:
+//   - NC 1134:2012 "Sistema de normas para la inversión"
+//   - Resolución 153/2025 del MICONS (modelo PRECONS 3)
+//   - Indicaciones 1/2015 sobre cartas límites
+// ===================================================================
+
+enum EspecialidadCartaLimite {
+  ARQUITECTURA
+  ESTRUCTURAL
+  ELECTRICA
+  HIDROSANITARIA
+  CLIMATIZACION
+  VENTILACION
+  COMUNICACIONES
+  GAS
+  URBANISMO
+  ESPECIAL             // Cualquier otra especialidad no listada
+}
+
+model CartaLimite {
+  id            String   @id @default(cuid())
+  objetoObraId String
+  especialidad  EspecialidadCartaLimite
+  codigo        String   // Código interno de la carta (ej: CL-ARQ-001)
+  titulo        String   // Título descriptivo de la carta
+  normaReferencia String @default("NC 1134:2012") // Normativa cubana aplicable
+  // Sumatoria calculada a partir de los ítems (no almacenada, se calcula en runtime)
+  valorTotal    Decimal? @db.Decimal(14, 2) // Cache del valor total (se actualiza al guardar ítems)
+  moneda        String   @default("CUP") // CUP o MLC
+  fechaEmision  DateTime?
+  elaboradoPor  String?  // Nombre del especialista que elaboró la carta
+  aprobadoPor   String?  // Nombre del responsable que aprobó la carta
+  estado        String   @default("BORRADOR") // BORRADOR | EMITIDO | APROBADO
+  observaciones String?
+  ejercicioId   String   // Aislamiento por año
+  usuarioId     String   // Quién registra la carta
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  objetoObra  ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  items       CartaLimiteItem[]
+
+  @@unique([objetoObraId, especialidad]) // Solo una carta por especialidad por objeto
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([especialidad])
+}
+
+model CartaLimiteItem {
+  id           String   @id @default(cuid())
+  cartaLimiteId String
+  codigo       String   // Código de la partida (ej: 03.01.01)
+  descripcion  String   // Descripción de la partida
+  unidad       String   // Unidad de medida (m², m³, m, und, kg, etc.)
+  cantidad     Decimal  @db.Decimal(14, 3)
+  precioUnit   Decimal  @db.Decimal(14, 2) // Precio unitario en la moneda de la carta
+  valorTotal   Decimal  @db.Decimal(14, 2) // cantidad * precioUnit (cacheado)
+  orden        Int      @default(0) // Orden de visualización
+  observaciones String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cartaLimite CartaLimite @relation(fields: [cartaLimiteId], references: [id], onDelete: Cascade)
+
+  @@index([cartaLimiteId])
+  @@index([codigo])
+}
+
+// ===================================================================
+// MÓDULO: Estructura de Áreas de Ejecución
+// ===================================================================
+// Sistema jerárquico para desglosar un objeto de obra en áreas,
+// sub-áreas y cantidades por tipo de trabajo.
+//
+// Estructura:
+//   Objeto
+//     └── Área (ej: "Habitación 1 Bloque 1")
+//           └── Sub-área (ej: "Baño", "Closet", "Área de estar")
+//                 └── Cantidad por tipo de trabajo
+//                   (ej: área piso 25m², enchape paredes 30m², pintura 60m²)
+//
+// Se implementa con auto-referencia (padreId) para soportar
+// jerarquías de profundidad arbitraria (aunque típicamente 2 niveles).
+//
+// Cada cantidad por tipo de trabajo se asocia con:
+//   - Tipo de trabajo (catálogo libre: "Piso", "Enchape", "Pintura", etc.)
+//   - Unidad de medida (m², m, und)
+//   - Cantidad
+//   - (Opcional) Especialidad asociada para cruzar con Cartas Límites
+// ===================================================================
+
+model AreaEjecucion {
+  id           String   @id @default(cuid())
+  objetoObraId String
+  padreId      String?  // null = área raíz; ID = sub-área de ese padre
+  nombre       String   // Nombre visible (ej: "Habitación 1", "Baño", "Closet")
+  tipo         String   @default("AREA") // AREA | SUBAREA (para distinguir niveles)
+  nivel        Int      @default(0) // 0 = raíz, 1 = sub-área, 2 = sub-sub-área
+  orden        Int      @default(0) // Orden de visualización entre hermanos
+  descripcion  String?
+  ejercicioId  String   // Aislamiento por año
+  usuarioId    String   // Quién registró el área
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  objetoObra  ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  padre       AreaEjecucion?    @relation("AreaJerarquia", fields: [padreId], references: [id], onDelete: Cascade)
+  hijos       AreaEjecucion[]   @relation("AreaJerarquia")
+  cantidades  AreaCantidad[]
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([padreId])
+  @@index([ejercicioId])
+}
+
+model AreaCantidad {
+  id           String   @id @default(cuid())
+  areaId       String
+  // Tipo de trabajo — catálogo libre para máxima flexibilidad
+  // (ej: "Piso", "Enchape paredes", "Pintura", "Cielo falso", "Carpintería")
+  tipoTrabajo  String
+  // Unidad de medida (m², m, und, kg, m³, etc.)
+  unidad       String
+  // Cantidad ejecutada o planeada
+  cantidad     Decimal  @db.Decimal(14, 3)
+  // (Opcional) Para vincular con CartaLimite (especialidad)
+  especialidad String?  // ARQUITECTURA | ESTRUCTURAL | ELECTRICA | ...
+  // (Opcional) Para referencia cruzada con un ítem de CartaLimite
+  partidaCodigo String? // Ej: "03.01.01"
+  // (Opcional) Precio unitario de referencia (para estimar costos)
+  precioUnit   Decimal? @db.Decimal(14, 2)
+  // (Opcional) Valor total = cantidad * precioUnit (cacheado)
+  valorTotal   Decimal? @db.Decimal(14, 2)
+  observaciones String?
+  orden        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  area         AreaEjecucion @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@index([areaId])
+  @@index([tipoTrabajo])
+  @@index([especialidad])
 }
 
 // ===================================================================
