@@ -61,7 +61,13 @@ export function useConfiguracionPorTipo(tipo: TipoConfiguracion) {
         throw new Error(data.error ?? 'Error al cargar items')
       }
       const data = await res.json()
-      return data.items as Array<{ id: string; nombre: string; nit: string | null; factor: number | null }>
+      return data.items as Array<{
+        id: string
+        nombre: string
+        nit: string | null
+        factor: number | null
+        descripcion: string | null
+      }>
     },
   })
 }

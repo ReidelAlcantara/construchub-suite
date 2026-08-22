@@ -506,6 +506,7 @@ enum TipoConfiguracion {
   SOLICITADO_POR
   SERVICIO
   FACTOR_CERTIFICACION
+  ACTIVIDAD_EJECUCION
 }
 
 model ConfiguracionItem {

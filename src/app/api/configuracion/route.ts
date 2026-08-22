@@ -26,6 +26,7 @@ const TIPOS_VALIDOS: TipoConfiguracion[] = [
   'SOLICITADO_POR',
   'SERVICIO',
   'FACTOR_CERTIFICACION',
+  'ACTIVIDAD_EJECUCION',
 ]
 
 export async function GET(request: NextRequest) {

@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Pencil, Trash2, HardHat, Users, UserCog, CheckCircle,
   PackageOpen, Hand, Briefcase, Calculator, Settings, Search,
-  Loader2, Building2, CalendarRange, GitBranch,
+  Loader2, Building2, CalendarRange, GitBranch, ClipboardList,
   type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -71,6 +71,7 @@ const SECCIONES: {
       { tipo: 'SOLICITADO_POR', label: 'Solicitado por', descripcion: 'Quién solicita', icon: Hand, color: 'bg-orange-500/10 text-orange-500' },
       { tipo: 'ELABORADO_POR', label: 'Elaborado por', descripcion: 'Quién elabora documentos', icon: UserCog, color: 'bg-blue-500/10 text-blue-500' },
       { tipo: 'APROBADO_POR', label: 'Aprobado por', descripcion: 'Quién aprueba documentos', icon: CheckCircle, color: 'bg-green-500/10 text-green-500' },
+      { tipo: 'ACTIVIDAD_EJECUCION', label: 'Actividades de Ejecución', descripcion: 'Tipos de trabajo para áreas (enchape, pintura, piso, etc.) — descripción = unidad', icon: ClipboardList, color: 'bg-indigo-500/10 text-indigo-500' },
     ],
   },
   {
@@ -380,6 +381,7 @@ const TIPO_LABELS: Record<TipoConfiguracion, string> = {
   SOLICITADO_POR: 'Solicitado por',
   SERVICIO: 'Servicios',
   FACTOR_CERTIFICACION: 'Factor de Certificación',
+  ACTIVIDAD_EJECUCION: 'Actividades de Ejecución',
 }
 
 function ConfigFormDialog({
@@ -398,6 +400,7 @@ function ConfigFormDialog({
   const [factor, setFactor] = useState(itemInicial?.factor != null ? String(itemInicial.factor) : '')
   const [descripcion, setDescripcion] = useState(itemInicial?.descripcion ?? '')
   const esFactor = tipo === 'FACTOR_CERTIFICACION'
+  const esActividad = tipo === 'ACTIVIDAD_EJECUCION'
   // Mostrar NIT solo para tipos que lo necesitan (empresas / personas jurídicas)
   const muestraNit = tipo === 'CONSTRUCTOR' || tipo === 'CLIENTE' || tipo === 'ENTIDAD_INVERSIONISTA'
   // Mostrar factor personalizado solo para CONSTRUCTOR y solo para Dueño/Admin
@@ -412,6 +415,9 @@ function ConfigFormDialog({
       const num = parseFloat(nombre)
       if (Number.isNaN(num)) return
     }
+
+    // Validar que tenga unidad si es ACTIVIDAD_EJECUCION
+    if (esActividad && descripcion.trim().length < 1) return
 
     // Validar que sea numérico si es factor de constructor (opcional)
     let factorValue: number | null = null
@@ -439,14 +445,16 @@ function ConfigFormDialog({
           <DialogDescription>
             {esFactor
               ? 'Ingrese el valor numérico del factor (ej. 2.5 = 2.5%). Se aplicará a todas las nuevas certificaciones.'
-              : 'Complete los datos del item.'}
+              : esActividad
+                ? 'Defina una actividad de ejecución para las áreas de obra. La descripción se usará como unidad de medida (m², m, und, etc.).'
+                : 'Complete los datos del item.'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label htmlFor="config-nombre">
-              {esFactor ? 'Factor (%)' : 'Nombre *'}
+              {esFactor ? 'Factor (%)' : esActividad ? 'Nombre de la actividad *' : 'Nombre *'}
             </Label>
             <Input
               id="config-nombre"
@@ -455,13 +463,25 @@ function ConfigFormDialog({
               min={esFactor ? 0 : undefined}
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              placeholder={esFactor ? 'Ej. 2.5' : 'Ej. Constructora Universal S.A.'}
+              placeholder={
+                esFactor
+                  ? 'Ej. 2.5'
+                  : esActividad
+                    ? 'Ej. Enchape de gres cerámico en piso'
+                    : 'Ej. Constructora Universal S.A.'
+              }
               autoFocus
               required
             />
             {esFactor && (
               <p className="text-xs text-muted-foreground/60">
                 Este factor se usará automáticamente en todas las certificaciones nuevas.
+              </p>
+            )}
+            {esActividad && (
+              <p className="text-xs text-muted-foreground/60">
+                Ejemplos: Enchape de gres cerámico en piso, Pintura vinil en paredes,
+                Losa de hormigón, Carpintería metálica, Cielo falso de gypsum, etc.
               </p>
             )}
           </div>
@@ -504,7 +524,7 @@ function ConfigFormDialog({
             </div>
           )}
 
-          {!esFactor && (
+          {!esFactor && !esActividad && (
             <div className="space-y-1.5">
               <Label htmlFor="config-descripcion">Descripción (opcional)</Label>
               <Textarea
@@ -514,6 +534,26 @@ function ConfigFormDialog({
                 placeholder="Información adicional"
                 rows={2}
               />
+            </div>
+          )}
+
+          {/* Campo descripción usado como unidad cuando es ACTIVIDAD_EJECUCION */}
+          {esActividad && (
+            <div className="space-y-1.5">
+              <Label htmlFor="config-unidad">Unidad de medida *</Label>
+              <Input
+                id="config-unidad"
+                type="text"
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder="m², m³, m, und, kg, etc."
+                required
+              />
+              <p className="text-xs text-muted-foreground/60">
+                Unidad con la que se medirá esta actividad al cuantificar
+                cantidades en las sub-áreas (m² para áreas, m para longitudes,
+                und para piezas, etc.).
+              </p>
             </div>
           )}
         </form>

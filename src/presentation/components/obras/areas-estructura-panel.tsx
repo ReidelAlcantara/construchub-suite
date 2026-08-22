@@ -64,12 +64,12 @@ import {
   useCrearCantidad,
   useActualizarCantidad,
   useEliminarCantidad,
-  TIPOS_TRABAJO_SUGERIDOS,
   UNIDADES_MEDIDA,
   type AreaEjecucionDTO,
   type AreaCantidadDTO,
 } from '@/presentation/viewmodels/areas-ejecucion.viewmodel'
 import { ESPECIALIDADES_CARTA_LIMITE } from '@/presentation/viewmodels/cartas-limites.viewmodel'
+import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { GradientText } from '@/presentation/components/ui-futurista'
@@ -627,6 +627,8 @@ function CantidadesTable({
   const crear = useCrearCantidad(objetoObraId)
   const actualizar = useActualizarCantidad(objetoObraId)
   const eliminar = useEliminarCantidad(objetoObraId)
+  // Cargar catálogo de actividades configuradas para el ejercicio activo
+  const { data: actividadesConfig = [] } = useConfiguracionPorTipo('ACTIVIDAD_EJECUCION')
 
   const [showFormNuevo, setShowFormNuevo] = useState(false)
   const [itemEliminar, setItemEliminar] = useState<AreaCantidadDTO | null>(null)
@@ -733,36 +735,66 @@ function CantidadesTable({
             {showFormNuevo && (
               <tr className="bg-indigo-500/5 border-t-2 border-indigo-500/30">
                 <td className="px-2 py-1.5">
-                  <Select
-                    value={nuevo.tipoTrabajo}
-                    onValueChange={(v) => {
-                      const sug = TIPOS_TRABAJO_SUGERIDOS.find((s) => s.value === v)
-                      setNuevo({
-                        ...nuevo,
-                        tipoTrabajo: v === '__custom__' ? '' : v,
-                        unidad: sug ? sug.unidad : nuevo.unidad,
-                      })
-                    }}
-                  >
-                    <SelectTrigger className="h-7 text-xs">
-                      <SelectValue placeholder="Seleccionar..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIPOS_TRABAJO_SUGERIDOS.map((s) => (
-                        <SelectItem key={s.value} value={s.value}>
-                          {s.value} <span className="text-muted-foreground ml-1">({s.unidad})</span>
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="__custom__">+ Otro (escribir)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {nuevo.tipoTrabajo === '' && (
-                    <Input
-                      value={nuevo.tipoTrabajo}
-                      onChange={(e) => setNuevo({ ...nuevo, tipoTrabajo: e.target.value })}
-                      placeholder="Escriba tipo de trabajo"
-                      className="h-7 text-xs mt-1"
-                    />
+                  {actividadesConfig.length > 0 ? (
+                    <>
+                      <Select
+                        value={nuevo.tipoTrabajo.startsWith('__custom__') ? '__custom__' : nuevo.tipoTrabajo}
+                        onValueChange={(v) => {
+                          if (v === '__custom__') {
+                            setNuevo({
+                              ...nuevo,
+                              tipoTrabajo: '',
+                              unidad: nuevo.unidad,
+                            })
+                          } else {
+                            const act = actividadesConfig.find((a) => a.nombre === v)
+                            setNuevo({
+                              ...nuevo,
+                              tipoTrabajo: v,
+                              unidad: act?.descripcion || nuevo.unidad,
+                            })
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-7 text-xs">
+                          <SelectValue placeholder="Seleccionar actividad..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {actividadesConfig.map((a) => (
+                            <SelectItem key={a.id} value={a.nombre}>
+                              {a.nombre}
+                              {a.descripcion && (
+                                <span className="text-muted-foreground ml-1">({a.descripcion})</span>
+                              )}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value="__custom__">+ Otro (escribir manual)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {(nuevo.tipoTrabajo === '' || nuevo.tipoTrabajo.startsWith('__custom__')) && (
+                        <Input
+                          value={nuevo.tipoTrabajo === '__custom__' ? '' : nuevo.tipoTrabajo}
+                          onChange={(e) => setNuevo({ ...nuevo, tipoTrabajo: e.target.value })}
+                          placeholder="Escriba el tipo de trabajo manualmente"
+                          className="h-7 text-xs mt-1"
+                          autoFocus
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <div>
+                      <Input
+                        value={nuevo.tipoTrabajo}
+                        onChange={(e) => setNuevo({ ...nuevo, tipoTrabajo: e.target.value })}
+                        placeholder="Tipo de trabajo (configure actividades en Configuración)"
+                        className="h-7 text-xs"
+                        autoFocus
+                      />
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        No hay actividades configuradas. Vaya a Configuración →
+                        Actividades de Ejecución para crearlas.
+                      </p>
+                    </div>
                   )}
                 </td>
                 <td className="px-2 py-1.5">
@@ -912,6 +944,8 @@ interface CantidadRowProps {
 function CantidadRow({
   cantidad, puedeModificar, onActualizar, onEliminar,
 }: CantidadRowProps) {
+  // Cargar catálogo de actividades configuradas
+  const { data: actividadesConfig = [] } = useConfiguracionPorTipo('ACTIVIDAD_EJECUCION')
   const [editando, setEditando] = useState(false)
   const [datos, setDatos] = useState({
     tipoTrabajo: cantidad.tipoTrabajo,
@@ -956,14 +990,64 @@ function CantidadRow({
     : null
 
   if (editando) {
+    // Verificar si el tipoTrabajo actual está en el catálogo
+    const tipoActualEnCatalogo = actividadesConfig.some(
+      (a) => a.nombre === datos.tipoTrabajo,
+    )
     return (
       <tr className="bg-blue-500/5">
         <td className="px-2 py-1.5">
-          <Input
-            value={datos.tipoTrabajo}
-            onChange={(e) => setDatos({ ...datos, tipoTrabajo: e.target.value })}
-            className="h-7 text-xs"
-          />
+          {actividadesConfig.length > 0 ? (
+            <div className="space-y-1">
+              <Select
+                value={tipoActualEnCatalogo ? datos.tipoTrabajo : '__custom__'}
+                onValueChange={(v) => {
+                  if (v === '__custom__') {
+                    setDatos({ ...datos, tipoTrabajo: '' })
+                  } else {
+                    const act = actividadesConfig.find((a) => a.nombre === v)
+                    setDatos({
+                      ...datos,
+                      tipoTrabajo: v,
+                      unidad: act?.descripcion || datos.unidad,
+                    })
+                  }
+                }}
+              >
+                <SelectTrigger className="h-7 text-xs">
+                  <SelectValue placeholder="Seleccionar..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {actividadesConfig.map((a) => (
+                    <SelectItem key={a.id} value={a.nombre}>
+                      {a.nombre}
+                      {a.descripcion && (
+                        <span className="text-muted-foreground ml-1">({a.descripcion})</span>
+                      )}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="__custom__">+ Otro (escribir)</SelectItem>
+                </SelectContent>
+              </Select>
+              {!tipoActualEnCatalogo && (
+                <Input
+                  value={datos.tipoTrabajo}
+                  onChange={(e) => setDatos({ ...datos, tipoTrabajo: e.target.value })}
+                  placeholder="Escriba el tipo de trabajo"
+                  className="h-7 text-xs"
+                  autoFocus
+                />
+              )}
+            </div>
+          ) : (
+            <Input
+              value={datos.tipoTrabajo}
+              onChange={(e) => setDatos({ ...datos, tipoTrabajo: e.target.value })}
+              placeholder="Tipo de trabajo"
+              className="h-7 text-xs"
+              autoFocus
+            />
+          )}
         </td>
         <td className="px-2 py-1.5">
           <Select

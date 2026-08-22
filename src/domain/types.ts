@@ -176,6 +176,7 @@ export type TipoConfiguracion =
   | 'SOLICITADO_POR'
   | 'SERVICIO'
   | 'FACTOR_CERTIFICACION'
+  | 'ACTIVIDAD_EJECUCION'
 
 export interface ConfiguracionItem {
   id: string

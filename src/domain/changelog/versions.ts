@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.10.0'
+export const VERSION_ACTUAL = '1.10.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.10.0 — Actual ===
+  // === v1.10.1 — Actual ===
+  {
+    version: '1.10.1',
+    fecha: '2026-08-22',
+    titulo: 'Catálogo configurable de Actividades de Ejecución',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nuevo tipo de configuración ACTIVIDAD_EJECUCION: gestione desde Configuración → Listas desplegables → Actividades de Ejecución todas las actividades típicas (enchape de gres cerámico en piso, pintura vinil en paredes, etc.) con su unidad de medida' },
+      { tipo: 'feature', descripcion: 'Al crear o editar una cantidad en una sub-área, ahora se usa una lista desplegable con las actividades configuradas; al seleccionar una, la unidad se rellena automáticamente' },
+      { tipo: 'feature', descripcion: 'Opción "+ Otro (escribir manual)" para registrar actividades no catalogadas sin tener que salir del formulario' },
+      { tipo: 'feature', descripcion: 'Si no hay actividades configuradas, se muestra un mensaje guía con instrucciones para crearlas' },
+      { tipo: 'refactor', descripcion: 'Eliminado el catálogo estático TIPOS_TRABAJO_SUGERIDOS del viewmodel; ahora el catálogo vive en la base de datos y es configurable por el usuario' },
+      { tipo: 'fix', descripcion: 'Endpoint /api/configuracion ahora acepta el tipo ACTIVIDAD_EJECUCION' },
+    ],
+  },
+  // === v1.10.0 ===
   {
     version: '1.10.0',
     fecha: '2026-08-22',

@@ -195,28 +195,7 @@ export function useEliminarCantidad(objetoObraId: string) {
   })
 }
 
-// === Catálogo de tipos de trabajo más comunes ===
-
-export const TIPOS_TRABAJO_SUGERIDOS: { value: string; unidad: string }[] = [
-  { value: 'Piso', unidad: 'm²' },
-  { value: 'Enchape paredes', unidad: 'm²' },
-  { value: 'Pintura', unidad: 'm²' },
-  { value: 'Cielo falso', unidad: 'm²' },
-  { value: 'Carpintería', unidad: 'm²' },
-  { value: 'Mampostería', unidad: 'm³' },
-  { value: 'Hormigón', unidad: 'm³' },
-  { value: 'Acero', unidad: 'kg' },
-  { value: 'Excavación', unidad: 'm³' },
-  { value: 'Relleno', unidad: 'm³' },
-  { value: 'Instalación eléctrica', unidad: 'm' },
-  { value: 'Tubería', unidad: 'm' },
-  { value: 'Pozo', unidad: 'm' },
-  { value: 'Cableado', unidad: 'm' },
-  { value: 'Ventanas', unidad: 'und' },
-  { value: 'Puertas', unidad: 'und' },
-  { value: 'Sanitarios', unidad: 'und' },
-  { value: 'Luminarias', unidad: 'und' },
-]
+// === Catálogo de unidades de medida ===
 
 export const UNIDADES_MEDIDA = [
   'm²', 'm³', 'm', 'und', 'kg', 't', 'L', 'gal', 'h', 'jgo',
