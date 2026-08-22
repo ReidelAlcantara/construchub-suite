@@ -32,7 +32,7 @@ import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Pencil, Save, X, ChevronDown, ChevronRight,
-  FolderTree, FolderOpen, Folder, Layers, Grid3x3,
+  FolderTree, FolderOpen, Folder, FolderPlus, Layers, Grid3x3,
   Home, Square, Circle, ArrowDown, ArrowRight, Edit3,
   Hash, DollarSign, Tag, ListTree,
 } from 'lucide-react'
@@ -357,7 +357,13 @@ function AreaTreeNode({
   const colorIcon = esArea ? 'text-indigo-500' : 'text-purple-500'
   const bgIcon = esArea ? 'bg-indigo-500/10' : 'bg-purple-500/10'
 
-  const tieneContenido = area.hijos.length > 0 || area.cantidades.length > 0
+  // Considerar que siempre hay "contenido expandible" cuando el usuario
+  // puede modificar, porque la tabla de cantidades debe ser accesible
+  // (aunque esté vacía, el usuario debe poder añadir la primera cantidad).
+  const tieneContenido =
+    area.hijos.length > 0 ||
+    area.cantidades.length > 0 ||
+    puedeModificar
 
   async function handleCrearHijo(nombre: string, descripcion: string | null) {
     try {
@@ -464,19 +470,20 @@ function AreaTreeNode({
               {/* Solo permitir añadir sub-área si no excede profundidad 3 */}
               {profundidad < 3 && (
                 <Button
-                  size="sm" variant="ghost"
-                  className="h-7 w-7 p-0"
+                  size="sm" variant="outline"
+                  className="h-7"
                   onClick={() => setModalCrearHijo(true)}
-                  title="Añadir sub-área"
+                  title="Añadir sub-área dentro de esta área"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <FolderPlus className="h-3.5 w-3.5 mr-1" />
+                  <span className="text-xs">Sub-área</span>
                 </Button>
               )}
               <Button
                 size="sm" variant="ghost"
                 className="h-7 w-7 p-0"
                 onClick={() => setModalEditar(true)}
-                title="Editar"
+                title="Editar nombre"
               >
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
@@ -507,7 +514,11 @@ function AreaTreeNode({
                 className="p-3 space-y-3"
               >
                 {/* Cantidades */}
-                {area.cantidades.length > 0 && (
+                {/* Tabla de cantidades: siempre se muestra si puedeModificar
+                    (incluso vacía, para que el usuario pueda añadir la primera
+                    cantidad). Si es solo lectura, solo se muestra cuando hay
+                    cantidades para evitar secciones vacías. */}
+                {(puedeModificar || area.cantidades.length > 0) && (
                   <CantidadesTable
                     area={area}
                     objetoObraId={objetoObraId}
@@ -684,15 +695,20 @@ function CantidadesTable({
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
           <Hash className="h-3 w-3" />
           Cantidades por tipo de trabajo
+          {area.cantidades.length > 0 && (
+            <Badge variant="outline" className="ml-1 text-[10px]">
+              {area.cantidades.length}
+            </Badge>
+          )}
         </p>
         {puedeModificar && !showFormNuevo && (
           <Button
-            size="sm" variant="ghost"
-            className="h-6"
+            size="sm"
             onClick={() => setShowFormNuevo(true)}
+            className="h-7"
           >
-            <Plus className="h-3 w-3 mr-1" />
-            Añadir
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            Añadir actividad
           </Button>
         )}
       </div>
@@ -1315,7 +1331,4 @@ function EditarAreaDialog({
   )
 }
 
-// Iconos auxiliares para los diálogos
-function FolderPlus({ className }: { className?: string }) {
-  return <Plus className={className} />
-}
+// (Sin componentes auxiliares: FolderPlus se importa de lucide-react)
