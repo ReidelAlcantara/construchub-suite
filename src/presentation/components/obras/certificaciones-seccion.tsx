@@ -240,12 +240,11 @@ export function CertificacionesSeccion({
           )}
           <Button
             onClick={() => setModalCrear(true)}
-            disabled={offline}
-            title={offline ? 'No disponible sin conexión' : undefined}
+            title={offline ? 'Se guardará cuando recuperes conexión' : undefined}
             className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
           >
             <Plus className="mr-2 h-4 w-4" />
-            Nueva certificación
+            Nueva certificación{offline ? ' (offline)' : ''}
           </Button>
         </div>
       </div>

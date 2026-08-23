@@ -162,12 +162,11 @@ export function FacturasServicioPanel() {
         </div>
         <Button
           onClick={() => setModalCrear(true)}
-          disabled={offline}
-          title={offline ? 'No disponible sin conexión' : undefined}
+          title={offline ? 'Se guardará cuando recuperes conexión' : undefined}
           className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20"
         >
           <Plus className="mr-2 h-4 w-4" />
-          Nueva Factura
+          Nueva Factura{offline ? ' (offline)' : ''}
         </Button>
       </div>
 

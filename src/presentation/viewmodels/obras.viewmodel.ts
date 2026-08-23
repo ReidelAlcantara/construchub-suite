@@ -63,6 +63,10 @@ export function useObras() {
 
 /**
  * Hook para crear una nueva obra.
+ *
+ * Si el usuario está offline, la operación se encola en IndexedDB
+ * y se sincronizará automáticamente al recuperar conexión.
+ * El hook devuelve `encolada: true` cuando esto ocurre.
  */
 export function useCrearObra() {
   const qc = useQueryClient()
@@ -73,6 +77,28 @@ export function useCrearObra() {
       cadenaHotelera: string
       habitacionesTotales: number
     }) => {
+      // === Verificar si estamos offline ===
+      // Usamos navigator.onLine como detector (actualizado por el navegador)
+      const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
+
+      if (!isOnline) {
+        // Encolar en IndexedDB
+        const { encolarOperacion } = await import('@/lib/offline-store')
+        await encolarOperacion({
+          url: '/api/obras',
+          method: 'POST',
+          body: JSON.stringify(input),
+          descripcion: `Crear obra "${input.nombre}"`,
+          modulo: 'obras',
+        })
+        // Refrescar contador de pendientes
+        const { refreshContador } = await import('@/presentation/hooks/use-sync-manager')
+        await refreshContador()
+        // Devolver objeto "fantasma" para que el onSuccess se ejecute
+        return { _encolada: true, nombre: input.nombre }
+      }
+
+      // === Modo online: fetch normal ===
       const res = await fetch('/api/obras', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

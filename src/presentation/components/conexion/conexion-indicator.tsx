@@ -137,13 +137,13 @@ export function OfflineBanner() {
           transition={{ duration: 0.2 }}
           className="px-4 pt-2"
         >
-          <div className="rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-2 flex items-center gap-2 text-sm text-destructive">
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2 flex items-center gap-2 text-sm text-amber-600 dark:text-amber-500">
             <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-            <span className="font-medium">Estás offline.</span>
-            <span className="text-destructive/80">
+            <span className="font-medium">Modo offline activo.</span>
+            <span className="text-amber-600/80 dark:text-amber-500/80">
               {pendientes > 0
-                ? `Tienes ${pendientes} operación(es) en cola. Se guardarán automáticamente al recuperar conexión.`
-                : 'La creación y edición está encolada para cuando recuperes conexión.'}
+                ? `Tienes ${pendientes} operación(es) en cola. Se sincronizarán automáticamente al recuperar conexión.`
+                : 'Puedes seguir trabajando. Las operaciones se guardarán cuando recuperes conexión.'}
             </span>
           </div>
         </motion.div>

@@ -263,9 +263,13 @@ export function ObrasList({
               Excel
             </Button>
           )}
-          <Button onClick={() => setModalCrear(true)} disabled={offline} className="h-11" title={offline ? 'No disponible sin conexión' : undefined}>
+          <Button
+            onClick={() => setModalCrear(true)}
+            className="h-11"
+            title={offline ? 'Se guardará cuando recuperes conexión' : undefined}
+          >
             <Plus className="mr-2 h-4 w-4" />
-            Nueva obra
+            Nueva obra{offline ? ' (offline)' : ''}
           </Button>
         </div>
       </motion.div>

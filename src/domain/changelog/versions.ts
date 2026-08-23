@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.15.0'
+export const VERSION_ACTUAL = '1.16.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.15.0 — Actual ===
+  // === v1.16.0 — Actual ===
+  {
+    version: '1.16.0',
+    fecha: '2026-08-24',
+    titulo: 'Modo Offline Real conectado a UI',
+    cambios: [
+      { tipo: 'fix', descripcion: 'BUG: los botones de crear/editar usaban `disabled={offline}` directamente, impidiendo trabajar aunque la infraestructura de cola offline existía. Se eliminó el disabled en 6 módulos: Obras, Certificaciones, Presupuestos (2 botones), Facturas Comerciales, Facturas Servicio. Las fotos siguen bloqueadas offline (requieren subir binarios).' },
+      { tipo: 'feature', descripcion: 'OfflineBanner rediseñado: cambió de rojo destructivo a ámbar warning con mensaje "Puedes seguir trabajando. Las operaciones se guardarán cuando recuperes conexión." en vez de "está deshabilitada".' },
+      { tipo: 'feature', descripcion: 'Botones principales ahora muestran "(offline)" al lado del label cuando no hay conexión, para indicar al usuario que la operación se encolará.' },
+      { tipo: 'feature', descripcion: 'useCrearObra migrado a usar navigator.onLine para detectar offline automáticamente y encolar en IndexedDB en vez de hacer fetch fallido.' },
+      { tipo: 'feature', descripcion: 'Nuevo hook genérico useOfflineMutation (src/presentation/hooks/use-offline-mutation.ts) que envuelve useMutation para encolar operaciones automáticamente cuando offline. Muestra toast "Operación encolada".' },
+      { tipo: 'fix', descripcion: 'useSyncManager ahora escucha también el evento window.online como respaldo al contexto, con delay de 500ms para asegurar que el contexto se actualice antes de procesar la cola.' },
+    ],
+  },
+  // === v1.15.0 ===
   {
     version: '1.15.0',
     fecha: '2026-08-24',

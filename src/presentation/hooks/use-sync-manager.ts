@@ -140,6 +140,18 @@ export function useSyncManager(online: boolean): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, forcer])
 
+  // Escuchar también el evento 'online' del navegador como respaldo.
+  // A veces el contexto tarda en actualizarse, pero navigator.onLine
+  // se actualiza inmediatamente al recuperar conexión.
+  useEffect(() => {
+    const handleOnline = () => {
+      // Pequeño delay para asegurar que el contexto se haya actualizado
+      setTimeout(() => void procesarCola(), 500)
+    }
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
+  }, [procesarCola])
+
   const forzarSincronizacion = useCallback(() => {
     setForcer((f) => f + 1)
   }, [])
