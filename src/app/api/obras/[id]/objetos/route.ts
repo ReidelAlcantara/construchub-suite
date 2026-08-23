@@ -13,10 +13,11 @@ import {
   listarObjetosObraUseCase,
   crearObjetoObraUseCase,
 } from '@/infrastructure/container'
+import { objetoObraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -24,8 +25,44 @@ export async function GET(
     if (!sesion) {
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
+    if (!sesion.ejercicioId) {
+      return NextResponse.json(
+        { error: 'Sin ejercicio contable activo' },
+        { status: 400 },
+      )
+    }
 
     const { id: obraId } = await params
+
+    // === Paginación opcional ===
+    // Si no se pasa ?page=, se devuelve todo (compatibilidad hacia atrás).
+    const { searchParams } = new URL(request.url)
+    const pageParam = searchParams.get('page')
+    const pageSizeParam = searchParams.get('pageSize')
+    const q = searchParams.get('q') ?? ''
+
+    if (pageParam) {
+      const result = await objetoObraRepository.listarPaginadoPorObraYEjercicio(
+        obraId,
+        sesion.ejercicioId,
+        {
+          page: parseInt(pageParam, 10) || 1,
+          pageSize: pageSizeParam ? parseInt(pageSizeParam, 10) : 20,
+          busqueda: q || undefined,
+        },
+      )
+      return NextResponse.json({
+        objetos: result.items,
+        pagination: {
+          total: result.total,
+          page: result.page,
+          pageSize: result.pageSize,
+          totalPages: result.totalPages,
+        },
+      })
+    }
+
+    // Modo legacy: devolver todo
     const objetos = await listarObjetosObraUseCase.ejecutar(obraId, sesion)
     return NextResponse.json({ objetos })
   } catch (error) {

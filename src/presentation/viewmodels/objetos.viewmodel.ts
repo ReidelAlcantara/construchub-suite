@@ -159,3 +159,52 @@ export function useEliminarObjeto(obraId: string) {
     },
   })
 }
+
+/**
+ * Hook para listar objetos de una obra con paginación server-side.
+ *
+ * @example
+ *   const { data, isLoading } = useObjetosObraPaginado({
+ *     obraId: 'abc123',
+ *     page: 1,
+ *     pageSize: 20,
+ *     busqueda: 'Habitación',
+ *   })
+ */
+export function useObjetosObraPaginado(params: {
+  obraId: string | null
+  page?: number
+  pageSize?: number
+  busqueda?: string
+}) {
+  const { obraId, page = 1, pageSize = 20, busqueda = '' } = params
+  return useQuery({
+    queryKey: ['objetos-pag', obraId, page, pageSize, busqueda],
+    queryFn: async () => {
+      if (!obraId) return { objetos: [], pagination: { total: 0, page, pageSize, totalPages: 0 } }
+      const urlParams = new URLSearchParams()
+      urlParams.set('page', String(page))
+      urlParams.set('pageSize', String(pageSize))
+      if (busqueda) urlParams.set('q', busqueda)
+      const res = await fetch(`/api/obras/${obraId}/objetos?${urlParams}`)
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar objetos')
+      }
+      const data = await res.json()
+      return {
+        objetos: data.objetos as Array<Record<string, unknown>>,
+        pagination: data.pagination as {
+          total: number
+          page: number
+          pageSize: number
+          totalPages: number
+        },
+      }
+    },
+    enabled: !!obraId,
+    placeholderData: (
+      prev: { objetos: Array<Record<string, unknown>>; pagination: { total: number; page: number; pageSize: number; totalPages: number } } | undefined,
+    ) => prev,
+  })
+}

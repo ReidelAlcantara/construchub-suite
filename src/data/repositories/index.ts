@@ -553,6 +553,87 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
     })
   }
 
+  async listarPaginadoPorObraYEjercicio(
+    obraId: string,
+    ejercicioId: string,
+    options?: {
+      page?: number
+      pageSize?: number
+      busqueda?: string
+    },
+  ): Promise<{
+    items: ObjetoObraConStats[]
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }> {
+    const page = Math.max(1, options?.page ?? 1)
+    const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20))
+    const skip = (page - 1) * pageSize
+
+    const where = {
+      obraId,
+      ejercicioId,
+      deletedAt: null,
+      ...(options?.busqueda
+        ? {
+            nombre: {
+              contains: options.busqueda,
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+    }
+
+    const [objetos, total] = await Promise.all([
+      db.objetoObra.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+        include: {
+          obra: { select: { nombre: true } },
+          usuario: { select: { nombre: true } },
+          ejercicio: { select: { anio: true } },
+          certificacionesObra: {
+            where: { estado: { not: 'ANULADO' } },
+            select: {
+              valorCertificado: true,
+              descuentoMateriales: true,
+            },
+          },
+        },
+      }),
+      db.objetoObra.count({ where }),
+    ])
+
+    const items = objetos.map((p) => {
+      const base = mapObjetoObra(p)
+      const totalCertificado = p.certificacionesObra.reduce((sum, c) => {
+        return sum + (Number(c.valorCertificado) - Number(c.descuentoMateriales))
+      }, 0)
+      const derivados = calcularValoresDerivados(base, totalCertificado)
+      return {
+        ...base,
+        nombreObra: p.obra.nombre,
+        nombreResponsable: p.usuario.nombre,
+        ejercicioAnio: p.ejercicio.anio,
+        valorTotalContratado: derivados.valorTotalContratado,
+        totalCertificado: derivados.totalCertificado,
+        pendientePorFacturar: derivados.pendientePorFacturar,
+      }
+    })
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    }
+  }
+
   async obtenerPorId(id: string): Promise<ObjetoObra | null> {
     // Excluye los soft-deleted
     const objeto = await db.objetoObra.findFirst({

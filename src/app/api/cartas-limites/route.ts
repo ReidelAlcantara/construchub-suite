@@ -2,33 +2,39 @@
 // API ROUTE: /api/cartas-limites
 // ===================================================================
 // GET  ?objetoObraId=ID -> lista cartas límite de un objeto
-// POST -> crea una carta límite nueva
+// POST -> crea una carta límite nueva (con validación Zod)
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { cartaLimiteRepository } from '@/data/repositories/cartas-limites'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { crearCartaLimiteSchema, formatZodErrors } from '@/lib/validation-schemas'
+import {
+  apiSuccess,
+  apiError,
+  apiValidationError,
+  apiUnauthorized,
+} from '@/lib/api-response'
+import { logger } from '@/lib/logger'
 
 export async function GET(request: NextRequest) {
   try {
     const sesion = await obtenerSesionActual()
     if (!sesion) {
-      return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
+      return apiUnauthorized()
     }
     const { searchParams } = new URL(request.url)
     const objetoObraId = searchParams.get('objetoObraId')
     if (!objetoObraId) {
-      return NextResponse.json(
-        { error: 'Falta objetoObraId' },
-        { status: 400 },
-      )
+      return apiError('Falta objetoObraId', 400)
     }
     const items = await cartaLimiteRepository.listarPorObjeto(objetoObraId)
-    return NextResponse.json({ cartas: items })
+    return apiSuccess({ cartas: items })
   } catch (error) {
     const mensaje =
       error instanceof Error ? error.message : 'Error al listar cartas límite'
-    return NextResponse.json({ error: mensaje }, { status: 500 })
+    logger.exception('[API] Error al listar cartas límite', error)
+    return apiError(mensaje, 500)
   }
 }
 
@@ -36,31 +42,36 @@ export async function POST(request: NextRequest) {
   try {
     const sesion = await obtenerSesionActual()
     if (!sesion || !sesion.ejercicioId) {
-      return NextResponse.json(
-        { error: 'Sin sesión o ejercicio activo' },
-        { status: 400 },
-      )
+      return apiError('Sin sesión o ejercicio activo', 400)
     }
+
     const body = await request.json()
+    const parsed = crearCartaLimiteSchema.safeParse(body)
+    if (!parsed.success) {
+      return apiValidationError(formatZodErrors(parsed.error))
+    }
+    const data = parsed.data
+
     const nuevo = await cartaLimiteRepository.crear({
-      objetoObraId: body.objetoObraId,
-      especialidad: body.especialidad,
-      codigo: body.codigo,
-      titulo: body.titulo,
-      normaReferencia: body.normaReferencia,
-      moneda: body.moneda,
-      fechaEmision: body.fechaEmision ? new Date(body.fechaEmision) : null,
-      elaboradoPor: body.elaboradoPor,
-      aprobadoPor: body.aprobadoPor,
-      estado: body.estado,
-      observaciones: body.observaciones,
+      objetoObraId: data.objetoObraId,
+      especialidad: data.especialidad,
+      codigo: data.codigo,
+      titulo: data.titulo,
+      normaReferencia: data.normaReferencia,
+      moneda: data.moneda,
+      fechaEmision: data.fechaEmision ? new Date(data.fechaEmision) : null,
+      elaboradoPor: data.elaboradoPor ?? null,
+      aprobadoPor: data.aprobadoPor ?? null,
+      estado: data.estado,
+      observaciones: data.observaciones ?? null,
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
     })
-    return NextResponse.json({ carta: nuevo }, { status: 201 })
+    return apiSuccess({ carta: nuevo }, 201)
   } catch (error) {
     const mensaje =
       error instanceof Error ? error.message : 'Error al crear carta límite'
-    return NextResponse.json({ error: mensaje }, { status: 400 })
+    logger.exception('[API] Error al crear carta límite', error)
+    return apiError(mensaje, 400)
   }
 }

@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.14.0'
+export const VERSION_ACTUAL = '1.15.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.14.0 — Actual ===
+  // === v1.15.0 — Actual ===
+  {
+    version: '1.15.0',
+    fecha: '2026-08-24',
+    titulo: 'Fix bug soft-delete + Paginación objetos + Zod validation',
+    cambios: [
+      { tipo: 'fix', descripcion: 'BUG CRÍTICO: el módulo Obras no mostraba obras porque el repositorio filtraba deletedAt:null pero la columna no existía en Neon. Causa: el postinstall cambió a prisma generate solo, no sincronizaba schema. Solución: revertido a prisma db push --accept-data-loss (seguro porque solo AÑADIMOS columnas) + creación de migración SQL explícita para deletedAt.' },
+      { tipo: 'feature', descripcion: 'Paginación server-side en Objetos: endpoint GET /api/obras/[id]/objetos?page=1&pageSize=20&q=busqueda. Repositorio listarPaginadoPorObraYEjercicio() con Promise.all. Hook useObjetosObraPaginado.' },
+      { tipo: 'feature', descripcion: 'Schemas Zod centralizados en src/lib/validation-schemas.ts: crearObraSchema, crearObjetoSchema, crearCartaLimiteSchema, crearItemCartaSchema, crearAreaSchema, crearCantidadAreaSchema, crearCertificacionSchema, crearValeSchema, crearConfiguracionSchema. Helper formatZodErrors().' },
+      { tipo: 'feature', descripcion: 'Migrados 3 endpoints críticos a Zod + apiSuccess/apiError: POST /api/obras, POST /api/cartas-limites, POST /api/areas-ejecucion. Validación robusta con mensajes de error por campo.' },
+      { tipo: 'refactor', descripcion: 'Interfaz IObjetoObraRepository: nuevo método listarPaginadoPorObraYEjercicio. Implementación en PrismaObjetoObraRepository con Promise.all para findMany + count en paralelo.' },
+      { tipo: 'refactor', descripcion: '3 endpoints migrados a usar logger.exception() y apiSuccess/apiError helpers en vez de console.error + NextResponse.json directo.' },
+    ],
+  },
+  // === v1.14.0 ===
   {
     version: '1.14.0',
     fecha: '2026-08-23',

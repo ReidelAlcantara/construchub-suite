@@ -14,6 +14,9 @@ import {
 } from '@/infrastructure/container'
 import { obraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { crearObraSchema, formatZodErrors } from '@/lib/validation-schemas'
+import { apiSuccess, apiError, apiValidationError, apiUnauthorized } from '@/lib/api-response'
+import { logger } from '@/lib/logger'
 
 export async function GET(request: NextRequest) {
   try {
@@ -74,50 +77,20 @@ export async function POST(request: NextRequest) {
   try {
     const sesion = await obtenerSesionActual()
     if (!sesion) {
-      return NextResponse.json(
-        { error: 'Debe iniciar sesión' },
-        { status: 401 },
-      )
+      return apiUnauthorized()
     }
 
     const body = await request.json()
-    const { nombre, instalacionHotelera, cadenaHotelera, habitacionesTotales } =
-      body as {
-        nombre?: string
-        instalacionHotelera?: string
-        cadenaHotelera?: string
-        habitacionesTotales?: number
-      }
-
-    if (
-      !nombre ||
-      !instalacionHotelera ||
-      !cadenaHotelera ||
-      habitacionesTotales === undefined
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            'Todos los campos son obligatorios: nombre, instalacionHotelera, cadenaHotelera, habitacionesTotales',
-        },
-        { status: 400 },
-      )
+    const parsed = crearObraSchema.safeParse(body)
+    if (!parsed.success) {
+      return apiValidationError(formatZodErrors(parsed.error))
     }
 
-    const nueva = await crearObraUseCase.ejecutar(
-      {
-        nombre,
-        instalacionHotelera,
-        cadenaHotelera,
-        habitacionesTotales: Number(habitacionesTotales),
-      },
-      sesion,
-    )
-
-    return NextResponse.json({ obra: nueva }, { status: 201 })
+    const nueva = await crearObraUseCase.ejecutar(parsed.data, sesion)
+    return apiSuccess({ obra: nueva }, 201)
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al crear obra'
-    console.error('[API] Error al crear obra:', mensaje)
-    return NextResponse.json({ error: mensaje }, { status: 400 })
+    logger.exception('[API] Error al crear obra', error)
+    return apiError(mensaje, 400)
   }
 }

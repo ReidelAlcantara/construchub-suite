@@ -158,6 +158,25 @@ export interface IObjetoObraRepository {
    */
   listarPorObraYEjercicio(obraId: string, ejercicioId: string): Promise<ObjetoObraConStats[]>
 
+  /**
+   * Lista los objetos de una obra con paginación server-side.
+   */
+  listarPaginadoPorObraYEjercicio(
+    obraId: string,
+    ejercicioId: string,
+    options?: {
+      page?: number
+      pageSize?: number
+      busqueda?: string
+    },
+  ): Promise<{
+    items: ObjetoObraConStats[]
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }>
+
   /** Busca un objeto por su ID. */
   obtenerPorId(id: string): Promise<ObjetoObra | null>
 
