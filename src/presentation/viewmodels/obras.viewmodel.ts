@@ -103,7 +103,9 @@ export function useActualizarObra() {
 }
 
 /**
- * Hook para eliminar una obra.
+ * Hook para eliminar una obra (soft-delete).
+ * Usa callback onSucess para que el componente pueda mostrar el toast
+ * de "Deshacer" después de que la eliminación se confirme.
  */
 export function useEliminarObra() {
   const qc = useQueryClient()
@@ -113,6 +115,30 @@ export function useEliminarObra() {
       const data = await res.json()
       if (!res.ok) {
         throw new Error(data.error ?? 'Error al eliminar obra')
+      }
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['objetos'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expedientes'], refetchType: 'active' })
+    },
+  })
+}
+
+/**
+ * Hook para restaurar una obra soft-deleted.
+ * Se usa en el botón "Deshacer" del toast tras eliminar.
+ */
+export function useRestaurarObra() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/obras/${id}/restaurar`, { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error ?? 'Error al restaurar obra')
       }
       return data
     },

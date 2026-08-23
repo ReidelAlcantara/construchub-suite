@@ -18,7 +18,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft,
@@ -502,7 +502,7 @@ interface ObjetoCardProps {
   onEliminar: () => void
 }
 
-function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCardProps) {
+const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCardProps) {
   // Estado local: ¿está la tarjeta expandida mostrando los datos financieros?
   const [expandido, setExpandido] = useState(false)
 
@@ -814,7 +814,7 @@ function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCard
       )}
     </motion.div>
   )
-}
+})
 
 // ===================================================================
 // Sub-subcomponente: item individual de suplemento (compacto)

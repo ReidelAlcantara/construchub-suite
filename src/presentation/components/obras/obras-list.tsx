@@ -26,6 +26,7 @@ import {
   BedDouble,
   Layers,
   Lock,
+  Download,
 } from 'lucide-react'
 import {
   Card,
@@ -53,6 +54,7 @@ import {
   useCrearObra,
   useActualizarObra,
   useEliminarObra,
+  useRestaurarObra,
 } from '@/presentation/viewmodels/obras.viewmodel'
 import { ObraFormDialog } from './obra-form-dialog'
 import { ObraDetalle } from './obra-detalle'
@@ -83,6 +85,7 @@ export function ObrasList({
   const crearObra = useCrearObra()
   const actualizarObra = useActualizarObra()
   const eliminarObra = useEliminarObra()
+  const restaurarObra = useRestaurarObra()
   const { puede: puedeEscribir, offline } = usePuedeEscribir()
 
   const [busqueda, setBusqueda] = useState('')
@@ -231,10 +234,40 @@ export function ObrasList({
               : `${obras.length} obra(s) registrada(s) · Ejercicio activo: ${sesion.ejercicioAnio}`}
           </p>
         </div>
-        <Button onClick={() => setModalCrear(true)} disabled={offline} className="h-11" title={offline ? 'No disponible sin conexión' : undefined}>
-          <Plus className="mr-2 h-4 w-4" />
-          Nueva obra
-        </Button>
+        <div className="flex items-center gap-2">
+          {obras.length > 0 && (
+            <Button
+              variant="outline"
+              className="h-11"
+              onClick={() => {
+                import('@/lib/export-excel').then(({ exportarExcelSimple }) => {
+                  exportarExcelSimple(
+                    `obras-ejercicio-${sesion.ejercicioAnio}`,
+                    'Obras',
+                    obras,
+                    [
+                      { header: 'Nombre', key: 'nombre', width: 35 },
+                      { header: 'Instalación', key: 'instalacionHotelera', width: 25 },
+                      { header: 'Cadena', key: 'cadenaHotelera', width: 20 },
+                      { header: 'Habitaciones', key: 'habitacionesTotales', format: 'number' },
+                      { header: 'Responsable', key: 'nombreResponsable', width: 25 },
+                      { header: 'Objetos en ejercicio', key: 'totalObjetosEnEjercicio', format: 'number' },
+                    ],
+                  )
+                  toast.success('Excel exportado')
+                })
+              }}
+              title="Exportar listado a Excel"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Excel
+            </Button>
+          )}
+          <Button onClick={() => setModalCrear(true)} disabled={offline} className="h-11" title={offline ? 'No disponible sin conexión' : undefined}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nueva obra
+          </Button>
+        </div>
       </motion.div>
 
       {/* Tarjetas de estadísticas */}
@@ -470,10 +503,30 @@ export function ObrasList({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={async () => {
                 if (!obraEliminar) return
+                const obraEliminada = obraEliminar
                 try {
                   await eliminarObra.mutateAsync(obraEliminar.id)
-                  toast.success('Obra eliminada')
                   setObraEliminar(null)
+                  // Toast con botón "Deshacer" para restaurar la obra
+                  toast.success('Obra eliminada', {
+                    description: `"${obraEliminada.nombre}" se movió a la papelera.`,
+                    action: {
+                      label: 'Deshacer',
+                      onClick: async () => {
+                        try {
+                          await restaurarObra.mutateAsync(obraEliminada.id)
+                          toast.success('Obra restaurada')
+                        } catch (error) {
+                          toast.error(
+                            error instanceof Error
+                              ? error.message
+                              : 'No se pudo restaurar',
+                          )
+                        }
+                      },
+                    },
+                    duration: 8000, // 8 segundos para dar tiempo a hacer clic
+                  })
                 } catch (error) {
                   toast.error(
                     error instanceof Error

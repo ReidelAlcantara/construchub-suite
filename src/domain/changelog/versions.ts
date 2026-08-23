@@ -24,10 +24,25 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.11.0'
+export const VERSION_ACTUAL = '1.12.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.11.0 — Actual ===
+  // === v1.12.0 — Actual ===
+  {
+    version: '1.12.0',
+    fecha: '2026-08-23',
+    titulo: 'Soft-delete, Undo, Excel export, memoización y búsqueda',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Soft-delete en Obra y ObjetoObra: al eliminar, se marca con deletedAt en vez de borrar físicamente. Sigue en la BD para auditoría y posible restauración.' },
+      { tipo: 'feature', descripcion: 'Botón "Deshacer" en toast tras eliminar obra: 8 segundos para revertir la eliminación sin tener que ir a la papelera.' },
+      { tipo: 'feature', descripcion: 'Endpoint POST /api/obras/[id]/restaurar y /api/objetos/[id]/restaurar para restaurar recursos soft-deleted.' },
+      { tipo: 'feature', descripcion: 'Exportación Excel (.xlsx) del listado de Obras con todas las columnas relevantes. Helper reutilizable `exportarExcel` y `exportarExcelSimple` en src/lib/export-excel.ts.' },
+      { tipo: 'feature', descripcion: 'Búsqueda local en certificaciones: input que filtra por factura, mes, constructor, contrato u observaciones. Aparece solo cuando hay más de 3 certificaciones.' },
+      { tipo: 'refactor', descripcion: 'ObjetoCard envuelto en React.memo para evitar re-renders innecesarios cuando el listado de objetos cambia.' },
+      { tipo: 'refactor', descripcion: 'Repositorios Obra y ObjetoObra filtran automáticamente deletedAt: null en todos los queries. Métodos nuevos: restaurar() y eliminarDefinitivo().' },
+    ],
+  },
+  // === v1.11.0 ===
   {
     version: '1.11.0',
     fecha: '2026-08-23',

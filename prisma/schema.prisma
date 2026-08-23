@@ -118,6 +118,9 @@ model Obra {
   ejercicioId          String   // Aislamiento por ejercicio contable
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
+  // Soft-delete: si tiene fecha, la obra está "eliminada" pero se conserva
+  // para auditoría y posible restauración. Los queries normales la excluyen.
+  deletedAt            DateTime?
 
   usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
@@ -239,6 +242,8 @@ model ObjetoObra {
   usuarioId             String   // Quién registra el objeto
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
+  // Soft-delete: si tiene fecha, el objeto está "eliminado" pero se conserva.
+  deletedAt             DateTime?
 
   obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
   ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)

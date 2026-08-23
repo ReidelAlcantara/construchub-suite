@@ -19,7 +19,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Loader2, TrendingUp, Calendar, FileText,
   Wallet, Calculator, ChevronRight, HardHat, Pencil,
-  CheckCircle2, Clock, DollarSign,
+  CheckCircle2, Clock, DollarSign, Search,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -114,6 +114,21 @@ export function CertificacionesSeccion({
   // Filtrar solo las certificaciones de este objeto de obra
   const certsDelObjeto = certificaciones.filter((c) => c.objetoObraId === objetoObraId)
 
+  // Búsqueda local por factura, mes, constructor u observaciones
+  const [busqueda, setBusqueda] = useState('')
+  const certsFiltradas = busqueda.trim()
+    ? certsDelObjeto.filter((c) => {
+        const q = busqueda.toLowerCase()
+        return (
+          c.numeroFactura?.toLowerCase().includes(q) ||
+          c.mes?.toLowerCase().includes(q) ||
+          c.constructorItem?.nombre?.toLowerCase().includes(q) ||
+          c.numeroContrato?.toLowerCase().includes(q) ||
+          c.observaciones?.toLowerCase().includes(q)
+        )
+      })
+    : certsDelObjeto
+
   const [modalCrear, setModalCrear] = useState(false)
   const [certEliminar, setCertEliminar] = useState<CertificacionItem | null>(null)
   const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
@@ -198,6 +213,19 @@ export function CertificacionesSeccion({
         </div>
       )}
 
+      {/* Búsqueda */}
+      {certsDelObjeto.length > 3 && (
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por factura, mes, constructor, contrato u observaciones..."
+            className="pl-9"
+          />
+        </div>
+      )}
+
       {/* Lista de certificaciones */}
       {isLoading ? (
         <div className="flex items-center justify-center py-8">
@@ -222,7 +250,7 @@ export function CertificacionesSeccion({
       ) : (
         <div className="space-y-3">
           <AnimatePresence>
-            {certsDelObjeto.map((cert, idx) => (
+            {certsFiltradas.map((cert, idx) => (
               <CertCard
                 key={cert.id}
                 cert={cert}

@@ -257,14 +257,14 @@ function mapObra(p: {
 
 export class PrismaObraRepository implements IObraRepository {
   async listar(ejercicioId: string): Promise<ObraConStats[]> {
-    // Filtrar obras por ejercicio contable
+    // Filtrar obras por ejercicio contable, excluyendo las soft-deleted
     const obras = await db.obra.findMany({
-      where: { ejercicioId },
+      where: { ejercicioId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
         usuario: { select: { nombre: true } },
         objetosObra: {
-          where: { ejercicioId },
+          where: { ejercicioId, deletedAt: null },
           select: { id: true },
         },
       },
@@ -278,12 +278,12 @@ export class PrismaObraRepository implements IObraRepository {
 
   async listarPorUsuario(usuarioId: string, ejercicioId: string): Promise<ObraConStats[]> {
     const obras = await db.obra.findMany({
-      where: { usuarioId },
+      where: { usuarioId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
         usuario: { select: { nombre: true } },
         objetosObra: {
-          where: { ejercicioId },
+          where: { ejercicioId, deletedAt: null },
           select: { id: true },
         },
       },
@@ -296,7 +296,10 @@ export class PrismaObraRepository implements IObraRepository {
   }
 
   async obtenerPorId(id: string): Promise<Obra | null> {
-    const obra = await db.obra.findUnique({ where: { id } })
+    // Excluye las soft-deleted en obtenerPorId también
+    const obra = await db.obra.findFirst({
+      where: { id, deletedAt: null },
+    })
     return obra ? mapObra(obra) : null
   }
 
@@ -328,8 +331,34 @@ export class PrismaObraRepository implements IObraRepository {
     return mapObra(actualizada)
   }
 
+  /**
+   * Soft-delete: marca la obra como eliminada estableciendo deletedAt.
+   * La obra sigue en la BD para auditoría y posible restauración,
+   * pero ya no aparece en listados normales.
+   * Para borrar definitivo, usar eliminarDefinitivo().
+   */
   async eliminar(id: string): Promise<void> {
-    // Cascade elimina automáticamente los objetos asociados.
+    await db.obra.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    })
+  }
+
+  /**
+   * Restaura una obra soft-deleted (quita deletedAt).
+   */
+  async restaurar(id: string): Promise<void> {
+    await db.obra.update({
+      where: { id },
+      data: { deletedAt: null },
+    })
+  }
+
+  /**
+   * Eliminación definitiva (irreversible). Solo usar si se quiere
+   * borrar físicamente la obra de la BD.
+   */
+  async eliminarDefinitivo(id: string): Promise<void> {
     await db.obra.delete({ where: { id } })
   }
 }
@@ -423,10 +452,11 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
     obraId: string,
     ejercicioId: string,
   ): Promise<ObjetoObraConStats[]> {
-    // Aislamiento clave: filtramos por obraId AND ejercicioId.
+    // Aislamiento clave: filtramos por obraId AND ejercicioId,
+    // excluyendo los objetos soft-deleted.
     // Esto garantiza que cada año solo vea sus propios objetos.
     const objetos = await db.objetoObra.findMany({
-      where: { obraId, ejercicioId },
+      where: { obraId, ejercicioId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
         obra: { select: { nombre: true } },
@@ -463,7 +493,10 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
   }
 
   async obtenerPorId(id: string): Promise<ObjetoObra | null> {
-    const objeto = await db.objetoObra.findUnique({ where: { id } })
+    // Excluye los soft-deleted
+    const objeto = await db.objetoObra.findFirst({
+      where: { id, deletedAt: null },
+    })
     return objeto ? mapObjetoObra(objeto) : null
   }
 
@@ -515,7 +548,31 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
     return mapObjetoObra(actualizado)
   }
 
+  /**
+   * Soft-delete: marca el objeto como eliminado con deletedAt.
+   * Sigue en la BD para auditoría y posible restauración.
+   */
   async eliminar(id: string): Promise<void> {
+    await db.objetoObra.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    })
+  }
+
+  /**
+   * Restaura un objeto soft-deleted.
+   */
+  async restaurar(id: string): Promise<void> {
+    await db.objetoObra.update({
+      where: { id },
+      data: { deletedAt: null },
+    })
+  }
+
+  /**
+   * Eliminación definitiva (irreversible).
+   */
+  async eliminarDefinitivo(id: string): Promise<void> {
     await db.objetoObra.delete({ where: { id } })
   }
 }
