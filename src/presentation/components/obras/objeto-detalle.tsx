@@ -571,7 +571,11 @@ export function ObjetoDetalle({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.3 }}
       >
-        <CartasLimitesPanel objetoObraId={objeto.id} />
+        <CartasLimitesPanel
+          objetoObraId={objeto.id}
+          nombreObjeto={objeto.nombre}
+          nombreObra={obra.nombre}
+        />
       </motion.div>
 
       {/* === SECCIÓN: ESTRUCTURA DE ÁREAS DE EJECUCIÓN === */}

@@ -19,6 +19,7 @@ import {
   Package,
   Link2,
   ChevronRight,
+  Download,
 } from 'lucide-react'
 import {
   Card,
@@ -112,13 +113,60 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
             </p>
           </div>
         </div>
-        <Button
-          onClick={() => setModalCrear(true)}
-          className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Nuevo Vale
-        </Button>
+        <div className="flex items-center gap-2">
+          {vales.length > 0 && (
+            <Button
+              variant="outline"
+              className="h-11"
+              onClick={() => {
+                import('@/lib/export-excel').then(({ exportarExcelSimple }) => {
+                  exportarExcelSimple(
+                    'vales-salida',
+                    'Vales',
+                    vales.map((v) => ({
+                      fecha: v.fecha,
+                      cliente: v.cliente?.nombre ?? '',
+                      entregadoA: v.entregadoA?.nombre ?? '',
+                      solicitadoPor: v.solicitadoPor?.nombre ?? '',
+                      elaboradoPor: v.elaboradoPor?.nombre ?? '',
+                      aprobadoPor: v.aprobadoPor?.nombre ?? '',
+                      obra: v.obra?.nombre ?? '',
+                      objetoObra: v.objetoObra?.nombre ?? '',
+                      estado: v.estado,
+                      asociadoAOferta: v.asociadoAOferta ? 'Sí' : 'No',
+                      observaciones: v.observaciones ?? '',
+                    })),
+                    [
+                      { header: 'Fecha', key: 'fecha', format: 'date', width: 12 },
+                      { header: 'Cliente', key: 'cliente', width: 25 },
+                      { header: 'Entregado a', key: 'entregadoA', width: 22 },
+                      { header: 'Solicitado por', key: 'solicitadoPor', width: 22 },
+                      { header: 'Elaborado por', key: 'elaboradoPor', width: 22 },
+                      { header: 'Aprobado por', key: 'aprobadoPor', width: 22 },
+                      { header: 'Obra', key: 'obra', width: 25 },
+                      { header: 'Objeto', key: 'objetoObra', width: 25 },
+                      { header: 'Estado', key: 'estado', width: 12 },
+                      { header: 'Asoc. oferta', key: 'asociadoAOferta', width: 12 },
+                      { header: 'Observaciones', key: 'observaciones', width: 30 },
+                    ],
+                  )
+                  toast.success('Excel exportado')
+                })
+              }}
+              title="Exportar vales a Excel"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Excel
+            </Button>
+          )}
+          <Button
+            onClick={() => setModalCrear(true)}
+            className="h-11 bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Nuevo Vale
+          </Button>
+        </div>
       </motion.div>
 
       {/* Stats */}

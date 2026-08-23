@@ -11,8 +11,29 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 const OBRAS_KEY = ['obras'] as const
 
+export interface ObraItem {
+  id: string
+  nombre: string
+  instalacionHotelera: string
+  cadenaHotelera: string
+  habitacionesTotales: number
+  usuarioId: string
+  nombreResponsable: string
+  totalObjetosEnEjercicio: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaginationMeta {
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
 /**
  * Hook para listar obras con stats del ejercicio activo.
+ * Devuelve todas las obras (sin paginar) para compatibilidad.
  */
 export function useObras() {
   return useQuery({
@@ -148,5 +169,42 @@ export function useRestaurarObra() {
       qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
       qc.invalidateQueries({ queryKey: ['expedientes'], refetchType: 'active' })
     },
+  })
+}
+
+/**
+ * Hook para listar obras con paginación server-side.
+ * Útil cuando hay muchas obras en un ejercicio (>50).
+ *
+ * @example
+ *   const { data, isLoading } = useObrasPaginado({ page: 1, pageSize: 20, busqueda: 'Hotel' })
+ */
+export function useObrasPaginado(params: {
+  page?: number
+  pageSize?: number
+  busqueda?: string
+  enabled?: boolean
+}) {
+  const { page = 1, pageSize = 20, busqueda = '', enabled = true } = params
+  return useQuery({
+    queryKey: ['obras-pag', page, pageSize, busqueda],
+    queryFn: async () => {
+      const urlParams = new URLSearchParams()
+      urlParams.set('page', String(page))
+      urlParams.set('pageSize', String(pageSize))
+      if (busqueda) urlParams.set('q', busqueda)
+      const res = await fetch(`/api/obras?${urlParams}`)
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar obras')
+      }
+      const data = await res.json()
+      return {
+        obras: data.obras as ObraItem[],
+        pagination: data.pagination as PaginationMeta,
+      }
+    },
+    enabled,
+    placeholderData: (prev: { obras: ObraItem[]; pagination: PaginationMeta } | undefined) => prev,
   })
 }

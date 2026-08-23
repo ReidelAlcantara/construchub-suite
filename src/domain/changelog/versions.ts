@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.13.0'
+export const VERSION_ACTUAL = '1.14.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.13.0 — Actual ===
+  // === v1.14.0 — Actual ===
+  {
+    version: '1.14.0',
+    fecha: '2026-08-23',
+    titulo: 'Auditoría final: logger, tipos API, paginación, exports PDF/Excel',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Logger estructurado (src/lib/logger.ts): reemplaza console.error/log con JSON en producción y formato legible con colores en desarrollo. Método logger.exception() para errores capturados.' },
+      { tipo: 'feature', descripcion: 'Tipado end-to-end de API (src/lib/api-response.ts): helpers apiSuccess<T>, apiError, apiValidationError, apiUnauthorized, apiForbidden, apiNotFound, apiServerError. Convención { ok, data } / { error, code, details }.' },
+      { tipo: 'feature', descripcion: 'Signed URLs para Cloudinary: helper generarUrlFirmada(publicId, expiraSegundos=3600) y esAssetAuthenticado() en cloudinary.ts. Listo para migrar assets a modo authenticated cuando se requiera.' },
+      { tipo: 'feature', descripcion: 'Paginación server-side en Obras: endpoint GET /api/obras?page=1&pageSize=20&q=busqueda. Repositorio listarPaginado() con filtros y total. Hook useObrasPaginado() en viewmodel. Compatibilidad hacia atrás: sin ?page= devuelve todo.' },
+      { tipo: 'feature', descripcion: 'Exportación PDF de Cartas Límites: genera PDF profesional con portada, resumen por especialidad y tabla detallada de partidas por carta. Helper exportarCartasLimitesPDF en informes/export-cartas-pdf.ts.' },
+      { tipo: 'feature', descripcion: 'Botón "Exportar PDF" en panel de Cartas Límites (junto a Nueva Carta).' },
+      { tipo: 'feature', descripcion: 'Exportación Excel en Certificaciones: botón Excel con 11 columnas (fecha, mes, constructor, contrato, factura, valor, descuento, total, factor, pagada, observaciones).' },
+      { tipo: 'feature', descripcion: 'Exportación Excel en Inventario: botón Excel con 6 columnas (referencia, descripción, UM, cantidad, disponible, costo).' },
+      { tipo: 'feature', descripcion: 'Exportación Excel en Vales de Salida: botón Excel con 11 columnas (fecha, cliente, entregado a, solicitado por, elaborado por, aprobado por, obra, objeto, estado, asociado a oferta, observaciones).' },
+      { tipo: 'refactor', descripcion: 'Interfaz IObraRepository: nuevo método listarPaginado con tipos. Implementación en PrismaObraRepository con Promise.all para findMany + count en paralelo.' },
+    ],
+  },
+  // === v1.13.0 ===
   {
     version: '1.13.0',
     fecha: '2026-08-23',

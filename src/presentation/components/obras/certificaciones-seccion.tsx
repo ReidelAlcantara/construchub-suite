@@ -19,7 +19,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Loader2, TrendingUp, Calendar, FileText,
   Wallet, Calculator, ChevronRight, HardHat, Pencil,
-  CheckCircle2, Clock, DollarSign, Search,
+  CheckCircle2, Clock, DollarSign, Search, Download,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -193,15 +193,61 @@ export function CertificacionesSeccion({
             </p>
           </div>
         </div>
-        <Button
-          onClick={() => setModalCrear(true)}
-          disabled={offline}
-          title={offline ? 'No disponible sin conexión' : undefined}
-          className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Nueva certificación
-        </Button>
+        <div className="flex items-center gap-2">
+          {certsDelObjeto.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                import('@/lib/export-excel').then(({ exportarExcelSimple }) => {
+                  exportarExcelSimple(
+                    'certificaciones',
+                    'Certificaciones',
+                    certsDelObjeto.map((c) => ({
+                      fecha: c.fecha,
+                      mes: c.mes,
+                      constructor: c.constructorItem?.nombre ?? '',
+                      numeroContrato: c.numeroContrato ?? '',
+                      numeroFactura: c.numeroFactura ?? '',
+                      valorCertificado: c.valorCertificado,
+                      descuentoMateriales: c.descuentoMateriales,
+                      totalFactura: c.totalFactura,
+                      factor: c.factor ?? 0,
+                      pagada: c.pagada ? 'Sí' : 'No',
+                      observaciones: c.observaciones ?? '',
+                    })),
+                    [
+                      { header: 'Fecha', key: 'fecha', format: 'date', width: 12 },
+                      { header: 'Mes', key: 'mes', width: 16 },
+                      { header: 'Constructor', key: 'constructor', width: 25 },
+                      { header: 'Contrato', key: 'numeroContrato', width: 14 },
+                      { header: 'Factura', key: 'numeroFactura', width: 14 },
+                      { header: 'Valor Cert.', key: 'valorCertificado', format: 'currency', width: 16 },
+                      { header: 'Descuento', key: 'descuentoMateriales', format: 'currency', width: 14 },
+                      { header: 'Total Factura', key: 'totalFactura', format: 'currency', width: 16 },
+                      { header: 'Factor %', key: 'factor', format: 'number', width: 10 },
+                      { header: 'Pagada', key: 'pagada', width: 10 },
+                      { header: 'Observaciones', key: 'observaciones', width: 30 },
+                    ],
+                  )
+                  toast.success('Excel exportado')
+                })
+              }}
+              title="Exportar certificaciones a Excel"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Excel
+            </Button>
+          )}
+          <Button
+            onClick={() => setModalCrear(true)}
+            disabled={offline}
+            title={offline ? 'No disponible sin conexión' : undefined}
+            className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Nueva certificación
+          </Button>
+        </div>
       </div>
 
       {/* Stats rápidas */}

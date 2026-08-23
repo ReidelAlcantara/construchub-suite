@@ -33,7 +33,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Trash2, Pencil, Save, X, ChevronDown, ChevronRight,
   FileText, Layers, ScrollText, Shield, Calendar, User,
-  CheckCircle2, Clock, AlertCircle, Calculator, Copy,
+  CheckCircle2, Clock, AlertCircle, Calculator, Copy, Download,
 } from 'lucide-react'
 import {
   Card, CardContent, CardHeader, CardTitle, CardDescription,
@@ -120,9 +120,15 @@ function getEstadoInfo(estado: string) {
 
 interface CartasLimitesPanelProps {
   objetoObraId: string
+  nombreObjeto?: string
+  nombreObra?: string
 }
 
-export function CartasLimitesPanel({ objetoObraId }: CartasLimitesPanelProps) {
+export function CartasLimitesPanel({
+  objetoObraId,
+  nombreObjeto = 'Objeto',
+  nombreObra = 'Obra',
+}: CartasLimitesPanelProps) {
   const { sesion } = useAuthViewModel()
   const { offline } = usePuedeEscribir()
   const { data: cartas = [], isLoading } = useCartasLimites(objetoObraId)
@@ -179,7 +185,7 @@ export function CartasLimitesPanel({ objetoObraId }: CartasLimitesPanelProps) {
           </div>
         </CardHeader>
         {esAdmin && !offline && (
-          <CardContent className="pt-0">
+          <CardContent className="pt-0 flex flex-wrap gap-2">
             <Button
               size="sm"
               onClick={() => setModalCrear(true)}
@@ -189,8 +195,34 @@ export function CartasLimitesPanel({ objetoObraId }: CartasLimitesPanelProps) {
               <Plus className="mr-2 h-4 w-4" />
               Nueva Carta Límite
             </Button>
+            {cartas.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const { exportarCartasLimitesPDF } = await import(
+                      '@/presentation/components/informes/export-cartas-pdf'
+                    )
+                    await exportarCartasLimitesPDF({
+                      cartas,
+                      nombreObjeto,
+                      nombreObra,
+                    })
+                    toast.success('PDF generado')
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error ? error.message : 'Error al generar PDF',
+                    )
+                  }
+                }}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Exportar PDF
+              </Button>
+            )}
             {especialidadesDisponibles.length === 0 && cartas.length > 0 && (
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-2 w-full">
                 Ya existe una carta por cada especialidad disponible.
                 Elimine una existente para crear una nueva.
               </p>

@@ -92,6 +92,28 @@ export interface IObraRepository {
    */
   listar(ejercicioId: string): Promise<ObraConStats[]>
 
+  /**
+   * Lista las obras con paginación server-side.
+   * @param ejercicioId Ejercicio contable activo
+   * @param options Paginación: page (1-indexed), pageSize (default 20),
+   *                busqueda (filtro por nombre), orden
+   * @returns { items, total, page, pageSize, totalPages }
+   */
+  listarPaginado(
+    ejercicioId: string,
+    options?: {
+      page?: number
+      pageSize?: number
+      busqueda?: string
+    },
+  ): Promise<{
+    items: ObraConStats[]
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }>
+
   /** Lista las obras creadas por un usuario específico. */
   listarPorUsuario(usuarioId: string, ejercicioId: string): Promise<ObraConStats[]>
 

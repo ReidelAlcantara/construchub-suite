@@ -295,6 +295,67 @@ export class PrismaObraRepository implements IObraRepository {
     }))
   }
 
+  async listarPaginado(
+    ejercicioId: string,
+    options?: {
+      page?: number
+      pageSize?: number
+      busqueda?: string
+    },
+  ): Promise<{
+    items: ObraConStats[]
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }> {
+    const page = Math.max(1, options?.page ?? 1)
+    const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20))
+    const skip = (page - 1) * pageSize
+
+    const where = {
+      ejercicioId,
+      deletedAt: null,
+      ...(options?.busqueda
+        ? {
+            nombre: {
+              contains: options.busqueda,
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+    }
+
+    const [obras, total] = await Promise.all([
+      db.obra.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+        include: {
+          usuario: { select: { nombre: true } },
+          objetosObra: {
+            where: { ejercicioId, deletedAt: null },
+            select: { id: true },
+          },
+        },
+      }),
+      db.obra.count({ where }),
+    ])
+
+    return {
+      items: obras.map((p) => ({
+        ...mapObra(p),
+        nombreResponsable: p.usuario.nombre,
+        totalObjetosEnEjercicio: p.objetosObra.length,
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    }
+  }
+
   async obtenerPorId(id: string): Promise<Obra | null> {
     // Excluye las soft-deleted en obtenerPorId también
     const obra = await db.obra.findFirst({

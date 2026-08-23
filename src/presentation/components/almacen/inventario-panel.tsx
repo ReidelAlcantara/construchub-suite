@@ -8,7 +8,7 @@ import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Upload, Search, Trash2, Loader2, Package, FileSpreadsheet,
-  CheckCircle2, AlertCircle, Boxes,
+  CheckCircle2, AlertCircle, Boxes, Download,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -115,15 +115,49 @@ export function InventarioPanel() {
           </div>
         </div>
         {totalItems > 0 && (
-          <Button
-            variant="outline"
-            className="text-destructive hover:text-destructive"
-            disabled={offline || vaciar.isPending}
-            onClick={() => setVaciarDialog(true)}
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            Vaciar inventario
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                import('@/lib/export-excel').then(({ exportarExcelSimple }) => {
+                  exportarExcelSimple(
+                    'inventario',
+                    'Inventario',
+                    items.map((it) => ({
+                      referencia: it.referencia,
+                      descripcion: it.descripcion,
+                      um: it.um,
+                      cantidad: it.cantidad,
+                      disponible: it.disponible,
+                      costoMN: it.costoMN,
+                    })),
+                    [
+                      { header: 'Referencia', key: 'referencia', width: 15 },
+                      { header: 'Descripción', key: 'descripcion', width: 40 },
+                      { header: 'UM', key: 'um', width: 8 },
+                      { header: 'Cantidad', key: 'cantidad', format: 'number', width: 12 },
+                      { header: 'Disponible', key: 'disponible', format: 'number', width: 12 },
+                      { header: 'Costo MN', key: 'costoMN', format: 'currency', width: 14 },
+                    ],
+                  )
+                  toast.success('Excel exportado')
+                })
+              }}
+              title="Exportar inventario a Excel"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Excel
+            </Button>
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              disabled={offline || vaciar.isPending}
+              onClick={() => setVaciarDialog(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Vaciar inventario
+            </Button>
+          </div>
         )}
       </motion.div>
 

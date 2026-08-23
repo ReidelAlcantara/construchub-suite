@@ -174,3 +174,44 @@ export function construirUrl(params: {
   const ext = params.formato ? `.${params.formato}` : ''
   return `${base}/${transform}${params.publicId}${ext}`
 }
+
+/**
+ * Genera una URL firmada (signed URL) para un archivo privado de Cloudinary.
+ * La URL expira después del tiempo indicado (default: 1 hora).
+ *
+ * Requiere que el asset esté marcado como "private" en Cloudinary
+ * (mode: 'authenticated' en upload preset).
+ *
+ * Si el asset es público, esta función NO es necesaria — la URL
+ * pública normal funciona. Las signed URLs son para restringir acceso
+ * a documentos sensibles (escaneos de facturas, PDFs internos, etc.)
+ *
+ * @param publicId - ID público del asset en Cloudinary (ej: 'construchub/vales/xyz')
+ * @param expiraSegundos - Tiempo de expiración en segundos (default 3600 = 1h)
+ * @returns URL firmada que caduca
+ */
+export function generarUrlFirmada(
+  publicId: string,
+  expiraSegundos: number = 3600,
+): string {
+  ensureConfigured()
+  // cloudinary.utils.private_download_url genera URLs firmadas
+  // para assets privados/authenticated.
+  return cloudinary.utils.private_download_url(publicId, 'auto', {
+    expires_at: Math.floor(Date.now() / 1000) + expiraSegundos,
+    type: 'authenticated',
+  })
+}
+
+/**
+ * Verifica si un publicId corresponde a un asset authenticated en Cloudinary.
+ * Por ahora simplemente devuelve false (los assets en ConstrucHub son públicos).
+ * En el futuro, si se migran a authenticated, se puede usar este helper
+ * para decidir si generar URL firmada o pública.
+ */
+export function esAssetAuthenticado(_publicId: string): boolean {
+  // Por ahora todos los assets son públicos. Si se quiere mayor seguridad
+  // en el futuro, migrar los uploads a type: 'authenticated' y activar
+  // la generación de URLs firmadas en las respuestas de API.
+  return false
+}
