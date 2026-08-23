@@ -12,12 +12,15 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Wifi, WifiOff, Loader2 } from 'lucide-react'
+import { Wifi, WifiOff, Loader2, RefreshCw } from 'lucide-react'
 import { useConexionContext } from '@/presentation/contexts/conexion-context'
+import { useOperacionesPendientes, useSyncManager } from '@/presentation/hooks/use-sync-manager'
 import { cn } from '@/lib/utils'
 
 export function ConexionIndicator() {
-  const { estado, forzarVerificacion } = useConexionContext()
+  const { estado, forzarVerificacion, online } = useConexionContext()
+  const pendientes = useOperacionesPendientes()
+  const { procesando, forzarSincronizacion } = useSyncManager(online)
 
   const config = {
     online: {
@@ -34,7 +37,10 @@ export function ConexionIndicator() {
       bg: 'bg-destructive/10 hover:bg-destructive/20',
       border: 'border-destructive/20',
       label: 'Offline',
-      tooltip: 'Sin conexión. Los cambios no se guardarán.',
+      tooltip:
+        pendientes > 0
+          ? `Sin conexión. ${pendientes} operación(es) en cola.`
+          : 'Sin conexión. Los cambios no se guardarán.',
     },
     verificando: {
       icon: Loader2,
@@ -50,33 +56,63 @@ export function ConexionIndicator() {
   const spinning = estado === 'verificando'
 
   return (
-    <motion.button
-      onClick={forzarVerificacion}
-      title={config.tooltip}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      className={cn(
-        'flex items-center gap-1.5 h-9 px-2.5 rounded-lg border transition-colors',
-        config.bg,
-        config.border,
-      )}
-    >
-      <Icon
-        className={cn('h-3.5 w-3.5', config.color, spinning && 'animate-spin')}
-      />
-      <span className={cn('text-xs font-medium hidden sm:inline', config.color)}>
-        {config.label}
-      </span>
-      {/* Punto pulsante para online/offline */}
-      {estado !== 'verificando' && (
-        <span
+    <div className="flex items-center gap-1.5">
+      {/* Badge de operaciones pendientes */}
+      {pendientes > 0 && (
+        <button
+          onClick={forzarSincronizacion}
+          disabled={procesando || !online}
+          title={
+            online
+              ? `${pendientes} operación(es) pendiente(s). Clic para sincronizar.`
+              : `${pendientes} operación(es) en cola. Se sincronizarán al recuperar conexión.`
+          }
           className={cn(
-            'h-1.5 w-1.5 rounded-full',
-            estado === 'online' ? 'bg-green-500 animate-pulse' : 'bg-destructive',
+            'flex items-center gap-1.5 h-9 px-2.5 rounded-lg border transition-colors text-xs font-medium',
+            online
+              ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-500'
+              : 'bg-amber-500/10 border-amber-500/20 text-amber-500/70 cursor-not-allowed',
+            procesando && 'animate-pulse',
           )}
-        />
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', procesando && 'animate-spin')} />
+          <span className="hidden sm:inline">
+            {procesando
+              ? 'Sincronizando...'
+              : `${pendientes} pend.`}
+          </span>
+        </button>
       )}
-    </motion.button>
+
+      {/* Indicador de conexión */}
+      <motion.button
+        onClick={forzarVerificacion}
+        title={config.tooltip}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        className={cn(
+          'flex items-center gap-1.5 h-9 px-2.5 rounded-lg border transition-colors',
+          config.bg,
+          config.border,
+        )}
+      >
+        <Icon
+          className={cn('h-3.5 w-3.5', config.color, spinning && 'animate-spin')}
+        />
+        <span className={cn('text-xs font-medium hidden sm:inline', config.color)}>
+          {config.label}
+        </span>
+        {/* Punto pulsante para online/offline */}
+        {estado !== 'verificando' && (
+          <span
+            className={cn(
+              'h-1.5 w-1.5 rounded-full',
+              estado === 'online' ? 'bg-green-500 animate-pulse' : 'bg-destructive',
+            )}
+          />
+        )}
+      </motion.button>
+    </div>
   )
 }
 
@@ -89,6 +125,7 @@ import { AnimatePresence } from 'framer-motion'
 
 export function OfflineBanner() {
   const { offline } = useConexionContext()
+  const pendientes = useOperacionesPendientes()
 
   return (
     <AnimatePresence>
@@ -104,7 +141,9 @@ export function OfflineBanner() {
             <AlertTriangle className="h-4 w-4 flex-shrink-0" />
             <span className="font-medium">Estás offline.</span>
             <span className="text-destructive/80">
-              La creación y edición está deshabilitada temporalmente.
+              {pendientes > 0
+                ? `Tienes ${pendientes} operación(es) en cola. Se guardarán automáticamente al recuperar conexión.`
+                : 'La creación y edición está encolada para cuando recuperes conexión.'}
             </span>
           </div>
         </motion.div>
@@ -117,10 +156,25 @@ export function OfflineBanner() {
 // HOOK: usePuedeEscribir — para formularios/botones
 // ===================================================================
 // Hook de conveniencia para que los formularios verifiquen si
-// pueden escribir. Cuando offline, devuelve false y los botones
-// de crear/editar/eliminar se deshabilitan.
+// pueden escribir. Cuando offline, los formularios pueden seguir
+// funcionando pero las operaciones se encolan en IndexedDB.
+// El hook devuelve `puede: false` solo si offline, para que la UI
+// muestre el estado correcto (botones mostrarán "Guardar (offline)").
 
 export function usePuedeEscribir(): { puede: boolean; offline: boolean } {
+  const { offline } = useConexionContext()
+  // Cambio: ahora permitimos escribir offline (la operación se encola),
+  // pero seguimos indicando el estado offline para la UI.
+  return { puede: true, offline }
+}
+
+/**
+ * Hook legacy para compatibilidad. Devuelve el comportamiento anterior:
+ * bloquear escritura cuando offline. Usar solo en módulos donde la
+ * escritura offline NO está soportada (ej: adjuntos que requieren
+ * subir archivos binarios grandes).
+ */
+export function usePuedeEscribirEstricto(): { puede: boolean; offline: boolean } {
   const { offline } = useConexionContext()
   return { puede: !offline, offline }
 }

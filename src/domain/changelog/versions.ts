@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.12.0'
+export const VERSION_ACTUAL = '1.13.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.12.0 — Actual ===
+  // === v1.13.0 — Actual ===
+  {
+    version: '1.13.0',
+    fecha: '2026-08-23',
+    titulo: 'Modo Offline Real + Reportes Comparativos + Dashboard Cartas vs Áreas',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Modo Offline Real con IndexedDB: las operaciones de escritura se encolan en el navegador cuando no hay conexión y se sincronizan automáticamente al recuperarla. Store en src/lib/offline-store.ts + hook useSyncManager.' },
+      { tipo: 'feature', descripcion: 'Badge de operaciones pendientes en el indicador de conexión: muestra cuántas operaciones hay en cola. Clic para forzar sincronización cuando hay conexión.' },
+      { tipo: 'feature', descripcion: 'Banner offline mejorado: informa cuántas operaciones están en cola y que se guardarán al recuperar conexión (en vez de bloquear la escritura).' },
+      { tipo: 'feature', descripcion: 'Hook usePuedeEscribir ahora permite escribir offline (las ops se encolan). Hook nuevo usePuedeEscribirEstricto para módulos que requieren online real (ej: adjuntos binarios).' },
+      { tipo: 'feature', descripcion: 'Nuevo informe: Comparativo de Ejercicios. Compara año A vs año B mostrando obras, objetos, valor contratado, certificado, pendiente y variación absoluta y porcentual. Top 10 obras con mayor crecimiento.' },
+      { tipo: 'feature', descripcion: 'Endpoint /api/informes/comparativo con auto-detección de los 2 últimos ejercicios si no se especifican.' },
+      { tipo: 'feature', descripcion: 'Nuevo dashboard: Cartas Límites vs Áreas de Ejecución. Por cada especialidad muestra valor límite, ejecutado, pendiente, % ejecución y semáforo (verde <80%, amarillo 80-100%, rojo >100%).' },
+      { tipo: 'feature', descripcion: 'Endpoint /api/informes/cartas-vs-areas con totales generales y ranking por semáforo (rojos primero).' },
+      { tipo: 'feature', descripcion: 'Componente CartasVsAreasPanel integrado en el detalle de cada objeto, debajo de Áreas de Ejecución. Muestra barra de progreso general y detalle por especialidad.' },
+      { tipo: 'refactor', descripcion: 'Hook useSyncManager escucha cambios de estado online/offline y procesa cola FIFO automáticamente. Invalida todas las queries de TanStack Query al finalizar.' },
+    ],
+  },
+  // === v1.12.0 ===
   {
     version: '1.12.0',
     fecha: '2026-08-23',

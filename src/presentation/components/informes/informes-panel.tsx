@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   FileText, Loader2, Building2, HardHat, ChevronRight, Search,
-  TrendingUp, BarChart3, FileBarChart, Calculator, type LucideIcon,
+  TrendingUp, BarChart3, FileBarChart, Calculator, GitCompare, type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,7 @@ interface InformesPanelProps {
   onVerComparativa?: () => void
   onVerCertificaciones?: () => void
   onVerFactorCalculado?: () => void
+  onVerComparativoEjercicios?: () => void
 }
 
 function formatCUP(n: number | null | undefined): string {
@@ -41,7 +42,7 @@ function formatCUP(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' CUP'
 }
 
-export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCertificaciones, onVerFactorCalculado }: InformesPanelProps) {
+export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCertificaciones, onVerFactorCalculado, onVerComparativoEjercicios }: InformesPanelProps) {
   const { sesion } = useAuthViewModel()
   const esDueno = sesion?.rol === 'DUEÑO'
   const { data: obras = [], isLoading: cargandoObras } = useObras()
@@ -87,7 +88,7 @@ export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCert
         transition={{ duration: 0.3, delay: 0.1 }}
         className={cn(
           "grid grid-cols-1 sm:grid-cols-3 gap-3",
-          esDueno && "lg:grid-cols-4"
+          esDueno && "lg:grid-cols-5"
         )}
       >
         <TipoInformeCard
@@ -119,6 +120,13 @@ export function InformesPanel({ onSeleccionarObjeto, onVerComparativa, onVerCert
             onClick={onVerFactorCalculado}
           />
         )}
+        <TipoInformeCard
+          icon={GitCompare}
+          titulo="Comparativo de Ejercicios"
+          descripcion="Compara dos años: métricas, variaciones y top obras con mayor crecimiento"
+          estado="disponible"
+          onClick={onVerComparativoEjercicios}
+        />
       </motion.div>
 
       {/* Selector de obra + objeto */}

@@ -44,6 +44,7 @@ import { EjerciciosPanel } from '@/presentation/components/ejercicios/ejercicios
 import { ModuloEnConstruccion } from '@/presentation/components/dashboard/modulo-en-construccion'
 import { InformeObjeto } from '@/presentation/components/informes/informe-objeto'
 import { InformesPanel } from '@/presentation/components/informes/informes-panel'
+import { InformeComparativoEjercicios } from '@/presentation/components/informes/informe-comparativo'
 import { InformeEjercicio } from '@/presentation/components/informes/informe-ejercicio'
 import { InformeCertificaciones } from '@/presentation/components/informes/informe-certificaciones'
 import { InformeFactorCalculado } from '@/presentation/components/informes/informe-factor-calculado'
@@ -86,6 +87,7 @@ export function DashboardShell() {
   const [vistaComparativa, setVistaComparativa] = useState(false)
   const [vistaCertificaciones, setVistaCertificaciones] = useState(false)
   const [vistaFactorCalculado, setVistaFactorCalculado] = useState(false)
+  const [vistaComparativoEjercicios, setVistaComparativoEjercicios] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => setMounted(true), [])
@@ -144,6 +146,14 @@ export function DashboardShell() {
         <InformeFactorCalculado onVolver={() => setVistaFactorCalculado(false)} />
       )
     }
+    // Vista de comparativo de ejercicios
+    if (vistaActiva === 'informes' && vistaComparativoEjercicios) {
+      return (
+        <InformeComparativoEjercicios
+          onVolver={() => setVistaComparativoEjercicios(false)}
+        />
+      )
+    }
     switch (vistaActiva) {
       case 'dashboard': return <DashboardHome onNavegar={setVistaActiva} />
       case 'usuarios': return <AdminPanel />
@@ -160,7 +170,7 @@ export function DashboardShell() {
       case 'almacen': return <AlmacenPanel />
       case 'presupuestos': return <PresupuestosPanel />
       case 'facturas-servicios': return <FacturasServicioPanel />
-      case 'informes': return <InformesPanel onSeleccionarObjeto={(id) => setObjetoInforme(id)} onVerComparativa={() => setVistaComparativa(true)} onVerCertificaciones={() => setVistaCertificaciones(true)} onVerFactorCalculado={() => setVistaFactorCalculado(true)} />
+      case 'informes': return <InformesPanel onSeleccionarObjeto={(id) => setObjetoInforme(id)} onVerComparativa={() => setVistaComparativa(true)} onVerCertificaciones={() => setVistaCertificaciones(true)} onVerFactorCalculado={() => setVistaFactorCalculado(true)} onVerComparativoEjercicios={() => setVistaComparativoEjercicios(true)} />
       case 'fotos-obras': return <FotosObrasPanel />
       case 'ejercicios': return <EjerciciosPanel />
       case 'configuracion': return <ConfiguracionPanel onNavegar={setVistaActiva} />

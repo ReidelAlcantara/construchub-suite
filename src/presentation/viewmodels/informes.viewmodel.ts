@@ -321,3 +321,108 @@ export function useInformeFactorCalculado(rol?: string) {
     staleTime: 5 * 60 * 1000,
   })
 }
+
+// ===================================================================
+// INFORME COMPARATIVO MULTI-EJERCICIO
+// ===================================================================
+
+export interface InformeComparativoData {
+  ejercicioA: { id: string; anio: number; nombre: string }
+  ejercicioB: { id: string; anio: number; nombre: string }
+  metricasA: {
+    totalObras: number
+    totalObjetos: number
+    valorContratado: number
+    totalCertificado: number
+    pendienteFacturar: number
+  }
+  metricasB: {
+    totalObras: number
+    totalObjetos: number
+    valorContratado: number
+    totalCertificado: number
+    pendienteFacturar: number
+  }
+  variaciones: {
+    totalObras: { absoluta: number; porcentual: number }
+    totalObjetos: { absoluta: number; porcentual: number }
+    valorContratado: { absoluta: number; porcentual: number }
+    totalCertificado: { absoluta: number; porcentual: number }
+    pendienteFacturar: { absoluta: number; porcentual: number }
+  }
+  topObrasCrecimiento: Array<{
+    obraId: string
+    nombre: string
+    valorA: number
+    valorB: number
+    variacionAbsoluta: number
+    variacionPorcentual: number
+  }>
+}
+
+export function useInformeComparativo(
+  ejercicioAId?: string,
+  ejercicioBId?: string,
+) {
+  return useQuery({
+    queryKey: ['informe-comparativo', ejercicioAId, ejercicioBId],
+    queryFn: async (): Promise<InformeComparativoData> => {
+      const params = new URLSearchParams()
+      if (ejercicioAId) params.set('ejercicioA', ejercicioAId)
+      if (ejercicioBId) params.set('ejercicioB', ejercicioBId)
+      const res = await fetch(`/api/informes/comparativo?${params}`)
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar informe comparativo')
+      }
+      return res.json()
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+// ===================================================================
+// INFORME CARTAS LÍMITES VS ÁREAS EJECUCIÓN
+// ===================================================================
+
+export type SemaforoEspecialidad = 'verde' | 'amarillo' | 'rojo' | 'gris'
+
+export interface EspecialidadComparada {
+  especialidad: string
+  limite: number
+  ejecutado: number
+  pendiente: number
+  porcentajeEjecucion: number
+  semaforo: SemaforoEspecialidad
+  cantidadItems: number
+  tiposTrabajo: string[]
+}
+
+export interface CartasVsAreasData {
+  especialidades: EspecialidadComparada[]
+  total: {
+    limite: number
+    ejecutado: number
+    pendiente: number
+    porcentajeEjecucion: number
+    semaforo: SemaforoEspecialidad
+  }
+}
+
+export function useInformeCartasVsAreas(objetoObraId: string | null) {
+  return useQuery({
+    queryKey: ['informe-cartas-vs-areas', objetoObraId],
+    queryFn: async (): Promise<CartasVsAreasData> => {
+      const res = await fetch(
+        `/api/informes/cartas-vs-areas?objetoObraId=${objetoObraId}`,
+      )
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar informe cartas vs áreas')
+      }
+      return res.json()
+    },
+    enabled: !!objetoObraId,
+    staleTime: 30 * 1000,
+  })
+}
