@@ -42,7 +42,7 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
   cargarSesion: async () => {
     try {
       set({ cargando: true })
-      const res = await fetch('/api/auth/session', { cache: 'no-store' })
+      const res = await fetch('/api/auth/session')
       if (!res.ok) {
         set({ sesion: null })
         return
@@ -62,7 +62,7 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
   cargarUsuariosAcceso: async () => {
     try {
       set({ cargandoUsuarios: true })
-      const res = await fetch('/api/auth/usuarios', { cache: 'no-store' })
+      const res = await fetch('/api/auth/usuarios')
       if (!res.ok) return
       const data = await res.json()
       set({ usuariosAcceso: data.usuarios ?? [] })

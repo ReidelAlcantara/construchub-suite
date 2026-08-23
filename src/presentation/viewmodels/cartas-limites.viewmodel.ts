@@ -19,7 +19,6 @@ export function useCartasLimites(objetoObraId: string | undefined) {
     queryFn: async () => {
       const res = await fetch(
         `/api/cartas-limites?objetoObraId=${objetoObraId}`,
-        { cache: 'no-store' },
       )
       if (!res.ok) throw new Error('Error al cargar cartas límite')
       const data = await res.json()

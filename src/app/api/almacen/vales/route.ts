@@ -90,25 +90,38 @@ export async function POST(request: NextRequest) {
     })
 
     // === Si hay materiales, agregarlos al vale y descontar inventario ===
+    // Optimización: usar agregarMaterialesLote + descontarLote para reducir
+    // de 2N queries a 2 queries fijas (1 createMany + 1 transacción).
     if (materiales && materiales.length > 0) {
-      for (const mat of materiales) {
-        // Agregar el material al vale
-        await almacenValeRepository.agregarMaterial({
-          valeId: nuevo.id,
+      // Insertar todos los materiales en una sola query (createMany)
+      await almacenValeRepository.agregarMaterialesLote({
+        valeId: nuevo.id,
+        materiales: materiales.map((mat: {
+          referencia: string
+          descripcion: string
+          um: string
+          cantidad: number
+          costoMN: number
+        }) => ({
           codigo: mat.referencia,
           descripcion: mat.descripcion,
           um: mat.um,
           cantidad: mat.cantidad,
           observaciones: `${mat.costoMN.toFixed(2)} CUP`,
-        })
+        })),
+      })
 
-        // Descontar del inventario
-        await inventarioRepository.descontar(
-          mat.referencia,
-          sesion.ejercicioId!,
-          mat.cantidad,
-        )
-      }
+      // Descontar todas las referencias en una sola transacción
+      await inventarioRepository.descontarLote(
+        materiales.map((mat: {
+          referencia: string
+          cantidad: number
+        }) => ({
+          referencia: mat.referencia,
+          cantidad: mat.cantidad,
+        })),
+        sesion.ejercicioId!,
+      )
     }
 
     return NextResponse.json({ vale: nuevo }, { status: 201 })

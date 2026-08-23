@@ -1,0 +1,149 @@
+// ===================================================================
+// HELPERS DE FORMATO COMPARTIDOS
+// ===================================================================
+// Centraliza todas las funciones de formato (moneda, fechas, números,
+// cantidades, bytes, etc.) para evitar duplicación a lo largo de la
+// codebase. Antes había 22 copias de formatCUP y 17 de formatDate
+// esparcidas en distintos componentes.
+// ===================================================================
+
+const CUP_FMT = new Intl.NumberFormat('es-CU', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+const CANTIDAD_FMT = new Intl.NumberFormat('es-CU', {
+  minimumFractionDigits: 3,
+  maximumFractionDigits: 3,
+})
+
+const NUMERO_FMT = new Intl.NumberFormat('es-CU', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+/**
+ * Formatea un número como moneda CUP con separadores de miles.
+ * Ej: 1234.5 -> "1,234.50 CUP"
+ * null/undefined -> "—"
+ */
+export function formatCUP(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return '—'
+  return CUP_FMT.format(valor) + ' CUP'
+}
+
+/**
+ * Formatea un número sin el sufijo CUP.
+ * Ej: 1234.5 -> "1,234.50"
+ * null/undefined -> "—"
+ */
+export function formatNumero(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return '—'
+  return NUMERO_FMT.format(valor)
+}
+
+/**
+ * Formatea una cantidad con 3 decimales (para cantidades de obra).
+ * Ej: 12.5 -> "12.500"
+ */
+export function formatCantidad(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return '—'
+  return CANTIDAD_FMT.format(valor)
+}
+
+/**
+ * Formatea una fecha ISO o Date como string local.
+ * Ej: "2026-08-22T10:00:00Z" -> "22 ago 2026"
+ */
+export function formatDate(
+  iso: string | Date | null | undefined,
+): string {
+  if (!iso) return '—'
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleDateString('es-CU', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+/**
+ * Formatea una fecha ISO como "DD/MM/YYYY".
+ */
+export function formatDateShort(
+  iso: string | Date | null | undefined,
+): string {
+  if (!iso) return '—'
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleDateString('es-CU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
+
+/**
+ * Formatea bytes como KB/MB/GB legible.
+ * Ej: 1048576 -> "1.0 MB"
+ */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (!bytes || bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`
+}
+
+/**
+ * Formatea un número como porcentaje con N decimales.
+ * Ej: formatPorcentaje(2.5, 1) -> "2.5%"
+ */
+export function formatPorcentaje(
+  valor: number | null | undefined,
+  decimales = 1,
+): string {
+  if (valor === null || valor === undefined) return '—'
+  return `${valor.toFixed(decimales)}%`
+}
+
+// === Helpers de parseo para inputs de formularios ===
+
+/**
+ * Convierte un string formateado ("1,234.56") a número.
+ * Retorna undefined si el string está vacío o no es un número válido.
+ */
+export function parseFormatted(str: string): number | undefined {
+  if (!str || str.trim() === '') return undefined
+  const limpio = str.replace(/[,\s]/g, '').replace(',', '.')
+  const num = parseFloat(limpio)
+  return Number.isNaN(num) ? undefined : num
+}
+
+/**
+ * Aplica separadores de miles mientras el usuario escribe.
+ * Ej: "1234567.89" -> "1,234,567.89"
+ */
+export function formatWithThousands(numStr: string): string {
+  if (!numStr || numStr === '.') return ''
+  const parts = numStr.split('.')
+  let intPart = parts[0].replace(/^0+(?=\d)/, '')
+  const decPart = parts.length > 1 ? '.' + parts[1] : ''
+  intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return intPart + decPart
+}
+
+// === Constantes compartidas ===
+
+export const MESES_ES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+] as const
+
+/**
+ * Calcula el string del mes a partir de una fecha.
+ * Siempre devuelve "Mes Año" (ej: "Julio 2026"), independientemente
+ * de la zona horaria del servidor.
+ */
+export function calcularMes(fecha: Date): string {
+  return `${MESES_ES[fecha.getUTCMonth()]} ${fecha.getUTCFullYear()}`
+}

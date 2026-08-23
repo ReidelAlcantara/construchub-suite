@@ -15,6 +15,7 @@
 'use client'
 
 import { useState, useRef, useMemo } from 'react'
+import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Camera, Upload, Loader2, Trash2, Search, X, Image as ImageIcon,
@@ -458,16 +459,32 @@ export function FotosObrasPanel() {
         <DialogContent className="sm:max-w-4xl p-0 overflow-hidden">
           {lightboxFoto && (
             <div className="relative">
-              <img src={lightboxFoto.url} alt={lightboxFoto.nombre} className="w-full max-h-[70vh] object-contain bg-black/50" />
+              <Image
+                src={lightboxFoto.url}
+                alt={lightboxFoto.nombre}
+                width={1200}
+                height={800}
+                sizes="100vw"
+                className="w-full max-h-[70vh] object-contain bg-black/50"
+                priority
+              />
 
               {/* Navegación */}
               {lightboxIdx! > 0 && (
-                <button onClick={() => setLightboxIdx(lightboxIdx! - 1)} className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full glass-strong flex items-center justify-center hover:bg-muted/60">
+                <button
+                  onClick={() => setLightboxIdx(lightboxIdx! - 1)}
+                  aria-label="Foto anterior"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full glass-strong flex items-center justify-center hover:bg-muted/60"
+                >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
               )}
               {lightboxIdx! < fotos.length - 1 && (
-                <button onClick={() => setLightboxIdx(lightboxIdx! + 1)} className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full glass-strong flex items-center justify-center hover:bg-muted/60">
+                <button
+                  onClick={() => setLightboxIdx(lightboxIdx! + 1)}
+                  aria-label="Foto siguiente"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full glass-strong flex items-center justify-center hover:bg-muted/60"
+                >
                   <ChevronRight className="h-5 w-5" />
                 </button>
               )}
@@ -572,11 +589,13 @@ function FotoCard({
       className="group relative rounded-xl overflow-hidden border border-border hover:border-primary/40 transition-all cursor-pointer"
       onClick={onClick}
     >
-      <img
+      <Image
         src={foto.url}
         alt={foto.nombre}
+        width={400}
+        height={160}
+        sizes="(max-width: 768px) 50vw, 33vw"
         className="w-full h-40 object-cover group-hover:scale-105 transition-transform"
-        loading="lazy"
       />
       {/* Overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -630,7 +649,13 @@ function EditarFotoDialog({
           <DialogTitle>Editar Foto</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <img src={foto.url} alt={foto.nombre} className="w-full h-40 object-cover rounded-lg" />
+          <Image
+            src={foto.url}
+            alt={foto.nombre}
+            width={400}
+            height={160}
+            className="w-full h-40 object-cover rounded-lg"
+          />
           <div className="space-y-1.5">
             <Label className="text-xs">Descripción</Label>
             <Textarea

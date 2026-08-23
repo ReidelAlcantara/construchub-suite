@@ -614,6 +614,7 @@ model AdjuntoDocumento {
 
   @@index([refTipo, refId])
   @@index([usuarioId])
+  @@index([createdAt])
 }
 
 // -------------------------------------------------------------------
@@ -1027,6 +1028,8 @@ model CertificacionObra {
   @@index([objetoObraId])
   @@index([presupuestoId])
   @@index([estado, ejercicioId])
+  @@index([objetoObraId, ejercicioId, estado])
+  @@index([fecha, ejercicioId])
 }
 
 // ===================================================================
@@ -1232,6 +1235,7 @@ model Notificacion {
   usuario      Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, leida])
+  @@index([ejercicioId, leida])
   @@index([ejercicioId])
   @@index([tipo])
   @@index([createdAt])

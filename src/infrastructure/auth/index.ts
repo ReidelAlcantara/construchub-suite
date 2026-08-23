@@ -8,7 +8,20 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
-const JWT_SECRET = process.env.JWT_SECRET ?? 'construchub_secreto_default_cambiar'
+// ===================================================================
+// JWT_SECRET obligatorio: NO hay fallback por seguridad.
+// Si no está definido, la app falla al arrancar en lugar de usar un
+// secreto hardcoded que cualquier atacante con el código podría usar
+// para firmar tokens válidos.
+// ===================================================================
+const JWT_SECRET_RAW = process.env.JWT_SECRET
+if (!JWT_SECRET_RAW || JWT_SECRET_RAW.length < 32) {
+  throw new Error(
+    'JWT_SECRET no definido o demasiado corto (mínimo 32 caracteres). ' +
+    'Configúralo en las variables de entorno: openssl rand -base64 32'
+  )
+}
+const JWT_SECRET = JWT_SECRET_RAW
 const JWT_EXPIRES_IN = '7d' // La sesión dura 7 días
 
 /**

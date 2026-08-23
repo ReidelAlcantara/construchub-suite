@@ -33,7 +33,7 @@ export function useFotosObra(filtros?: { obraId?: string; periodo?: PeriodoFoto 
   return useQuery({
     queryKey: [...FOTOS_KEY, filtros?.obraId ?? '', filtros?.periodo ?? ''],
     queryFn: async () => {
-      const res = await fetch(`/api/fotos-obra${query ? `?${query}` : ''}`, { cache: 'no-store' })
+      const res = await fetch(`/api/fotos-obra${query ? `?${query}` : ''}`)
       if (!res.ok) throw new Error('Error al cargar fotos')
       const data = await res.json()
       return data.fotos as FotoObraItem[]

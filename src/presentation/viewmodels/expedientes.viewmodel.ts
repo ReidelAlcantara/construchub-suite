@@ -50,7 +50,7 @@ export function useExpedientes() {
   return useQuery({
     queryKey: EXP_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/expedientes', { cache: 'no-store' })
+      const res = await fetch('/api/expedientes')
       if (!res.ok) throw new Error('Error al cargar expedientes')
       const data = await res.json()
       return data.expedientes as ExpedienteItem[]
@@ -63,7 +63,7 @@ export function useExpedientePorObjeto(objetoObraId: string | null) {
     queryKey: ['expediente', objetoObraId] as const,
     queryFn: async () => {
       if (!objetoObraId) return null
-      const res = await fetch(`/api/expedientes/objeto/${objetoObraId}`, { cache: 'no-store' })
+      const res = await fetch(`/api/expedientes/objeto/${objetoObraId}`)
       if (!res.ok) throw new Error('Error al cargar expediente')
       const data = await res.json()
       return data.expediente as ExpedienteItem

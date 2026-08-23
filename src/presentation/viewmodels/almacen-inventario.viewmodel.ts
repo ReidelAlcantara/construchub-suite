@@ -13,7 +13,7 @@ export function useInventario() {
   return useQuery({
     queryKey: INVENTARIO_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/inventario', { cache: 'no-store' })
+      const res = await fetch('/api/almacen/inventario')
       if (!res.ok) throw new Error('Error al cargar inventario')
       const data = await res.json()
       return data.items as InventarioItem[]
@@ -28,7 +28,7 @@ export function useBuscarInventario(query: string) {
     queryKey: ['almacen', 'inventario', 'buscar', query],
     queryFn: async () => {
       if (!query.trim()) return []
-      const res = await fetch(`/api/almacen/inventario?q=${encodeURIComponent(query)}`, { cache: 'no-store' })
+      const res = await fetch(`/api/almacen/inventario?q=${encodeURIComponent(query)}`)
       if (!res.ok) throw new Error('Error al buscar')
       const data = await res.json()
       return data.items as InventarioItem[]

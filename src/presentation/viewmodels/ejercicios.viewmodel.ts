@@ -19,7 +19,7 @@ export function useEjercicios() {
   return useQuery({
     queryKey: EJERCICIOS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/ejercicios', { cache: 'no-store' })
+      const res = await fetch('/api/ejercicios')
       if (!res.ok) {
         throw new Error('Error al cargar ejercicios')
       }

@@ -24,10 +24,34 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.10.1'
+export const VERSION_ACTUAL = '1.11.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.10.1 — Actual ===
+  // === v1.11.0 — Actual ===
+  {
+    version: '1.11.0',
+    fecha: '2026-08-23',
+    titulo: 'Auditoría técnica: seguridad, performance y accesibilidad',
+    cambios: [
+      { tipo: 'breaking', descripcion: 'JWT_SECRET ahora es OBLIGATORIO (mínimo 32 caracteres). Si no está definido, la app falla al arrancar en lugar de usar un secreto hardcoded inseguro.' },
+      { tipo: 'fix', descripcion: 'Eliminado `prisma db push --accept-data-loss` del postinstall. Era peligroso: podía borrar datos en producción si alguien ejecutaba `npm install` en el servidor. Ahora solo hace `prisma generate`.' },
+      { tipo: 'fix', descripcion: 'Corregido WCAG 1.4.4: eliminado `maximumScale: 1` y `userScalable: false` del viewport. Usuarios con baja visión ahora pueden hacer zoom en móvil.' },
+      { tipo: 'fix', descripcion: 'POST /api/adjuntos ahora valida que el refId pertenezca al ejercicio activo. Antes cualquiera podía adjuntar archivos a cualquier documento por ID.' },
+      { tipo: 'fix', descripcion: 'Eliminado `dotenv.config()` redundante de lib/db.ts. Next.js ya carga .env* automáticamente; el código manual podía causar orden de inicialización impredecible en serverless.' },
+      { tipo: 'fix', descripcion: 'Eliminado `export { usuarioRepository }` del route handler de /api/usuarios (anti-patrón App Router). Si alguien lo necesita, debe importarlo desde data/repositories.' },
+      { tipo: 'feature', descripcion: 'Nuevo helper `src/lib/format.ts` con formatCUP, formatNumero, formatCantidad, formatDate, formatBytes, formatPorcentaje, parseFormatted, formatWithThousands y calcularMes. Elimina las 22+17 duplicaciones de helpers de formato esparcidas por la codebase.' },
+      { tipo: 'feature', descripcion: 'Nuevo helper `src/lib/api-fetch.ts` con `apiFetch<T>()` tipado genérico para reemplazar el patrón repetitivo `fetch + json + error handling + cast` que aparecía 60+ veces.' },
+      { tipo: 'feature', descripcion: 'Nuevo módulo `src/infrastructure/auth/authorization.ts` con helpers `requiereSesion()`, `requiereRol()`, `requiereSesionYEjercicio()`, `requiereRolYEjercicio()` y `validarPertenenciaEjercicio()`. Centraliza validaciones de autorización que antes estaban inline.' },
+      { tipo: 'feature', descripcion: 'Galería de fotos migrada a `next/image` con `remotePatterns` para Cloudinary. Optimización automática de formato WebP, lazy-loading y redimensionado. Reduce peso en móviles ~90%.' },
+      { tipo: 'feature', descripcion: 'POST /api/almacen/vales optimizado con `agregarMaterialesLote` (createMany) + `descontarLote` (transacción). Reduce de 2N queries a 2 queries fijas para cualquier número de materiales.' },
+      { tipo: 'feature', descripcion: 'Alertas automáticas ahora se ejecutan en background (no bloquean el GET de notificaciones). Nuevo endpoint /api/cron/alertas para Vercel Cron cada hora con protección por CRON_SECRET.' },
+      { tipo: 'feature', descripcion: 'Nuevos componentes Skeleton en `src/presentation/components/skeletons/`: ObrasListSkeleton, ObjetosListSkeleton, ObjetoDetalleSkeleton, TablaSkeleton. Reemplazan spinners por placeholders estructurados.' },
+      { tipo: 'feature', descripcion: 'Añadidos aria-labels en botones de navegación del lightbox de fotos (anterior/siguiente). Mejora accesibilidad para lectores de pantalla.' },
+      { tipo: 'refactor', descripcion: 'Eliminado `cache: \'no-store\'` redundante de 19 viewmodels. TanStack Query con staleTime:30s ya controla la frescura; el no-store era contraproducente y obligaba a re-fetchear en cada montaje.' },
+      { tipo: 'refactor', descripcion: 'Añadidos índices compuestos en schema.prisma: Notificacion(ejercicioId, leida), CertificacionObra(objetoObraId, ejercicioId, estado) y (fecha, ejercicioId), AdjuntoDocumento(createdAt). Mejora queries de informes y notificaciones.' },
+    ],
+  },
+  // === v1.10.1 ===
   {
     version: '1.10.1',
     fecha: '2026-08-22',

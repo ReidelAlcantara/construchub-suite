@@ -33,7 +33,6 @@ export function useAdjuntos(refTipo: RefAdjunto | null, refId: string | null) {
       if (!refTipo || !refId) return []
       const res = await fetch(
         `/api/adjuntos?refTipo=${refTipo}&refId=${refId}`,
-        { cache: 'no-store' },
       )
       if (!res.ok) throw new Error('Error al cargar adjuntos')
       const data = await res.json()

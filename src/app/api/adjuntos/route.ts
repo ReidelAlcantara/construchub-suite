@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adjuntoDocumentoRepository } from '@/data/repositories/adjuntos'
 import { subirArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { db } from '@/lib/db'
 import type { RefAdjunto, TipoAdjunto } from '@/domain/types'
 
 const REF_VALIDOS: RefAdjunto[] = [
@@ -28,6 +29,96 @@ const REF_VALIDOS: RefAdjunto[] = [
   'CERTIFICACION_OBRA',
   'FACTURA_SERVICIO',
 ]
+
+/**
+ * Verifica que el refId existe Y pertenece al ejercicio activo.
+ * Devuelve null si OK, o una NextResponse de error si no.
+ */
+async function verificarRefPerteneceAEjercicio(
+  refTipo: RefAdjunto,
+  refId: string,
+  ejercicioId: string,
+): Promise<NextResponse | null> {
+  // Consulta por modelo según refTipo. Cada modelo expone findUnique
+  // con su propio tipo, así que usamos una consulta tipada por caso.
+  let registroEjercicioId: string | null = null
+  let existe = false
+
+  switch (refTipo) {
+    case 'VALE_SALIDA': {
+      const r = await db.valeSalida.findUnique({
+        where: { id: refId },
+        select: { ejercicioId: true },
+      })
+      existe = !!r
+      registroEjercicioId = r?.ejercicioId ?? null
+      break
+    }
+    case 'OFERTA_COMERCIAL': {
+      const r = await db.ofertaComercial.findUnique({
+        where: { id: refId },
+        select: { ejercicioId: true },
+      })
+      existe = !!r
+      registroEjercicioId = r?.ejercicioId ?? null
+      break
+    }
+    case 'FACTURA_COMERCIAL': {
+      const r = await db.facturaComercial.findUnique({
+        where: { id: refId },
+        select: { ejercicioId: true },
+      })
+      existe = !!r
+      registroEjercicioId = r?.ejercicioId ?? null
+      break
+    }
+    case 'PRESUPUESTO_OBRA': {
+      const r = await db.presupuestoObra.findUnique({
+        where: { id: refId },
+        select: { ejercicioId: true },
+      })
+      existe = !!r
+      registroEjercicioId = r?.ejercicioId ?? null
+      break
+    }
+    case 'CERTIFICACION_OBRA': {
+      const r = await db.certificacionObra.findUnique({
+        where: { id: refId },
+        select: { ejercicioId: true },
+      })
+      existe = !!r
+      registroEjercicioId = r?.ejercicioId ?? null
+      break
+    }
+    case 'FACTURA_SERVICIO': {
+      const r = await db.facturaServicio.findUnique({
+        where: { id: refId },
+        select: { ejercicioId: true },
+      })
+      existe = !!r
+      registroEjercicioId = r?.ejercicioId ?? null
+      break
+    }
+  }
+
+  if (!existe) {
+    return NextResponse.json(
+      { error: `No se encontró el documento referenciado (${refTipo})` },
+      { status: 404 },
+    )
+  }
+  if (registroEjercicioId !== ejercicioId) {
+    return NextResponse.json(
+      {
+        error:
+          'El documento referenciado no pertenece al ejercicio contable ' +
+          'activo. No se puede adjuntar el archivo.',
+      },
+      { status: 403 },
+    )
+  }
+  return null
+}
 
 const TAMANIO_MAX = 10 * 1024 * 1024 // 10 MB
 
@@ -79,6 +170,12 @@ export async function POST(request: NextRequest) {
     if (!sesion) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
     }
+    if (!sesion.ejercicioId) {
+      return NextResponse.json(
+        { error: 'Sin ejercicio contable activo' },
+        { status: 400 },
+      )
+    }
 
     const formData = await request.formData()
     const refTipo = formData.get('refTipo') as RefAdjunto | null
@@ -91,6 +188,16 @@ export async function POST(request: NextRequest) {
     if (!refId) {
       return NextResponse.json({ error: 'refId requerido' }, { status: 400 })
     }
+
+    // === VALIDACIÓN DE PERTENENCIA AL EJERCICIO ACTIVO ===
+    // Evita que un usuario adjunte archivos a documentos de otros años.
+    const refError = await verificarRefPerteneceAEjercicio(
+      refTipo,
+      refId,
+      sesion.ejercicioId,
+    )
+    if (refError) return refError
+
     if (!archivo || !(archivo instanceof File)) {
       return NextResponse.json({ error: 'Archivo requerido' }, { status: 400 })
     }

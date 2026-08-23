@@ -42,7 +42,7 @@ export function useVales() {
   return useQuery({
     queryKey: VALES_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/vales', { cache: 'no-store' })
+      const res = await fetch('/api/almacen/vales')
       if (!res.ok) throw new Error('Error al cargar vales')
       const data = await res.json()
       return data.vales as ValeListaItem[]
@@ -55,7 +55,7 @@ export function useVale(id: string | null) {
     queryKey: ['almacen', 'vales', id],
     queryFn: async () => {
       if (!id) return null
-      const res = await fetch(`/api/almacen/vales/${id}`, { cache: 'no-store' })
+      const res = await fetch(`/api/almacen/vales/${id}`)
       if (!res.ok) throw new Error('Error al cargar vale')
       const data = await res.json()
       return data.vale as ValeDetalle
@@ -68,7 +68,7 @@ export function useValesDisponibles() {
   return useQuery({
     queryKey: ['almacen', 'vales-disponibles'] as const,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/vales-disponibles', { cache: 'no-store' })
+      const res = await fetch('/api/almacen/vales-disponibles')
       if (!res.ok) throw new Error('Error al cargar vales disponibles')
       const data = await res.json()
       return data.vales as ValeListaItem[]

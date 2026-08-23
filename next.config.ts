@@ -15,10 +15,16 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   // Las imágenes SVG se sirven como archivos estáticos (no se optimizan).
+  // remotePatterns: permite usar next/image con URLs de Cloudinary
+  // (las fotos de obras y adjuntos se sirven desde res.cloudinary.com).
   images: {
     dangerouslyAllowSVG: true,
     contentDispositionType: 'attachment',
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+    ],
   },
   // Cabeceras de seguridad para producción.
   async headers() {

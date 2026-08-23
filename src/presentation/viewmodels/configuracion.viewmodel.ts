@@ -36,7 +36,7 @@ export function useConfiguracion() {
   return useQuery({
     queryKey: CONFIG_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/configuracion', { cache: 'no-store' })
+      const res = await fetch('/api/configuracion')
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar configuración')
@@ -55,7 +55,7 @@ export function useConfiguracionPorTipo(tipo: TipoConfiguracion) {
   return useQuery({
     queryKey: ['configuracion', tipo] as const,
     queryFn: async () => {
-      const res = await fetch(`/api/configuracion?tipo=${tipo}`, { cache: 'no-store' })
+      const res = await fetch(`/api/configuracion?tipo=${tipo}`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar items')

@@ -91,5 +91,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// Exportamos el repositorio para que otros módulos puedan usarlo si necesario.
-export { usuarioRepository }
+// (Eliminado el `export { usuarioRepository }` anti-patrón App Router:
+// los route handlers no deben tener exports secundarios. Si alguien
+// necesita el repositorio, debe importarlo directamente desde
+// '@/data/repositories'.)

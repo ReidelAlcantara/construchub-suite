@@ -119,7 +119,7 @@ export function useInformeObjeto(objetoId: string | null) {
     queryKey: ['informe-objeto', objetoId],
     queryFn: async (): Promise<InformeObjetoData> => {
       if (!objetoId) throw new Error('objetoId requerido')
-      const res = await fetch(`/api/informes/objeto/${objetoId}`, { cache: 'no-store' })
+      const res = await fetch(`/api/informes/objeto/${objetoId}`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')
@@ -191,7 +191,7 @@ export function useInformeEjercicio() {
   return useQuery({
     queryKey: ['informe-ejercicio'],
     queryFn: async (): Promise<InformeEjercicioData> => {
-      const res = await fetch('/api/informes/ejercicio', { cache: 'no-store' })
+      const res = await fetch('/api/informes/ejercicio')
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')
@@ -248,7 +248,7 @@ export function useInformeCertificaciones(filtros?: { obraId?: string; pagada?: 
   return useQuery({
     queryKey: ['informe-certificaciones', filtros?.obraId ?? '', filtros?.pagada ?? ''],
     queryFn: async (): Promise<InformeCertificacionesData> => {
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetch(url)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')
@@ -310,7 +310,7 @@ export function useInformeFactorCalculado(rol?: string) {
   return useQuery({
     queryKey: ['informe-factor-calculado'],
     queryFn: async (): Promise<InformeFactorCalculadoData> => {
-      const res = await fetch('/api/informes/factor-calculado', { cache: 'no-store' })
+      const res = await fetch('/api/informes/factor-calculado')
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')

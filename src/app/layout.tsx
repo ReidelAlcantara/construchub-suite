@@ -31,8 +31,9 @@ export const viewport: Viewport = {
   themeColor: "#7c3aed",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // WCAG 1.4.4: NO limitar el zoom. Usuarios con baja visión necesitan
+  // poder agrandar la pantalla. maximumScale:1 y userScalable:false
+  // son una violación directa de accesibilidad.
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -20,7 +20,6 @@ export function useAreasEjecucion(objetoObraId: string | undefined) {
     queryFn: async () => {
       const res = await fetch(
         `/api/areas-ejecucion?objetoObraId=${objetoObraId}`,
-        { cache: 'no-store' },
       )
       if (!res.ok) throw new Error('Error al cargar áreas')
       const data = await res.json()
@@ -36,7 +35,6 @@ export function useResumenAreas(objetoObraId: string | undefined) {
     queryFn: async () => {
       const res = await fetch(
         `/api/areas-ejecucion/resumen?objetoObraId=${objetoObraId}`,
-        { cache: 'no-store' },
       )
       if (!res.ok) throw new Error('Error al cargar resumen')
       const data = await res.json()

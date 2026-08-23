@@ -1,19 +1,15 @@
 // ===================================================================
 // CLIENTE PRISMA - Singleton
 // ===================================================================
-// Carga explícitamente las variables de entorno desde .env / .env.local
-// con override=true para que las URLs del proyecto tengan prioridad
-// sobre las variables del sistema (útil en entornos sandbox).
+// Next.js carga automáticamente las variables de entorno desde
+// .env, .env.local y .env.production según el entorno. NO es
+// necesario cargar dotenv manualmente (de hecho, hacerlo puede
+// causar orden de inicialización impredecible en serverless).
+//
 // En producción (Vercel), las variables se configuran en el dashboard.
 // ===================================================================
 
-import { config } from 'dotenv'
 import { PrismaClient } from '@prisma/client'
-
-// Cargar .env.local si existe, sino .env. Override=true para que
-// las variables del archivo tengan prioridad sobre las del sistema.
-config({ path: '.env.local', override: true })
-config({ path: '.env', override: true })
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined

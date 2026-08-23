@@ -25,9 +25,7 @@ export function useObjetosObra(obraId: string | null) {
     queryKey: objetosKey(obraId ?? ''),
     queryFn: async () => {
       if (!obraId) return []
-      const res = await fetch(`/api/obras/${obraId}/objetos`, {
-        cache: 'no-store',
-      })
+      const res = await fetch(`/api/obras/${obraId}/objetos`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar objetos')

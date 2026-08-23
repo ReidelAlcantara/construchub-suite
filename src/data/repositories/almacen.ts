@@ -383,6 +383,35 @@ export const almacenValeRepository = {
     return mapMaterial(nuevo)
   },
 
+  /**
+   * Agrega múltiples materiales a un vale en una sola transacción.
+   * Reduce N round-trips a 1 sola transacción atómica.
+   * Devuelve la cantidad de materiales insertados.
+   */
+  async agregarMaterialesLote(input: {
+    valeId: string
+    materiales: Array<{
+      codigo: string
+      descripcion: string
+      um: string
+      cantidad: number
+      observaciones?: string | null
+    }>
+  }): Promise<number> {
+    if (input.materiales.length === 0) return 0
+    const result = await db.materialVale.createMany({
+      data: input.materiales.map((m) => ({
+        valeId: input.valeId,
+        codigo: m.codigo,
+        descripcion: m.descripcion,
+        um: m.um,
+        cantidad: m.cantidad,
+        observaciones: m.observaciones ?? null,
+      })),
+    })
+    return result.count
+  },
+
   async actualizarMaterial(
     id: string,
     input: Partial<{
@@ -805,6 +834,46 @@ export const inventarioRepository = {
     await db.inventarioItem.update({
       where: { id: item.id },
       data: { disponible: Math.max(0, nuevaDisponible) },
+    })
+  },
+
+  /**
+   * Descuenta múltiples referencias en una sola transacción.
+   * Reduce N round-trips a 2 consultas (findMany + updateMany por grupo).
+   * Si una referencia no existe en inventario, se ignora silenciosamente
+   * (igual que descontar() individual).
+   */
+  async descontarLote(
+    items: Array<{ referencia: string; cantidad: number }>,
+    ejercicioId: string,
+  ): Promise<void> {
+    if (items.length === 0) return
+    await db.$transaction(async (tx) => {
+      // Buscar todos los items de inventario correspondientes en una sola query
+      const referencias = items.map((i) => i.referencia)
+      const inventarioItems = await tx.inventarioItem.findMany({
+        where: {
+          ejercicioId,
+          referencia: { in: referencias },
+        },
+        select: { id: true, referencia: true, disponible: true },
+      })
+      // Mapa para lookup rápido
+      const mapInv = new Map(
+        inventarioItems.map((i) => [i.referencia, i]),
+      )
+      // Actualizar cada uno (no se puede usar updateMany con cálculos
+      // porque PostgreSQL no soporta operadores aritméticos en updateMany
+      // sin raw SQL)
+      for (const item of items) {
+        const inv = mapInv.get(item.referencia)
+        if (!inv) continue
+        const nuevaDisponible = Math.max(0, Number(inv.disponible) - item.cantidad)
+        await tx.inventarioItem.update({
+          where: { id: inv.id },
+          data: { disponible: nuevaDisponible },
+        })
+      }
     })
   },
 

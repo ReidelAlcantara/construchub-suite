@@ -16,8 +16,14 @@ export async function GET() {
       return NextResponse.json({ error: 'Sin sesión o ejercicio' }, { status: 400 })
     }
 
-    // === Generar alertas automáticas en tiempo real ===
-    await generarAlertasAutomaticas(sesion.usuarioId, sesion.ejercicioId)
+    // === Generar alertas automáticas en background ===
+    // NO se espera a que terminen (no await) para no ralentizar la respuesta.
+    // Si hay errores, se capturan silenciosamente y se loguean.
+    // Las alertas también se ejecutan vía Vercel Cron cada hora en producción.
+    void generarAlertasAutomaticas(sesion.usuarioId, sesion.ejercicioId)
+      .catch((err) => {
+        console.error('[notificaciones] Error al generar alertas:', err)
+      })
 
     // === Consultar notificaciones del usuario ===
     // Las que tienen usuarioId = null son para todos

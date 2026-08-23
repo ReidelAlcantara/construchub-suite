@@ -25,7 +25,7 @@ export function useModelosPrecons3(objetoObraId?: string) {
     queryKey: [...KEY, objetoObraId ?? ''],
     queryFn: async () => {
       const url = objetoObraId ? `/api/precons3?objetoObraId=${objetoObraId}` : '/api/precons3'
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetch(url)
       if (!res.ok) throw new Error('Error al cargar modelos')
       const data = await res.json()
       return data.modelos as ModeloPrecons3Item[]

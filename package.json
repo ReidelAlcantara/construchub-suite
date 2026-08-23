@@ -8,7 +8,7 @@
     "postbuild": "bun run scripts/postbuild.ts",
     "start": "next start",
     "lint": "eslint .",
-    "postinstall": "prisma generate && prisma db push --accept-data-loss",
+    "postinstall": "prisma generate",
     "db:push": "prisma db push --accept-data-loss",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

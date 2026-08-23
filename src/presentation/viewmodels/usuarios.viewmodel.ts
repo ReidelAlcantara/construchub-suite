@@ -21,7 +21,7 @@ export function useUsuarios() {
   return useQuery({
     queryKey: USUARIOS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/usuarios', { cache: 'no-store' })
+      const res = await fetch('/api/usuarios')
       if (!res.ok) {
         throw new Error('Error al cargar usuarios')
       }
