@@ -316,7 +316,7 @@ export function FacturasServicioPanel() {
         }
         onGuardar={async (input) => {
           try {
-            const factura = await crear.mutateAsync(input)
+            const factura = await crear.mutateAsync(input) as { id?: string } | null
             toast.success('Factura creada correctamente')
             setModalCrear(false)
             return { id: factura?.id }

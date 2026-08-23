@@ -5,6 +5,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const FOTOS_KEY = ['fotos-obra'] as const
 
@@ -98,8 +99,13 @@ export function useEliminarFotoObra() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/fotos-obra/${id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Error al eliminar')
+      await ejecutarOEncolar({
+        url: `/api/fotos-obra/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar foto ${id}`,
+        modulo: 'fotos-obra',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: FOTOS_KEY, refetchType: 'active' })
@@ -115,14 +121,14 @@ export function useActualizarFotoObra() {
       descripcion?: string
       periodo?: PeriodoFoto
     }) => {
-      const res = await fetch(`/api/fotos-obra/${input.id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/fotos-obra/${input.id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Actualizar foto ${input.id}`,
+        modulo: 'fotos-obra',
       })
-      if (!res.ok) throw new Error('Error al actualizar')
-      const data = await res.json()
-      return data.foto
+      return result.encolada ? null : (result.data as { foto: unknown }).foto
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: FOTOS_KEY, refetchType: 'active' })

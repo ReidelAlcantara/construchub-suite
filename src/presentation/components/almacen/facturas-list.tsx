@@ -255,7 +255,7 @@ export function FacturasList() {
         facturaInicial={null}
         onGuardar={async (input) => {
           try {
-            const factura = await crearFactura.mutateAsync(input)
+            const factura = await crearFactura.mutateAsync(input) as { id?: string } | null
             toast.success('Factura creada correctamente')
             setModalCrear(false)
             return { id: factura?.id }

@@ -9,6 +9,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AreaEjecucionDTO, AreaCantidadDTO } from '@/data/repositories/areas-ejecucion'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const AREAS_KEY = ['areas-ejecucion'] as const
 
@@ -62,14 +63,14 @@ export function useCrearArea(objetoObraId: string) {
       tipo?: string
       descripcion?: string | null
     }) => {
-      const res = await fetch('/api/areas-ejecucion', {
+      const result = await ejecutarOEncolar({
+        url: '/api/areas-ejecucion',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear área "${input.nombre}"`,
+        modulo: 'areas-ejecucion',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.area as AreaEjecucionDTO
+      return result.encolada ? null : (result.data as { area: AreaEjecucionDTO }).area
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...AREAS_KEY, objetoObraId] })
@@ -86,14 +87,14 @@ export function useActualizarArea(objetoObraId: string) {
       descripcion?: string | null
       orden?: number
     }) => {
-      const res = await fetch(`/api/areas-ejecucion/${input.id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/areas-ejecucion/${input.id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Actualizar área ${input.nombre ?? input.id}`,
+        modulo: 'areas-ejecucion',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.area as AreaEjecucionDTO
+      return result.encolada ? null : (result.data as { area: AreaEjecucionDTO }).area
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...AREAS_KEY, objetoObraId] })
@@ -105,12 +106,13 @@ export function useEliminarArea(objetoObraId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/areas-ejecucion/${id}`, {
+      await ejecutarOEncolar({
+        url: `/api/areas-ejecucion/${id}`,
         method: 'DELETE',
+        descripcion: `Eliminar área ${id}`,
+        modulo: 'areas-ejecucion',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...AREAS_KEY, objetoObraId] })
@@ -133,14 +135,14 @@ export function useCrearCantidad(objetoObraId: string) {
       precioUnit?: number | null
       observaciones?: string | null
     }) => {
-      const res = await fetch(`/api/areas-ejecucion/${input.areaId}/cantidades`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/areas-ejecucion/${input.areaId}/cantidades`,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Agregar "${input.tipoTrabajo}" (${input.cantidad} ${input.unidad})`,
+        modulo: 'areas-ejecucion',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.cantidad as AreaCantidadDTO
+      return result.encolada ? null : (result.data as { cantidad: AreaCantidadDTO }).cantidad
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...AREAS_KEY, objetoObraId] })
@@ -157,17 +159,14 @@ export function useActualizarCantidad(objetoObraId: string) {
       [key: string]: unknown
     }) => {
       const { areaId, cantidadId, ...datos } = input
-      const res = await fetch(
-        `/api/areas-ejecucion/${areaId}/cantidades/${cantidadId}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(datos),
-        },
-      )
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.cantidad as AreaCantidadDTO
+      const result = await ejecutarOEncolar({
+        url: `/api/areas-ejecucion/${areaId}/cantidades/${cantidadId}`,
+        method: 'PATCH',
+        body: datos,
+        descripcion: `Actualizar cantidad ${cantidadId}`,
+        modulo: 'areas-ejecucion',
+      })
+      return result.encolada ? null : (result.data as { cantidad: AreaCantidadDTO }).cantidad
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...AREAS_KEY, objetoObraId] })
@@ -179,13 +178,13 @@ export function useEliminarCantidad(objetoObraId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { areaId: string; cantidadId: string }) => {
-      const res = await fetch(
-        `/api/areas-ejecucion/${input.areaId}/cantidades/${input.cantidadId}`,
-        { method: 'DELETE' },
-      )
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/areas-ejecucion/${input.areaId}/cantidades/${input.cantidadId}`,
+        method: 'DELETE',
+        descripcion: `Eliminar cantidad ${input.cantidadId}`,
+        modulo: 'areas-ejecucion',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...AREAS_KEY, objetoObraId] })

@@ -8,6 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { EspecialidadCartaLimite, CartaLimiteDTO, CartaLimiteItemDTO } from '@/data/repositories/cartas-limites'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const CARTAS_KEY = ['cartas-limites'] as const
 
@@ -44,14 +45,14 @@ export function useCrearCartaLimite() {
       estado?: string
       observaciones?: string | null
     }) => {
-      const res = await fetch('/api/cartas-limites', {
+      const result = await ejecutarOEncolar({
+        url: '/api/cartas-limites',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear carta límite ${input.especialidad}`,
+        modulo: 'cartas-limites',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.carta as CartaLimiteDTO
+      return result.encolada ? null : (result.data as { carta: CartaLimiteDTO }).carta
     },
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: [...CARTAS_KEY, variables.objetoObraId] })
@@ -68,14 +69,15 @@ export function useActualizarCartaLimite() {
       [key: string]: unknown
     }) => {
       const { id, objetoObraId, ...datos } = input
-      const res = await fetch(`/api/cartas-limites/${id}`, {
+      void objetoObraId // solo se usa en onSuccess
+      const result = await ejecutarOEncolar({
+        url: `/api/cartas-limites/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar carta límite ${id}`,
+        modulo: 'cartas-limites',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.carta as CartaLimiteDTO
+      return result.encolada ? null : (result.data as { carta: CartaLimiteDTO }).carta
     },
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: [...CARTAS_KEY, variables.objetoObraId] })
@@ -87,12 +89,13 @@ export function useEliminarCartaLimite() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { id: string; objetoObraId: string }) => {
-      const res = await fetch(`/api/cartas-limites/${input.id}`, {
+      await ejecutarOEncolar({
+        url: `/api/cartas-limites/${input.id}`,
         method: 'DELETE',
+        descripcion: `Eliminar carta límite ${input.id}`,
+        modulo: 'cartas-limites',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      return { ok: true }
     },
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: [...CARTAS_KEY, variables.objetoObraId] })
@@ -114,14 +117,14 @@ export function useCrearItemCarta(objetoObraId: string) {
       precioUnit: number
       observaciones?: string | null
     }) => {
-      const res = await fetch(`/api/cartas-limites/${input.cartaId}/items`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/cartas-limites/${input.cartaId}/items`,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Agregar ítem "${input.descripcion}" a la carta`,
+        modulo: 'cartas-limites',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.item as CartaLimiteItemDTO
+      return result.encolada ? null : (result.data as { item: CartaLimiteItemDTO }).item
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...CARTAS_KEY, objetoObraId] })
@@ -138,17 +141,14 @@ export function useActualizarItemCarta(objetoObraId: string) {
       [key: string]: unknown
     }) => {
       const { cartaId, itemId, ...datos } = input
-      const res = await fetch(
-        `/api/cartas-limites/${cartaId}/items/${itemId}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(datos),
-        },
-      )
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.item as CartaLimiteItemDTO
+      const result = await ejecutarOEncolar({
+        url: `/api/cartas-limites/${cartaId}/items/${itemId}`,
+        method: 'PATCH',
+        body: datos,
+        descripcion: `Actualizar ítem ${itemId}`,
+        modulo: 'cartas-limites',
+      })
+      return result.encolada ? null : (result.data as { item: CartaLimiteItemDTO }).item
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...CARTAS_KEY, objetoObraId] })
@@ -160,13 +160,13 @@ export function useEliminarItemCarta(objetoObraId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { cartaId: string; itemId: string }) => {
-      const res = await fetch(
-        `/api/cartas-limites/${input.cartaId}/items/${input.itemId}`,
-        { method: 'DELETE' },
-      )
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/cartas-limites/${input.cartaId}/items/${input.itemId}`,
+        method: 'DELETE',
+        descripcion: `Eliminar ítem ${input.itemId}`,
+        modulo: 'cartas-limites',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...CARTAS_KEY, objetoObraId] })

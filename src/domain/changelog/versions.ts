@@ -24,10 +24,22 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.16.0'
+export const VERSION_ACTUAL = '1.17.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.16.0 — Actual ===
+  // === v1.17.0 — Actual ===
+  {
+    version: '1.17.0',
+    fecha: '2026-08-24',
+    titulo: 'Modo offline completo en TODOS los viewmodels',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Migrados 100% de los viewmodels a modo offline. Las mutaciones se encolan automáticamente en IndexedDB cuando no hay conexión y se sincronizan al recuperarla.' },
+      { tipo: 'feature', descripcion: 'Nuevo helper ejecutarOEncolar() (src/presentation/hooks/ejecutar-o-encolar.ts) que centraliza la lógica: si online → fetch normal; si offline → encola + toast informativo.' },
+      { tipo: 'feature', descripcion: 'Módulos migrados (creación, edición y eliminación): Obras (crear, actualizar, eliminar, restaurar), Objetos (crear, actualizar, eliminar), Presupuestos (crear, actualizar, eliminar), Certificaciones (crear, actualizar, eliminar, togglePagada), Vales (crear, actualizar, eliminar, materiales), Ofertas Comerciales (crear, actualizar, eliminar), Facturas Comerciales (crear, actualizar, eliminar), Facturas Servicio (crear, eliminar), Cartas Límites (crear, actualizar, eliminar + items), Áreas de Ejecución (crear, actualizar, eliminar + cantidades), Configuración (crear, actualizar, eliminar), Fotos (actualizar metadatos, eliminar). El upload binario de fotos sigue requiriendo online.' },
+      { tipo: 'refactor', descripcion: 'Patrón unificado: cuando una mutación se encola offline, devuelve null en lugar del objeto creado. Los componentes UI deben manejar este caso (mostrar toast en vez de navegación automática al nuevo recurso).' },
+    ],
+  },
+  // === v1.16.0 ===
   {
     version: '1.16.0',
     fecha: '2026-08-24',

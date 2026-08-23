@@ -6,6 +6,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const KEY = ['facturas-servicio'] as const
 
@@ -49,14 +50,14 @@ export function useCrearFacturaServicio() {
       observaciones?: string
       servicioId?: string
     }) => {
-      const res = await fetch('/api/facturas-servicio', {
+      const result = await ejecutarOEncolar({
+        url: '/api/facturas-servicio',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear factura servicio ${input.categoria}`,
+        modulo: 'facturas-servicio',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.factura
+      return result.encolada ? null : (result.data as { factura: unknown }).factura
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   })
@@ -66,10 +67,13 @@ export function useEliminarFacturaServicio() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/facturas-servicio/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/facturas-servicio/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar factura servicio ${id}`,
+        modulo: 'facturas-servicio',
+      })
+      return { ok: true }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   })

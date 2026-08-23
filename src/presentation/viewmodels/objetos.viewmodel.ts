@@ -8,6 +8,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 /**
  * Genera la clave de cache para los objetos de una obra.
@@ -73,7 +74,6 @@ export function useCrearObjeto() {
       nombre: string
       constructorContratado: string
       numeroContrato: string
-      // Valores financieros opcionales (CUP).
       valorContratoInicial?: number | null
       suplemento1?: number | null
       suplemento2?: number | null
@@ -81,16 +81,14 @@ export function useCrearObjeto() {
       suplemento4?: number | null
     }) => {
       const { obraId, ...datos } = input
-      const res = await fetch(`/api/obras/${obraId}/objetos`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/obras/${obraId}/objetos`,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Crear objeto "${input.nombre}"`,
+        modulo: 'objetos',
       })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al crear objeto')
-      }
-      return data.objeto
+      return result.encolada ? null : (result.data as { objeto: unknown }).objeto
     },
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: objetosKey(variables.obraId), refetchType: 'active' })
@@ -112,7 +110,6 @@ export function useActualizarObjeto(obraId: string) {
       nombre?: string
       constructorContratado?: string
       numeroContrato?: string
-      // Valores financieros opcionales (CUP).
       valorContratoInicial?: number | null
       suplemento1?: number | null
       suplemento2?: number | null
@@ -120,16 +117,14 @@ export function useActualizarObjeto(obraId: string) {
       suplemento4?: number | null
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/objetos/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/objetos/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar objeto ${input.nombre ?? id}`,
+        modulo: 'objetos',
       })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al actualizar objeto')
-      }
-      return data.objeto
+      return result.encolada ? null : (result.data as { objeto: unknown }).objeto
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: objetosKey(obraId), refetchType: 'active' })
@@ -144,12 +139,13 @@ export function useEliminarObjeto(obraId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/objetos/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al eliminar objeto')
-      }
-      return data
+      await ejecutarOEncolar({
+        url: `/api/objetos/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar objeto ${id}`,
+        modulo: 'objetos',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: objetosKey(obraId), refetchType: 'active' })

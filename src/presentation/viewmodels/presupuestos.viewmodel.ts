@@ -6,6 +6,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { EstadoDocumento } from '@/domain/types'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 // === Presupuestos ===
 
@@ -54,14 +55,14 @@ export function useCrearPresupuesto() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: Record<string, unknown>) => {
-      const res = await fetch('/api/presupuestos', {
+      const result = await ejecutarOEncolar({
+        url: '/api/presupuestos',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear presupuesto`,
+        modulo: 'presupuestos',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.presupuesto
+      return result.encolada ? null : (result.data as { presupuesto: unknown }).presupuesto
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: PRESUP_KEY }),
   })
@@ -72,14 +73,14 @@ export function useActualizarPresupuesto() {
   return useMutation({
     mutationFn: async (input: { id: string } & Record<string, unknown>) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/presupuestos/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/presupuestos/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar presupuesto ${id}`,
+        modulo: 'presupuestos',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.presupuesto
+      return result.encolada ? null : (result.data as { presupuesto: unknown }).presupuesto
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: PRESUP_KEY }),
   })
@@ -89,10 +90,13 @@ export function useEliminarPresupuesto() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/presupuestos/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/presupuestos/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar presupuesto ${id}`,
+        modulo: 'presupuestos',
+      })
+      return { ok: true }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: PRESUP_KEY }),
   })
@@ -148,18 +152,17 @@ export function useCrearCertificacion() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: Record<string, unknown>) => {
-      const res = await fetch('/api/certificaciones', {
+      const result = await ejecutarOEncolar({
+        url: '/api/certificaciones',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear certificación`,
+        modulo: 'certificaciones',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.certificacion
+      return result.encolada ? null : (result.data as { certificacion: unknown }).certificacion
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CERT_KEY })
-      // Invalidar obras porque el pendientePorFacturar cambia
       qc.invalidateQueries({ queryKey: ['obras'] })
       qc.invalidateQueries({ queryKey: ['objetos'] })
     },
@@ -171,14 +174,14 @@ export function useActualizarCertificacion() {
   return useMutation({
     mutationFn: async (input: { id: string } & Record<string, unknown>) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/certificaciones/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/certificaciones/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar certificación ${id}`,
+        modulo: 'certificaciones',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data.certificacion
+      return result.encolada ? null : (result.data as { certificacion: unknown }).certificacion
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CERT_KEY })
@@ -197,17 +200,16 @@ export function useTogglePagadaCertificacion() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, pagada }: { id: string; pagada: boolean }) => {
-      const res = await fetch(`/api/certificaciones/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/certificaciones/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pagada }),
+        body: { pagada },
+        descripcion: `Marcar certificación ${pagada ? 'pagada' : 'pendiente'}`,
+        modulo: 'certificaciones',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al actualizar')
-      return data.certificacion
+      return result.encolada ? null : (result.data as { certificacion: unknown }).certificacion
     },
     onSuccess: () => {
-      // Refrescar certificaciones (lista + detalle) sin recargar la página
       qc.invalidateQueries({ queryKey: CERT_KEY, refetchType: 'active' })
       qc.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
       qc.invalidateQueries({ queryKey: ['objetos'], refetchType: 'active' })
@@ -220,10 +222,13 @@ export function useEliminarCertificacion() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/certificaciones/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/certificaciones/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar certificación ${id}`,
+        modulo: 'certificaciones',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CERT_KEY })

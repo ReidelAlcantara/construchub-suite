@@ -1,11 +1,15 @@
 // ===================================================================
 // VIEWMODEL: Almacén - Vales de Salida
 // ===================================================================
+// Con modo offline: las mutaciones se encolan en IndexedDB si no hay
+// conexión y se sincronizan automáticamente al recuperarla.
+// ===================================================================
 
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { EstadoDocumento } from '@/domain/types'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const VALES_KEY = ['almacen', 'vales'] as const
 
@@ -90,14 +94,14 @@ export function useCrearVale() {
       obraId: string
       objetoObraId?: string
     }) => {
-      const res = await fetch('/api/almacen/vales', {
+      const result = await ejecutarOEncolar({
+        url: '/api/almacen/vales',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear vale de salida`,
+        modulo: 'vales',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al crear vale')
-      return data.vale
+      return result.encolada ? null : (result.data as { vale: unknown }).vale
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: VALES_KEY })
@@ -121,14 +125,14 @@ export function useActualizarVale() {
       estado?: EstadoDocumento
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/almacen/vales/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/almacen/vales/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar vale ${id}`,
+        modulo: 'vales',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al actualizar vale')
-      return data.vale
+      return result.encolada ? null : (result.data as { vale: unknown }).vale
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: VALES_KEY })
@@ -140,10 +144,13 @@ export function useEliminarVale() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/almacen/vales/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al eliminar vale')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/almacen/vales/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar vale ${id}`,
+        modulo: 'vales',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: VALES_KEY })
@@ -163,14 +170,14 @@ export function useAgregarMaterial(valeId: string) {
       cantidad: number
       observaciones?: string
     }) => {
-      const res = await fetch(`/api/almacen/vales/${valeId}/materiales`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/almacen/vales/${valeId}/materiales`,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Agregar material "${input.descripcion}" al vale`,
+        modulo: 'vales',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al agregar material')
-      return data.material
+      return result.encolada ? null : (result.data as { material: unknown }).material
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['almacen', 'vales', valeId] })
@@ -191,14 +198,14 @@ export function useActualizarMaterial(valeId: string) {
       observaciones?: string | null
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/almacen/vales/${valeId}/materiales/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/almacen/vales/${valeId}/materiales/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar material ${id}`,
+        modulo: 'vales',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al actualizar material')
-      return data.material
+      return result.encolada ? null : (result.data as { material: unknown }).material
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['almacen', 'vales', valeId] })
@@ -210,12 +217,13 @@ export function useEliminarMaterial(valeId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (materialId: string) => {
-      const res = await fetch(`/api/almacen/vales/${valeId}/materiales/${materialId}`, {
+      await ejecutarOEncolar({
+        url: `/api/almacen/vales/${valeId}/materiales/${materialId}`,
         method: 'DELETE',
+        descripcion: `Eliminar material ${materialId}`,
+        modulo: 'vales',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al eliminar material')
-      return data
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['almacen', 'vales', valeId] })

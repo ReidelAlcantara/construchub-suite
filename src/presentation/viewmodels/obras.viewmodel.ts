@@ -8,6 +8,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const OBRAS_KEY = ['obras'] as const
 
@@ -66,7 +67,6 @@ export function useObras() {
  *
  * Si el usuario está offline, la operación se encola en IndexedDB
  * y se sincronizará automáticamente al recuperar conexión.
- * El hook devuelve `encolada: true` cuando esto ocurre.
  */
 export function useCrearObra() {
   const qc = useQueryClient()
@@ -77,38 +77,14 @@ export function useCrearObra() {
       cadenaHotelera: string
       habitacionesTotales: number
     }) => {
-      // === Verificar si estamos offline ===
-      // Usamos navigator.onLine como detector (actualizado por el navegador)
-      const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
-
-      if (!isOnline) {
-        // Encolar en IndexedDB
-        const { encolarOperacion } = await import('@/lib/offline-store')
-        await encolarOperacion({
-          url: '/api/obras',
-          method: 'POST',
-          body: JSON.stringify(input),
-          descripcion: `Crear obra "${input.nombre}"`,
-          modulo: 'obras',
-        })
-        // Refrescar contador de pendientes
-        const { refreshContador } = await import('@/presentation/hooks/use-sync-manager')
-        await refreshContador()
-        // Devolver objeto "fantasma" para que el onSuccess se ejecute
-        return { _encolada: true, nombre: input.nombre }
-      }
-
-      // === Modo online: fetch normal ===
-      const res = await fetch('/api/obras', {
+      const result = await ejecutarOEncolar({
+        url: '/api/obras',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear obra "${input.nombre}"`,
+        modulo: 'obras',
       })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al crear obra')
-      }
-      return data.obra
+      return result.encolada ? null : (result.data as { obra: unknown }).obra
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
@@ -131,16 +107,14 @@ export function useActualizarObra() {
       habitacionesTotales?: number
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/obras/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/obras/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar obra ${input.nombre ?? id}`,
+        modulo: 'obras',
       })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al actualizar obra')
-      }
-      return data.obra
+      return result.encolada ? null : (result.data as { obra: unknown }).obra
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
@@ -158,12 +132,13 @@ export function useEliminarObra() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/obras/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al eliminar obra')
-      }
-      return data
+      await ejecutarOEncolar({
+        url: `/api/obras/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar obra ${id}`,
+        modulo: 'obras',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
@@ -182,12 +157,13 @@ export function useRestaurarObra() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/obras/${id}/restaurar`, { method: 'POST' })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al restaurar obra')
-      }
-      return data
+      await ejecutarOEncolar({
+        url: `/api/obras/${id}/restaurar`,
+        method: 'POST',
+        descripcion: `Restaurar obra ${id}`,
+        modulo: 'obras',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })

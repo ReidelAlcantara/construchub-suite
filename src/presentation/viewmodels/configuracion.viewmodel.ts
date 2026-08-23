@@ -11,6 +11,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TipoConfiguracion } from '@/domain/types'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const CONFIG_KEY = ['configuracion'] as const
 
@@ -85,20 +86,17 @@ export function useCrearConfiguracion() {
       factor?: number | null
       descripcion?: string
     }) => {
-      const res = await fetch('/api/configuracion', {
+      const result = await ejecutarOEncolar({
+        url: '/api/configuracion',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear item "${input.nombre}" (${input.tipo})`,
+        modulo: 'configuracion',
       })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al crear item')
-      }
-      return data.item
+      return result.encolada ? null : (result.data as { item: unknown }).item
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CONFIG_KEY })
-      // Invalidar también los queries por tipo (cualquier tipo pudo cambiar).
       qc.invalidateQueries({ queryKey: ['configuracion'] })
     },
   })
@@ -119,16 +117,14 @@ export function useActualizarConfiguracion() {
       activo?: boolean
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/configuracion/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/configuracion/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar item ${input.nombre ?? id}`,
+        modulo: 'configuracion',
       })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al actualizar item')
-      }
-      return data.item
+      return result.encolada ? null : (result.data as { item: unknown }).item
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CONFIG_KEY })
@@ -144,12 +140,13 @@ export function useEliminarConfiguracion() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/configuracion/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Error al eliminar item')
-      }
-      return data
+      await ejecutarOEncolar({
+        url: `/api/configuracion/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar item ${id}`,
+        modulo: 'configuracion',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CONFIG_KEY })

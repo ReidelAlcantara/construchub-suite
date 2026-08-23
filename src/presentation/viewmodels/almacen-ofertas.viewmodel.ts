@@ -6,6 +6,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { EstadoDocumento } from '@/domain/types'
+import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 // === Ofertas Comerciales ===
 
@@ -64,14 +65,14 @@ export function useCrearOferta() {
       obraId: string
       objetoObraId?: string
     }) => {
-      const res = await fetch('/api/almacen/ofertas', {
+      const result = await ejecutarOEncolar({
+        url: '/api/almacen/ofertas',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear oferta comercial`,
+        modulo: 'ofertas',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al crear oferta')
-      return data.oferta
+      return result.encolada ? null : (result.data as { oferta: unknown }).oferta
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OFERTAS_KEY })
@@ -95,14 +96,14 @@ export function useActualizarOferta() {
       estado?: EstadoDocumento
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/almacen/ofertas/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/almacen/ofertas/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar oferta ${id}`,
+        modulo: 'ofertas',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al actualizar oferta')
-      return data.oferta
+      return result.encolada ? null : (result.data as { oferta: unknown }).oferta
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OFERTAS_KEY })
@@ -114,10 +115,13 @@ export function useEliminarOferta() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/almacen/ofertas/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al eliminar oferta')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/almacen/ofertas/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar oferta ${id}`,
+        modulo: 'ofertas',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: OFERTAS_KEY })
@@ -171,14 +175,14 @@ export function useCrearFactura() {
       obraId: string
       objetoObraId?: string
     }) => {
-      const res = await fetch('/api/almacen/facturas', {
+      const result = await ejecutarOEncolar({
+        url: '/api/almacen/facturas',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: input,
+        descripcion: `Crear factura comercial`,
+        modulo: 'facturas',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al crear factura')
-      return data.factura
+      return result.encolada ? null : (result.data as { factura: unknown }).factura
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: FACTURAS_KEY })
@@ -202,14 +206,14 @@ export function useActualizarFactura() {
       estado?: EstadoDocumento
     }) => {
       const { id, ...datos } = input
-      const res = await fetch(`/api/almacen/facturas/${id}`, {
+      const result = await ejecutarOEncolar({
+        url: `/api/almacen/facturas/${id}`,
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(datos),
+        body: datos,
+        descripcion: `Actualizar factura ${id}`,
+        modulo: 'facturas',
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al actualizar factura')
-      return data.factura
+      return result.encolada ? null : (result.data as { factura: unknown }).factura
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: FACTURAS_KEY })
@@ -221,10 +225,13 @@ export function useEliminarFactura() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/almacen/facturas/${id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al eliminar factura')
-      return data
+      await ejecutarOEncolar({
+        url: `/api/almacen/facturas/${id}`,
+        method: 'DELETE',
+        descripcion: `Eliminar factura ${id}`,
+        modulo: 'facturas',
+      })
+      return { ok: true }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: FACTURAS_KEY })
