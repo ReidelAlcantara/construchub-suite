@@ -15,7 +15,6 @@ import {
 import { obraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { crearObraSchema, formatZodErrors } from '@/lib/validation-schemas'
-import { apiSuccess, apiError, apiValidationError, apiUnauthorized } from '@/lib/api-response'
 import { logger } from '@/lib/logger'
 
 export async function GET(request: NextRequest) {
@@ -77,20 +76,23 @@ export async function POST(request: NextRequest) {
   try {
     const sesion = await obtenerSesionActual()
     if (!sesion) {
-      return apiUnauthorized()
+      return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
 
     const body = await request.json()
     const parsed = crearObraSchema.safeParse(body)
     if (!parsed.success) {
-      return apiValidationError(formatZodErrors(parsed.error))
+      return NextResponse.json(
+        { error: 'Error de validación', details: formatZodErrors(parsed.error) },
+        { status: 400 },
+      )
     }
 
     const nueva = await crearObraUseCase.ejecutar(parsed.data, sesion)
-    return apiSuccess({ obra: nueva }, 201)
+    return NextResponse.json({ obra: nueva }, { status: 201 })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al crear obra'
     logger.exception('[API] Error al crear obra', error)
-    return apiError(mensaje, 400)
+    return NextResponse.json({ error: mensaje }, { status: 400 })
   }
 }
