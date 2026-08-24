@@ -737,7 +737,7 @@ function mapConfiguracionItem(p: {
   factor: Decimal | null
   descripcion: string | null
   activo: boolean
-  ejercicioId: string
+  ejercicioId: string | null
   usuarioId: string
   createdAt: Date
   updatedAt: Date
@@ -758,35 +758,60 @@ function mapConfiguracionItem(p: {
 }
 
 export class PrismaConfiguracionRepository implements IConfiguracionRepository {
+  /**
+   * Lista items de un tipo específico. Los items son GLOBALES (no se
+   * filtran por ejercicio) para que estén disponibles en todos los años.
+   * El parámetro `ejercicioId` se mantiene por compatibilidad de firma
+   * pero NO se usa para filtrar.
+   */
   async listarPorTipo(
     tipo: TipoConfiguracion,
-    ejercicioId: string,
+    _ejercicioId: string,
   ): Promise<ConfiguracionItem[]> {
     const items = await db.configuracionItem.findMany({
-      where: { tipo, ejercicioId, activo: true },
+      where: { tipo, activo: true },
       orderBy: { nombre: 'asc' },
     })
     return items.map(mapConfiguracionItem)
   }
 
-  async listarTodos(ejercicioId: string): Promise<ConfiguracionItem[]> {
+  /**
+   * Lista todos los items de configuración. Globales (sin filtro de
+   * ejercicio).
+   */
+  async listarTodos(_ejercicioId: string): Promise<ConfiguracionItem[]> {
     const items = await db.configuracionItem.findMany({
-      where: { ejercicioId },
       orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }],
     })
     return items.map(mapConfiguracionItem)
   }
 
+  /**
+   * Crea un nuevo item de configuración GLOBAL (ejercicioId = null).
+   * El parámetro `ejercicioId` se ignora por compatibilidad de firma
+   * pero los items se crean como globales para compartirse entre años.
+   */
   async crear(input: {
     tipo: TipoConfiguracion
     nombre: string
     nit?: string | null
     factor?: number | null
     descripcion: string | null
-    ejercicioId: string
+    ejercicioId?: string | null // se ignora, items son globales
     usuarioId: string
   }): Promise<ConfiguracionItem> {
-    const nuevo = await db.configuracionItem.create({ data: input })
+    const nuevo = await db.configuracionItem.create({
+      data: {
+        tipo: input.tipo,
+        nombre: input.nombre,
+        nit: input.nit ?? null,
+        factor: input.factor ?? null,
+        descripcion: input.descripcion,
+        // ejercicioId: null → item global compartido entre todos los ejercicios
+        ejercicioId: null,
+        usuarioId: input.usuarioId,
+      },
+    })
     return mapConfiguracionItem(nuevo)
   }
 

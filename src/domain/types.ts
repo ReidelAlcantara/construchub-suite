@@ -186,7 +186,12 @@ export interface ConfiguracionItem {
   factor: number | null  // Factor personalizado para constructores (anula el global)
   descripcion: string | null
   activo: boolean
-  ejercicioId: string
+  /**
+   * Si es null, el item es GLOBAL y se comparte entre todos los ejercicios.
+   * Si tiene valor, es específico de un ejercicio (legacy).
+   * Los items nuevos siempre se crean como null (globales).
+   */
+  ejercicioId: string | null
   usuarioId: string
   createdAt: Date
   updatedAt: Date

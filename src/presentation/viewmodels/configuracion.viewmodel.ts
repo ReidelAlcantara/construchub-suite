@@ -23,7 +23,7 @@ export interface ConfiguracionItemViewModel {
   factor: number | null
   descripcion: string | null
   activo: boolean
-  ejercicioId: string
+  ejercicioId: string | null  // null = item global compartido entre ejercicios
   usuarioId: string
   createdAt: string
   updatedAt: string

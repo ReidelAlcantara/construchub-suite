@@ -522,12 +522,16 @@ model ConfiguracionItem {
   factor        Decimal? @db.Decimal(5, 2)  // Factor personalizado para constructores (anula el global)
   descripcion   String?
   activo        Boolean          @default(true)
-  ejercicioId   String           // Aislamiento por año
+  // ejercicioId ahora es nullable: si es null, el item es GLOBAL y se
+  // comparte entre todos los ejercicios. Si tiene valor, es específico
+  // de un ejercicio (por compatibilidad hacia atrás).
+  // En la práctica, todos los items nuevos se crean como globales (null).
+  ejercicioId   String?
   usuarioId     String           // Quién creó el item
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  ejercicio   EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: SetNull)
   usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   // Referencias inversas desde los documentos que usan este item
@@ -553,8 +557,8 @@ model ConfiguracionItem {
   certificacionesComoAprobadoPor CertificacionObra[]  @relation("CertificacionAprobadoPor")
   facturasServicioComoServicio FacturaServicio[]      @relation("FacturaServicioServicio")
 
-  @@unique([tipo, nombre, ejercicioId]) // No duplicar nombre dentro del mismo tipo y ejercicio
-  @@index([tipo, ejercicioId])
+  @@unique([tipo, nombre]) // No duplicar nombre dentro del mismo tipo (global)
+  @@index([tipo])
   @@index([ejercicioId])
   @@index([activo])
 }
