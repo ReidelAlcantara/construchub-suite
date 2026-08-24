@@ -289,16 +289,34 @@ export interface ConstructorFactorGroup {
   certificaciones: CertFactorItem[]
 }
 
+export interface FactorSubtotales {
+  cantidad: number
+  totalFacturado: number
+  totalCalculado: number
+  cantidadConstructores: number
+}
+
+export interface FactorSeccionData {
+  certificaciones: CertFactorItem[]
+  porConstructor: ConstructorFactorGroup[]
+  totales: FactorSubtotales
+}
+
 export interface InformeFactorCalculadoData {
   ejercicio: { id: string; anio: number | null }
   factorGlobal: number | null
-  certificaciones: CertFactorItem[]
-  porConstructor: ConstructorFactorGroup[]
+  // Sección de pendientes de pago
+  pendientes: FactorSeccionData
+  // Sección de pagadas
+  pagadas: FactorSeccionData
+  // Totales combinados
   totales: {
     cantidadCertificaciones: number
     cantidadConstructores: number
     totalGeneralFacturado: number
     totalGeneralCalculado: number
+    totalPendienteCalculado: number
+    totalPagadoCalculado: number
   }
   resumenFactores: {
     global: number | null

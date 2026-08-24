@@ -5,14 +5,131 @@
 // por certificación y por constructor.
 //
 // Devuelve:
-//   - Lista de certificaciones con factor aplicado (valor calculado)
-//   - Agrupado por constructor con subtotales
-//   - Total general de todos los valores calculados
+//   - Lista de certificaciones PENDIENTES de pago con factor aplicado
+//   - Lista de certificaciones PAGADAS con factor aplicado
+//   - Agrupado por constructor con subtotales (pendientes + pagadas)
+//   - Total general pendiente + total general pagado
+//   - Resumen de factores globales y personalizados
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+
+interface CertProcesada {
+  id: string
+  fecha: string
+  mes: string
+  obraNombre: string
+  objetoNombre: string
+  constructorNombre: string
+  numeroFactura: string | null
+  valorCertificado: number
+  descuentoMateriales: number
+  totalFactura: number
+  factor: number
+  factorOrigen: 'global' | 'constructor'
+  valorCalculado: number
+}
+
+interface GrupoConstructor {
+  constructorNombre: string
+  cantidadCertificaciones: number
+  totalFacturado: number
+  totalCalculado: number
+  factor: number | null
+  factorOrigen: 'global' | 'constructor' | 'mixto'
+  certificaciones: CertProcesada[]
+}
+
+type CertificacionConRelaciones = Awaited<
+  ReturnType<typeof db.certificacionObra.findMany<{
+    include: {
+      obra: { select: { id: true; nombre: true } }
+      objetoObra: {
+        select: {
+          id: true
+          nombre: true
+          constructorContratado: true
+        }
+      }
+      constructorItem: { select: { id: true; nombre: true } }
+    }
+  }>>
+>[number]
+
+async function procesarCertificaciones(
+  certificaciones: CertificacionConRelaciones[],
+  mapConstructoresFactor: Map<string, { nombre: string; factor: number }>,
+): Promise<CertProcesada[]> {
+  return certificaciones.map((c) => {
+    const valorCert = Number(c.valorCertificado)
+    const descuento = Number(c.descuentoMateriales)
+    const totalFactura = valorCert - descuento
+    const factor = Number(c.factor)
+    const valorCalculado = totalFactura * (factor / 100)
+
+    const constructorNombre =
+      c.constructorItem?.nombre ??
+      c.objetoObra?.constructorContratado ??
+      'Sin constructor'
+    const constructorFactor = mapConstructoresFactor.get(constructorNombre)
+    const factorOrigen: 'global' | 'constructor' =
+      constructorFactor && constructorFactor.factor === factor
+        ? 'constructor'
+        : 'global'
+
+    return {
+      id: c.id,
+      fecha: c.fecha.toISOString(),
+      mes: c.mes,
+      obraNombre: c.obra?.nombre ?? '—',
+      objetoNombre: c.objetoObra?.nombre ?? '—',
+      constructorNombre,
+      numeroFactura: c.numeroFactura,
+      valorCertificado: valorCert,
+      descuentoMateriales: descuento,
+      totalFactura,
+      factor,
+      factorOrigen,
+      valorCalculado,
+    }
+  })
+}
+
+function agruparPorConstructor(
+  certs: CertProcesada[],
+): GrupoConstructor[] {
+  const map = new Map<string, GrupoConstructor>()
+  for (const cert of certs) {
+    const key = cert.constructorNombre
+    if (!map.has(key)) {
+      map.set(key, {
+        constructorNombre: key,
+        cantidadCertificaciones: 0,
+        totalFacturado: 0,
+        totalCalculado: 0,
+        factor: null,
+        factorOrigen: cert.factorOrigen,
+        certificaciones: [],
+      })
+    }
+    const grupo = map.get(key)!
+    grupo.cantidadCertificaciones++
+    grupo.totalFacturado += cert.totalFactura
+    grupo.totalCalculado += cert.valorCalculado
+    grupo.certificaciones.push(cert)
+    if (grupo.factor !== null && grupo.factor !== cert.factor) {
+      grupo.factorOrigen = 'mixto'
+    }
+    if (grupo.factor === null) {
+      grupo.factor = cert.factor
+    }
+  }
+  return Array.from(map.values()).sort(
+    (a, b) => b.totalCalculado - a.totalCalculado,
+  )
+}
 
 export async function GET(_request: NextRequest) {
   try {
@@ -34,39 +151,71 @@ export async function GET(_request: NextRequest) {
 
     const ejercicioId = sesion.ejercicioId
 
-    // === Consulta: certificaciones con factor del ejercicio ===
-    const certificaciones = await db.certificacionObra.findMany({
-      where: {
-        ejercicioId,
-        estado: { not: 'ANULADO' },
-        factor: { not: null },
-        pagada: false,  // SOLO pendientes de pago
-      },
-      orderBy: { fecha: 'asc' },
-      include: {
-        obra: { select: { id: true, nombre: true } },
-        objetoObra: { select: { id: true, nombre: true, constructorContratado: true } },
-        constructorItem: { select: { id: true, nombre: true } },
-      },
-    })
+    // === Consultas paralelas: pendientes + pagadas + factores ===
+    const [pendientes, pagadas, factorGlobalItem, constructoresConFactor] =
+      await Promise.all([
+        db.certificacionObra.findMany({
+          where: {
+            ejercicioId,
+            estado: { not: 'ANULADO' },
+            factor: { not: null },
+            pagada: false,
+          },
+          orderBy: { fecha: 'asc' },
+          include: {
+            obra: { select: { id: true, nombre: true } },
+            objetoObra: {
+              select: {
+                id: true,
+                nombre: true,
+                constructorContratado: true,
+              },
+            },
+            constructorItem: { select: { id: true, nombre: true } },
+          },
+        }),
+        db.certificacionObra.findMany({
+          where: {
+            ejercicioId,
+            estado: { not: 'ANULADO' },
+            factor: { not: null },
+            pagada: true,
+          },
+          orderBy: { fecha: 'asc' },
+          include: {
+            obra: { select: { id: true, nombre: true } },
+            objetoObra: {
+              select: {
+                id: true,
+                nombre: true,
+                constructorContratado: true,
+              },
+            },
+            constructorItem: { select: { id: true, nombre: true } },
+          },
+        }),
+        db.configuracionItem.findFirst({
+          where: { tipo: 'FACTOR_CERTIFICACION', ejercicioId, activo: true },
+        }),
+        db.configuracionItem.findMany({
+          where: {
+            tipo: 'CONSTRUCTOR',
+            ejercicioId,
+            activo: true,
+            factor: { not: null },
+          },
+          select: { id: true, nombre: true, factor: true },
+        }),
+      ])
 
-    // === Cargar factor global ===
-    const factorGlobalItem = await db.configuracionItem.findFirst({
-      where: { tipo: 'FACTOR_CERTIFICACION', ejercicioId, activo: true },
-    })
-    const factorGlobal = factorGlobalItem ? parseFloat(factorGlobalItem.nombre) : null
+    const factorGlobal = factorGlobalItem
+      ? parseFloat(factorGlobalItem.nombre)
+      : null
 
-    // === Cargar constructores con factor personalizado ===
-    const constructoresConFactor = await db.configuracionItem.findMany({
-      where: {
-        tipo: 'CONSTRUCTOR',
-        ejercicioId,
-        activo: true,
-        factor: { not: null },
-      },
-      select: { id: true, nombre: true, factor: true },
-    })
-    const mapConstructoresFactor = new Map<string, { nombre: string; factor: number }>()
+    const mapConstructoresFactor = new Map<
+      string,
+      { nombre: string; factor: number }
+    >()
     for (const c of constructoresConFactor) {
       mapConstructoresFactor.set(c.nombre, {
         nombre: c.nombre,
@@ -74,110 +223,56 @@ export async function GET(_request: NextRequest) {
       })
     }
 
-    // === Procesar certificaciones ===
-    interface CertProcesada {
-      id: string
-      fecha: string
-      mes: string
-      obraNombre: string
-      objetoNombre: string
-      constructorNombre: string
-      numeroFactura: string | null
-      valorCertificado: number
-      descuentoMateriales: number
-      totalFactura: number
-      factor: number
-      factorOrigen: 'global' | 'constructor'
-      valorCalculado: number
-    }
+    // === Procesar pendientes y pagadas ===
+    const pendientesProcesadas = await procesarCertificaciones(
+      pendientes,
+      mapConstructoresFactor,
+    )
+    const pagadasProcesadas = await procesarCertificaciones(
+      pagadas,
+      mapConstructoresFactor,
+    )
 
-    const certProcesadas: CertProcesada[] = certificaciones.map((c) => {
-      const valorCert = Number(c.valorCertificado)
-      const descuento = Number(c.descuentoMateriales)
-      const totalFactura = valorCert - descuento
-      const factor = Number(c.factor)
-      const valorCalculado = totalFactura * (factor / 100)
+    // === Agrupar por constructor (separado por estado) ===
+    const porConstructorPendientes = agruparPorConstructor(pendientesProcesadas)
+    const porConstructorPagadas = agruparPorConstructor(pagadasProcesadas)
 
-      // Determinar origen del factor
-      const constructorNombre = c.constructorItem?.nombre ?? c.objetoObra?.constructorContratado ?? 'Sin constructor'
-      const constructorFactor = mapConstructoresFactor.get(constructorNombre)
-      const factorOrigen: 'global' | 'constructor' = constructorFactor && constructorFactor.factor === factor
-        ? 'constructor'
-        : 'global'
+    // === Totales pendientes ===
+    const totalPendienteCalculado = pendientesProcesadas.reduce(
+      (s, c) => s + c.valorCalculado,
+      0,
+    )
+    const totalPendienteFacturado = pendientesProcesadas.reduce(
+      (s, c) => s + c.totalFactura,
+      0,
+    )
+    const cantidadPendientes = pendientesProcesadas.length
 
-      return {
-        id: c.id,
-        fecha: c.fecha.toISOString(),
-        mes: c.mes,
-        obraNombre: c.obra?.nombre ?? '—',
-        objetoNombre: c.objetoObra?.nombre ?? '—',
-        constructorNombre,
-        numeroFactura: c.numeroFactura,
-        valorCertificado: valorCert,
-        descuentoMateriales: descuento,
-        totalFactura,
-        factor,
-        factorOrigen,
-        valorCalculado,
-      }
-    })
+    // === Totales pagadas ===
+    const totalPagadoCalculado = pagadasProcesadas.reduce(
+      (s, c) => s + c.valorCalculado,
+      0,
+    )
+    const totalPagadoFacturado = pagadasProcesadas.reduce(
+      (s, c) => s + c.totalFactura,
+      0,
+    )
+    const cantidadPagadas = pagadasProcesadas.length
 
-    // === Agrupar por constructor ===
-    const porConstructorMap = new Map<string, {
-      constructorNombre: string
-      cantidadCertificaciones: number
-      totalFacturado: number
-      totalCalculado: number
-      factor: number | null
-      factorOrigen: 'global' | 'constructor' | 'mixto'
-      certificaciones: CertProcesada[]
-    }>()
-
-    for (const cert of certProcesadas) {
-      const key = cert.constructorNombre
-      if (!porConstructorMap.has(key)) {
-        porConstructorMap.set(key, {
-          constructorNombre: key,
-          cantidadCertificaciones: 0,
-          totalFacturado: 0,
-          totalCalculado: 0,
-          factor: null,
-          factorOrigen: cert.factorOrigen,
-          certificaciones: [],
-        })
-      }
-      const grupo = porConstructorMap.get(key)!
-      grupo.cantidadCertificaciones++
-      grupo.totalFacturado += cert.totalFactura
-      grupo.totalCalculado += cert.valorCalculado
-      grupo.certificaciones.push(cert)
-
-      // Si hay factores diferentes, marcar como mixto
-      if (grupo.factor !== null && grupo.factor !== cert.factor) {
-        grupo.factorOrigen = 'mixto'
-      }
-      if (grupo.factor === null) {
-        grupo.factor = cert.factor
-      }
-    }
-
-    const porConstructor = Array.from(porConstructorMap.values())
-      .sort((a, b) => b.totalCalculado - a.totalCalculado)
-
-    // === Totales generales ===
-    const totalGeneralCalculado = certProcesadas.reduce((s, c) => s + c.valorCalculado, 0)
-    const totalGeneralFacturado = certProcesadas.reduce((s, c) => s + c.totalFactura, 0)
-    const cantidadCertificaciones = certProcesadas.length
-    const cantidadConstructores = porConstructor.length
-
-    // === Resumen de factores ===
-    const resumenFactores = {
-      global: factorGlobal,
-      constructoresPersonalizados: constructoresConFactor.map((c) => ({
-        nombre: c.nombre,
-        factor: Number(c.factor),
-      })),
-    }
+    // === Totales combinados ===
+    const todas = [...pendientesProcesadas, ...pagadasProcesadas]
+    const totalGeneralCalculado = todas.reduce(
+      (s, c) => s + c.valorCalculado,
+      0,
+    )
+    const totalGeneralFacturado = todas.reduce(
+      (s, c) => s + c.totalFactura,
+      0,
+    )
+    const cantidadCertificaciones = todas.length
+    const cantidadConstructores = new Set(
+      todas.map((c) => c.constructorNombre),
+    ).size
 
     return NextResponse.json({
       ejercicio: {
@@ -185,18 +280,48 @@ export async function GET(_request: NextRequest) {
         anio: sesion.ejercicioAnio,
       },
       factorGlobal,
-      certificaciones: certProcesadas,
-      porConstructor,
+      // === Pendientes de pago ===
+      pendientes: {
+        certificaciones: pendientesProcesadas,
+        porConstructor: porConstructorPendientes,
+        totales: {
+          cantidad: cantidadPendientes,
+          totalFacturado: totalPendienteFacturado,
+          totalCalculado: totalPendienteCalculado,
+          cantidadConstructores: porConstructorPendientes.length,
+        },
+      },
+      // === Pagadas ===
+      pagadas: {
+        certificaciones: pagadasProcesadas,
+        porConstructor: porConstructorPagadas,
+        totales: {
+          cantidad: cantidadPagadas,
+          totalFacturado: totalPagadoFacturado,
+          totalCalculado: totalPagadoCalculado,
+          cantidadConstructores: porConstructorPagadas.length,
+        },
+      },
+      // === Totales generales (pendientes + pagadas) ===
       totales: {
         cantidadCertificaciones,
         cantidadConstructores,
         totalGeneralFacturado,
         totalGeneralCalculado,
+        totalPendienteCalculado,
+        totalPagadoCalculado,
       },
-      resumenFactores,
+      resumenFactores: {
+        global: factorGlobal,
+        constructoresPersonalizados: constructoresConFactor.map((c) => ({
+          nombre: c.nombre,
+          factor: Number(c.factor),
+        })),
+      },
     })
   } catch (error) {
-    const mensaje = error instanceof Error ? error.message : 'Error al generar informe'
+    const mensaje =
+      error instanceof Error ? error.message : 'Error al generar informe'
     console.error('[API] Error en informe factor calculado:', mensaje)
     return NextResponse.json({ error: mensaje }, { status: 500 })
   }

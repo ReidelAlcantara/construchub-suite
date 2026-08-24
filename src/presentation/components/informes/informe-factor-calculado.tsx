@@ -2,9 +2,12 @@
 // COMPONENTE: InformeFactorCalculado — valores del factor (solo Dueño)
 // ===================================================================
 // Muestra los valores calculados del factor por:
-//   - Certificación individual (tabla detallada)
-//   - Constructor (agrupado con subtotales)
-//   - Total general (suma de todos los valores calculados)
+//   - Sección PENDIENTES de pago (con KPIs + tabla detallada por constructor)
+//   - Sección PAGADAS (con KPIs + tabla detallada por constructor)
+//   - Resumen general combinado
+//
+// Cada sección tiene su propia agrupación por constructor con subtotales
+// y tabla de detalle por certificación.
 // ===================================================================
 
 'use client'
@@ -13,12 +16,18 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft, Loader2, AlertTriangle, Calculator, TrendingUp,
-  HardHat, Building2, Calendar, Wallet, ChevronDown, ChevronRight, Globe, Download,
+  HardHat, Wallet, ChevronDown, ChevronRight, Globe, Download,
+  Clock, CheckCircle2, AlertCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { useInformeFactorCalculado, type ConstructorFactorGroup } from '@/presentation/viewmodels/informes.viewmodel'
+import {
+  useInformeFactorCalculado,
+  type ConstructorFactorGroup,
+  type FactorSeccionData,
+  type InformeFactorCalculadoData,
+} from '@/presentation/viewmodels/informes.viewmodel'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { exportarInformeFactorCalculadoPDF } from './export-factor-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
@@ -40,7 +49,8 @@ function formatDate(iso: string): string {
 export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps) {
   const { sesion } = useAuthViewModel()
   const { data: informe, isLoading, error } = useInformeFactorCalculado(sesion?.rol)
-  const [constructorExpandido, setConstructorExpandido] = useState<string | null>(null)
+  const [constructorExpandidoPend, setConstructorExpandidoPend] = useState<string | null>(null)
+  const [constructorExpandidoPag, setConstructorExpandidoPag] = useState<string | null>(null)
   const [exportando, setExportando] = useState(false)
 
   const handleExportarPDF = async () => {
@@ -77,7 +87,7 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
     )
   }
 
-  const { factorGlobal, porConstructor, totales, resumenFactores } = informe
+  const { factorGlobal, totales, resumenFactores, pendientes, pagadas } = informe
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -99,7 +109,7 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
             </Badge>
           </h1>
           <p className="text-xs text-muted-foreground">
-            Ejercicio {informe.ejercicio.anio} · {totales.cantidadCertificaciones} certificación(es) pendientes con factor
+            Ejercicio {informe.ejercicio.anio} · {totales.cantidadCertificaciones} certificación(es) totales con factor · {pendientes.totales.cantidad} pendientes · {pagadas.totales.cantidad} pagadas
           </p>
         </div>
         <Button
@@ -112,7 +122,7 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
         </Button>
       </motion.div>
 
-      {/* === KPIs === */}
+      {/* === KPIs GENERALES === */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.1 }}>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <KPICard
@@ -169,46 +179,41 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
         </Card>
       </motion.div>
 
-      {/* === Tabla por constructor (expandible) === */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
-        <Card className="glass border-border/50">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <HardHat className="h-4 w-4 text-primary" />
-                <h3 className="font-display font-semibold">Detalle por constructor</h3>
-              </div>
-            </div>
+      {/* === SECCIÓN 1: PENDIENTES DE PAGO === */}
+      <SeccionFactor
+        titulo="Pendientes de Pago"
+        descripcion="Certificaciones con factor cuyo pago aún no se ha efectuado"
+        icon={<Clock className="h-5 w-5 text-amber-500" />}
+        colorHeader="amber"
+        data={pendientes}
+        constructorExpandido={constructorExpandidoPend}
+        onToggleConstructor={(nombre) =>
+          setConstructorExpandidoPend(
+            constructorExpandidoPend === nombre ? null : nombre,
+          )
+        }
+      />
 
-            {porConstructor.length === 0 ? (
-              <div className="text-center py-8 text-sm text-muted-foreground">
-                No hay certificaciones con factor aplicado en este ejercicio.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {porConstructor.map((grupo, idx) => (
-                  <ConstructorGroup
-                    key={idx}
-                    grupo={grupo}
-                    expandido={constructorExpandido === grupo.constructorNombre}
-                    onToggle={() => {
-                      setConstructorExpandido(
-                        constructorExpandido === grupo.constructorNombre ? null : grupo.constructorNombre
-                      )
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </motion.div>
+      {/* === SECCIÓN 2: PAGADAS === */}
+      <SeccionFactor
+        titulo="Pagadas"
+        descripcion="Certificaciones con factor cuyo pago ya se efectuó"
+        icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+        colorHeader="emerald"
+        data={pagadas}
+        constructorExpandido={constructorExpandidoPag}
+        onToggleConstructor={(nombre) =>
+          setConstructorExpandidoPag(
+            constructorExpandidoPag === nombre ? null : nombre,
+          )
+        }
+      />
 
       {/* === Total general destacado === */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.25 }}>
         <Card className="glass border-primary/30 border-glow">
           <CardContent className="p-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
                 <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
                   <Calculator className="h-6 w-6 text-primary-foreground" />
@@ -222,21 +227,174 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
                   </p>
                 </div>
               </div>
-              <div className="text-right">
-                <p className="text-[10px] text-muted-foreground">
-                  Sobre {formatCUP(totales.totalGeneralFacturado)} facturado
-                </p>
-                <p className="text-xs font-mono text-muted-foreground">
-                  {totales.totalGeneralFacturado > 0
-                    ? `${((totales.totalGeneralCalculado / totales.totalGeneralFacturado) * 100).toFixed(2)}%`
-                    : '0%'}
-                </p>
+              <div className="grid grid-cols-2 gap-4 text-right">
+                <div>
+                  <p className="text-[10px] text-muted-foreground flex items-center justify-end gap-1">
+                    <Clock className="h-3 w-3 text-amber-500" />
+                    Pendiente
+                  </p>
+                  <p className="text-base font-mono font-bold text-amber-500">
+                    {formatCUP(totales.totalPendienteCalculado)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground flex items-center justify-end gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                    Pagado
+                  </p>
+                  <p className="text-base font-mono font-bold text-emerald-500">
+                    {formatCUP(totales.totalPagadoCalculado)}
+                  </p>
+                </div>
               </div>
+            </div>
+            <div className="mt-3 pt-3 border-t border-border/30 flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">
+                Sobre {formatCUP(totales.totalGeneralFacturado)} facturado
+              </span>
+              <span className="font-mono text-muted-foreground">
+                {totales.totalGeneralFacturado > 0
+                  ? `${((totales.totalGeneralCalculado / totales.totalGeneralFacturado) * 100).toFixed(2)}%`
+                  : '0%'}
+              </span>
             </div>
           </CardContent>
         </Card>
       </motion.div>
     </div>
+  )
+}
+
+// ===================================================================
+// Subcomponente: Sección Factor (pendientes o pagadas)
+// ===================================================================
+
+interface SeccionFactorProps {
+  titulo: string
+  descripcion: string
+  icon: React.ReactNode
+  colorHeader: 'amber' | 'emerald'
+  data: FactorSeccionData
+  constructorExpandido: string | null
+  onToggleConstructor: (nombre: string) => void
+}
+
+function SeccionFactor({
+  titulo,
+  descripcion,
+  icon,
+  colorHeader,
+  data,
+  constructorExpandido,
+  onToggleConstructor,
+}: SeccionFactorProps) {
+  const colorClasses = {
+    amber: {
+      header: 'border-amber-500/30 bg-amber-500/5',
+      iconBg: 'bg-amber-500/10',
+      kpiBorder: 'border-amber-500/20',
+      kpiText: 'text-amber-500',
+      kpiBg: 'bg-amber-500/5',
+    },
+    emerald: {
+      header: 'border-emerald-500/30 bg-emerald-500/5',
+      iconBg: 'bg-emerald-500/10',
+      kpiBorder: 'border-emerald-500/20',
+      kpiText: 'text-emerald-500',
+      kpiBg: 'bg-emerald-500/5',
+    },
+  }[colorHeader]
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: 0.2 }}
+    >
+      <Card className={cn('glass', colorClasses.header)}>
+        <CardContent className="p-5 space-y-4">
+          {/* === Header de la sección === */}
+          <div className="flex items-center gap-3">
+            <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center', colorClasses.iconBg)}>
+              {icon}
+            </div>
+            <div className="flex-1">
+              <h3 className="font-display font-semibold text-lg flex items-center gap-2">
+                {titulo}
+                <Badge variant="outline" className={cn('text-[10px]', colorClasses.kpiBorder, colorClasses.kpiText, colorClasses.kpiBg)}>
+                  {data.totales.cantidad} cert.
+                </Badge>
+              </h3>
+              <p className="text-xs text-muted-foreground">{descripcion}</p>
+            </div>
+          </div>
+
+          {/* === KPIs de la sección === */}
+          {data.totales.cantidad > 0 ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className={cn('rounded-lg border px-3 py-2', colorClasses.kpiBorder, colorClasses.kpiBg)}>
+                  <p className="text-[10px] uppercase text-muted-foreground font-semibold">Facturado</p>
+                  <p className={cn('text-sm font-display font-bold font-mono', colorClasses.kpiText)}>
+                    {formatCUP(data.totales.totalFacturado)}
+                  </p>
+                </div>
+                <div className={cn('rounded-lg border px-3 py-2', colorClasses.kpiBorder, colorClasses.kpiBg)}>
+                  <p className="text-[10px] uppercase text-muted-foreground font-semibold">Calculado</p>
+                  <p className={cn('text-sm font-display font-bold font-mono', colorClasses.kpiText)}>
+                    {formatCUP(data.totales.totalCalculado)}
+                  </p>
+                </div>
+                <div className={cn('rounded-lg border px-3 py-2', colorClasses.kpiBorder, colorClasses.kpiBg)}>
+                  <p className="text-[10px] uppercase text-muted-foreground font-semibold">Certificaciones</p>
+                  <p className={cn('text-sm font-display font-bold font-mono', colorClasses.kpiText)}>
+                    {data.totales.cantidad}
+                  </p>
+                </div>
+                <div className={cn('rounded-lg border px-3 py-2', colorClasses.kpiBorder, colorClasses.kpiBg)}>
+                  <p className="text-[10px] uppercase text-muted-foreground font-semibold">Constructores</p>
+                  <p className={cn('text-sm font-display font-bold font-mono', colorClasses.kpiText)}>
+                    {data.totales.cantidadConstructores}
+                  </p>
+                </div>
+              </div>
+
+              {/* === Porcentaje de la sección sobre el total === */}
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">
+                  % sobre el total general
+                </span>
+                <span className={cn('font-mono font-bold', colorClasses.kpiText)}>
+                  {data.totales.totalCalculado > 0
+                    ? `${((data.totales.totalCalculado / (data.totales.totalCalculado)) * 100).toFixed(2)}%`
+                    : '0%'}
+                </span>
+              </div>
+
+              {/* === Lista por constructor === */}
+              <div className="space-y-2">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Detalle por constructor
+                </p>
+                {data.porConstructor.map((grupo, idx) => (
+                  <ConstructorGroup
+                    key={idx}
+                    grupo={grupo}
+                    expandido={constructorExpandido === grupo.constructorNombre}
+                    onToggle={() => onToggleConstructor(grupo.constructorNombre)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-8 text-sm text-muted-foreground">
+              <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-40" />
+              No hay certificaciones {titulo.toLowerCase()} con factor aplicado en este ejercicio.
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
   )
 }
 
@@ -314,7 +472,10 @@ function ConstructorGroup({
                   <th className="p-2 font-medium">Mes</th>
                   <th className="p-2 font-medium">Fecha</th>
                   <th className="p-2 font-medium">Obra / Objeto</th>
-                  <th className="p-2 font-medium text-right">Facturado</th>
+                  <th className="p-2 font-medium">Factura</th>
+                  <th className="p-2 font-medium text-right">Valor cert.</th>
+                  <th className="p-2 font-medium text-right">Desc. mat.</th>
+                  <th className="p-2 font-medium text-right">Total fact.</th>
                   <th className="p-2 font-medium text-right">Factor</th>
                   <th className="p-2 font-medium text-right">Calculado</th>
                 </tr>
@@ -325,11 +486,14 @@ function ConstructorGroup({
                     <td className="p-2 font-medium">{cert.mes}</td>
                     <td className="p-2 text-muted-foreground">{formatDate(cert.fecha)}</td>
                     <td className="p-2">
-                      <p className="truncate max-w-[200px]" title={cert.obraNombre}>{cert.obraNombre}</p>
-                      <p className="text-[10px] text-muted-foreground truncate max-w-[200px]" title={cert.objetoNombre}>
+                      <p className="truncate max-w-[180px]" title={cert.obraNombre}>{cert.obraNombre}</p>
+                      <p className="text-[10px] text-muted-foreground truncate max-w-[180px]" title={cert.objetoNombre}>
                         {cert.objetoNombre}
                       </p>
                     </td>
+                    <td className="p-2 font-mono text-muted-foreground">{cert.numeroFactura ?? '—'}</td>
+                    <td className="p-2 text-right font-mono">{formatCUP(cert.valorCertificado)}</td>
+                    <td className="p-2 text-right font-mono text-muted-foreground">{formatCUP(cert.descuentoMateriales)}</td>
                     <td className="p-2 text-right font-mono">{formatCUP(cert.totalFactura)}</td>
                     <td className="p-2 text-right">
                       <span className={cn(
@@ -347,7 +511,7 @@ function ConstructorGroup({
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-border/50 font-semibold bg-primary/5">
-                  <td colSpan={3} className="p-2 text-right">Subtotal {grupo.constructorNombre}</td>
+                  <td colSpan={6} className="p-2 text-right">Subtotal {grupo.constructorNombre}</td>
                   <td className="p-2 text-right font-mono">{formatCUP(grupo.totalFacturado)}</td>
                   <td className="p-2"></td>
                   <td className="p-2 text-right font-mono text-primary">{formatCUP(grupo.totalCalculado)}</td>
