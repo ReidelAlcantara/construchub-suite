@@ -126,6 +126,10 @@ export async function GET(
       const totalFactura = valorCert - descuento
       const factor = c.factor ? Number(c.factor) : null
       const valorCalculado = factor !== null ? totalFactura * (factor / 100) : null
+      // === SEGURIDAD: el factor y valorCalculado solo los ve el DUEÑO ===
+      // ADMINISTRADOR y USUARIO no reciben estos datos sensibles en la
+      // respuesta del API (aunque existan en BD).
+      const puedeVerFactor = sesion.rol === 'DUEÑO'
       return {
         id: c.id,
         fecha: c.fecha,
@@ -134,8 +138,8 @@ export async function GET(
         valorCertificado: valorCert,
         descuentoMateriales: descuento,
         totalFactura,
-        factor,
-        valorCalculado,
+        factor: puedeVerFactor ? factor : null,
+        valorCalculado: puedeVerFactor ? valorCalculado : null,
         pagada: c.pagada,
         estado: c.estado,
         constructorItem: c.constructorItem,

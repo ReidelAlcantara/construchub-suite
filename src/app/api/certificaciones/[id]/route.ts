@@ -25,6 +25,12 @@ export async function GET(
     const { id } = await params
     const item = await certificacionRepository.obtenerPorId(id)
     if (!item) return NextResponse.json({ error: 'No encontrada' }, { status: 404 })
+    // === SEGURIDAD: el factor y valorCalculado solo los ve el DUEÑO ===
+    if (sesion.rol !== 'DUEÑO') {
+      return NextResponse.json({
+        certificacion: { ...item, factor: null, valorCalculado: null },
+      })
+    }
     return NextResponse.json({ certificacion: item })
   } catch (error) {
     return NextResponse.json({ error: 'Error' }, { status: 500 })

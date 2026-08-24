@@ -27,6 +27,16 @@ export async function GET() {
       return NextResponse.json({ error: 'Sin sesión o ejercicio activo' }, { status: 400 })
     }
     const items = await certificacionRepository.listar(sesion.ejercicioId)
+    // === SEGURIDAD: el factor y valorCalculado solo los ve el DUEÑO ===
+    // Para ADMINISTRADOR y USUARIO, devolvemos null en esos campos.
+    if (sesion.rol !== 'DUEÑO') {
+      const sanitized = items.map((c) => ({
+        ...c,
+        factor: null,
+        valorCalculado: null,
+      }))
+      return NextResponse.json({ certificaciones: sanitized })
+    }
     return NextResponse.json({ certificaciones: items })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al listar certificaciones'

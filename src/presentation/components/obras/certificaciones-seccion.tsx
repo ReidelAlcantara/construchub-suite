@@ -110,6 +110,8 @@ export function CertificacionesSeccion({
   const actualizar = useActualizarCertificacion()
 
   const esAdmin = sesion?.rol === 'DUEÑO' || sesion?.rol === 'ADMINISTRADOR'
+  // El factor y los valores calculados solo los ve el Dueño
+  const esDueno = sesion?.rol === 'DUEÑO'
 
   // Filtrar solo las certificaciones de este objeto de obra
   const certsDelObjeto = certificaciones.filter((c) => c.objetoObraId === objetoObraId)
@@ -304,6 +306,7 @@ export function CertificacionesSeccion({
                 onEditar={() => setCertEditar(cert)}
                 onTogglePagada={() => handleTogglePagada(cert)}
                 esAdmin={esAdmin}
+                esDueno={esDueno}
               />
             ))}
           </AnimatePresence>
@@ -320,8 +323,8 @@ export function CertificacionesSeccion({
         numeroContratoDefault={numeroContrato}
         constructorDefault={constructorContratado}
         esAdmin={esAdmin}
-        factorGlobal={factorEfectivo}
-        factorConstructor={factorConstructor}
+        factorGlobal={esDueno ? factorEfectivo : null}
+        factorConstructor={esDueno ? factorConstructor : null}
         onGuardar={async (input) => {
           try {
             const cert = await crear.mutateAsync(input)
@@ -345,8 +348,8 @@ export function CertificacionesSeccion({
           numeroContratoDefault={numeroContrato}
           constructorDefault={constructorContratado}
           esAdmin={esAdmin}
-          factorGlobal={factorEfectivo}
-          factorConstructor={factorConstructor}
+          factorGlobal={esDueno ? factorEfectivo : null}
+          factorConstructor={esDueno ? factorConstructor : null}
           certInicial={certEditar}
           onGuardar={async (input) => {
             try {
@@ -468,7 +471,7 @@ export function CertificacionesSeccion({
 // ===================================================================
 
 function CertCard({
-  cert, idx, onEliminar, onEditar, onTogglePagada, esAdmin,
+  cert, idx, onEliminar, onEditar, onTogglePagada, esAdmin, esDueno,
 }: {
   cert: CertificacionItem
   idx: number
@@ -476,6 +479,7 @@ function CertCard({
   onEditar: () => void
   onTogglePagada: () => void
   esAdmin: boolean
+  esDueno: boolean
 }) {
   return (
     <motion.div
@@ -558,7 +562,7 @@ function CertCard({
       </div>
 
       {/* Valor calculado por factor — solo visible para Dueño */}
-      {esAdmin && cert.valorCalculado !== null && cert.factor !== null && (
+      {esDueno && cert.valorCalculado !== null && cert.factor !== null && (
         <div className="mt-2 flex items-center justify-between rounded-lg bg-primary/5 border border-primary/20 px-3 py-1.5">
           <span className="text-[10px] text-muted-foreground/70">
             Factor: <span className="font-mono font-bold text-primary">{cert.factor}%</span>
@@ -626,7 +630,8 @@ function CertFormDialog({
   const [descuentoMateriales, setDescuentoMateriales] = useState(
     certInicial ? formatWithThousands(String(certInicial.descuentoMateriales)) : '0',
   )
-  // El factor viene del global de configuración, no es input manual
+  // El factor solo se muestra a DUEÑO. Si factorGlobal es null (porque el
+  // usuario no es DUEÑO), no mostramos nada.
   const factorNum = certInicial?.factor ?? factorGlobal
   const factor = factorNum !== null ? String(factorNum) : ''
   const [elaboradoPorId, setElaboradoPorId] = useState('')
@@ -661,7 +666,8 @@ function CertFormDialog({
       numeroFactura: numeroFactura.trim() || undefined,
       valorCertificado: valCert,
       descuentoMateriales: parseFormatted(descuentoMateriales) ?? 0,
-      factor: esAdmin ? (factorNum !== null && !Number.isNaN(factorNum) ? factorNum : null) : null,
+      // El factor solo lo gestiona el DUEÑO. Si no es dueño, no se guarda factor.
+      factor: factorNum !== null && !Number.isNaN(factorNum) ? factorNum : null,
       elaboradoPorId: elaboradoPorId || undefined,
       aprobadoPorId: aprobadoPorId || undefined,
       observaciones: observaciones.trim() || undefined,

@@ -62,6 +62,8 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
   const [exportando, setExportando] = useState(false)
 
   const esAdmin = sesion?.rol === 'DUEÑO' || sesion?.rol === 'ADMINISTRADOR'
+  // Factor y valor calculado SOLO visibles para DUEÑO (no ADMINISTRADOR ni USUARIO)
+  const esDueno = sesion?.rol === 'DUEÑO'
 
   if (isLoading) {
     return (
@@ -104,7 +106,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
   const handleExportarPDF = async () => {
     setExportando(true)
     try {
-      await exportarInformeObjetoPDF(informe, { esAdmin })
+      await exportarInformeObjetoPDF(informe, { esAdmin: esDueno })
       toast.success('PDF generado correctamente')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al generar PDF')
@@ -418,7 +420,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                       <th className="pb-2 pr-3 font-medium text-right">Valor cert.</th>
                       <th className="pb-2 pr-3 font-medium text-right">Desc. mat.</th>
                       <th className="pb-2 pr-3 font-medium text-right">Total</th>
-                      {esAdmin && <th className="pb-2 pr-3 font-medium text-right">Valor calc.</th>}
+                      {esDueno && <th className="pb-2 pr-3 font-medium text-right">Valor calc.</th>}
                       <th className="pb-2 pr-3 font-medium">Estado</th>
                     </tr>
                   </thead>
@@ -431,7 +433,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                         <td className="py-2 pr-3 text-right font-mono">{formatCUP(c.valorCertificado)}</td>
                         <td className="py-2 pr-3 text-right font-mono text-muted-foreground">{formatCUP(c.descuentoMateriales)}</td>
                         <td className="py-2 pr-3 text-right font-mono font-semibold text-primary">{formatCUP(c.totalFactura)}</td>
-                        {esAdmin && (
+                        {esDueno && (
                           <td className="py-2 pr-3 text-right font-mono text-primary/70">
                             {c.valorCalculado !== null ? formatCUP(c.valorCalculado) : '—'}
                           </td>
@@ -452,7 +454,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                       <td className="pt-2 pr-3 text-right font-mono">{formatCUP(finanzas.totalCertificadoBruto)}</td>
                       <td className="pt-2 pr-3 text-right font-mono">{formatCUP(finanzas.totalDescuentoMateriales)}</td>
                       <td className="pt-2 pr-3 text-right font-mono text-primary">{formatCUP(finanzas.totalCertificado)}</td>
-                      {esAdmin && <td className="pt-2 pr-3"></td>}
+                      {esDueno && <td className="pt-2 pr-3"></td>}
                       <td className="pt-2 pr-3"></td>
                     </tr>
                   </tfoot>
