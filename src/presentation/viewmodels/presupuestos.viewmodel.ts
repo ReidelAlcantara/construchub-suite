@@ -121,6 +121,10 @@ export interface CertificacionItem {
   descuentoMateriales: number
   factor: number | null
   pagada: boolean
+  /** Fecha en que se marcó como pagada (ISO). null si pendiente. */
+  fechaPago: string | null
+  /** Mes del pago (ej: "Agosto 2026"). null si pendiente. */
+  mesPago: string | null
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: EstadoDocumento

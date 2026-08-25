@@ -13,6 +13,15 @@ import type {
 } from '@/domain/types'
 
 // -------------------------------------------------------------------
+// Constantes
+// -------------------------------------------------------------------
+
+const MESES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+]
+
+// -------------------------------------------------------------------
 // Mapeadores
 // -------------------------------------------------------------------
 
@@ -73,6 +82,8 @@ function mapCertificacion(p: {
   descuentoMateriales: Decimal
   factor: Decimal | null
   pagada: boolean
+  fechaPago: Date | null
+  mesPago: string | null
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: string
@@ -96,6 +107,8 @@ function mapCertificacion(p: {
     descuentoMateriales: Number(p.descuentoMateriales),
     factor: p.factor ? Number(p.factor) : null,
     pagada: p.pagada,
+    fechaPago: p.fechaPago,
+    mesPago: p.mesPago,
     elaboradoPorId: p.elaboradoPorId,
     aprobadoPorId: p.aprobadoPorId,
     estado: p.estado as EstadoDocumento,
@@ -382,14 +395,33 @@ export const certificacionRepository = {
       numeroFactura: string | null
       valorCertificado: number
       descuentoMateriales: number
+      pagada: boolean
       elaboradoPorId: string | null
       aprobadoPorId: string | null
       estado: EstadoDocumento
     }>,
   ): Promise<CertificacionObra> {
+    // === Manejo automático de fechaPago y mesPago ===
+    // Si el input incluye 'pagada', ajustar fechaPago y mesPago:
+    //   - pagada = true  → fechaPago = ahora, mesPago = "Mes Año" actual
+    //   - pagada = false → fechaPago = null, mesPago = null (se desmarca)
+    const data: Record<string, unknown> = { ...input }
+    if (input.pagada !== undefined) {
+      if (input.pagada) {
+        const ahora = new Date()
+        data.pagada = true
+        data.fechaPago = ahora
+        data.mesPago = `${MESES[ahora.getUTCMonth()]} ${ahora.getUTCFullYear()}`
+      } else {
+        // Desmarcar como pagada: limpiar fechaPago y mesPago
+        data.pagada = false
+        data.fechaPago = null
+        data.mesPago = null
+      }
+    }
     const actualizado = await db.certificacionObra.update({
       where: { id },
-      data: input,
+      data,
     })
     return mapCertificacion(actualizado)
   },

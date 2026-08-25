@@ -1010,6 +1010,13 @@ model CertificacionObra {
 
   // Estado de pago: false = pendiente, true = pagada
   pagada              Boolean  @default(false)
+  // Fecha en la que se marcó como pagada. Se establece automáticamente
+  // cuando pagada cambia de false → true. Permite saber en qué mes se
+  // efectuó el pago (independientemente del mes de la certificación).
+  fechaPago           DateTime?
+  // Mes calculado a partir de fechaPago (ej: "Agosto 2026"). Se guarda
+  // como string para evitar recálculos de zona horaria.
+  mesPago             String?
 
   // Aprobadores
   elaboradoPorId      String?
@@ -1039,6 +1046,8 @@ model CertificacionObra {
   @@index([estado, ejercicioId])
   @@index([objetoObraId, ejercicioId, estado])
   @@index([fecha, ejercicioId])
+  @@index([pagada, ejercicioId])
+  @@index([fechaPago, ejercicioId])
 }
 
 // ===================================================================

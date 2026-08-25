@@ -215,6 +215,8 @@ export function CertificacionesSeccion({
                       totalFactura: c.totalFactura,
                       factor: c.factor ?? 0,
                       pagada: c.pagada ? 'Sí' : 'No',
+                      fechaPago: c.fechaPago ?? '',
+                      mesPago: c.mesPago ?? '',
                       observaciones: c.observaciones ?? '',
                     })),
                     [
@@ -228,6 +230,8 @@ export function CertificacionesSeccion({
                       { header: 'Total Factura', key: 'totalFactura', format: 'currency', width: 16 },
                       { header: 'Factor %', key: 'factor', format: 'number', width: 10 },
                       { header: 'Pagada', key: 'pagada', width: 10 },
+                      { header: 'Fecha Pago', key: 'fechaPago', format: 'date', width: 14 },
+                      { header: 'Mes Pago', key: 'mesPago', width: 16 },
                       { header: 'Observaciones', key: 'observaciones', width: 30 },
                     ],
                   )
@@ -428,7 +432,8 @@ export function CertificacionesSeccion({
               {certPagada?.pagada ? (
                 <>
                   La certificación de <strong>{certPagada?.mes}</strong> volverá a estar
-                  pendiente de pago.
+                  pendiente de pago. Se eliminará la fecha de pago registrada
+                  {certPagada?.mesPago && <> ({certPagada.mesPago})</>}.
                 </>
               ) : (
                 <>
@@ -436,7 +441,13 @@ export function CertificacionesSeccion({
                   <strong>{certPagada?.mes}</strong> por{' '}
                   <strong className="text-primary">
                     {formatCUP(certPagada?.totalFactura ?? 0)}
-                  </strong>.
+                  </strong>
+                  .<br /><br />
+                  Se registrará como pagada en{' '}
+                  <strong className="text-green-600">
+                    {new Date().toLocaleDateString('es-CU', { month: 'long', year: 'numeric' })}
+                  </strong>
+                  .
                 </>
               )}
             </AlertDialogDescription>
@@ -501,7 +512,7 @@ function CertCard({
               {cert.pagada ? (
                 <GlowBadge variant="success">
                   <CheckCircle2 className="h-3 w-3" />
-                  Pagada
+                  Pagada{cert.mesPago && ` · ${cert.mesPago}`}
                 </GlowBadge>
               ) : (
                 <GlowBadge variant="warning">

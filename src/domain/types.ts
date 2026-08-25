@@ -396,6 +396,10 @@ export interface CertificacionObra {
   factor: number | null
   /** Estado de pago: false = pendiente, true = pagada */
   pagada: boolean
+  /** Fecha en que se marcó como pagada. null si aún está pendiente. */
+  fechaPago: Date | null
+  /** Mes calculado de fechaPago (ej: "Agosto 2026"). null si pendiente. */
+  mesPago: string | null
   elaboradoPorId: string | null
   aprobadoPorId: string | null
   estado: EstadoDocumento
