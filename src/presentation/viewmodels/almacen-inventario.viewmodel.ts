@@ -13,7 +13,7 @@ export function useInventario() {
   return useQuery({
     queryKey: INVENTARIO_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/inventario')
+      const res = await fetch('/api/almacen/inventario', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar inventario')
       const data = await res.json()
       return data.items as InventarioItem[]
@@ -43,7 +43,7 @@ export function useImportarInventario() {
     mutationFn: async (archivo: File) => {
       const formData = new FormData()
       formData.append('archivo', archivo)
-      const res = await fetch('/api/almacen/inventario/importar', {
+      const res = await fetch('/api/almacen/inventario/importar', { cache: 'no-store', 
         method: 'POST',
         body: formData,
       })
@@ -68,7 +68,7 @@ export function useEliminarInventarioItem() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/almacen/inventario?id=${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/almacen/inventario?id=${id}`, { cache: 'no-store',  method: 'DELETE' })
       if (!res.ok) throw new Error('Error al eliminar')
     },
     onSuccess: () => {
@@ -81,7 +81,7 @@ export function useVaciarInventario() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/almacen/inventario', { method: 'DELETE' })
+      const res = await fetch('/api/almacen/inventario', { cache: 'no-store',  method: 'DELETE' })
       if (!res.ok) throw new Error('Error al vaciar inventario')
     },
     onSuccess: () => {

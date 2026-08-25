@@ -50,7 +50,7 @@ export function useExpedientes() {
   return useQuery({
     queryKey: EXP_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/expedientes')
+      const res = await fetch('/api/expedientes', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar expedientes')
       const data = await res.json()
       return data.expedientes as ExpedienteItem[]
@@ -80,7 +80,7 @@ export function useActualizarExpediente() {
       estado?: EstadoExpediente
       observaciones?: string
     }) => {
-      const res = await fetch(`/api/expedientes/objeto/${input.objetoObraId}`, {
+      const res = await fetch(`/api/expedientes/objeto/${input.objetoObraId}`, { cache: 'no-store', 
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ estado: input.estado, observaciones: input.observaciones }),
@@ -108,7 +108,7 @@ export function useAgregarDocumento() {
       url?: string
       nombreArchivo?: string
     }) => {
-      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, {
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -128,7 +128,7 @@ export function useEliminarDocumento() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { expedienteId: string; docId: string }) => {
-      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos/${input.docId}`, {
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos/${input.docId}`, { cache: 'no-store', 
         method: 'DELETE',
       })
       const data = await res.json()

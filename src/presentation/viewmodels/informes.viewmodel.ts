@@ -191,7 +191,7 @@ export function useInformeEjercicio() {
   return useQuery({
     queryKey: ['informe-ejercicio'],
     queryFn: async (): Promise<InformeEjercicioData> => {
-      const res = await fetch('/api/informes/ejercicio')
+      const res = await fetch('/api/informes/ejercicio', { cache: 'no-store' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')
@@ -328,7 +328,7 @@ export function useInformeFactorCalculado(rol?: string) {
   return useQuery({
     queryKey: ['informe-factor-calculado'],
     queryFn: async (): Promise<InformeFactorCalculadoData> => {
-      const res = await fetch('/api/informes/factor-calculado')
+      const res = await fetch('/api/informes/factor-calculado', { cache: 'no-store' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')

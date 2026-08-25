@@ -37,7 +37,7 @@ export function useConfiguracion() {
   return useQuery({
     queryKey: CONFIG_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/configuracion')
+      const res = await fetch('/api/configuracion', { cache: 'no-store' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar configuración')

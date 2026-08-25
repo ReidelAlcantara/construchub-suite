@@ -19,7 +19,7 @@ export function useEjercicios() {
   return useQuery({
     queryKey: EJERCICIOS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/ejercicios')
+      const res = await fetch('/api/ejercicios', { cache: 'no-store' })
       if (!res.ok) {
         throw new Error('Error al cargar ejercicios')
       }
@@ -42,7 +42,7 @@ export function useCrearEjercicio() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { anio: number; nombre?: string }) => {
-      const res = await fetch('/api/ejercicios', {
+      const res = await fetch('/api/ejercicios', { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -66,7 +66,7 @@ export function useActivarEjercicio() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/ejercicios/${id}/activar`, { method: 'POST' })
+      const res = await fetch(`/api/ejercicios/${id}/activar`, { cache: 'no-store',  method: 'POST' })
       const data = await res.json()
       if (!res.ok) {
         throw new Error(data.error ?? 'Error al activar ejercicio')
@@ -83,7 +83,7 @@ export function useCerrarEjercicio() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/ejercicios/${id}/cerrar`, { method: 'POST' })
+      const res = await fetch(`/api/ejercicios/${id}/cerrar`, { cache: 'no-store',  method: 'POST' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cerrar')
@@ -99,7 +99,7 @@ export function useReabrirEjercicio() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/ejercicios/${id}/reabrir`, { method: 'POST' })
+      const res = await fetch(`/api/ejercicios/${id}/reabrir`, { cache: 'no-store',  method: 'POST' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al reabrir')
@@ -115,7 +115,7 @@ export function useEliminarEjercicio() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/ejercicios/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/ejercicios/${id}`, { cache: 'no-store',  method: 'DELETE' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al eliminar')

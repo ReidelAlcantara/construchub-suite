@@ -108,7 +108,7 @@ export function useEliminarAdjunto() {
       refTipo: RefAdjunto
       refId: string
     }): Promise<void> => {
-      const res = await fetch(`/api/adjuntos/${input.id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/adjuntos/${input.id}`, { cache: 'no-store',  method: 'DELETE' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al eliminar')
@@ -205,7 +205,7 @@ export function useEliminarAdjuntoTemp() {
     mutationFn: async (publicId: string): Promise<void> => {
       // Llamamos al DELETE de adjuntos pero pasando solo publicId
       // Como no tenemos ID en BD, usamos el endpoint de temp.
-      const res = await fetch(`/api/adjuntos/temp?publicId=${encodeURIComponent(publicId)}`, {
+      const res = await fetch(`/api/adjuntos/temp?publicId=${encodeURIComponent(publicId)}`, { cache: 'no-store', 
         method: 'DELETE',
       })
       if (!res.ok) {
@@ -227,7 +227,7 @@ export function useCommitAdjuntos() {
       refId: string
       adjuntos: AdjuntoPendiente[]
     }): Promise<number> => {
-      const res = await fetch('/api/adjuntos/commit', {
+      const res = await fetch('/api/adjuntos/commit', { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),

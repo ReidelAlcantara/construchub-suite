@@ -43,7 +43,7 @@ export function usePresupuestos() {
   return useQuery({
     queryKey: PRESUP_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/presupuestos')
+      const res = await fetch('/api/presupuestos', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar presupuestos')
       const data = await res.json()
       return data.presupuestos as PresupuestoItem[]
@@ -144,7 +144,7 @@ export function useCertificaciones() {
   return useQuery({
     queryKey: CERT_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/certificaciones')
+      const res = await fetch('/api/certificaciones', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar certificaciones')
       const data = await res.json()
       return data.certificaciones as CertificacionItem[]

@@ -1,15 +1,16 @@
 // ===================================================================
 // PROVIDER: React Query
 // ===================================================================
-// Configuración optimizada para evitar refetch innecesarios:
-// - staleTime: 30s → los datos se consideran frescos por 30s
-//   (evita refetch al cambiar entre vistas o recuperar foco)
-// - refetchOnMount: true (no 'always') → solo refetch si está stale
-// - refetchOnWindowFocus: false → no refetch al recuperar foco de la ventana
+// Configuración optimizada para actualizaciones rápidas:
+// - staleTime: 0 → los datos se consideran stale inmediatamente.
+//   invalidateQueries dispara un refetch instantáneo.
+// - refetchOnWindowFocus: true → refetch al recuperar foco
 // - gcTime: 5 min → cache de queries inactivos por 5 minutos
 //
-// Las mutaciones invalidan queries específicas con refetchType: 'active'
-// para que solo se refetchen las que están visibles.
+// IMPORTANTE: cada fetch en los viewmodels usa cache: 'no-store'
+// para evitar que el navegador sirva respuestas HTTP cacheadas.
+// Esto asegura que la UI se actualice inmediatamente después de
+// crear/editar/eliminar.
 // ===================================================================
 
 'use client'
@@ -24,10 +25,13 @@ export function QueryProvider({ children }: { children: ReactNode }) {
         defaultOptions: {
           queries: {
             retry: 1,
-            refetchOnWindowFocus: false,
-            staleTime: 30 * 1000, // 30s: datos considerados frescos
-            refetchOnMount: true, // solo refetch si está stale
-            gcTime: 5 * 60 * 1000, // 5 minutos de cache para queries inactivos
+            refetchOnWindowFocus: true,
+            staleTime: 0, // 0s: invalidar → refetch inmediato
+            refetchOnMount: true,
+            gcTime: 5 * 60 * 1000,
+          },
+          mutations: {
+            retry: 0,
           },
         },
       }),

@@ -31,7 +31,7 @@ export function useNotificaciones() {
   return useQuery({
     queryKey: KEY,
     queryFn: async () => {
-      const res = await fetch('/api/notificaciones')
+      const res = await fetch('/api/notificaciones', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar notificaciones')
       const data = await res.json()
       return {

@@ -40,7 +40,7 @@ export function useObras() {
   return useQuery({
     queryKey: OBRAS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/obras')
+      const res = await fetch('/api/obras', { cache: 'no-store' })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar obras')

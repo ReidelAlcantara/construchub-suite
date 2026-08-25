@@ -21,7 +21,7 @@ export function useUsuarios() {
   return useQuery({
     queryKey: USUARIOS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/usuarios')
+      const res = await fetch('/api/usuarios', { cache: 'no-store' })
       if (!res.ok) {
         throw new Error('Error al cargar usuarios')
       }
@@ -38,7 +38,7 @@ export function useCrearUsuario() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { nombre: string; pin: string; rol: RolUsuario }) => {
-      const res = await fetch('/api/usuarios', {
+      const res = await fetch('/api/usuarios', { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -70,7 +70,7 @@ export function useActualizarUsuario() {
       rol?: RolUsuario
       activo?: boolean
     }) => {
-      const res = await fetch(`/api/usuarios/${input.id}`, {
+      const res = await fetch(`/api/usuarios/${input.id}`, { cache: 'no-store', 
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -95,7 +95,7 @@ export function useEliminarUsuario() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/usuarios/${id}`, { cache: 'no-store',  method: 'DELETE' })
       const data = await res.json()
       if (!res.ok) {
         throw new Error(data.error ?? 'Error al eliminar usuario')

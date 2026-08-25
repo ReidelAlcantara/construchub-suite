@@ -32,7 +32,7 @@ export function useOfertas() {
   return useQuery({
     queryKey: OFERTAS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/ofertas')
+      const res = await fetch('/api/almacen/ofertas', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar ofertas')
       const data = await res.json()
       return data.ofertas as OfertaListaItem[]
@@ -44,7 +44,7 @@ export function useOfertasDisponibles() {
   return useQuery({
     queryKey: ['almacen', 'ofertas-disponibles'] as const,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/ofertas-disponibles')
+      const res = await fetch('/api/almacen/ofertas-disponibles', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar ofertas disponibles')
       const data = await res.json()
       return data.ofertas as OfertaListaItem[]
@@ -154,7 +154,7 @@ export function useFacturas() {
   return useQuery({
     queryKey: FACTURAS_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/almacen/facturas')
+      const res = await fetch('/api/almacen/facturas', { cache: 'no-store' })
       if (!res.ok) throw new Error('Error al cargar facturas')
       const data = await res.json()
       return data.facturas as FacturaListaItem[]

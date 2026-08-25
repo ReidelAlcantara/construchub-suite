@@ -50,10 +50,12 @@ export async function ejecutarOEncolar(
   }
 
   // === Modo online: fetch normal ===
+  // cache: 'no-store' evita que el navegador sirva respuestas cacheadas
   const res = await fetch(params.url, {
     method: params.method,
     headers: params.method === 'DELETE' ? undefined : { 'Content-Type': 'application/json' },
     body: params.method === 'DELETE' ? undefined : JSON.stringify(params.body),
+    cache: 'no-store',
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {

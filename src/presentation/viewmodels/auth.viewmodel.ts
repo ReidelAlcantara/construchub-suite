@@ -42,7 +42,7 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
   cargarSesion: async () => {
     try {
       set({ cargando: true })
-      const res = await fetch('/api/auth/session')
+      const res = await fetch('/api/auth/session', { cache: 'no-store' })
       if (!res.ok) {
         set({ sesion: null })
         return
@@ -62,7 +62,7 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
   cargarUsuariosAcceso: async () => {
     try {
       set({ cargandoUsuarios: true })
-      const res = await fetch('/api/auth/usuarios')
+      const res = await fetch('/api/auth/usuarios', { cache: 'no-store' })
       if (!res.ok) return
       const data = await res.json()
       set({ usuariosAcceso: data.usuarios ?? [] })
@@ -77,7 +77,7 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
    */
   iniciarSesion: async (usuarioId, pin) => {
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/auth/login', { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usuarioId, pin }),
@@ -128,7 +128,7 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
     })
 
     try {
-      const res = await fetch('/api/auth/ejercicio', {
+      const res = await fetch('/api/auth/ejercicio', { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ejercicioId }),

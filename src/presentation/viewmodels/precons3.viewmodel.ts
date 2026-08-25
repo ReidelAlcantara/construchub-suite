@@ -44,7 +44,7 @@ export function useGuardarModeloPrecons3() {
       filas: Record<string, number | null>
       observaciones?: string
     }) => {
-      const res = await fetch('/api/precons3', {
+      const res = await fetch('/api/precons3', { cache: 'no-store', 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -72,7 +72,7 @@ export function useImportarPrecons3() {
       formData.append('objetoObraId', input.objetoObraId)
       formData.append('tipo', input.tipo)
 
-      const res = await fetch('/api/precons3/importar', {
+      const res = await fetch('/api/precons3/importar', { cache: 'no-store', 
         method: 'POST',
         body: formData,
       })
