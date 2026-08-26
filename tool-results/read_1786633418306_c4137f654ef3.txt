@@ -1,0 +1,851 @@
+     1→// ===================================================================
+     2→// Configuración de Prisma para ConstrucHub
+     3→// Proveedor: PostgreSQL (Neon) — despliegue objetivo: Vercel + Neon
+     4→// ===================================================================
+     5→
+     6→generator client {
+     7→  provider = "prisma-client-js"
+     8→}
+     9→
+    10→datasource db {
+    11→  provider = "postgresql"
+    12→  url      = env("DATABASE_URL")
+    13→}
+    14→
+    15→// ===================================================================
+    16→// MODELO: Usuario
+    17→// Roles: DUEÑO (acceso total), ADMINISTRADOR (gestión operativa),
+    18→// USUARIO (acceso solo a sus propios datos).
+    19→// El acceso se realiza mediante PIN numérico (no contraseña).
+    20→// ===================================================================
+    21→
+    22→enum RolUsuario {
+    23→  DUEÑO
+    24→  ADMINISTRADOR
+    25→  USUARIO
+    26→}
+    27→
+    28→model Usuario {
+    29→  id        String      @id @default(cuid())
+    30→  nombre    String      @unique // Nombre visible en la lista de acceso
+    31→  pinHash   String             // PIN hasheado con bcrypt (jamás en claro)
+    32→  rol       RolUsuario @default(USUARIO)
+    33→  activo    Boolean     @default(true)
+    34→  createdAt DateTime    @default(now())
+    35→  updatedAt DateTime    @updatedAt
+    36→
+    37→  obras              Obra[]
+    38→  objetosObra        ObjetoObra[]
+    39→  movimientos        Movimiento[]
+    40→  sesiones           Sesion[]
+    41→  configuracionItems ConfiguracionItem[]
+    42→  valesSalida        ValeSalida[]
+    43→  ofertasComerciales OfertaComercial[]
+    44→  facturasComerciales FacturaComercial[]
+    45→  adjuntos           AdjuntoDocumento[]
+    46→  presupuestosObra  PresupuestoObra[]
+    47→  certificacionesObra CertificacionObra[]
+    48→  facturasServicio   FacturaServicio[]
+    49→  documentosExpediente DocumentoExpediente[]
+    50→  bloqueosObra         BloqueoObra[]
+    51→
+    52→  @@index([rol])
+    53→  @@index([activo])
+    54→}
+    55→
+    56→// ===================================================================
+    57→// MODELO: EjercicioContable
+    58→// Permite el aislamiento de datos por años. Los OBJETOS DE OBRA
+    59→// (donde corren las estadísticas) se asocian a un ejercicio.
+    60→// ===================================================================
+    61→
+    62→model EjercicioContable {
+    63→  id      String  @id @default(cuid())
+    64→  anio    Int     @unique // Año del ejercicio (ej. 2026)
+    65→  nombre  String         // Etiqueta visible (ej. "Ejercicio 2026")
+    66→  activo  Boolean @default(true)
+    67→  cerrado Boolean @default(false) // Ejercicios cerrados no admiten cambios
+    68→  createdAt DateTime @default(now())
+    69→  updatedAt DateTime @updatedAt
+    70→
+    71→  objetosObra        ObjetoObra[]
+    72→  movimientos        Movimiento[]
+    73→  configuracionItems ConfiguracionItem[]
+    74→  valesSalida        ValeSalida[]
+    75→  ofertasComerciales OfertaComercial[]
+    76→  facturasComerciales FacturaComercial[]
+    77→  presupuestosObra  PresupuestoObra[]
+    78→  certificacionesObra CertificacionObra[]
+    79→  facturasServicio   FacturaServicio[]
+    80→  documentosExpediente DocumentoExpediente[]
+    81→  obras              Obra[]
+    82→
+    83→  @@index([activo])
+    84→}
+    85→
+    86→// ===================================================================
+    87→// MODELO: Obra
+    88→// Entidad GLOBAL: una obra se crea una vez y es válida para todos
+    89→// los ejercicios contables (años). NO se aísla por año.
+    90→// Pertenece a un usuario responsable.
+    91→//
+    92→// Campos:
+    93→//   - nombre: Nombre de la obra
+    94→//   - instalacionHotelera: Nombre de la instalación hotelera
+    95→//   - cadenaHotelera: Cadena hotelera a la que pertenece
+    96→//   - habitacionesTotales: Número total de habitaciones
+    97→// ===================================================================
+    98→
+    99→model Obra {
+   100→  id                   String   @id @default(cuid())
+   101→  nombre               String
+   102→  instalacionHotelera  String
+   103→  cadenaHotelera       String
+   104→  habitacionesTotales  Int
+   105→  usuarioId            String   // Responsable de la obra
+   106→  ejercicioId          String   // Aislamiento por ejercicio contable
+   107→  createdAt            DateTime @default(now())
+   108→  updatedAt            DateTime @updatedAt
+   109→
+   110→  usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   111→  ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   112→  objetosObra  ObjetoObra[]
+   113→  movimientos  Movimiento[]
+   114→  valesSalida  ValeSalida[]
+   115→  ofertasComerciales OfertaComercial[]
+   116→  facturasComerciales FacturaComercial[]
+   117→  presupuestosObra PresupuestoObra[]
+   118→  certificacionesObra CertificacionObra[]
+   119→  bloqueo          BloqueoObra?
+   120→
+   121→  @@index([usuarioId])
+   122→  @@index([ejercicioId])
+   123→  @@index([cadenaHotelera])
+   124→  @@index([instalacionHotelera])
+   125→}
+   126→
+   127→// ===================================================================
+   128→// MODELO: ObjetoObra
+   129→// Es donde se llevan las ESTADÍSTICAS de la obra. SÍ se aísla
+   130→// por ejercicio contable: cada año tiene sus propios objetos.
+   131→// Una misma obra puede tener diferentes objetos en diferentes años
+   132→// (con diferentes constructores/contratos).
+   133→//
+   134→// Campos básicos:
+   135→//   - nombre: Nombre del objeto de obra
+   136→//   - constructorContratado: Empresa/constructor responsable
+   137→//   - numeroContrato: Número de contrato asociado
+   138→//
+   139→// Campos financieros (todos en CUP - moneda nacional cubana):
+   140→//   - valorContratoInicial: Valor del contrato inicial
+   141→//   - suplemento1..4: Suplementos del contrato (hasta 4)
+   142→//
+   143→// Campos calculados (no se almacenan, se calculan en runtime):
+   144→//   - valorTotalContratado = valorContratoInicial + suplementos
+   145→//   - totalCertificado = Σ (valor de certificaciones asociadas)
+   146→//   - pendientePorFacturar = valorTotalContratado - totalCertificado
+   147→//     (positivo = azul / negativo = rojo en la UI)
+   148→// ===================================================================
+   149→
+   150→model ObjetoObra {
+   151→  id                    String   @id @default(cuid())
+   152→  nombre                String
+   153→  constructorContratado String
+   154→  numeroContrato        String
+   155→
+   156→  // === Campos financieros (CUP) ===
+   157→  // Todos permiten null para soportar objetos creados sin valores
+   158→  // iniciales (se completan después).
+   159→  valorContratoInicial  Decimal? @db.Decimal(14, 2)
+   160→  suplemento1           Decimal? @db.Decimal(14, 2)
+   161→  suplemento2           Decimal? @db.Decimal(14, 2)
+   162→  suplemento3           Decimal? @db.Decimal(14, 2)
+   163→  suplemento4           Decimal? @db.Decimal(14, 2)
+   164→
+   165→  obraId                String   // Obra a la que pertenece
+   166→  ejercicioId           String   // Aislamiento por año
+   167→  usuarioId             String   // Quién registra el objeto
+   168→  createdAt             DateTime @default(now())
+   169→  updatedAt             DateTime @updatedAt
+   170→
+   171→  obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
+   172→  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   173→  usuario     Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   174→  movimientos Movimiento[]
+   175→  valesSalida ValeSalida[]
+   176→  ofertasComerciales OfertaComercial[]
+   177→  facturasComerciales FacturaComercial[]
+   178→  presupuestosObra PresupuestoObra[]
+   179→  certificacionesObra CertificacionObra[]
+   180→  expediente   ExpedienteObra?
+   181→
+   182→  @@index([obraId])
+   183→  @@index([ejercicioId])
+   184→  @@index([usuarioId])
+   185→  @@index([obraId, ejercicioId])
+   186→  @@index([ejercicioId, usuarioId])
+   187→}
+   188→
+   189→// ===================================================================
+   190→// MODELO: Movimiento
+   191→// Registro transaccional base. Se especializará en módulos futuros.
+   192→// ===================================================================
+   193→
+   194→enum TipoMovimiento {
+   195→  INGRESO
+   196→  GASTO
+   197→  ASIGNACION
+   198→  AJUSTE
+   199→}
+   200→
+   201→model Movimiento {
+   202→  id            String        @id @default(cuid())
+   203→  tipo          TipoMovimiento
+   204→  monto         Decimal       @db.Decimal(14, 2)
+   205→  concepto      String
+   206→  fecha         DateTime
+   207→  usuarioId     String
+   208→  ejercicioId   String
+   209→  obraId        String?
+   210→  objetoObraId  String?
+   211→  createdAt     DateTime      @default(now())
+   212→  updatedAt     DateTime      @updatedAt
+   213→
+   214→  usuario    Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   215→  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   216→  obra       Obra?             @relation(fields: [obraId], references: [id], onDelete: SetNull)
+   217→  objetoObra ObjetoObra?       @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+   218→
+   219→  @@index([usuarioId])
+   220→  @@index([ejercicioId])
+   221→  @@index([obraId])
+   222→  @@index([objetoObraId])
+   223→  @@index([usuarioId, ejercicioId])
+   224→  @@index([ejercicioId, tipo])
+   225→}
+   226→
+   227→// ===================================================================
+   228→// MODELO: Sesion
+   229→// Registro de sesiones activas (JWT). Permite auditoría y logout.
+   230→// ===================================================================
+   231→
+   232→model Sesion {
+   233→  id          String   @id @default(cuid())
+   234→  token       String   @unique
+   235→  usuarioId   String
+   236→  ejercicioId String?
+   237→  expiresAt   DateTime
+   238→  createdAt   DateTime @default(now())
+   239→
+   240→  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+   241→
+   242→  @@index([usuarioId])
+   243→  @@index([expiresAt])
+   244→}
+   245→
+   246→// ===================================================================
+   247→// MÓDULO DE CONFIGURACIÓN
+   248→// ===================================================================
+   249→// Listas desplegables preconfiguradas que se usan en toda la app.
+   250→// Cada lista pertenece a un usuario (dueño/admin) para que cada
+   251→// uno tenga sus propias listas, y está aislada por ejercicio contable.
+   252→//
+   253→// Tipos de configuración:
+   254→//   - CONSTRUCTOR: Empresas constructoras (para vales, presupuestos, etc.)
+   255→//   - CLIENTE: Clientes (para vales, ofertas, facturas)
+   256→//   - ELABORADO_POR: Personas que elaboran documentos
+   257→//   - APROBADO_POR: Personas que aprueban documentos
+   258→//   - ENTREGADO_A: Personas a quienes se les entrega
+   259→//   - SOLICITADO_POR: Personas que solicitan
+   260→//   - SERVICIO: Tipos de servicio (para facturas de servicios)
+   261→// ===================================================================
+   262→
+   263→enum TipoConfiguracion {
+   264→  CONSTRUCTOR
+   265→  CLIENTE
+   266→  ELABORADO_POR
+   267→  APROBADO_POR
+   268→  ENTREGADO_A
+   269→  SOLICITADO_POR
+   270→  SERVICIO
+   271→  FACTOR_CERTIFICACION
+   272→}
+   273→
+   274→model ConfiguracionItem {
+   275→  id            String           @id @default(cuid())
+   276→  tipo          TipoConfiguracion
+   277→  nombre        String
+   278→  descripcion   String?
+   279→  activo        Boolean          @default(true)
+   280→  ejercicioId   String           // Aislamiento por año
+   281→  usuarioId     String           // Quién creó el item
+   282→  createdAt     DateTime         @default(now())
+   283→  updatedAt     DateTime         @updatedAt
+   284→
+   285→  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   286→  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   287→
+   288→  // Referencias inversas desde los documentos que usan este item
+   289→  // como cliente, constructor, elaborador, aprobador, etc.
+   290→  // Cada una usa @relation con un nombre único porque hay varias
+   291→  // relaciones entre ConfiguracionItem y ValeSalida/OfertaComercial/etc.
+   292→  valesComoCliente       ValeSalida[]       @relation("ValeCliente")
+   293→  valesComoEntregadoA    ValeSalida[]       @relation("ValeEntregadoA")
+   294→  valesComoSolicitadoPor ValeSalida[]       @relation("ValeSolicitadoPor")
+   295→  valesComoElaboradoPor  ValeSalida[]       @relation("ValeElaboradoPor")
+   296→  valesComoAprobadoPor   ValeSalida[]       @relation("ValeAprobadoPor")
+   297→  ofertasComoCliente     OfertaComercial[]  @relation("OfertaCliente")
+   298→  ofertasComoElaboradoPor OfertaComercial[] @relation("OfertaElaboradoPor")
+   299→  ofertasComoAprobadoPor OfertaComercial[]  @relation("OfertaAprobadoPor")
+   300→  facturasComoCliente    FacturaComercial[] @relation("FacturaCliente")
+   301→  facturasComoElaboradoPor FacturaComercial[] @relation("FacturaElaboradoPor")
+   302→  facturasComoAprobadoPor FacturaComercial[] @relation("FacturaAprobadoPor")
+   303→  presupuestosComoConstructor PresupuestoObra[]  @relation("PresupuestoConstructor")
+   304→  presupuestosComoElaboradoPor PresupuestoObra[] @relation("PresupuestoElaboradoPor")
+   305→  presupuestosComoAprobadoPor PresupuestoObra[]  @relation("PresupuestoAprobadoPor")
+   306→  certificacionesComoConstructor CertificacionObra[]  @relation("CertificacionConstructor")
+   307→  certificacionesComoElaboradoPor CertificacionObra[] @relation("CertificacionElaboradoPor")
+   308→  certificacionesComoAprobadoPor CertificacionObra[]  @relation("CertificacionAprobadoPor")
+   309→  facturasServicioComoServicio FacturaServicio[]      @relation("FacturaServicioServicio")
+   310→
+   311→  @@unique([tipo, nombre, ejercicioId]) // No duplicar nombre dentro del mismo tipo y ejercicio
+   312→  @@index([tipo, ejercicioId])
+   313→  @@index([ejercicioId])
+   314→  @@index([activo])
+   315→}
+   316→
+   317→// ===================================================================
+   318→// MÓDULO 2: ALMACÉN
+   319→// ===================================================================
+   320→// Tres documentos principales que se asocian en cascada:
+   321→//   ValeSalida → OfertaComercial → FacturaComercial
+   322→//
+   323→// Todos se asocian a Obra + ObjetoObra + ConfiguracionItem (cliente,
+   324→// elaborado por, aprobado por, etc.) y están aislados por ejercicio.
+   325→//
+   326→// Cada documento puede tener AdjuntoDocumento (PDFs e imágenes
+   327→// almacenados en Vercel Blob).
+   328→// ===================================================================
+   329→
+   330→// Enum: estado de los documentos del almacén.
+   331→enum EstadoDocumento {
+   332→  BORRADOR
+   333→  EMITIDO
+   334→  APROBADO
+   335→  ANULADO
+   336→}
+   337→
+   338→// Enum: tipo de archivo adjunto.
+   339→enum TipoAdjunto {
+   340→  PDF
+   341→  IMAGEN
+   342→}
+   343→
+   344→// Enum: a qué tipo de documento pertenece un adjunto.
+   345→enum RefAdjunto {
+   346→  VALE_SALIDA
+   347→  OFERTA_COMERCIAL
+   348→  FACTURA_COMERCIAL
+   349→  PRESUPUESTO_OBRA
+   350→  CERTIFICACION_OBRA
+   351→  FACTURA_SERVICIO
+   352→}
+   353→
+   354→// -------------------------------------------------------------------
+   355→// MODELO: AdjuntoDocumento
+   356→// -------------------------------------------------------------------
+   357→// Archivos adjuntos (PDFs o imágenes) asociados a cualquier documento
+   358→// del sistema. Se almacena la URL de Cloudinary, no el archivo.
+   359→// -------------------------------------------------------------------
+   360→model AdjuntoDocumento {
+   361→  id            String       @id @default(cuid())
+   362→  tipo          TipoAdjunto
+   363→  refTipo       RefAdjunto    // A qué tipo de documento pertenece
+   364→  refId         String        // ID del documento referenciado
+   365→  url           String        // URL pública en Cloudinary
+   366→  publicId      String?       // public_id en Cloudinary (para eliminar/reemplazar)
+   367→  nombre        String        // Nombre original del archivo
+   368→  tamaño        Int           // Tamaño en bytes
+   369→  mimeType      String        // Tipo MIME (application/pdf, image/jpeg, etc.)
+   370→  usuarioId     String        // Quién subió el archivo
+   371→  createdAt     DateTime     @default(now())
+   372→
+   373→  usuario       Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   374→
+   375→  @@index([refTipo, refId])
+   376→  @@index([usuarioId])
+   377→}
+   378→
+   379→// -------------------------------------------------------------------
+   380→// MODELO: ValeSalida
+   381→// -------------------------------------------------------------------
+   382→// Documento que registra la salida de materiales del almacén hacia
+   383→// un objeto de obra. Contiene:
+   384→//   - Datos generales (fecha, observaciones, personas)
+   385→//   - Materiales asociados (relación 1:N con MaterialVale)
+   386→//   - Adjuntos (PDFs e imágenes)
+   387→//
+   388→// Se asocia a un ValeAsociado cuando se crea una OfertaComercial.
+   389→// El vale asociado deja de estar disponible para nuevas ofertas.
+   390→// -------------------------------------------------------------------
+   391→model ValeSalida {
+   392→  id              String          @id @default(cuid())
+   393→  fecha           DateTime
+   394→  observaciones   String?
+   395→
+   396→  // Relaciones con listas preconfiguradas (nullable para permitir borrador)
+   397→  clienteId           String? // ConfiguracionItem CLIENTE
+   398→  entregadoAId        String? // ConfiguracionItem ENTREGADO_A
+   399→  solicitadoPorId     String? // ConfiguracionItem SOLICITADO_POR
+   400→  elaboradoPorId      String? // ConfiguracionItem ELABORADO_POR
+   401→  aprobadoPorId       String? // ConfiguracionItem APROBADO_POR
+   402→
+   403→  // Relaciones con obra y objeto de obra
+   404→  obraId              String
+   405→  objetoObraId        String?
+   406→
+   407→  // Estado del vale (afecta si aparece en listas de selección)
+   408→  estado              EstadoDocumento @default(BORRADOR)
+   409→  // Indica si este vale ya fue asociado a una oferta comercial.
+   410→  // Si true, no aparece en listas desplegables de nuevas ofertas.
+   411→  asociadoAOferta     Boolean         @default(false)
+   412→
+   413→  ejercicioId         String
+   414→  usuarioId           String
+   415→  createdAt           DateTime        @default(now())
+   416→  updatedAt           DateTime        @updatedAt
+   417→
+   418→  // Relaciones
+   419→  cliente             ConfiguracionItem? @relation("ValeCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+   420→  entregadoA          ConfiguracionItem? @relation("ValeEntregadoA", fields: [entregadoAId], references: [id], onDelete: SetNull)
+   421→  solicitadoPor       ConfiguracionItem? @relation("ValeSolicitadoPor", fields: [solicitadoPorId], references: [id], onDelete: SetNull)
+   422→  elaboradoPor        ConfiguracionItem? @relation("ValeElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+   423→  aprobadoPor         ConfiguracionItem? @relation("ValeAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+   424→  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+   425→  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+   426→  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   427→  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   428→  materiales          MaterialVale[]
+   429→  // OfertaComercial que tiene este vale asociado (si existe)
+   430→  ofertaAsociada      OfertaComercial?
+   431→
+   432→  @@index([ejercicioId])
+   433→  @@index([obraId])
+   434→  @@index([objetoObraId])
+   435→  @@index([estado, ejercicioId])
+   436→  @@index([asociadoAOferta, ejercicioId])
+   437→}
+   438→
+   439→// -------------------------------------------------------------------
+   440→// MODELO: MaterialVale
+   441→// -------------------------------------------------------------------
+   442→// Items individuales dentro de un ValeSalida. Cada material tiene
+   443→// código, descripción, unidad de medida y cantidad.
+   444→// -------------------------------------------------------------------
+   445→model MaterialVale {
+   446→  id            String   @id @default(cuid())
+   447→  valeId        String
+   448→  codigo        String
+   449→  descripcion   String
+   450→  um            String   // Unidad de medida (m, m², m³, kg, und, etc.)
+   451→  cantidad      Decimal  @db.Decimal(14, 2)
+   452→  observaciones String?
+   453→  createdAt     DateTime @default(now())
+   454→
+   455→  vale          ValeSalida @relation(fields: [valeId], references: [id], onDelete: Cascade)
+   456→
+   457→  @@index([valeId])
+   458→  @@index([codigo])
+   459→}
+   460→
+   461→// -------------------------------------------------------------------
+   462→// MODELO: OfertaComercial
+   463→// -------------------------------------------------------------------
+   464→// Documento que se asocia a un ValeSalida (1:1). Cuando se crea una
+   465→// oferta, el vale asociado se marca como `asociadoAOferta = true`
+   466→// para que no aparezca en próximas listas desplegables.
+   467→// -------------------------------------------------------------------
+   468→model OfertaComercial {
+   469→  id              String          @id @default(cuid())
+   470→  fecha           DateTime
+   471→  observaciones   String?
+   472→
+   473→  // Vale asociado (relación 1:1). El vale queda "consumido".
+   474→  valeId          String          @unique
+   475→
+   476→  // Relaciones con listas preconfiguradas
+   477→  clienteId           String?
+   478→  elaboradoPorId      String?
+   479→  aprobadoPorId       String?
+   480→
+   481→  // Relaciones con obra y objeto
+   482→  obraId              String
+   483→  objetoObraId        String?
+   484→
+   485→  estado              EstadoDocumento @default(BORRADOR)
+   486→  // Indica si esta oferta ya fue asociada a una factura comercial.
+   487→  asociadoAFactura    Boolean         @default(false)
+   488→
+   489→  ejercicioId         String
+   490→  usuarioId           String
+   491→  createdAt           DateTime        @default(now())
+   492→  updatedAt           DateTime        @updatedAt
+   493→
+   494→  // Relaciones
+   495→  vale                ValeSalida         @relation(fields: [valeId], references: [id], onDelete: Restrict)
+   496→  cliente             ConfiguracionItem? @relation("OfertaCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+   497→  elaboradoPor        ConfiguracionItem? @relation("OfertaElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+   498→  aprobadoPor         ConfiguracionItem? @relation("OfertaAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+   499→  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+   500→  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+   501→  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   502→  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   503→  // FacturaComercial que tiene esta oferta asociada (si existe)
+   504→  facturaAsociada     FacturaComercial?
+   505→
+   506→  @@index([ejercicioId])
+   507→  @@index([obraId])
+   508→  @@index([objetoObraId])
+   509→  @@index([estado, ejercicioId])
+   510→  @@index([asociadoAFactura, ejercicioId])
+   511→}
+   512→
+   513→// -------------------------------------------------------------------
+   514→// MODELO: FacturaComercial
+   515→// -------------------------------------------------------------------
+   516→// Documento que se asocia a una OfertaComercial (1:1). Cuando se
+   517→// crea una factura, la oferta asociada se marca como
+   518→// `asociadoAFactura = true`.
+   519→// -------------------------------------------------------------------
+   520→model FacturaComercial {
+   521→  id              String          @id @default(cuid())
+   522→  fecha           DateTime
+   523→  observaciones   String?
+   524→
+   525→  // Oferta asociada (relación 1:1)
+   526→  ofertaId        String          @unique
+   527→
+   528→  // Relaciones con listas preconfiguradas
+   529→  clienteId           String?
+   530→  elaboradoPorId      String?
+   531→  aprobadoPorId       String?
+   532→
+   533→  // Relaciones con obra y objeto
+   534→  obraId              String
+   535→  objetoObraId        String?
+   536→
+   537→  estado              EstadoDocumento @default(BORRADOR)
+   538→
+   539→  ejercicioId         String
+   540→  usuarioId           String
+   541→  createdAt           DateTime        @default(now())
+   542→  updatedAt           DateTime        @updatedAt
+   543→
+   544→  // Relaciones
+   545→  oferta              OfertaComercial    @relation(fields: [ofertaId], references: [id], onDelete: Restrict)
+   546→  cliente             ConfiguracionItem? @relation("FacturaCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+   547→  elaboradoPor        ConfiguracionItem? @relation("FacturaElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+   548→  aprobadoPor         ConfiguracionItem? @relation("FacturaAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+   549→  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+   550→  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+   551→  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   552→  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   553→
+   554→  @@index([ejercicioId])
+   555→  @@index([obraId])
+   556→  @@index([objetoObraId])
+   557→  @@index([estado, ejercicioId])
+   558→}
+   559→
+   560→// ===================================================================
+   561→// MÓDULO 3: CONTROL DE PRESUPUESTOS
+   562→// ===================================================================
+   563→// Presupuestos y certificaciones asociados a objetos de obra.
+   564→// Las certificaciones afectan el cálculo de pendientePorFacturar
+   565→// en el ObjetoObra (restan del total contratado).
+   566→// ===================================================================
+   567→
+   568→// -------------------------------------------------------------------
+   569→// MODELO: PresupuestoObra
+   570→// -------------------------------------------------------------------
+   571→// Presupuesto vinculado a un ObjetoObra. Repite los valores
+   572→// financieros del objeto (plan, contrato, suplementos) y añade
+   573→// información del constructor y aprobadores.
+   574→// -------------------------------------------------------------------
+   575→model PresupuestoObra {
+   576→  id              String          @id @default(cuid())
+   577→  observaciones   String?
+   578→
+   579→  // Relaciones con obra y objeto
+   580→  obraId              String
+   581→  objetoObraId        String
+   582→
+   583→  // Constructor (de configuración)
+   584→  constructorId       String?
+   585→
+   586→  // Número de contrato
+   587→  numeroContrato      String?
+   588→
+   589→  // Valores financieros (vinculados a ObjetoObra)
+   590→  valorContratoInicial Decimal? @db.Decimal(14, 2)
+   591→  suplemento1         Decimal? @db.Decimal(14, 2)
+   592→  suplemento2         Decimal? @db.Decimal(14, 2)
+   593→  suplemento3         Decimal? @db.Decimal(14, 2)
+   594→  suplemento4         Decimal? @db.Decimal(14, 2)
+   595→
+   596→  // Aprobadores
+   597→  elaboradoPorId      String?
+   598→  aprobadoPorId       String?
+   599→
+   600→  estado              EstadoDocumento @default(BORRADOR)
+   601→
+   602→  ejercicioId         String
+   603→  usuarioId           String
+   604→  createdAt           DateTime        @default(now())
+   605→  updatedAt           DateTime        @updatedAt
+   606→
+   607→  // Relaciones
+   608→  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+   609→  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+   610→  constructorItem     ConfiguracionItem? @relation("PresupuestoConstructor", fields: [constructorId], references: [id], onDelete: SetNull)
+   611→  elaboradoPor        ConfiguracionItem? @relation("PresupuestoElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+   612→  aprobadoPor         ConfiguracionItem? @relation("PresupuestoAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+   613→  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   614→  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   615→  certificaciones     CertificacionObra[]
+   616→
+   617→  @@index([ejercicioId])
+   618→  @@index([obraId])
+   619→  @@index([objetoObraId])
+   620→  @@index([estado, ejercicioId])
+   621→}
+   622→
+   623→// -------------------------------------------------------------------
+   624→// MODELO: CertificacionObra
+   625→// -------------------------------------------------------------------
+   626→// Certificación mensual asociada a un ObjetoObra (y opcionalmente
+   627→// a un PresupuestoObra). Cada certificación representa una facturación
+   628→// parcial que se descuenta del valor total contratado para calcular
+   629→// el pendiente por facturar.
+   630→//
+   631→// totalFactura = valorCertificado - descuentoMateriales
+   632→// -------------------------------------------------------------------
+   633→model CertificacionObra {
+   634→  id              String          @id @default(cuid())
+   635→  fecha           DateTime
+   636→  mes             String          // Mes certificado (ej. "Enero 2026")
+   637→  observaciones   String?
+   638→
+   639→  // Relaciones
+   640→  obraId              String
+   641→  objetoObraId        String
+   642→  presupuestoId       String? // Opcional: si está asociado a un presupuesto
+   643→
+   644→  // Constructor (de configuración)
+   645→  constructorId       String?
+   646→  numeroContrato      String?
+   647→  numeroFactura       String?
+   648→
+   649→  // Valores financieros
+   650→  valorCertificado    Decimal  @db.Decimal(14, 2)
+   651→  descuentoMateriales Decimal  @db.Decimal(14, 2) @default(0)
+   652→  // Factor configurable por Dueño/Administrador (ej. 2.5 = 2.5%)
+   653→  // valorCalculado = totalFactura * (factor / 100)
+   654→  factor              Decimal? @db.Decimal(5, 2)
+   655→  // totalFactura se calcula en runtime: valorCertificado - descuentoMateriales
+   656→  // valorCalculado se calcula en runtime: totalFactura * (factor / 100)
+   657→
+   658→  // Estado de pago: false = pendiente, true = pagada
+   659→  pagada              Boolean  @default(false)
+   660→
+   661→  // Aprobadores
+   662→  elaboradoPorId      String?
+   663→  aprobadoPorId       String?
+   664→
+   665→  estado              EstadoDocumento @default(BORRADOR)
+   666→
+   667→  ejercicioId         String
+   668→  usuarioId           String
+   669→  createdAt           DateTime        @default(now())
+   670→  updatedAt           DateTime        @updatedAt
+   671→
+   672→  // Relaciones
+   673→  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+   674→  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+   675→  presupuesto         PresupuestoObra?  @relation(fields: [presupuestoId], references: [id], onDelete: SetNull)
+   676→  constructorItem     ConfiguracionItem? @relation("CertificacionConstructor", fields: [constructorId], references: [id], onDelete: SetNull)
+   677→  elaboradoPor        ConfiguracionItem? @relation("CertificacionElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+   678→  aprobadoPor         ConfiguracionItem? @relation("CertificacionAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+   679→  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   680→  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   681→
+   682→  @@index([ejercicioId])
+   683→  @@index([obraId])
+   684→  @@index([objetoObraId])
+   685→  @@index([presupuestoId])
+   686→  @@index([estado, ejercicioId])
+   687→}
+   688→
+   689→// ===================================================================
+   690→// MÓDULO 4: FACTURAS DE SERVICIOS
+   691→// ===================================================================
+   692→// 7 categorías de facturas de servicios: alimentación, alojamiento,
+   693→// TaxiCuba, Transcargo, EPROB, materiales de construcción, Escambray.
+   694→// ===================================================================
+   695→
+   696→enum CategoriaFacturaServicio {
+   697→  ALIMENTACION
+   698→  ALOJAMIENTO
+   699→  TAXICUBA
+   700→  TRANSCARGO
+   701→  EPROB
+   702→  MATERIALES_CONSTRUCCION
+   703→  ESCAMBRAY
+   704→}
+   705→
+   706→// -------------------------------------------------------------------
+   707→// MODELO: FacturaServicio
+   708→// -------------------------------------------------------------------
+   709→model FacturaServicio {
+   710→  id              String                   @id @default(cuid())
+   711→  categoria       CategoriaFacturaServicio
+   712→  numeroFactura   String
+   713→  fecha           DateTime
+   714→  monto           Decimal                  @db.Decimal(14, 2)
+   715→  observaciones   String?
+   716→
+   717→  // Servicio (de configuración)
+   718→  servicioId      String?
+   719→
+   720→  estado          EstadoDocumento          @default(BORRADOR)
+   721→
+   722→  ejercicioId     String
+   723→  usuarioId       String
+   724→  createdAt       DateTime                 @default(now())
+   725→  updatedAt       DateTime                 @updatedAt
+   726→
+   727→  // Relaciones
+   728→  servicio        ConfiguracionItem?       @relation("FacturaServicioServicio", fields: [servicioId], references: [id], onDelete: SetNull)
+   729→  ejercicio       EjercicioContable        @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   730→  usuario         Usuario                  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   731→
+   732→  @@unique([categoria, numeroFactura, ejercicioId])
+   733→  @@index([categoria, ejercicioId])
+   734→  @@index([ejercicioId])
+   735→  @@index([fecha])
+   736→  @@index([estado, ejercicioId])
+   737→}
+   738→
+   739→// ===================================================================
+   740→// MÓDULO 7: EXPEDIENTES DE OBRA
+   741→// ===================================================================
+   742→// Cada objeto de obra tiene un expediente 1:1 que centraliza toda la
+   743→// documentación: contrato, solicitud de trabajo, certificaciones,
+   744→// actas, planos, licencias, especificaciones técnicas, libro de obra,
+   745→// cronograma, control de calidad, presupuesto y liquidación.
+   746→//
+   747→// Se crea automáticamente al crear un ObjetoObra.
+   748→// ===================================================================
+   749→
+   750→enum EstadoExpediente {
+   751→  ABIERTO
+   752→  EN_REVISION
+   753→  CERRADO
+   754→}
+   755→
+   756→enum TipoDocumentoExpediente {
+   757→  CONTRATO
+   758→  SOLICITUD_TRABAJO
+   759→  CERTIFICACION
+   760→  ACTA_INICIO
+   761→  ACTA_INSPECCION
+   762→  ACTA_ENTREGA_RECEPCION
+   763→  PLANO
+   764→  LICENCIA
+   765→  ESPECIFICACION_TECNICA
+   766→  CRONOGRAMA
+   767→  CONTROL_CALIDAD
+   768→  LIBRO_OBRA
+   769→  PRESUPUESTO
+   770→  LIQUIDACION
+   771→  OTRO
+   772→}
+   773→
+   774→model ExpedienteObra {
+   775→  id              String            @id @default(cuid())
+   776→  objetoObraId    String            @unique // 1:1 con ObjetoObra
+   777→  estado          EstadoExpediente  @default(ABIERTO)
+   778→  observaciones   String?
+   779→  fechaApertura   DateTime          @default(now())
+   780→  fechaCierre     DateTime?
+   781→  createdAt       DateTime          @default(now())
+   782→  updatedAt       DateTime          @updatedAt
+   783→
+   784→  objetoObra      ObjetoObra          @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+   785→  documentos      DocumentoExpediente[]
+   786→
+   787→  @@index([estado])
+   788→}
+   789→
+   790→model DocumentoExpediente {
+   791→  id              String                  @id @default(cuid())
+   792→  expedienteId    String
+   793→  tipo            TipoDocumentoExpediente
+   794→  titulo          String
+   795→  descripcion     String?
+   796→  fecha           DateTime                @default(now())
+   797→  url             String?  // URL del archivo (Vercel Blob en futuro)
+   798→  nombreArchivo   String?
+   799→  ejercicioId     String
+   800→  usuarioId       String
+   801→  createdAt       DateTime                @default(now())
+   802→  updatedAt       DateTime                @updatedAt
+   803→
+   804→  expediente      ExpedienteObra    @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+   805→  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+   806→  usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+   807→
+   808→  @@index([expedienteId])
+   809→  @@index([tipo, expedienteId])
+   810→  @@index([ejercicioId])
+   811→}
+   812→
+   813→// ===================================================================
+   814→// SISTEMA DE BLOQUEO DE OBRAS
+   815→// ===================================================================
+   816→// Cuando un usuario abre una obra para trabajar, se crea un registro
+   817→// de bloqueo. Otros usuarios ven un diálogo informativo y no pueden
+   818→// acceder hasta que el primero libere el bloqueo o expire (30 min).
+   819→// ===================================================================
+   820→
+   821→model BloqueoObra {
+   822→  id              String   @id @default(cuid())
+   823→  obraId          String
+   824→  usuarioId       String   // Quién tiene el bloqueo
+   825→  usuarioNombre   String   // Nombre del usuario (para mostrar)
+   826→  fechaBloqueo    DateTime @default(now())
+   827→  fechaExpiracion DateTime // 30 minutos desde fechaBloqueo
+   828→  createdAt       DateTime @default(now())
+   829→
+   830→  obra            Obra     @relation(fields: [obraId], references: [id], onDelete: Cascade)
+   831→  usuario         Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+   832→
+   833→  @@unique([obraId]) // Solo un bloqueo por obra
+   834→  @@index([obraId])
+   835→  @@index([fechaExpiracion])
+   836→}
+   837→
+   838→// ===================================================================
+   839→// VERSIÓN DE LA APP (para notificación de deploy)
+   840→// ===================================================================
+   841→// Se actualiza automáticamente con cada deploy. La app consulta
+   842→// este valor para saber si hay una nueva versión disponible.
+   843→// ===================================================================
+   844→
+   845→model AppVersion {
+   846→  id        String   @id @default(cuid())
+   847→  version   String   @unique
+   848→  deployAt  DateTime @default(now())
+   849→  commit    String?
+   850→}
+   851→

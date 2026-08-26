@@ -6,6 +6,7 @@
 // hay una nueva versión disponible y muestre el diálogo de actualización.
 //
 // La versión se toma de package.json (semver: MAJOR.MINOR.PATCH).
+// Usa upsert para no fallar si la versión ya existe (redeploys).
 // ===================================================================
 
 import { config } from 'dotenv'
@@ -27,16 +28,23 @@ async function main() {
   console.log(`📦 Registrando versión ${version} (commit: ${commit ?? 'N/A'})...`)
 
   try {
-    await db.appVersion.create({
-      data: {
+    // upsert: si la versión ya existe, actualiza el commit y deployAt.
+    // Si no existe, la crea. Evita el error P2002 (unique constraint).
+    await db.appVersion.upsert({
+      where: { version },
+      update: {
+        commit,
+        deployAt: new Date(),
+      },
+      create: {
         version,
         commit,
       },
     })
     console.log(`✅ Versión ${version} registrada correctamente`)
   } catch (error) {
-    // Si la versión ya existe (unique constraint), no es error crítico
-    console.log(`ℹ️  Versión ${version} ya registrada o error:`, error)
+    // Si aún así falla (ej: BD no accesible), no rompe el build
+    console.log(`⚠️  No se pudo registrar versión ${version}:`, error instanceof Error ? error.message : error)
   }
 
   await db.$disconnect()
