@@ -141,3 +141,132 @@ export function useEliminarDocumento() {
     },
   })
 }
+
+// ===================================================================
+// EXPEDIENTE DETALLADO (ultradetallado)
+// ===================================================================
+
+export interface ExpedienteDetalladoData {
+  objeto: {
+    id: string
+    nombre: string
+    constructorContratado: string
+    numeroContrato: string
+    constructorNit: string | null
+    entidadInversionistaNombre: string | null
+    entidadInversionistaNit: string | null
+    obraId: string
+    obra: {
+      id: string
+      nombre: string
+      instalacionHotelera: string
+      cadenaHotelera: string
+      habitacionesTotales: number
+    }
+    nombreResponsable: string
+    ejercicioAnio: number
+  }
+  finanzas: {
+    valorContratoInicial: number
+    suplementos: number
+    valorTotalContratado: number
+    totalCertificado: number
+    pendientePorFacturar: number
+    cantidadCertificaciones: number
+    cantidadPagadas: number
+    cantidadPendientes: number
+    totalPagado: number
+    totalPendientePago: number
+  }
+  certificaciones: Array<{
+    id: string
+    fecha: string
+    mes: string
+    numeroFactura: string | null
+    constructorNombre: string | null
+    elaboradoPorNombre: string | null
+    aprobadoPorNombre: string | null
+    valorCertificado: number
+    descuentoMateriales: number
+    totalFactura: number
+    factor: number | null
+    valorCalculado: number | null
+    pagada: boolean
+    fechaPago: string | null
+    mesPago: string | null
+    estado: string
+    observaciones: string | null
+  }>
+  cartasLimites: Array<{
+    id: string
+    especialidad: string
+    codigo: string
+    titulo: string
+    moneda: string
+    estado: string
+    valorTotal: number
+    cantidadItems: number
+  }>
+  areasEjecucion: {
+    cantidadAreas: number
+    valorTotal: number
+    tiposTrabajo: string[]
+  }
+  vales: Array<{
+    id: string
+    fecha: string
+    estado: string
+    clienteNombre: string | null
+    observaciones: string | null
+  }>
+  facturasComerciales: Array<{
+    id: string
+    fecha: string
+    estado: string
+    clienteNombre: string | null
+    observaciones: string | null
+  }>
+  fotos: Array<{
+    id: string
+    url: string
+    nombre: string
+    periodo: string
+    fecha: string
+    descripcion: string | null
+  }>
+  expediente: {
+    id: string
+    estado: string
+    observaciones: string | null
+    fechaApertura: string
+    fechaCierre: string | null
+    documentos: Array<{
+      id: string
+      tipo: string
+      titulo: string
+      descripcion: string | null
+      fecha: string
+      url: string | null
+      nombreArchivo: string | null
+    }>
+  } | null
+}
+
+export function useExpedienteDetallado(objetoObraId: string | null) {
+  return useQuery({
+    queryKey: ['expediente-detallado', objetoObraId],
+    queryFn: async (): Promise<ExpedienteDetalladoData> => {
+      const res = await fetch(
+        `/api/expedientes/detallado?objetoObraId=${objetoObraId}`,
+        { cache: 'no-store' },
+      )
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? 'Error al cargar expediente detallado')
+      }
+      return res.json()
+    },
+    enabled: !!objetoObraId,
+    staleTime: 0,
+  })
+}
