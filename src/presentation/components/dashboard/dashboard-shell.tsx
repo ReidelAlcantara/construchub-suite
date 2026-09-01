@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Building2, Package, Calculator, Receipt,
   FileText, Camera, CalendarRange, Users, Settings,
-  LogOut, Menu, X, ChevronDown, Sun, Moon, Sparkles,
+  LogOut, Menu, X, ChevronDown, Sun, Moon, Sparkles, FolderOpen,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -49,6 +49,7 @@ import { InformeEjercicio } from '@/presentation/components/informes/informe-eje
 import { InformeCertificaciones } from '@/presentation/components/informes/informe-certificaciones'
 import { InformeFactorCalculado } from '@/presentation/components/informes/informe-factor-calculado'
 import { FotosObrasPanel } from '@/presentation/components/fotos-obras/fotos-obras-panel'
+import { ExpedientesPanel } from '@/presentation/components/expedientes/expedientes-panel'
 import { CampanaNotificaciones } from '@/presentation/components/notificaciones/campana-notificaciones'
 import { ConexionIndicator, OfflineBanner, usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { cn } from '@/lib/utils'
@@ -63,6 +64,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Inicio', icon: LayoutDashboard, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'obras', label: 'Obras', icon: Building2, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
+  { id: 'expedientes', label: 'Expedientes', icon: FolderOpen, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'almacen', label: 'Almacén', icon: Package, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'presupuestos', label: 'Presupuestos', icon: Calculator, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
   { id: 'facturas-servicios', label: 'Fact. Servicio', icon: Receipt, roles: ['DUEÑO', 'ADMINISTRADOR', 'USUARIO'] },
@@ -168,6 +170,7 @@ export function DashboardShell() {
           />
         )
       case 'almacen': return <AlmacenPanel />
+      case 'expedientes': return <ExpedientesPanel />
       case 'presupuestos': return <PresupuestosPanel />
       case 'facturas-servicios': return <FacturasServicioPanel />
       case 'informes': return <InformesPanel onSeleccionarObjeto={(id) => setObjetoInforme(id)} onVerComparativa={() => setVistaComparativa(true)} onVerCertificaciones={() => setVistaCertificaciones(true)} onVerFactorCalculado={() => setVistaFactorCalculado(true)} onVerComparativoEjercicios={() => setVistaComparativoEjercicios(true)} />
