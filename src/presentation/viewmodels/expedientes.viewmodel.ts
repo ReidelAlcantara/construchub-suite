@@ -30,6 +30,24 @@ export interface ExpedienteItem {
   fechaCierre: string | null
   createdAt: string
   updatedAt: string
+  // === Solicitud de Servicio ===
+  solFechaSolicitud: string | null
+  solAlcanceTrabajos: string | null
+  solDescripcionObra: string | null
+  solFechaRespuesta: string | null
+  solAceptada: boolean | null
+  solObservacionesResp: string | null
+  solDocUrl: string | null
+  solDocNombre: string | null
+  // === Contrato de Ejecución ===
+  conFechaFirma: string | null
+  conValorContrato: number | null
+  conPlazoEjecucion: number | null
+  conFechaInicio: string | null
+  conFechaFin: string | null
+  conDocUrl: string | null
+  conDocNombre: string | null
+  // Datos del objeto
   objetoObra: {
     id: string
     nombre: string
@@ -268,5 +286,80 @@ export function useExpedienteDetallado(objetoObraId: string | null) {
     },
     enabled: !!objetoObraId,
     staleTime: 0,
+  })
+}
+
+// ===================================================================
+// HOOKS: Solicitud de Servicio y Contrato
+// ===================================================================
+
+/**
+ * Guarda la Solicitud de Servicio (con o sin archivo).
+ * Usa multipart/form-data si hay archivo, JSON si no.
+ */
+export function useGuardarSolicitud() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      expedienteId: string
+      fechaSolicitud?: string | null
+      alcanceTrabajos?: string | null
+      descripcionObra?: string | null
+      archivo?: File | null
+    }) => {
+      const formData = new FormData()
+      formData.append('fechaSolicitud', input.fechaSolicitud ?? '')
+      formData.append('alcanceTrabajos', input.alcanceTrabajos ?? '')
+      formData.append('descripcionObra', input.descripcionObra ?? '')
+      if (input.archivo) formData.append('archivo', input.archivo)
+
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/solicitud`, {
+        method: 'PATCH',
+        body: formData,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al guardar solicitud')
+      return data.expediente
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EXP_KEY, refetchType: 'active' })
+    },
+  })
+}
+
+/**
+ * Guarda el Contrato de Ejecución de Obra (con o sin archivo).
+ */
+export function useGuardarContrato() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      expedienteId: string
+      fechaFirma?: string | null
+      valorContrato?: string | null
+      plazoEjecucion?: string | null
+      fechaInicio?: string | null
+      fechaFin?: string | null
+      archivo?: File | null
+    }) => {
+      const formData = new FormData()
+      formData.append('fechaFirma', input.fechaFirma ?? '')
+      formData.append('valorContrato', input.valorContrato ?? '')
+      formData.append('plazoEjecucion', input.plazoEjecucion ?? '')
+      formData.append('fechaInicio', input.fechaInicio ?? '')
+      formData.append('fechaFin', input.fechaFin ?? '')
+      if (input.archivo) formData.append('archivo', input.archivo)
+
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/contrato`, {
+        method: 'PATCH',
+        body: formData,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al guardar contrato')
+      return data.expediente
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EXP_KEY, refetchType: 'active' })
+    },
   })
 }

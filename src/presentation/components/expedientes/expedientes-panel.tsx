@@ -25,11 +25,14 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   FolderOpen, Search, ChevronRight, HardHat, Building2,
   Calendar, AlertCircle, Loader2, ArrowLeft, ClipboardList,
-  FileText, ScrollText, type LucideIcon,
+  FileText, ScrollText, Save, Upload, Check, X, FileCheck2,
+  ExternalLink, type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -37,8 +40,16 @@ import {
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
+import {
+  useExpedientePorObjeto,
+  useGuardarSolicitud,
+  useGuardarContrato,
+  type ExpedienteItem,
+} from '@/presentation/viewmodels/expedientes.viewmodel'
 import { CartasLimitesPanel } from '@/presentation/components/obras/cartas-limites-panel'
 import { GradientText } from '@/presentation/components/ui-futurista'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
 // === Helpers ===
@@ -285,6 +296,8 @@ function ExpedienteObjeto({
   numeroContrato,
 }: ExpedienteObjetoProps) {
   const [seccionActiva, setSeccionActiva] = useState<string | null>(null)
+  // Cargar el expediente del objeto (se crea automáticamente si no existe)
+  const { data: expediente, isLoading: cargandoExp } = useExpedientePorObjeto(objetoId)
 
   return (
     <motion.div
@@ -309,164 +322,522 @@ function ExpedienteObjeto({
               </p>
             </div>
             <Badge variant="outline" className="text-[10px] bg-green-500/10 text-green-500 border-green-500/20">
-              ABIERTO
+              {expediente?.estado ?? 'ABIERTO'}
             </Badge>
           </div>
         </CardContent>
       </Card>
 
-      {/* === Timeline de secciones del expediente === */}
-      <div className="space-y-3">
-        {SECCIONES_EXPEDIENTE.map((seccion, idx) => {
-          const Icon = seccion.icon
-          const activa = seccionActiva === seccion.id
+      {cargandoExp ? (
+        <Card className="glass">
+          <CardContent className="py-8 text-center">
+            <Loader2 className="h-6 w-6 animate-spin text-primary mx-auto" />
+            <p className="text-sm text-muted-foreground mt-2">Cargando expediente...</p>
+          </CardContent>
+        </Card>
+      ) : (
+        /* === Timeline de secciones del expediente === */
+        <div className="space-y-3">
+          {SECCIONES_EXPEDIENTE.map((seccion, idx) => {
+            const Icon = seccion.icon
+            const activa = seccionActiva === seccion.id
 
-          return (
-            <motion.div
-              key={seccion.id}
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: idx * 0.05 }}
-            >
-              <Card className={cn(
-                'glass border-border/50 overflow-hidden',
-                activa && 'border-primary/40',
-              )}>
-                {/* Header de la sección */}
-                <button
-                  onClick={() => setSeccionActiva(activa ? null : seccion.id)}
-                  className="w-full flex items-center gap-3 p-4 hover:bg-muted/20 transition-colors text-left"
-                >
-                  {/* Número de paso */}
-                  <div className={cn(
-                    'h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0',
-                    seccion.color,
-                  )}>
-                    <Icon className="h-5 w-5" />
-                  </div>
+            // Badge de estado para cada sección
+            let estadoSeccion: 'pendiente' | 'completo' | 'parcial' = 'pendiente'
+            if (expediente && seccion.id === 'solicitud-servicio') {
+              estadoSeccion = expediente.solFechaSolicitud ? 'completo' : 'pendiente'
+            } else if (expediente && seccion.id === 'contrato-ejecucion') {
+              estadoSeccion = expediente.conFechaFirma ? 'completo' : 'pendiente'
+            }
 
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono text-muted-foreground">
-                        Paso {seccion.numero}
-                      </span>
+            return (
+              <motion.div
+                key={seccion.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.05 }}
+              >
+                <Card className={cn(
+                  'glass border-border/50 overflow-hidden',
+                  activa && 'border-primary/40',
+                )}>
+                  {/* Header de la sección */}
+                  <button
+                    onClick={() => setSeccionActiva(activa ? null : seccion.id)}
+                    className="w-full flex items-center gap-3 p-4 hover:bg-muted/20 transition-colors text-left"
+                  >
+                    <div className={cn(
+                      'h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0',
+                      seccion.color,
+                    )}>
+                      <Icon className="h-5 w-5" />
                     </div>
-                    <p className="font-medium text-sm truncate">{seccion.label}</p>
-                    <p className="text-[10px] text-muted-foreground/70 truncate">
-                      {seccion.descripcion}
-                    </p>
-                  </div>
-
-                  {/* Chevron */}
-                  <div className="text-muted-foreground flex-shrink-0">
-                    {activa ? (
-                      <ChevronRight className="h-5 w-5 rotate-90 transition-transform" />
-                    ) : (
-                      <ChevronRight className="h-5 w-5 transition-transform" />
-                    )}
-                  </div>
-                </button>
-
-                {/* Contenido expandible */}
-                <AnimatePresence initial={false}>
-                  {activa && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="overflow-hidden border-t border-border/30"
-                    >
-                      <div className="p-4 bg-muted/5">
-                        {seccion.id === 'solicitud-servicio' && (
-                          <SolicitudServicioSeccion objetoId={objetoId} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          Paso {seccion.numero}
+                        </span>
+                        {estadoSeccion === 'completo' && (
+                          <Badge className="text-[9px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                            <Check className="h-2.5 w-2.5 mr-0.5" />
+                            Completo
+                          </Badge>
                         )}
-                        {seccion.id === 'contrato-ejecucion' && (
-                          <ContratoEjecucionSeccion objetoId={objetoId} />
-                        )}
-                        {seccion.id === 'cartas-limites' && (
-                          <CartasLimitesPanel
-                            objetoObraId={objetoId}
-                            nombreObjeto={nombreObjeto}
-                            nombreObra={nombreObra}
-                          />
+                        {estadoSeccion === 'pendiente' && (
+                          <Badge variant="outline" className="text-[9px] text-muted-foreground">
+                            Pendiente
+                          </Badge>
                         )}
                       </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </Card>
-            </motion.div>
-          )
-        })}
-      </div>
+                      <p className="font-medium text-sm truncate">{seccion.label}</p>
+                      <p className="text-[10px] text-muted-foreground/70 truncate">
+                        {seccion.descripcion}
+                      </p>
+                    </div>
+                    <div className="text-muted-foreground flex-shrink-0">
+                      {activa ? (
+                        <ChevronRight className="h-5 w-5 rotate-90 transition-transform" />
+                      ) : (
+                        <ChevronRight className="h-5 w-5 transition-transform" />
+                      )}
+                    </div>
+                  </button>
+
+                  {/* Contenido expandible */}
+                  <AnimatePresence initial={false}>
+                    {activa && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden border-t border-border/30"
+                      >
+                        <div className="p-4 bg-muted/5">
+                          {seccion.id === 'solicitud-servicio' && expediente && (
+                            <SolicitudServicioSeccion expediente={expediente} />
+                          )}
+                          {seccion.id === 'contrato-ejecucion' && expediente && (
+                            <ContratoEjecucionSeccion
+                              expediente={expediente}
+                              constructorContratado={constructorContratado}
+                              numeroContrato={numeroContrato}
+                            />
+                          )}
+                          {seccion.id === 'cartas-limites' && (
+                            <CartasLimitesPanel
+                              objetoObraId={objetoId}
+                              nombreObjeto={nombreObjeto}
+                              nombreObra={nombreObra}
+                            />
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </Card>
+              </motion.div>
+            )
+          })}
+        </div>
+      )}
     </motion.div>
   )
 }
 
 // ===================================================================
-// Sección: Solicitud de Servicio (placeholder - enriquecer después)
+// Sección: Solicitud de Servicio
 // ===================================================================
 
-function SolicitudServicioSeccion({ objetoId }: { objetoId: string }) {
-  void objetoId // se usará en próximas interacciones
+function SolicitudServicioSeccion({ expediente }: { expediente: ExpedienteItem }) {
+  const { offline } = usePuedeEscribir()
+  const guardar = useGuardarSolicitud()
+  const [editando, setEditando] = useState(false)
+
+  const [fechaSolicitud, setFechaSolicitud] = useState(
+    expediente.solFechaSolicitud ? expediente.solFechaSolicitud.split('T')[0] : '',
+  )
+  const [alcanceTrabajos, setAlcanceTrabajos] = useState(expediente.solAlcanceTrabajos ?? '')
+  const [descripcionObra, setDescripcionObra] = useState(expediente.solDescripcionObra ?? '')
+  const [archivo, setArchivo] = useState<File | null>(null)
+
+  const handleGuardar = async () => {
+    try {
+      await guardar.mutateAsync({
+        expedienteId: expediente.id,
+        fechaSolicitud: fechaSolicitud || null,
+        alcanceTrabajos: alcanceTrabajos || null,
+        descripcionObra: descripcionObra || null,
+        archivo,
+      })
+      toast.success('Solicitud de servicio guardada')
+      setEditando(false)
+      setArchivo(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al guardar')
+    }
+  }
+
+  // === Modo lectura ===
+  if (!editando && expediente.solFechaSolicitud) {
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-4 space-y-3">
+          <div className="flex items-center gap-2 mb-1">
+            <ClipboardList className="h-4 w-4 text-blue-500" />
+            <h4 className="font-medium text-sm text-blue-500">Solicitud de Servicio</h4>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de solicitud</p>
+              <p className="text-sm font-mono">
+                {new Date(expediente.solFechaSolicitud).toLocaleDateString('es-CU', { day: '2-digit', month: 'long', year: 'numeric' })}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Documento</p>
+              {expediente.solDocUrl ? (
+                <a href={expediente.solDocUrl} target="_blank" rel="noopener noreferrer"
+                  className="text-sm text-blue-500 hover:underline flex items-center gap-1">
+                  <FileCheck2 className="h-3.5 w-3.5" />
+                  {expediente.solDocNombre ?? 'Ver documento'}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <p className="text-sm text-muted-foreground">Sin documento</p>
+              )}
+            </div>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Alcance de los trabajos</p>
+            <p className="text-sm whitespace-pre-wrap">{expediente.solAlcanceTrabajos ?? '—'}</p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Descripción de la obra</p>
+            <p className="text-sm whitespace-pre-wrap">{expediente.solDescripcionObra ?? '—'}</p>
+          </div>
+        </div>
+        {!offline && (
+          <Button size="sm" variant="outline" onClick={() => setEditando(true)}>
+            <FileText className="h-3.5 w-3.5 mr-1.5" />
+            Editar solicitud
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  // === Modo edición ===
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-4">
-        <div className="flex items-center gap-2 mb-2">
+      <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-4 space-y-3">
+        <div className="flex items-center gap-2 mb-1">
           <ClipboardList className="h-4 w-4 text-blue-500" />
-          <h4 className="font-medium text-sm text-blue-500">Solicitud de Servicio</h4>
+          <h4 className="font-medium text-sm text-blue-500">
+            {expediente.solFechaSolicitud ? 'Editar Solicitud de Servicio' : 'Nueva Solicitud de Servicio'}
+          </h4>
         </div>
-        <p className="text-xs text-muted-foreground">
-          En esta sección el inversionista le solicita al constructor la respuesta
-          de su aceptación para ejecutar la obra. Se presenta el alcance de los
-          trabajos y la descripción a ejecutar.
-        </p>
+
+        <div className="space-y-2">
+          <Label htmlFor="sol-fecha">Fecha de solicitud</Label>
+          <Input
+            id="sol-fecha"
+            type="date"
+            value={fechaSolicitud}
+            onChange={(e) => setFechaSolicitud(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="sol-alcance">Alcance de los trabajos</Label>
+          <Textarea
+            id="sol-alcance"
+            value={alcanceTrabajos}
+            onChange={(e) => setAlcanceTrabajos(e.target.value)}
+            placeholder="Describa el alcance de los trabajos solicitados..."
+            rows={3}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="sol-descripcion">Descripción de la obra a ejecutar</Label>
+          <Textarea
+            id="sol-descripcion"
+            value={descripcionObra}
+            onChange={(e) => setDescripcionObra(e.target.value)}
+            placeholder="Descripción detallada de la obra..."
+            rows={3}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="sol-archivo">Documento (PDF o Foto)</Label>
+          <Input
+            id="sol-archivo"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+          />
+          {archivo && (
+            <p className="text-[10px] text-muted-foreground">
+              Archivo seleccionado: {archivo.name} ({(archivo.size / 1024).toFixed(0)} KB)
+            </p>
+          )}
+          {expediente.solDocUrl && !archivo && (
+            <p className="text-[10px] text-muted-foreground">
+              Documento actual: <a href={expediente.solDocUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">{expediente.solDocNombre ?? 'Ver'}</a>
+            </p>
+          )}
+        </div>
       </div>
-      <div className="text-center py-6">
-        <p className="text-sm text-muted-foreground">
-          📋 En próximas interacciones se añadirá:
-        </p>
-        <ul className="text-xs text-muted-foreground/70 mt-2 space-y-1 text-left max-w-md mx-auto">
-          <li>• Formulario de solicitud con alcance y descripción</li>
-          <li>• Subida de documento (PDF/Foto) vía Cloudinary</li>
-          <li>• Respuesta de aceptación del constructor</li>
-          <li>• Fecha de solicitud y fecha de respuesta</li>
-        </ul>
+
+      <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          onClick={handleGuardar}
+          disabled={guardar.isPending}
+        >
+          {guardar.isPending ? (
+            <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
+          ) : (
+            <><Save className="h-3.5 w-3.5 mr-1.5" /> Guardar solicitud</>
+          )}
+        </Button>
+        {expediente.solFechaSolicitud && (
+          <Button size="sm" variant="ghost" onClick={() => setEditando(false)}>
+            <X className="h-3.5 w-3.5 mr-1" />
+            Cancelar
+          </Button>
+        )}
       </div>
     </div>
   )
 }
 
 // ===================================================================
-// Sección: Contrato de Ejecución de Obra (placeholder - enriquecer después)
+// Sección: Contrato de Ejecución de Obra
 // ===================================================================
 
-function ContratoEjecucionSeccion({ objetoId }: { objetoId: string }) {
-  void objetoId
+function ContratoEjecucionSeccion({
+  expediente,
+  constructorContratado,
+  numeroContrato,
+}: {
+  expediente: ExpedienteItem
+  constructorContratado: string
+  numeroContrato: string
+}) {
+  const { offline } = usePuedeEscribir()
+  const guardar = useGuardarContrato()
+  const [editando, setEditando] = useState(false)
+
+  const [fechaFirma, setFechaFirma] = useState(
+    expediente.conFechaFirma ? expediente.conFechaFirma.split('T')[0] : '',
+  )
+  const [valorContrato, setValorContrato] = useState(
+    expediente.conValorContrato ? String(expediente.conValorContrato) : '',
+  )
+  const [plazoEjecucion, setPlazoEjecucion] = useState(
+    expediente.conPlazoEjecucion ? String(expediente.conPlazoEjecucion) : '',
+  )
+  const [fechaInicio, setFechaInicio] = useState(
+    expediente.conFechaInicio ? expediente.conFechaInicio.split('T')[0] : '',
+  )
+  const [fechaFin, setFechaFin] = useState(
+    expediente.conFechaFin ? expediente.conFechaFin.split('T')[0] : '',
+  )
+  const [archivo, setArchivo] = useState<File | null>(null)
+
+  const handleGuardar = async () => {
+    try {
+      await guardar.mutateAsync({
+        expedienteId: expediente.id,
+        fechaFirma: fechaFirma || null,
+        valorContrato: valorContrato || null,
+        plazoEjecucion: plazoEjecucion || null,
+        fechaInicio: fechaInicio || null,
+        fechaFin: fechaFin || null,
+        archivo,
+      })
+      toast.success('Contrato guardado correctamente')
+      setEditando(false)
+      setArchivo(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al guardar')
+    }
+  }
+
+  // === Modo lectura ===
+  if (!editando && expediente.conFechaFirma) {
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-4 space-y-3">
+          <div className="flex items-center gap-2 mb-1">
+            <FileText className="h-4 w-4 text-violet-500" />
+            <h4 className="font-medium text-sm text-violet-500">Contrato de Ejecución de Obra</h4>
+          </div>
+
+          {/* Datos vinculados del objeto de obra (no editables aquí) */}
+          <div className="rounded-md bg-violet-500/10 border border-violet-500/20 px-3 py-2">
+            <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-0.5">Vinculado al objeto</p>
+            <div className="flex items-center gap-3 text-xs">
+              <span><Building2 className="h-3 w-3 inline mr-1" />{constructorContratado}</span>
+              <span className="text-muted-foreground">·</span>
+              <span>Contrato {numeroContrato}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de firma</p>
+              <p className="text-sm font-mono">
+                {new Date(expediente.conFechaFirma).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Valor del contrato</p>
+              <p className="text-sm font-mono font-bold">
+                {expediente.conValorContrato ? formatCUP(expediente.conValorContrato) : '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Plazo (días)</p>
+              <p className="text-sm font-mono">{expediente.conPlazoEjecucion ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de inicio</p>
+              <p className="text-sm font-mono">
+                {expediente.conFechaInicio ? new Date(expediente.conFechaInicio).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de fin</p>
+              <p className="text-sm font-mono">
+                {expediente.conFechaFin ? new Date(expediente.conFechaFin).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Documento</p>
+              {expediente.conDocUrl ? (
+                <a href={expediente.conDocUrl} target="_blank" rel="noopener noreferrer"
+                  className="text-sm text-violet-500 hover:underline flex items-center gap-1">
+                  <FileCheck2 className="h-3.5 w-3.5" />
+                  {expediente.conDocNombre ?? 'Ver contrato'}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <p className="text-sm text-muted-foreground">Sin documento</p>
+              )}
+            </div>
+          </div>
+        </div>
+        {!offline && (
+          <Button size="sm" variant="outline" onClick={() => setEditando(true)}>
+            <FileText className="h-3.5 w-3.5 mr-1.5" />
+            Editar contrato
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  // === Modo edición ===
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-4">
-        <div className="flex items-center gap-2 mb-2">
+      <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-4 space-y-3">
+        <div className="flex items-center gap-2 mb-1">
           <FileText className="h-4 w-4 text-violet-500" />
-          <h4 className="font-medium text-sm text-violet-500">Contrato de Ejecución de Obra</h4>
+          <h4 className="font-medium text-sm text-violet-500">
+            {expediente.conFechaFirma ? 'Editar Contrato' : 'Nuevo Contrato de Ejecución'}
+          </h4>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Contrato presentado por el constructor luego de su aceptación de la
-          solicitud de servicio.
-        </p>
+
+        {/* Datos vinculados (no editables, vienen del objeto de obra) */}
+        <div className="rounded-md bg-violet-500/10 border border-violet-500/20 px-3 py-2">
+          <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-0.5">
+            Constructor y contrato (vinculados al objeto de obra)
+          </p>
+          <div className="flex items-center gap-3 text-xs">
+            <span><Building2 className="h-3 w-3 inline mr-1" />{constructorContratado}</span>
+            <span className="text-muted-foreground">·</span>
+            <span>Contrato {numeroContrato}</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="con-fecha">Fecha de firma</Label>
+            <Input id="con-fecha" type="date" value={fechaFirma} onChange={(e) => setFechaFirma(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="con-valor">Valor del contrato (CUP)</Label>
+            <Input
+              id="con-valor"
+              type="number"
+              value={valorContrato}
+              onChange={(e) => setValorContrato(e.target.value)}
+              placeholder="0.00"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="con-plazo">Plazo de ejecución (días)</Label>
+            <Input
+              id="con-plazo"
+              type="number"
+              value={plazoEjecucion}
+              onChange={(e) => setPlazoEjecucion(e.target.value)}
+              placeholder="Ej: 90"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="con-inicio">Fecha de inicio</Label>
+            <Input id="con-inicio" type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="con-fin">Fecha prevista de fin</Label>
+            <Input id="con-fin" type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="con-archivo">Contrato firmado (PDF o Foto)</Label>
+          <Input
+            id="con-archivo"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+          />
+          {archivo && (
+            <p className="text-[10px] text-muted-foreground">
+              Archivo seleccionado: {archivo.name} ({(archivo.size / 1024).toFixed(0)} KB)
+            </p>
+          )}
+          {expediente.conDocUrl && !archivo && (
+            <p className="text-[10px] text-muted-foreground">
+              Documento actual: <a href={expediente.conDocUrl} target="_blank" rel="noopener noreferrer" className="text-violet-500 hover:underline">{expediente.conDocNombre ?? 'Ver'}</a>
+            </p>
+          )}
+        </div>
       </div>
-      <div className="text-center py-6">
-        <p className="text-sm text-muted-foreground">
-          📄 En próximas interacciones se añadirá:
-        </p>
-        <ul className="text-xs text-muted-foreground/70 mt-2 space-y-1 text-left max-w-md mx-auto">
-          <li>• Subida del contrato firmado (PDF) vía Cloudinary</li>
-          <li>• Datos del contrato (fecha, valor, plazo)</li>
-          <li>• Vinculación con los datos del objeto (constructor, NIT)</li>
-          <li>• Suplementos contractuales</li>
-        </ul>
+
+      <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          onClick={handleGuardar}
+          disabled={guardar.isPending}
+        >
+          {guardar.isPending ? (
+            <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
+          ) : (
+            <><Save className="h-3.5 w-3.5 mr-1.5" /> Guardar contrato</>
+          )}
+        </Button>
+        {expediente.conFechaFirma && (
+          <Button size="sm" variant="ghost" onClick={() => setEditando(false)}>
+            <X className="h-3.5 w-3.5 mr-1" />
+            Cancelar
+          </Button>
+        )}
       </div>
     </div>
   )
