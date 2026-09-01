@@ -1145,6 +1145,31 @@ model ExpedienteObra {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
+  // === SECCIÓN 1: Solicitud de Servicio ===
+  // El inversionista solicita al constructor la ejecución de la obra.
+  solFechaSolicitud     DateTime?  // Fecha en que se emite la solicitud
+  solAlcanceTrabajos    String?    // Descripción del alcance de los trabajos
+  solDescripcionObra    String?    // Descripción de la obra a ejecutar
+  solFechaRespuesta     DateTime?  // Fecha de respuesta del constructor
+  solAceptada           Boolean?   // ¿El constructor aceptó?
+  solObservacionesResp  String?    // Observaciones del constructor en su respuesta
+  solDocUrl             String?    // URL del documento (PDF/Foto) en Cloudinary
+  solDocNombre          String?    // Nombre original del archivo
+  solDocPublicId        String?    // public_id en Cloudinary (para eliminar)
+
+  // === SECCIÓN 2: Contrato de Ejecución de Obra ===
+  // Contrato presentado por el constructor tras aceptar la solicitud.
+  // Se vincula automáticamente con el constructor y número de contrato
+  // del ObjetoObra (constructorContratado, numeroContrato).
+  conFechaFirma         DateTime?  // Fecha de firma del contrato
+  conValorContrato      Decimal?  @db.Decimal(14, 2)  // Valor del contrato (CUP)
+  conPlazoEjecucion     Int?      // Plazo en días
+  conFechaInicio        DateTime?  // Fecha de inicio de la obra
+  conFechaFin           DateTime?  // Fecha prevista de finalización
+  conDocUrl             String?    // URL del contrato (PDF) en Cloudinary
+  conDocNombre          String?    // Nombre original del archivo
+  conDocPublicId        String?    // public_id en Cloudinary
+
   objetoObra      ObjetoObra          @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
   documentos      DocumentoExpediente[]
 

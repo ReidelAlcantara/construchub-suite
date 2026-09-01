@@ -20,6 +20,23 @@ export interface ExpedienteConDatos {
   fechaCierre: Date | null
   createdAt: Date
   updatedAt: Date
+  // === Solicitud de Servicio ===
+  solFechaSolicitud: Date | null
+  solAlcanceTrabajos: string | null
+  solDescripcionObra: string | null
+  solFechaRespuesta: Date | null
+  solAceptada: boolean | null
+  solObservacionesResp: string | null
+  solDocUrl: string | null
+  solDocNombre: string | null
+  // === Contrato de Ejecución ===
+  conFechaFirma: Date | null
+  conValorContrato: number | null
+  conPlazoEjecucion: number | null
+  conFechaInicio: Date | null
+  conFechaFin: Date | null
+  conDocUrl: string | null
+  conDocNombre: string | null
   // Datos del objeto de obra
   objetoObra: {
     id: string
@@ -85,6 +102,23 @@ function mapExpediente(p: any): ExpedienteConDatos {
     fechaCierre: p.fechaCierre,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    // Solicitud de Servicio
+    solFechaSolicitud: p.solFechaSolicitud ?? null,
+    solAlcanceTrabajos: p.solAlcanceTrabajos ?? null,
+    solDescripcionObra: p.solDescripcionObra ?? null,
+    solFechaRespuesta: p.solFechaRespuesta ?? null,
+    solAceptada: p.solAceptada ?? null,
+    solObservacionesResp: p.solObservacionesResp ?? null,
+    solDocUrl: p.solDocUrl ?? null,
+    solDocNombre: p.solDocNombre ?? null,
+    // Contrato de Ejecución
+    conFechaFirma: p.conFechaFirma ?? null,
+    conValorContrato: p.conValorContrato ? Number(p.conValorContrato) : null,
+    conPlazoEjecucion: p.conPlazoEjecucion ?? null,
+    conFechaInicio: p.conFechaInicio ?? null,
+    conFechaFin: p.conFechaFin ?? null,
+    conDocUrl: p.conDocUrl ?? null,
+    conDocNombre: p.conDocNombre ?? null,
     objetoObra: {
       id: p.objetoObra.id,
       nombre: p.objetoObra.nombre,
@@ -175,6 +209,86 @@ export const expedienteRepository = {
   /** Elimina un expediente (solo si no tiene documentos) */
   async eliminar(id: string): Promise<void> {
     await db.expedienteObra.delete({ where: { id } })
+  },
+
+  // === Solicitud de Servicio ===
+
+  async guardarSolicitud(
+    expedienteId: string,
+    input: {
+      fechaSolicitud?: Date | null
+      alcanceTrabajos?: string | null
+      descripcionObra?: string | null
+      docUrl?: string | null
+      docNombre?: string | null
+      docPublicId?: string | null
+    },
+  ): Promise<ExpedienteConDatos | null> {
+    await db.expedienteObra.update({
+      where: { id: expedienteId },
+      data: {
+        solFechaSolicitud: input.fechaSolicitud ?? null,
+        solAlcanceTrabajos: input.alcanceTrabajos ?? null,
+        solDescripcionObra: input.descripcionObra ?? null,
+        solDocUrl: input.docUrl ?? null,
+        solDocNombre: input.docNombre ?? null,
+        ...(input.docPublicId !== undefined ? { solDocPublicId: input.docPublicId } : {}),
+      },
+      include: expedienteInclude,
+    })
+    return this.obtenerPorId(expedienteId)
+  },
+
+  async guardarRespuestaSolicitud(
+    expedienteId: string,
+    input: {
+      fechaRespuesta?: Date | null
+      aceptada?: boolean | null
+      observacionesResp?: string | null
+    },
+  ): Promise<ExpedienteConDatos | null> {
+    await db.expedienteObra.update({
+      where: { id: expedienteId },
+      data: {
+        solFechaRespuesta: input.fechaRespuesta ?? null,
+        solAceptada: input.aceptada ?? null,
+        solObservacionesResp: input.observacionesResp ?? null,
+      },
+      include: expedienteInclude,
+    })
+    return this.obtenerPorId(expedienteId)
+  },
+
+  // === Contrato de Ejecución de Obra ===
+
+  async guardarContrato(
+    expedienteId: string,
+    input: {
+      fechaFirma?: Date | null
+      valorContrato?: number | null
+      plazoEjecucion?: number | null
+      fechaInicio?: Date | null
+      fechaFin?: Date | null
+      docUrl?: string | null
+      docNombre?: string | null
+      docPublicId?: string | null
+    },
+  ): Promise<ExpedienteConDatos | null> {
+    await db.expedienteObra.update({
+      where: { id: expedienteId },
+      data: {
+        conFechaFirma: input.fechaFirma ?? null,
+        conValorContrato: input.valorContrato ?? null,
+        conPlazoEjecucion: input.plazoEjecucion ?? null,
+        conFechaInicio: input.fechaInicio ?? null,
+        conFechaFin: input.fechaFin ?? null,
+        conDocUrl: input.docUrl ?? null,
+        conDocNombre: input.docNombre ?? null,
+        ...(input.docPublicId !== undefined ? { conDocPublicId: input.docPublicId } : {}),
+      },
+      include: expedienteInclude,
+    })
+    return this.obtenerPorId(expedienteId)
   },
 
   // === Documentos ===
