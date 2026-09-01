@@ -60,9 +60,7 @@ import {
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CertificacionesSeccion } from './certificaciones-seccion'
-import { CartasLimitesPanel } from './cartas-limites-panel'
 import { AreasEstructuraPanel } from './areas-estructura-panel'
-import { CartasVsAreasPanel } from './cartas-vs-areas-panel'
 import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
 
@@ -565,19 +563,6 @@ export function ObjetoDetalle({
         />
       </motion.div>
 
-      {/* === SECCIÓN: CARTAS LÍMITES POR ESPECIALIDAD === */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.3 }}
-      >
-        <CartasLimitesPanel
-          objetoObraId={objeto.id}
-          nombreObjeto={objeto.nombre}
-          nombreObra={obra.nombre}
-        />
-      </motion.div>
-
       {/* === SECCIÓN: ESTRUCTURA DE ÁREAS DE EJECUCIÓN === */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -585,15 +570,6 @@ export function ObjetoDetalle({
         transition={{ duration: 0.3, delay: 0.35 }}
       >
         <AreasEstructuraPanel objetoObraId={objeto.id} />
-      </motion.div>
-
-      {/* === SECCIÓN: DASHBOARD CARTAS VS ÁREAS (análisis cruzado) === */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.4 }}
-      >
-        <CartasVsAreasPanel objetoObraId={objeto.id} />
       </motion.div>
 
       {/* Botón volver al final */}
