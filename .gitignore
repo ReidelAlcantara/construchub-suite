@@ -72,3 +72,4 @@ Caddyfile
 examples/
 mini-services/
 bun.lock
+package-lock.json

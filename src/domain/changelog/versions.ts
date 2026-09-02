@@ -24,10 +24,25 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.17.0'
+export const VERSION_ACTUAL = '1.18.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.17.0 — Actual ===
+  // === v1.18.0 — Actual ===
+  {
+    version: '1.18.0',
+    fecha: '2026-09-02',
+    titulo: 'Pantalla de expediente detallado por objeto de obra',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nueva pantalla de Expediente Detallado: cada objeto de obra tiene su propia pantalla con todo el expediente en cronología (8 pasos numerados sobre línea de tiempo).' },
+      { tipo: 'feature', descripcion: 'Progreso visual del expediente: las tarjetas de objeto muestran badges de avance (Solicitud, Contrato y N documentos) que se van marcando a medida que se crean los elementos.' },
+      { tipo: 'feature', descripcion: 'Nuevo paso 3 — Documentos del Expediente: gestión completa de los 15 tipos de documento (actas, planos, licencias, cronogramas, etc.) con título, descripción, fecha y archivo opcional (PDF/imagen) subido a Cloudinary.' },
+      { tipo: 'feature', descripcion: 'Resumen integrado del expediente: cartas límites (resumen + gestión embebida), áreas de ejecución, certificaciones (con estado de pago), registro fotográfico (galería) y almacén vinculado (vales y facturas comerciales).' },
+      { tipo: 'feature', descripcion: 'Gestión del estado del expediente (Abierto / En revisión / Cerrado) con observaciones directamente desde el encabezado de la pantalla.' },
+      { tipo: 'feature', descripcion: 'KPIs financieros del objeto en la parte superior: total contratado, total certificado, pendiente por facturar (con alerta de sobregiro) y pagado/pendiente de pago.' },
+      { tipo: 'refactor', descripcion: 'Secciones de Solicitud y Contrato extraídas a expediente-secciones.tsx para reutilización; endpoint POST /api/expedientes/[id]/documentos ampliado para aceptar multipart con archivo.' },
+    ],
+  },
+  // === v1.17.0 ===
   {
     version: '1.17.0',
     fecha: '2026-08-24',

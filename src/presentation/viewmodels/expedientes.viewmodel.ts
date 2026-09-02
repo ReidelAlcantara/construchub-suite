@@ -110,6 +110,7 @@ export function useActualizarExpediente() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: EXP_KEY })
       qc.invalidateQueries({ queryKey: ['expediente'] })
+      qc.invalidateQueries({ queryKey: ['expediente-detallado'] })
     },
   })
 }
@@ -125,12 +126,30 @@ export function useAgregarDocumento() {
       fecha?: string
       url?: string
       nombreArchivo?: string
+      archivo?: File | null
     }) => {
-      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, { cache: 'no-store', 
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      })
+      let res: Response
+      if (input.archivo) {
+        // Con archivo: multipart/form-data (la API lo sube a Cloudinary)
+        const formData = new FormData()
+        formData.append('tipo', input.tipo)
+        formData.append('titulo', input.titulo)
+        if (input.descripcion) formData.append('descripcion', input.descripcion)
+        if (input.fecha) formData.append('fecha', input.fecha)
+        formData.append('archivo', input.archivo)
+        res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, {
+          cache: 'no-store',
+          method: 'POST',
+          body: formData,
+        })
+      } else {
+        // Sin archivo: JSON con url opcional
+        res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, { cache: 'no-store',
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        })
+      }
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data.documento
@@ -138,6 +157,7 @@ export function useAgregarDocumento() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: EXP_KEY })
       qc.invalidateQueries({ queryKey: ['expediente'] })
+      qc.invalidateQueries({ queryKey: ['expediente-detallado'] })
     },
   })
 }
@@ -156,6 +176,7 @@ export function useEliminarDocumento() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: EXP_KEY })
       qc.invalidateQueries({ queryKey: ['expediente'] })
+      qc.invalidateQueries({ queryKey: ['expediente-detallado'] })
     },
   })
 }
@@ -323,6 +344,8 @@ export function useGuardarSolicitud() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: EXP_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expediente'] })
+      qc.invalidateQueries({ queryKey: ['expediente-detallado'] })
     },
   })
 }
@@ -360,6 +383,8 @@ export function useGuardarContrato() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: EXP_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expediente'] })
+      qc.invalidateQueries({ queryKey: ['expediente-detallado'] })
     },
   })
 }
