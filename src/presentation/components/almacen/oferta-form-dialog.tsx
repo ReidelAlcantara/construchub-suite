@@ -29,6 +29,7 @@ import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import { useValesDisponibles } from '@/presentation/viewmodels/almacen-vales.viewmodel'
+import { formatFechaUTC } from '@/lib/format'
 
 interface OfertaFormDialogProps {
   open: boolean
@@ -114,8 +115,7 @@ function OfertaFormContent({
     })
   }
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
+  const formatDate = (iso: string) => formatFechaUTC(iso)
 
   return (
     <>

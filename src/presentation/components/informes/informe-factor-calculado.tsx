@@ -33,6 +33,7 @@ import { exportarInformeFactorCalculadoPDF } from './export-factor-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 interface InformeFactorCalculadoProps {
   onVolver: () => void
@@ -42,9 +43,6 @@ function formatCUP(n: number): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps) {
   const { sesion } = useAuthViewModel()

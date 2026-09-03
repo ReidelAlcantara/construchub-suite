@@ -34,6 +34,7 @@ import {
   type SubirEscanerPendienteRef,
 } from '@/presentation/components/compartidos/subir-escaner-pendiente'
 import { SubirEscanerFactura } from '@/presentation/components/compartidos/subir-escaner-factura'
+import { formatFechaUTC } from '@/lib/format'
 
 interface FacturaFormDialogProps {
   open: boolean
@@ -128,8 +129,7 @@ function FacturaFormContent({
     }
   }
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
+  const formatDate = (iso: string) => formatFechaUTC(iso)
 
   return (
     <>

@@ -18,6 +18,7 @@ import type {
   FactorSeccionData,
   ConstructorFactorGroup,
 } from '@/presentation/viewmodels/informes.viewmodel'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 type RGB = [number, number, number]
 const C = {
@@ -39,9 +40,6 @@ function formatCUP(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 export async function exportarInformeFactorCalculadoPDF(
   informe: InformeFactorCalculadoData,

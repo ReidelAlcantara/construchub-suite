@@ -82,6 +82,54 @@ export function formatDateShort(
   })
 }
 
+// ===================================================================
+// Fechas de NEGOCIO (UX-03)
+// ===================================================================
+// Las fechas de negocio (certificaciones, vales, facturas, fotos,
+// documentos, etc.) las elige el usuario como "YYYY-MM-DD" y se
+// guardan como medianoche UTC. Formatearlas en hora local cubana
+// (UTC-5) las mostraba un día menos: el usuario elige "1 de junio"
+// y ve "31 de mayo".
+//
+// Estas variantes formatean SIEMPRE en timeZone UTC — el día que se
+// muestra es exactamente el día que se eligió. Reservadas para fechas
+// de negocio; los instantes reales (createdAt, fechaPago, etc.)
+// siguen mostrándose en hora local con formatDate.
+// ===================================================================
+
+/**
+ * Formatea una fecha de negocio como "22 ago 2026" (UTC).
+ * Ej: "2026-08-22T00:00:00Z" -> "22 ago 2026" también en Cuba.
+ */
+export function formatFechaUTC(
+  iso: string | Date | null | undefined,
+): string {
+  if (!iso) return '—'
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleDateString('es-CU', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+/**
+ * Formatea una fecha de negocio con mes completo: "22 de agosto de 2026" (UTC).
+ */
+export function formatFechaLargaUTC(
+  iso: string | Date | null | undefined,
+): string {
+  if (!iso) return '—'
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleDateString('es-CU', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 /**
  * Formatea bytes como KB/MB/GB legible.
  * Ej: 1048576 -> "1.0 MB"

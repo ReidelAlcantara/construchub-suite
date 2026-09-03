@@ -72,6 +72,7 @@ import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-in
 import { GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 // === Helpers ===
 function formatNumber(n: number): string {
@@ -92,12 +93,6 @@ function formatCUP(n: number): string {
   return formatNumber(n) + ' CUP'
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('es-CU', {
-    day: '2-digit', month: 'short', year: 'numeric',
-  })
-}
 
 const ESTADOS_CARTA = [
   { value: 'BORRADOR', label: 'Borrador', color: 'bg-muted text-muted-foreground', icon: Clock },

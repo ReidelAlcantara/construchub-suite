@@ -44,10 +44,8 @@ import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-in
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -121,7 +119,7 @@ export function FotosObrasPanel() {
     for (const foto of fotos) {
       const d = new Date(foto.fecha)
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-      const label = d.toLocaleDateString('es-CU', { month: 'long', year: 'numeric' })
+      const label = d.toLocaleDateString('es-CU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
       if (!grupos.has(key)) grupos.set(key, [])
       grupos.get(key)!.push(foto)
       // Guardar el label como propiedad del array

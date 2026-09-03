@@ -48,6 +48,7 @@ import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import type { EstadoDocumento } from '@/domain/types'
+import { formatFechaUTC } from '@/lib/format'
 
 const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
   BORRADOR: { label: 'Borrador', variant: 'default' },
@@ -77,12 +78,7 @@ export function FacturasList() {
     )
   })
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-CU', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
+  const formatDate = (iso: string) => formatFechaUTC(iso)
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">

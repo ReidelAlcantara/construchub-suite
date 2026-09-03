@@ -37,6 +37,7 @@ import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 const CATEGORIAS: { id: CategoriaFacturaServicio; label: string; icon: typeof Receipt; color: string }[] = [
   { id: 'ALIMENTACION', label: 'Alimentación', icon: Utensils, color: 'bg-orange-500/10 text-orange-500' },
@@ -59,9 +60,6 @@ function formatCUP(valor: number): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valor) + ' CUP'
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 export function FacturasServicioPanel() {
   const [categoriaActiva, setCategoriaActiva] = useState<CategoriaFacturaServicio | 'TODAS'>('TODAS')

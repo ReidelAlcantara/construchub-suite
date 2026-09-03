@@ -14,6 +14,7 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { InformeObjetoData } from '@/presentation/viewmodels/informes.viewmodel'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 // === Colores corporativos (RGB) ===
 type RGB = [number, number, number]
@@ -37,9 +38,6 @@ function formatCUP(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
 }
 
-function formatDate(iso: string | Date): string {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 export async function exportarInformeObjetoPDF(
   informe: InformeObjetoData,

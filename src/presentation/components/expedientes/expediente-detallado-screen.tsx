@@ -60,6 +60,7 @@ import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-in
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import type { EstadoExpediente, TipoDocumentoExpediente } from '@/domain/types'
+import { formatFechaUTC } from '@/lib/format'
 
 // === Catálogo de tipos de documento del expediente ===
 const TIPOS_DOCUMENTO: { value: TipoDocumentoExpediente; label: string; icon: LucideIcon }[] = [
@@ -633,7 +634,7 @@ function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem | null |
                   )}
                   <div className="flex items-center gap-3 mt-1 flex-wrap">
                     <span className="text-[10px] text-muted-foreground font-mono">
-                      {new Date(doc.fecha).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      {formatFechaUTC(doc.fecha)}
                     </span>
                     {doc.url && (
                       <a
@@ -918,7 +919,7 @@ function CertificacionesSeccion({ detallado }: { detallado: ExpedienteDetalladoD
               )}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              {new Date(c.fecha).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
+              {formatFechaUTC(c.fecha)}
               {c.constructorNombre ? ` · ${c.constructorNombre}` : ''}
             </p>
           </div>
@@ -1028,7 +1029,7 @@ function AlmacenSeccion({ detallado }: { detallado: ExpedienteDetalladoData | un
             >
               <div className="min-w-0">
                 <p className="text-xs font-medium">
-                  {new Date(v.fecha).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  {formatFechaUTC(v.fecha)}
                   {v.clienteNombre ? ` · ${v.clienteNombre}` : ''}
                 </p>
                 {v.observaciones && (
@@ -1054,7 +1055,7 @@ function AlmacenSeccion({ detallado }: { detallado: ExpedienteDetalladoData | un
             >
               <div className="min-w-0">
                 <p className="text-xs font-medium">
-                  {new Date(f.fecha).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  {formatFechaUTC(f.fecha)}
                   {f.clienteNombre ? ` · ${f.clienteNombre}` : ''}
                 </p>
                 {f.observaciones && (

@@ -44,6 +44,7 @@ import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import type { EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
   BORRADOR: { label: 'Borrador', variant: 'default' },
@@ -57,9 +58,6 @@ function formatCUP(valor: number | null | undefined): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valor) + ' CUP'
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 type Tab = 'presupuestos' | 'certificaciones' | 'precons3'
 

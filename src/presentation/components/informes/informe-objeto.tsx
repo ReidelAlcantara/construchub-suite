@@ -35,6 +35,7 @@ import { exportarInformeObjetoPDF } from './export-informe-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
 interface InformeObjetoProps {
   objetoId: string
@@ -52,9 +53,6 @@ function formatNumber(n: number): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n)
 }
 
-function formatDate(iso: string | Date): string {
-  return new Date(iso).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 
 export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
   const { data: informe, isLoading, error } = useInformeObjeto(objetoId)

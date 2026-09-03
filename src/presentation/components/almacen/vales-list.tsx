@@ -48,6 +48,7 @@ import { ValeFormDialog } from './vale-form-dialog'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import type { EstadoDocumento } from '@/domain/types'
+import { formatFechaUTC } from '@/lib/format'
 
 interface ValesListProps {
   onSeleccionarVale: (id: string) => void
@@ -81,13 +82,7 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
     )
   })
 
-  const formatDate = (iso: string) => {
-    return new Date(iso).toLocaleDateString('es-CU', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
-  }
+  const formatDate = (iso: string) => formatFechaUTC(iso)
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">

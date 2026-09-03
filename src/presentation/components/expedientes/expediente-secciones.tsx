@@ -26,6 +26,7 @@ import {
 } from '@/presentation/viewmodels/expedientes.viewmodel'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { toast } from 'sonner'
+import { formatFechaLargaUTC, formatFechaUTC } from '@/lib/format'
 
 // === Helper de formato monetario ===
 export function formatCUP(n: number | null | undefined): string {
@@ -79,7 +80,7 @@ export function SolicitudServicioSeccion({ expediente }: { expediente: Expedient
             <div>
               <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de solicitud</p>
               <p className="text-sm font-mono">
-                {new Date(expediente.solFechaSolicitud).toLocaleDateString('es-CU', { day: '2-digit', month: 'long', year: 'numeric' })}
+                {formatFechaLargaUTC(expediente.solFechaSolicitud)}
               </p>
             </div>
             <div>
@@ -279,7 +280,7 @@ export function ContratoEjecucionSeccion({
             <div>
               <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de firma</p>
               <p className="text-sm font-mono">
-                {new Date(expediente.conFechaFirma).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
+                {formatFechaUTC(expediente.conFechaFirma)}
               </p>
             </div>
             <div>
@@ -295,13 +296,13 @@ export function ContratoEjecucionSeccion({
             <div>
               <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de inicio</p>
               <p className="text-sm font-mono">
-                {expediente.conFechaInicio ? new Date(expediente.conFechaInicio).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                {formatFechaUTC(expediente.conFechaInicio)}
               </p>
             </div>
             <div>
               <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Fecha de fin</p>
               <p className="text-sm font-mono">
-                {expediente.conFechaFin ? new Date(expediente.conFechaFin).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                {formatFechaUTC(expediente.conFechaFin)}
               </p>
             </div>
             <div>
