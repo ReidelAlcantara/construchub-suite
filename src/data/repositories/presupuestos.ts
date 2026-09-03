@@ -11,6 +11,7 @@ import type {
   CertificacionObraConRelaciones,
   EstadoDocumento,
 } from '@/domain/types'
+import { calcularValoresFinancieros } from '@/domain/finanzas'
 
 // -------------------------------------------------------------------
 // Constantes
@@ -154,27 +155,6 @@ const certificacionInclude = {
   usuario: { select: { id: true, nombre: true } },
 }
 
-function calcularValoresPresupuesto(p: PresupuestoObra, totalCertificado: number) {
-  if (p.valorContratoInicial === null) {
-    return {
-      valorTotalContratado: null,
-      totalCertificado,
-      pendientePorFacturar: null,
-    }
-  }
-  const suplementos =
-    (p.suplemento1 ?? 0) +
-    (p.suplemento2 ?? 0) +
-    (p.suplemento3 ?? 0) +
-    (p.suplemento4 ?? 0)
-  const total = p.valorContratoInicial + suplementos
-  return {
-    valorTotalContratado: total,
-    totalCertificado,
-    pendientePorFacturar: total - totalCertificado,
-  }
-}
-
 // ===================================================================
 // REPOSITORIO: Presupuestos de Obra
 // ===================================================================
@@ -190,7 +170,8 @@ export const presupuestoRepository = {
       const base = mapPresupuesto(p)
       // Sumar certificaciones asociadas al presupuesto
       const totalCertificado = 0 // Por ahora; cuando exista relación se calcula
-      const derivados = calcularValoresPresupuesto(base, totalCertificado)
+      // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
+      const derivados = calcularValoresFinancieros(base, totalCertificado)
       return {
         ...base,
         constructorItem: p.constructorItem,
@@ -213,7 +194,8 @@ export const presupuestoRepository = {
     if (!item) return null
     const base = mapPresupuesto(item)
     const totalCertificado = 0
-    const derivados = calcularValoresPresupuesto(base, totalCertificado)
+    // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
+    const derivados = calcularValoresFinancieros(base, totalCertificado)
     return {
       ...base,
       constructorItem: item.constructorItem,

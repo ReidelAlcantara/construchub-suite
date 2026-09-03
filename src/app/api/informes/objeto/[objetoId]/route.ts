@@ -17,6 +17,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { adjuntoDocumentoRepository } from '@/data/repositories/adjuntos'
+import {
+  calcularValoresFinancieros,
+  sumarSuplementos,
+} from '@/domain/finanzas'
 
 export async function GET(
   _request: NextRequest,
@@ -112,13 +116,18 @@ export async function GET(
     )
 
     // === Cálculos derivados ===
+    // Fórmula núcleo única en src/domain/finanzas.ts (CAL-03). El campo
+    // se normaliza con ?? 0 para mantener el comportamiento histórico
+    // de esta ruta con objetos sin contrato inicial.
     const valorContratoInicial = Number(objeto.valorContratoInicial ?? 0)
-    const suplementos =
-      Number(objeto.suplemento1 ?? 0) +
-      Number(objeto.suplemento2 ?? 0) +
-      Number(objeto.suplemento3 ?? 0) +
-      Number(objeto.suplemento4 ?? 0)
-    const valorTotalContratado = valorContratoInicial + suplementos
+    const contrato = {
+      valorContratoInicial,
+      suplemento1: Number(objeto.suplemento1 ?? 0),
+      suplemento2: Number(objeto.suplemento2 ?? 0),
+      suplemento3: Number(objeto.suplemento3 ?? 0),
+      suplemento4: Number(objeto.suplemento4 ?? 0),
+    }
+    const suplementos = sumarSuplementos(contrato)
 
     const certificacionesMapeadas = certificaciones.map((c) => {
       const valorCert = Number(c.valorCertificado)
@@ -166,7 +175,9 @@ export async function GET(
     const totalPagado = certPagadas.reduce((s, c) => s + c.totalFactura, 0)
     const totalPendientePago = totalCertificado - totalPagado
 
-    const pendientePorFacturar = valorTotalContratado - totalCertificado
+    // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
+    const { valorTotalContratado, pendientePorFacturar } =
+      calcularValoresFinancieros(contrato, totalCertificado)
     const sobregirado = pendientePorFacturar < 0
     const porcentajeEjecucion =
       valorTotalContratado > 0

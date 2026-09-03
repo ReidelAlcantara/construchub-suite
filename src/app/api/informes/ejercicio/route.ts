@@ -13,6 +13,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  calcularValoresFinancieros,
+  sumarSuplementos,
+} from '@/domain/finanzas'
 
 export async function GET(_request: NextRequest) {
   try {
@@ -45,14 +49,19 @@ export async function GET(_request: NextRequest) {
     })
 
     // === Mapear objetos con sus stats ===
+    // Fórmula núcleo única en src/domain/finanzas.ts (CAL-03). El campo
+    // se normaliza con ?? 0 para mantener el comportamiento histórico
+    // de esta ruta con objetos sin contrato inicial.
     const objetosMapeados = objetos.map((obj) => {
       const valorContratoInicial = Number(obj.valorContratoInicial ?? 0)
-      const suplementos =
-        Number(obj.suplemento1 ?? 0) +
-        Number(obj.suplemento2 ?? 0) +
-        Number(obj.suplemento3 ?? 0) +
-        Number(obj.suplemento4 ?? 0)
-      const valorTotalContratado = valorContratoInicial + suplementos
+      const contrato = {
+        valorContratoInicial,
+        suplemento1: Number(obj.suplemento1 ?? 0),
+        suplemento2: Number(obj.suplemento2 ?? 0),
+        suplemento3: Number(obj.suplemento3 ?? 0),
+        suplemento4: Number(obj.suplemento4 ?? 0),
+      }
+      const suplementos = sumarSuplementos(contrato)
 
       const certificaciones = obj.certificacionesObra.map((c) => {
         const valorCert = Number(c.valorCertificado)
@@ -70,7 +79,9 @@ export async function GET(_request: NextRequest) {
         .filter((c) => c.pagada)
         .reduce((s, c) => s + c.totalFactura, 0)
       const totalPendientePago = totalCertificado - totalPagado
-      const pendientePorFacturar = valorTotalContratado - totalCertificado
+      // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
+      const { valorTotalContratado, pendientePorFacturar } =
+        calcularValoresFinancieros(contrato, totalCertificado)
       const sobregirado = pendientePorFacturar < 0
 
       const porcentajeEjecucion =

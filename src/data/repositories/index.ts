@@ -29,6 +29,9 @@ import type {
   ConfiguracionItem,
   TipoConfiguracion,
 } from '@/domain/types'
+import {
+  calcularValoresFinancieros,
+} from '@/domain/finanzas'
 
 // -------------------------------------------------------------------
 // Mapeadores: convierten registros de Prisma a entidades de dominio.
@@ -470,44 +473,6 @@ function mapObjetoObra(p: {
   }
 }
 
-/**
- * Calcula los valores derivados (no almacenados en BD):
- * - valorTotalContratado = contrato inicial + suplementos
- * - totalCertificado = Σ (valorCertificado - descuentoMateriales) de certificaciones asociadas
- * - pendientePorFacturar = valorTotalContratado - totalCertificado
- *
- * Si falta el contrato inicial, no se puede calcular el total.
- */
-function calcularValoresDerivados(
-  objeto: ObjetoObra,
-  totalCertificado: number = 0,
-): {
-  valorTotalContratado: number | null
-  totalCertificado: number
-  pendientePorFacturar: number | null
-} {
-  // Solo se puede calcular el total si hay contrato inicial.
-  if (objeto.valorContratoInicial === null) {
-    return {
-      valorTotalContratado: null,
-      totalCertificado,
-      pendientePorFacturar: null,
-    }
-  }
-  const suplementos =
-    (objeto.suplemento1 ?? 0) +
-    (objeto.suplemento2 ?? 0) +
-    (objeto.suplemento3 ?? 0) +
-    (objeto.suplemento4 ?? 0)
-  const total = objeto.valorContratoInicial + suplementos
-
-  return {
-    valorTotalContratado: total,
-    totalCertificado,
-    pendientePorFacturar: total - totalCertificado,
-  }
-}
-
 export class PrismaObjetoObraRepository implements IObjetoObraRepository {
   async listarPorObraYEjercicio(
     obraId: string,
@@ -540,7 +505,8 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       const totalCertificado = p.certificacionesObra.reduce((sum, c) => {
         return sum + (Number(c.valorCertificado) - Number(c.descuentoMateriales))
       }, 0)
-      const derivados = calcularValoresDerivados(base, totalCertificado)
+      // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
+      const derivados = calcularValoresFinancieros(base, totalCertificado)
       return {
         ...base,
         nombreObra: p.obra.nombre,
@@ -613,7 +579,8 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       const totalCertificado = p.certificacionesObra.reduce((sum, c) => {
         return sum + (Number(c.valorCertificado) - Number(c.descuentoMateriales))
       }, 0)
-      const derivados = calcularValoresDerivados(base, totalCertificado)
+      // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
+      const derivados = calcularValoresFinancieros(base, totalCertificado)
       return {
         ...base,
         nombreObra: p.obra.nombre,
