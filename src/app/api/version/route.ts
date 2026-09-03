@@ -8,6 +8,8 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+const CRON_SECRET = process.env.CRON_SECRET
+
 export async function GET() {
   try {
     // Obtener la versión más reciente de la BD
@@ -30,8 +32,17 @@ export async function GET() {
   }
 }
 
-// POST: registra una nueva versión (llamado por Vercel postbuild)
+// POST: registra una nueva versión (llamado por el proceso de build
+// con el secreto del cron). Protegido: un registro falso dispararía
+// el diálogo de actualización en todos los clientes.
 export async function POST(request: Request) {
+  // === Protección: requiere header Authorization: Bearer <CRON_SECRET> ===
+  const authHeader = request.headers.get('authorization')
+  const providedSecret = authHeader?.replace('Bearer ', '')
+  if (!CRON_SECRET || providedSecret !== CRON_SECRET) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
+
   try {
     const body = await request.json()
     const { version, commit } = body as { version?: string; commit?: string }
