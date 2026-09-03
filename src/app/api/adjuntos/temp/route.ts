@@ -94,6 +94,18 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'publicId requerido' }, { status: 400 })
     }
 
+    // Seguridad: solo se pueden eliminar assets del namespace de la app.
+    // Los módulos suben temporales con carpetas propias
+    // (construchub/temporales, construchub/certificaciones, etc.), por lo
+    // que se valida el prefijo raíz construchub/ para no tocar assets
+    // ajenos que compartan la cuenta de Cloudinary.
+    if (!publicId.startsWith('construchub/')) {
+      return NextResponse.json(
+        { error: 'Solo se pueden eliminar archivos temporales de ConstrucHub' },
+        { status: 400 },
+      )
+    }
+
     await eliminarArchivoCloudinary(publicId)
     return NextResponse.json({ ok: true })
   } catch (error) {

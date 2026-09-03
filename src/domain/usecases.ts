@@ -192,7 +192,10 @@ export class ActualizarUsuarioUseCase {
         if (!input.pinActual) {
           throw new Error('Debe confirmar su PIN actual para poder cambiarlo')
         }
-        const pinVigenteValido = await this.verificarPin(input.pinActual, actual.pinHash)
+        // El hash se obtiene del repositorio (incluye pinHash internamente),
+        // mismo patrón que AutenticarUsuarioUseCase.
+        const pinHash = (actual as Usuario & { pinHash: string }).pinHash
+        const pinVigenteValido = await this.verificarPin(input.pinActual, pinHash)
         if (!pinVigenteValido) {
           throw new Error('El PIN actual es incorrecto')
         }
