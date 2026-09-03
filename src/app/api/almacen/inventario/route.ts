@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { inventarioRepository } from '@/data/repositories/almacen'
-import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { obtenerSesionActual, tienePermiso } from '@/infrastructure/auth/session'
 
 export async function GET(request: NextRequest) {
   try {
@@ -44,7 +44,13 @@ export async function DELETE(request: NextRequest) {
     if (itemId) {
       await inventarioRepository.eliminar(itemId)
     } else {
-      // Eliminar todo
+      // Borrado masivo: acción destructiva reservada a DUEÑO y ADMINISTRADOR.
+      if (!tienePermiso(sesion, ['DUEÑO', 'ADMINISTRADOR'])) {
+        return NextResponse.json(
+          { error: 'Solo el Dueño o un Administrador pueden eliminar todo el inventario' },
+          { status: 403 },
+        )
+      }
       await inventarioRepository.eliminarTodos(sesion.ejercicioId)
     }
 
