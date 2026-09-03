@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { certificacionRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -45,6 +46,9 @@ export async function PATCH(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const { fecha, mes, ...rest } = body
     const input: Record<string, unknown> = { ...rest }
@@ -71,6 +75,9 @@ export async function DELETE(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     await certificacionRepository.eliminar(id)
     return NextResponse.json({ ok: true })
   } catch (error) {

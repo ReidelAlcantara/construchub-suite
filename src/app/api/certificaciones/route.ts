@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { certificacionRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -50,6 +51,9 @@ export async function POST(request: NextRequest) {
     if (!sesion || !sesion.ejercicioId) {
       return NextResponse.json({ error: 'Sin sesión o ejercicio activo' }, { status: 400 })
     }
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const { fecha, mes, ...rest } = body
     // Ignorar el 'mes' que manda el cliente (puede venir mal formateado).

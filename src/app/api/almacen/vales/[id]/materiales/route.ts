@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { almacenValeRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
 export async function GET(
   _request: NextRequest,
@@ -39,6 +40,9 @@ export async function POST(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const { codigo, descripcion, um, cantidad, observaciones } = body as {
       codigo?: string

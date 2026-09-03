@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { almacenValeRepository, inventarioRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
 export async function GET() {
   try {
@@ -35,6 +36,9 @@ export async function POST(request: NextRequest) {
     if (!sesion.ejercicioId) {
       return NextResponse.json({ error: 'No hay ejercicio activo' }, { status: 400 })
     }
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
 
     const body = await request.json()
     const {

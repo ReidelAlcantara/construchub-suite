@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { presupuestoRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
 export async function GET(
   _request: NextRequest,
@@ -30,6 +31,9 @@ export async function PATCH(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const actualizado = await presupuestoRepository.actualizar(id, body)
     return NextResponse.json({ presupuesto: actualizado })
@@ -47,6 +51,9 @@ export async function DELETE(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     await presupuestoRepository.eliminar(id)
     return NextResponse.json({ ok: true })
   } catch (error) {

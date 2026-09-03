@@ -111,6 +111,51 @@ export async function requiereRolYEjercicio(
 // --- Validación de pertenencia al ejercicio ---
 
 /**
+ * Requiere que el ejercicio contable de la sesión NO esté cerrado
+ * (FLU-01). Antes la única comprobación de cerrado era el cambio de
+ * ejercicio en auth/ejercicio: un usuario con sesión vigente podía
+ * seguir escribiendo en un ejercicio ya cerrado.
+ *
+ * Devuelve null si se puede escribir, o la respuesta de error lista
+ * para retornar desde el route handler.
+ *
+ * Uso:
+ *   const bloqueo = await requerirEjercicioAbierto(sesion)
+ *   if (bloqueo) return bloqueo
+ */
+export async function requerirEjercicioAbierto(
+  sesion: SesionUsuario,
+): Promise<NextResponse | null> {
+  if (!sesion.ejercicioId) {
+    return NextResponse.json(
+      { error: 'Sin ejercicio contable activo' },
+      { status: 400 },
+    )
+  }
+  const ejercicio = await db.ejercicioContable.findUnique({
+    where: { id: sesion.ejercicioId },
+    select: { cerrado: true },
+  })
+  if (!ejercicio) {
+    return NextResponse.json(
+      { error: 'Ejercicio contable no encontrado' },
+      { status: 400 },
+    )
+  }
+  if (ejercicio.cerrado) {
+    return NextResponse.json(
+      {
+        error:
+          'El ejercicio contable está cerrado: no se permiten creaciones, ' +
+          'modificaciones ni borrados sobre sus datos.',
+      },
+      { status: 403 },
+    )
+  }
+  return null
+}
+
+/**
  * Verifica que un recurso identificado por su ID pertenece al
  * ejercicio contable activo de la sesión.
  *

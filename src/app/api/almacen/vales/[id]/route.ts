@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { almacenValeRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import type { EstadoDocumento } from '@/domain/types'
 
 export async function GET(
@@ -40,6 +41,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const input: Record<string, unknown> = {}
     if (body.fecha !== undefined) input.fecha = new Date(body.fecha)
@@ -70,6 +74,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { id } = await params
+    // FLU-01: no se escribe en un ejercicio cerrado
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     await almacenValeRepository.eliminar(id)
     return NextResponse.json({ ok: true })
   } catch (error) {
