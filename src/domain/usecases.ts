@@ -128,11 +128,18 @@ export class ActualizarUsuarioUseCase {
   constructor(
     private readonly usuarioRepo: IUsuarioRepository,
     private readonly hashearPin: (pin: string) => Promise<string>,
+    private readonly verificarPin: (pin: string, hash: string) => Promise<boolean>,
   ) {}
 
   async ejecutar(
     id: string,
-    input: Partial<{ nombre: string; pin: string; rol: RolUsuario; activo: boolean }>,
+    input: Partial<{
+      nombre: string
+      pin: string
+      pinActual: string
+      rol: RolUsuario
+      activo: boolean
+    }>,
     solicitadoPor: SesionUsuario,
   ): Promise<Usuario> {
     if (solicitadoPor.rol === 'USUARIO') {
@@ -173,6 +180,24 @@ export class ActualizarUsuarioUseCase {
     }
 
     if (input.pin !== undefined) {
+      // Protección del dueño: nadie puede cambiar el PIN de un DUEÑO
+      // salvo el propio dueño (evita escalada de privilegio vía PIN).
+      if (actual.rol === 'DUEÑO' && solicitadoPor.usuarioId !== id) {
+        throw new Error('Solo el dueño puede cambiar su propio PIN')
+      }
+
+      // Cambio de PIN propio: exigir el PIN vigente como confirmación
+      // (protege la cuenta aunque la sesión se vea comprometida).
+      if (solicitadoPor.usuarioId === id) {
+        if (!input.pinActual) {
+          throw new Error('Debe confirmar su PIN actual para poder cambiarlo')
+        }
+        const pinVigenteValido = await this.verificarPin(input.pinActual, actual.pinHash)
+        if (!pinVigenteValido) {
+          throw new Error('El PIN actual es incorrecto')
+        }
+      }
+
       if (!/^\d{4,8}$/.test(input.pin)) {
         throw new Error('El PIN debe tener entre 4 y 8 dígitos numéricos')
       }

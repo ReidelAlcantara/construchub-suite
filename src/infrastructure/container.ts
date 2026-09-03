@@ -57,6 +57,7 @@ export const crearUsuarioUseCase = new CrearUsuarioUseCase(
 export const actualizarUsuarioUseCase = new ActualizarUsuarioUseCase(
   usuarioRepository,
   hashearPin,
+  verificarPin,
 )
 
 // --- Casos de uso de ejercicios contables ---

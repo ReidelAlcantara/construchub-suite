@@ -67,6 +67,7 @@ export function useActualizarUsuario() {
       id: string
       nombre?: string
       pin?: string
+      pinActual?: string
       rol?: RolUsuario
       activo?: boolean
     }) => {

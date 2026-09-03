@@ -305,6 +305,7 @@ export function AdminPanel() {
       {usuarioEditar && (
         <EditarUsuarioDialog
           usuario={usuarioEditar}
+          esPropioUsuario={sesion?.usuarioId === usuarioEditar.id}
           onOpenChange={(open) => !open && setUsuarioEditar(null)}
           onActualizar={async (input) => {
             try {
@@ -502,16 +503,19 @@ function CrearUsuarioDialog({
 // -------------------------------------------------------------------
 function EditarUsuarioDialog({
   usuario,
+  esPropioUsuario,
   onOpenChange,
   onActualizar,
   cargando,
   esDueño,
 }: {
   usuario: { id: string; nombre: string; rol: RolUsuario }
+  esPropioUsuario: boolean
   onOpenChange: (open: boolean) => void
   onActualizar: (input: {
     nombre?: string
     pin?: string
+    pinActual?: string
     rol?: RolUsuario
   }) => void
   cargando: boolean
@@ -519,15 +523,29 @@ function EditarUsuarioDialog({
 }) {
   const [nombre, setNombre] = useState(usuario.nombre)
   const [pin, setPin] = useState('')
+  const [pinActual, setPinActual] = useState('')
   const [rol, setRol] = useState<RolUsuario>(usuario.rol)
 
   const handleSubmit = () => {
-    const input: { nombre?: string; pin?: string; rol?: RolUsuario } = {}
+    const input: {
+      nombre?: string
+      pin?: string
+      pinActual?: string
+      rol?: RolUsuario
+    } = {}
     if (nombre.trim() !== usuario.nombre && nombre.trim().length >= 3) {
       input.nombre = nombre.trim()
     }
     if (pin && /^\d{4,8}$/.test(pin)) {
       input.pin = pin
+      // Cambio de PIN propio: el servidor exige confirmar el PIN vigente.
+      if (esPropioUsuario) {
+        if (!pinActual) {
+          toast.error('Confirme su PIN actual para poder cambiarlo')
+          return
+        }
+        input.pinActual = pinActual
+      }
     }
     if (rol !== usuario.rol) {
       input.rol = rol
@@ -566,6 +584,20 @@ function EditarUsuarioDialog({
               inputMode="numeric"
             />
           </div>
+          {esPropioUsuario && pin.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="edit-pin-actual">PIN actual (confirmación)</Label>
+              <Input
+                id="edit-pin-actual"
+                value={pinActual}
+                onChange={(e) =>
+                  setPinActual(e.target.value.replace(/\D/g, '').slice(0, 8))
+                }
+                placeholder="Confirme su PIN vigente"
+                inputMode="numeric"
+              />
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="edit-rol">Rol</Label>
             <Select

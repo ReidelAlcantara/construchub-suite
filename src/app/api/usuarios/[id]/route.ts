@@ -24,16 +24,17 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const { nombre, pin, rol, activo } = body as {
+    const { nombre, pin, pinActual, rol, activo } = body as {
       nombre?: string
       pin?: string
+      pinActual?: string
       rol?: RolUsuario
       activo?: boolean
     }
 
     const actualizado = await actualizarUsuarioUseCase.ejecutar(
       id,
-      { nombre, pin, rol, activo },
+      { nombre, pin, pinActual, rol, activo },
       sesion,
     )
 
