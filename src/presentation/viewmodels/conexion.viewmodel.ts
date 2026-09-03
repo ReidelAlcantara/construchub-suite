@@ -27,6 +27,13 @@ import { toast } from 'sonner'
 
 export type EstadoConexion = 'online' | 'offline' | 'verificando'
 
+/**
+ * Espejo del estado de conexión FUERA de React. Lo actualiza useConexion
+ * en cada cambio y lo leen utilidades no-reactivas (p. ej. ejecutarOEncolar)
+ * para decidir el fallback de encolado ante fallos de red reales.
+ */
+export const estadoConexionRef: { estado: EstadoConexion } = { estado: 'verificando' }
+
 const PING_INTERVAL = 30 * 1000 // Verificar cada 30s
 const PING_TIMEOUT = 3000 // 3s de timeout
 const PING_URL = '/api/version' // Endpoint ligero para ping
@@ -36,6 +43,12 @@ export function useConexion() {
   const [ultimoPing, setUltimoPing] = useState<Date | null>(null)
   const queryClient = useQueryClient()
   const estadoAnteriorRef = useRef<EstadoConexion>('verificando')
+
+  // Cambia el estado manteniendo sincronizado el espejo no-reactivo.
+  const actualizarEstado = useCallback((nuevo: EstadoConexion) => {
+    estadoConexionRef.estado = nuevo
+    setEstado(nuevo)
+  }, [])
 
   // Verificación real: hace ping al servidor con timeout
   const verificarServidor = useCallback(async (): Promise<boolean> => {
@@ -61,21 +74,23 @@ export function useConexion() {
   const verificarCompleta = useCallback(async () => {
     // Si navigator.onLine es false, no hay red — offline seguro
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setEstado('offline')
+      actualizarEstado('offline')
       setUltimoPing(new Date())
       return
     }
 
     // Si hay red, verificar que el servidor responde
-    setEstado((actual) => (actual === 'online' ? actual : 'verificando'))
+    // (mantiene 'online' si ya lo estaba; 'verificando' en otro caso)
+    actualizarEstado(estadoConexionRef.estado === 'online' ? 'online' : 'verificando')
     const serverOk = await verificarServidor()
-    setEstado(serverOk ? 'online' : 'offline')
+    actualizarEstado(serverOk ? 'online' : 'offline')
     setUltimoPing(new Date())
-  }, [verificarServidor])
+  }, [verificarServidor, actualizarEstado])
 
   useEffect(() => {
-    // Verificación inicial
-    verificarCompleta()
+    // Verificación inicial — deferida un tick: evita setState síncrono
+    // dentro del cuerpo del efecto (react-hooks/set-state-in-effect).
+    const tInicial = setTimeout(() => void verificarCompleta(), 0)
 
     // Escuchar eventos de cambio de red del navegador
     const handleOnline = () => {
@@ -83,7 +98,7 @@ export function useConexion() {
       verificarCompleta()
     }
     const handleOffline = () => {
-      setEstado('offline')
+      actualizarEstado('offline')
       setUltimoPing(new Date())
     }
 
@@ -94,6 +109,7 @@ export function useConexion() {
     const interval = setInterval(verificarCompleta, PING_INTERVAL)
 
     return () => {
+      clearTimeout(tInicial)
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
       clearInterval(interval)
@@ -127,9 +143,9 @@ export function useConexion() {
 
   // Forzar verificación manual
   const forzarVerificacion = useCallback(() => {
-    setEstado('verificando')
+    actualizarEstado('verificando')
     verificarCompleta()
-  }, [verificarCompleta])
+  }, [verificarCompleta, actualizarEstado])
 
   return {
     estado,
