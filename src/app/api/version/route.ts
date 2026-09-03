@@ -1,35 +1,38 @@
 // ===================================================================
 // API ROUTE: /api/version
 // ===================================================================
-// Devuelve la versión actual de la app. Se usa para detectar
-// nuevos deploys y mostrar diálogo de actualización.
+// GET  -> versión actual de la app, SIN base de datos (PERF-07).
+//         Responde desde la constante compilada VERSION_ACTUAL y se
+//         cachea 60 s en el CDN de Vercel. El ping de conectividad
+//         del cliente golpea esta ruta cada 30 s por cliente: antes
+//         cada ping hacía db.appVersion.findFirst (~2.880 consultas
+//         diarias por cliente); ahora ninguna.
+// POST -> registra una nueva versión (llamado por el proceso de build
+//         con el secreto del cron). Sigue escribiendo en la BD para
+//         dejar registro histórico de despliegues.
 // ===================================================================
 
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { VERSION_ACTUAL } from '@/domain/changelog/versions'
 
 const CRON_SECRET = process.env.CRON_SECRET
 
 export async function GET() {
-  try {
-    // Obtener la versión más reciente de la BD
-    const version = await db.appVersion.findFirst({
-      orderBy: { deployAt: 'desc' },
-    })
-
-    return NextResponse.json({
-      version: version?.version ?? '0.0.0',
-      deployAt: version?.deployAt ?? null,
-      commit: version?.commit ?? null,
-    })
-  } catch {
-    // Si no hay tabla o error, devolver versión por defecto
-    return NextResponse.json({
-      version: '0.0.0',
+  return NextResponse.json(
+    {
+      version: VERSION_ACTUAL,
       deployAt: null,
       commit: null,
-    })
-  }
+    },
+    // Cacheada en el CDN: el ping (HEAD, cache: no-store) y los GET
+    // repetidos no llegan a la función salvo 1 vez por minuto y región.
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+      },
+    },
+  )
 }
 
 // POST: registra una nueva versión (llamado por el proceso de build
