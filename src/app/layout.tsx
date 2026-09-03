@@ -14,6 +14,7 @@ import { ThemeProvider } from "@/presentation/components/theme-provider"
 import { ServiceWorkerRegistration } from "@/presentation/components/sw-registration"
 import { UpdateNotifier } from "@/presentation/components/update-notify/update-notifier"
 import { ConexionProvider } from "@/presentation/contexts/conexion-context"
+import { InterceptorSesion401 } from "@/presentation/components/interceptor-sesion"
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swap" })
 const outfit = Outfit({ variable: "--font-display", subsets: ["latin"], display: "swap" })
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <QueryProvider>
             <ConexionProvider>
+              <InterceptorSesion401 />
               {children}
               <Toaster />
               <SonnerToaster position="top-right" richColors />
