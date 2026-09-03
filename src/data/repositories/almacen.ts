@@ -754,6 +754,13 @@ export const inventarioRepository = {
    * Reemplaza todo el inventario del ejercicio con los items del Excel.
    * Si ya existe un item con la misma referencia, se actualiza.
    * Si no existe, se crea.
+   *
+   * PERF-08: antes hacía findUnique + create/update POR FILA (2N
+   * consultas por importación) y sin transacción — 500 filas eran
+   * ~1.000 consultas y un fallo a mitad de camino dejaba la importación
+   * a medias. Ahora: 1 consulta para leer existentes, 1 createMany para
+   * los nuevos y los updates agrupados en UNA transacción (si algo
+   * falla, no se escribe nada).
    */
   async importarMasivo(
     ejercicioId: string,
@@ -766,22 +773,61 @@ export const inventarioRepository = {
       costoMN: number
     }>,
   ): Promise<{ creados: number; actualizados: number }> {
-    let creados = 0
-    let actualizados = 0
+    // 1) Leer en UNA consulta qué referencias ya existen en el ejercicio.
+    const referencias = [...new Set(items.map((i) => i.referencia))]
+    const existentes = await db.inventarioItem.findMany({
+      where: { ejercicioId, referencia: { in: referencias } },
+      select: { referencia: true },
+    })
+    const refsExistentes = new Set(existentes.map((e) => e.referencia))
+
+    // 2) Clasificar filas respetando el orden del archivo:
+    //    - primera aparición de una referencia nueva → crear (createMany)
+    //    - referencias ya existentes en BD o repetidas en el archivo →
+    //      actualizar (mismo resultado que el bucle anterior, donde la
+    //      última fila duplicada terminaba ganando).
+    const aCrear: Array<{
+      referencia: string
+      descripcion: string
+      um: string
+      cantidad: number
+      disponible: number
+      costoMN: number
+      ejercicioId: string
+    }> = []
+    const aActualizar: Array<{
+      referencia: string
+      descripcion: string
+      um: string
+      cantidad: number
+      costoMN: number
+    }> = []
+    const vistasEnArchivo = new Set<string>()
 
     for (const item of items) {
-      const existente = await db.inventarioItem.findUnique({
-        where: {
-          referencia_ejercicioId: {
-            referencia: item.referencia,
-            ejercicioId,
-          },
-        },
-      })
+      if (!refsExistentes.has(item.referencia) && !vistasEnArchivo.has(item.referencia)) {
+        aCrear.push({ ...item, ejercicioId })
+        vistasEnArchivo.add(item.referencia)
+      } else {
+        aActualizar.push(item)
+      }
+    }
 
-      if (existente) {
-        await db.inventarioItem.update({
-          where: { id: existente.id },
+    // 3) Escribir todo dentro de una transacción: o se importa completo
+    //    o no se importa nada.
+    let actualizados = 0
+    await db.$transaction(async (tx) => {
+      if (aCrear.length > 0) {
+        await tx.inventarioItem.createMany({ data: aCrear })
+      }
+      for (const item of aActualizar) {
+        await tx.inventarioItem.update({
+          where: {
+            referencia_ejercicioId: {
+              referencia: item.referencia,
+              ejercicioId,
+            },
+          },
           data: {
             descripcion: item.descripcion,
             um: item.um,
@@ -791,23 +837,10 @@ export const inventarioRepository = {
           },
         })
         actualizados++
-      } else {
-        await db.inventarioItem.create({
-          data: {
-            referencia: item.referencia,
-            descripcion: item.descripcion,
-            um: item.um,
-            cantidad: item.cantidad,
-            disponible: item.disponible,
-            costoMN: item.costoMN,
-            ejercicioId,
-          },
-        })
-        creados++
       }
-    }
+    })
 
-    return { creados, actualizados }
+    return { creados: aCrear.length, actualizados }
   },
 
   /**
