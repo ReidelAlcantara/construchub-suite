@@ -5,7 +5,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { presupuestoRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
-import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
+import {
+  requerirEjercicioAbierto,
+  validarPertenenciaEjercicio,
+} from '@/infrastructure/auth/authorization'
 
 export async function GET(
   _request: NextRequest,
@@ -15,6 +18,9 @@ export async function GET(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('presupuestoObra', id, sesion)
+    if (!check.ok) return check.response
     const item = await presupuestoRepository.obtenerPorId(id)
     if (!item) return NextResponse.json({ error: 'No encontrado' }, { status: 404 })
     return NextResponse.json({ presupuesto: item })
@@ -31,6 +37,9 @@ export async function PATCH(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('presupuestoObra', id, sesion)
+    if (!check.ok) return check.response
     // FLU-01: no se escribe en un ejercicio cerrado
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
@@ -67,6 +76,9 @@ export async function DELETE(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('presupuestoObra', id, sesion)
+    if (!check.ok) return check.response
     // FLU-01: no se escribe en un ejercicio cerrado
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo

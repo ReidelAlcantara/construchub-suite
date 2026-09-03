@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { subirArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
 
 const MIME_PERMITIDOS = [
   'application/pdf',
@@ -29,6 +30,9 @@ export async function PATCH(
     }
 
     const { id } = await params
+    // SEC-02: el expediente debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('expedienteObra', id, sesion)
+    if (!check.ok) return check.response
     const contentType = request.headers.get('content-type') ?? ''
 
     let input: Record<string, unknown> = {}

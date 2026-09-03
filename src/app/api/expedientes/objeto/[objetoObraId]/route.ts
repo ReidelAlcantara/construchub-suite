@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
 
 export async function GET(
   _request: NextRequest,
@@ -55,6 +56,9 @@ export async function PATCH(
     }
 
     const { objetoObraId } = await params
+    // SEC-02: el objeto debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('objetoObra', objetoObraId, sesion)
+    if (!check.ok) return check.response
     const body = await request.json()
     const { estado, observaciones } = body as {
       estado?: 'ABIERTO' | 'EN_REVISION' | 'CERRADO'

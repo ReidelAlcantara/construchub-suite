@@ -7,7 +7,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { almacenValeRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
-import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
+import {
+  requerirEjercicioAbierto,
+  validarPertenenciaEjercicio,
+} from '@/infrastructure/auth/authorization'
 import type { EstadoDocumento } from '@/domain/types'
 
 export async function GET(
@@ -20,6 +23,9 @@ export async function GET(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('valeSalida', id, sesion)
+    if (!check.ok) return check.response
     const vale = await almacenValeRepository.obtenerPorId(id)
     if (!vale) {
       return NextResponse.json({ error: 'Vale no encontrado' }, { status: 404 })
@@ -41,6 +47,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('valeSalida', id, sesion)
+    if (!check.ok) return check.response
     // FLU-01: no se escribe en un ejercicio cerrado
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
@@ -74,6 +83,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio de la sesión
+    const check = await validarPertenenciaEjercicio('valeSalida', id, sesion)
+    if (!check.ok) return check.response
     // FLU-01: no se escribe en un ejercicio cerrado
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
