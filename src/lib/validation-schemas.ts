@@ -146,7 +146,9 @@ export const crearCertificacionSchema = z.object({
   constructorId: z.string().nullable().optional(),
   numeroContrato: z.string().nullable().optional(),
   numeroFactura: z.string().nullable().optional(),
-  valorCertificado: positivo,
+  // nonnegative (y no 'positivo'): el formulario puede enviar 0 y el
+  // backend siempre lo aceptó — mismo comportamiento que antes de Zod.
+  valorCertificado: z.number().nonnegative(),
   descuentoMateriales: z.number().nonnegative().optional().default(0),
   factor: z.number().nonnegative().nullable().optional(),
   elaboradoPorId: z.string().nullable().optional(),
@@ -154,6 +156,25 @@ export const crearCertificacionSchema = z.object({
 })
 
 export type CrearCertificacionInput = z.infer<typeof crearCertificacionSchema>
+
+// === Presupuestos de obra ===
+
+export const crearPresupuestoSchema = z.object({
+  observaciones: z.string().nullable().optional(),
+  obraId: z.string().min(1, 'obraId obligatorio'),
+  objetoObraId: z.string().min(1, 'objetoObraId obligatorio'),
+  constructorId: z.string().nullable().optional(),
+  numeroContrato: z.string().nullable().optional(),
+  valorContratoInicial: z.number().nonnegative().nullable().optional(),
+  suplemento1: z.number().nonnegative().nullable().optional(),
+  suplemento2: z.number().nonnegative().nullable().optional(),
+  suplemento3: z.number().nonnegative().nullable().optional(),
+  suplemento4: z.number().nonnegative().nullable().optional(),
+  elaboradoPorId: z.string().nullable().optional(),
+  aprobadoPorId: z.string().nullable().optional(),
+})
+
+export type CrearPresupuestoInput = z.infer<typeof crearPresupuestoSchema>
 
 // === Vales de salida ===
 

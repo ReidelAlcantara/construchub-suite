@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { presupuestoRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
+import { crearPresupuestoSchema } from '@/lib/validation-schemas'
 
 export async function GET() {
   try {
@@ -31,8 +32,15 @@ export async function POST(request: NextRequest) {
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
     const body = await request.json()
+    // === SEC-04: whitelist Zod — antes se propagaba ...body crudo al
+    // repositorio (estado, ids, campos de BD podían inyectarse) ===
+    const parsed = crearPresupuestoSchema.safeParse(body)
+    if (!parsed.success) {
+      const detalle = parsed.error.issues[0]?.message ?? 'Datos inválidos'
+      return NextResponse.json({ error: detalle }, { status: 400 })
+    }
     const nuevo = await presupuestoRepository.crear({
-      ...body,
+      ...parsed.data,
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
     })

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { certificacionRepository } from '@/data/repositories/presupuestos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
+import { crearCertificacionSchema } from '@/lib/validation-schemas'
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -55,16 +56,24 @@ export async function POST(request: NextRequest) {
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
     const body = await request.json()
-    const { fecha, mes, ...rest } = body
-    // Ignorar el 'mes' que manda el cliente (puede venir mal formateado).
-    // Recalcularlo a partir de la fecha usando UTC para evitar errores
-    // de zona horaria (ej: "Julio 5" en vez de "Julio 2026").
-    const fechaObj = new Date(fecha)
+    // === SEC-04: whitelist Zod (los campos no permitidos se descartan:
+    // estado, pagada, ejercicioId, usuarioId, fechas de pago...) ===
+    const parsed = crearCertificacionSchema.safeParse(body)
+    if (!parsed.success) {
+      const detalle = parsed.error.issues[0]?.message ?? 'Datos inválidos'
+      return NextResponse.json({ error: detalle }, { status: 400 })
+    }
+    // === SEC-04: el factor solo lo escribe el DUEÑO ===
+    // Para otros roles se ignora (la propia UI de no-DUEÑO ya lo envía
+    // como null al editar, así el flujo legítimo no cambia).
+    const { factor, ...datos } = parsed.data
+    const fechaObj = new Date(datos.fecha)
     const mesCalculado = calcularMes(fechaObj)
     const nuevo = await certificacionRepository.crear({
-      ...rest,
+      ...datos,
       fecha: fechaObj,
       mes: mesCalculado,
+      ...(sesion.rol === 'DUEÑO' ? { factor: factor ?? null } : {}),
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
     })

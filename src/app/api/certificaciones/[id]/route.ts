@@ -50,10 +50,29 @@ export async function PATCH(
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
     const body = await request.json()
-    const { fecha, mes, ...rest } = body
-    const input: Record<string, unknown> = { ...rest }
-    if (fecha !== undefined) {
-      const fechaObj = new Date(fecha)
+    // === SEC-04: whitelist explícita de campos (antes se propagaba
+    // ...rest crudo a db.update: estado, pagada, ejercicioId, usuarioId
+    // o fechas de pago podían inyectarse) ===
+    const input: Record<string, unknown> = {}
+    if (body.observaciones !== undefined) input.observaciones = body.observaciones
+    if (body.objetoObraId !== undefined) input.objetoObraId = body.objetoObraId
+    if (body.presupuestoId !== undefined) input.presupuestoId = body.presupuestoId
+    if (body.constructorId !== undefined) input.constructorId = body.constructorId
+    if (body.numeroContrato !== undefined) input.numeroContrato = body.numeroContrato
+    if (body.numeroFactura !== undefined) input.numeroFactura = body.numeroFactura
+    if (body.valorCertificado !== undefined) input.valorCertificado = Number(body.valorCertificado)
+    if (body.descuentoMateriales !== undefined) input.descuentoMateriales = Number(body.descuentoMateriales)
+    if (body.pagada !== undefined) input.pagada = Boolean(body.pagada)
+    if (body.elaboradoPorId !== undefined) input.elaboradoPorId = body.elaboradoPorId
+    if (body.aprobadoPorId !== undefined) input.aprobadoPorId = body.aprobadoPorId
+    if (body.estado !== undefined) input.estado = body.estado
+    // === SEC-04: el factor solo lo escribe el DUEÑO (para otros roles
+    // se ignora; la UI de no-DUEÑO ya lo envía como null) ===
+    if (sesion.rol === 'DUEÑO' && body.factor !== undefined) {
+      input.factor = body.factor === null ? null : Number(body.factor)
+    }
+    if (body.fecha !== undefined) {
+      const fechaObj = new Date(body.fecha)
       input.fecha = fechaObj
       // Recalcular el mes a partir de la fecha (ignorar el 'mes' que
       // manda el cliente para evitar formatos incorrectos como "Julio 5").

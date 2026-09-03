@@ -35,7 +35,23 @@ export async function PATCH(
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
     const body = await request.json()
-    const actualizado = await presupuestoRepository.actualizar(id, body)
+    // === SEC-04: whitelist explícita de campos (antes el body llegaba
+    // crudo a db.update: ejercicioId, usuarioId u otros campos de BD
+    // podían inyectarse) ===
+    const input: Record<string, unknown> = {}
+    if (body.observaciones !== undefined) input.observaciones = body.observaciones
+    if (body.objetoObraId !== undefined) input.objetoObraId = body.objetoObraId
+    if (body.constructorId !== undefined) input.constructorId = body.constructorId
+    if (body.numeroContrato !== undefined) input.numeroContrato = body.numeroContrato
+    if (body.valorContratoInicial !== undefined) input.valorContratoInicial = body.valorContratoInicial
+    if (body.suplemento1 !== undefined) input.suplemento1 = body.suplemento1
+    if (body.suplemento2 !== undefined) input.suplemento2 = body.suplemento2
+    if (body.suplemento3 !== undefined) input.suplemento3 = body.suplemento3
+    if (body.suplemento4 !== undefined) input.suplemento4 = body.suplemento4
+    if (body.elaboradoPorId !== undefined) input.elaboradoPorId = body.elaboradoPorId
+    if (body.aprobadoPorId !== undefined) input.aprobadoPorId = body.aprobadoPorId
+    if (body.estado !== undefined) input.estado = body.estado
+    const actualizado = await presupuestoRepository.actualizar(id, input)
     return NextResponse.json({ presupuesto: actualizado })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error'
