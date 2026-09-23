@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { inventarioRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual, tienePermiso } from '@/infrastructure/auth/session'
+import { validarPertenenciaEjercicio, requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
 export async function GET(request: NextRequest) {
   try {
@@ -41,7 +42,14 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const itemId = searchParams.get('id')
 
+    // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
+
     if (itemId) {
+      // SEC-02: el ítem debe pertenecer al ejercicio contable activo.
+      const pertenencia = await validarPertenenciaEjercicio('inventarioItem', itemId, sesion)
+      if (!pertenencia.ok) return pertenencia.response
       await inventarioRepository.eliminar(itemId)
     } else {
       // Borrado masivo: acción destructiva reservada a DUEÑO y ADMINISTRADOR.

@@ -8,6 +8,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adjuntoDocumentoRepository } from '@/data/repositories/adjuntos'
 import { eliminarArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  validarPertenenciaEjercicio,
+  validarPertenenciaHijo,
+  validarPertenenciaAdjunto,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function DELETE(
   _request: NextRequest,
@@ -20,6 +26,9 @@ export async function DELETE(
     }
 
     const { id } = await params
+    // SEC-02: el adjunto debe referenciar un documento del ejercicio activo.
+    const pertenencia = await validarPertenenciaAdjunto(id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
     const adjunto = await adjuntoDocumentoRepository.obtenerPorId(id)
     if (!adjunto) {
       return NextResponse.json({ error: 'Adjunto no encontrado' }, { status: 404 })

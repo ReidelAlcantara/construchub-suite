@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { subirArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
 
 const MIME_PERMITIDOS = [

@@ -82,6 +82,22 @@ export async function POST(request: NextRequest) {
     if (!archivo || !(archivo instanceof File)) {
       return NextResponse.json({ error: 'Archivo requerido' }, { status: 400 })
     }
+    // SEC-04: validación de tamaño y tipo antes de parsear (xlsx).
+    const TAMANIO_MAX = 5 * 1024 * 1024 // 5 MB
+    const EXTENSIONES_OK = ['.xlsx', '.xls']
+    const nombreArchivo = archivo.name ? archivo.name.toLowerCase() : ''
+    if (!nombreArchivo || !EXTENSIONES_OK.some((ext) => nombreArchivo.endsWith(ext))) {
+      return NextResponse.json(
+        { error: 'El archivo debe ser un Excel (.xlsx o .xls)' },
+        { status: 400 },
+      )
+    }
+    if (archivo.size > TAMANIO_MAX) {
+      return NextResponse.json(
+        { error: 'El archivo supera el máximo de 5 MB' },
+        { status: 400 },
+      )
+    }
 
     // Leer el archivo Excel
     const buffer = await archivo.arrayBuffer()

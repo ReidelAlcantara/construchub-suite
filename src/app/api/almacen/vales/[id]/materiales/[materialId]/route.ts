@@ -7,6 +7,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { almacenValeRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  validarPertenenciaEjercicio,
+  validarPertenenciaHijo,
+  validarPertenenciaAdjunto,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function PATCH(
   request: NextRequest,
@@ -18,6 +24,12 @@ export async function PATCH(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { materialId } = await params
+    // SEC-02: el recurso hijo se valida a través de su padre.
+    const pertenencia = await validarPertenenciaHijo('materialVale', materialId, 'valeId', 'valeSalida', sesion)
+    if (!pertenencia.ok) return pertenencia.response
+    // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const input: Record<string, unknown> = {}
     if (body.codigo !== undefined) input.codigo = body.codigo
@@ -44,6 +56,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
     const { materialId } = await params
+    // SEC-02: el recurso hijo se valida a través de su padre.
+    const pertenencia = await validarPertenenciaHijo('materialVale', materialId, 'valeId', 'valeSalida', sesion)
+    if (!pertenencia.ok) return pertenencia.response
     await almacenValeRepository.eliminarMaterial(materialId)
     return NextResponse.json({ ok: true })
   } catch (error) {

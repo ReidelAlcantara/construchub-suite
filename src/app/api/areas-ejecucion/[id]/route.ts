@@ -8,6 +8,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { areaEjecucionRepository } from '@/data/repositories/areas-ejecucion'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  validarPertenenciaEjercicio,
+  validarPertenenciaHijo,
+  validarPertenenciaAdjunto,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function PATCH(
   request: NextRequest,
@@ -17,6 +23,12 @@ export async function PATCH(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('areaEjecucion', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
+    // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const actualizado = await areaEjecucionRepository.actualizarArea(id, body)
     return NextResponse.json({ area: actualizado })
@@ -35,6 +47,9 @@ export async function DELETE(
     const sesion = await obtenerSesionActual()
     if (!sesion) return NextResponse.json({ error: 'Sin sesión' }, { status: 401 })
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('areaEjecucion', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
     await areaEjecucionRepository.eliminarArea(id)
     return NextResponse.json({ ok: true })
   } catch (error) {

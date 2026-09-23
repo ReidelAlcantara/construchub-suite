@@ -179,7 +179,9 @@ export async function validarPertenenciaEjercicio(
     | 'ofertaComercial'
     | 'facturaComercial'
     | 'facturaServicio'
-    | 'modeloPrecons3',
+    | 'modeloPrecons3'
+    | 'inventarioItem'
+    | 'configuracionItem',
   id: string,
   sesion: SesionUsuario,
 ): Promise<
@@ -212,7 +214,9 @@ export async function validarPertenenciaEjercicio(
     }
   }
 
-  if (registro.ejercicioId !== sesion.ejercicioId) {
+  // CONFIGURACION: los ítems GLOBALES (ejercicioId null) son válidos
+  // para cualquier sesión (así funciona el resto del sistema).
+  if (registro.ejercicioId !== null && registro.ejercicioId !== sesion.ejercicioId) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -227,4 +231,109 @@ export async function validarPertenenciaEjercicio(
   }
 
   return { ok: true, registro }
+}
+
+// --- Validación de recursos HIJOS (sin ejercicioId propio) ---
+
+/**
+ * Valida que un recurso hijo (material de vale, ítem de carta,
+ * cantidad de área) pertenezca al ejercicio activo resolviendo su
+ * padre (SEC-02 — las rutas hijas heredaban el hueco de la padre).
+ *
+ * Uso:
+ *   const check = await validarPertenenciaHijo('materialVale', materialId, 'valeId', 'valeSalida', sesion)
+ */
+export async function validarPertenenciaHijo(
+  modeloHijo:
+    | 'materialVale'
+    | 'cartaLimiteItem'
+    | 'areaCantidad',
+  id: string,
+  campoPadre: string,
+  modeloPadre: 'valeSalida' | 'cartaLimite' | 'areaEjecucion',
+  sesion: SesionUsuario,
+): Promise<{ ok: boolean; response?: NextResponse }> {
+  if (!sesion.ejercicioId) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Sin ejercicio contable activo' },
+        { status: 400 },
+      ),
+    }
+  }
+
+  // 1) Resolver el padre del hijo.
+  // @ts-expect-error — acceso dinámico a un modelo de Prisma
+  const hijo = await db[modeloHijo].findUnique({
+    where: { id },
+    select: { [campoPadre]: true },
+  })
+  if (!hijo) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Recurso no encontrado' },
+        { status: 404 },
+      ),
+    }
+  }
+  const padreId = (hijo as Record<string, string>)[campoPadre]
+
+  // 2) Validar el ejercicio del padre.
+  const check = await validarPertenenciaEjercicio(modeloPadre, padreId, sesion)
+  if (!check.ok) return { ok: false, response: check.response }
+  return { ok: true }
+}
+
+/**
+ * Valida que un ADJUNTO (tabla polimórfica: refTipo/refId) referencie
+ * un documento del ejercicio activo (SEC-02).
+ */
+export async function validarPertenenciaAdjunto(
+  id: string,
+  sesion: SesionUsuario,
+): Promise<{ ok: boolean; response?: NextResponse }> {
+  if (!sesion.ejercicioId) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Sin ejercicio contable activo' },
+        { status: 400 },
+      ),
+    }
+  }
+
+  const adjunto = await db.adjuntoDocumento.findUnique({
+    where: { id },
+    select: { refTipo: true, refId: true },
+  })
+  if (!adjunto) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Adjunto no encontrado' }, { status: 404 }),
+    }
+  }
+
+  // Mapa refTipo → modelo con ejercicioId.
+  const modelos: Partial<Record<string, string>> = {
+    VALE_SALIDA: 'valeSalida',
+    OFERTA_COMERCIAL: 'ofertaComercial',
+    FACTURA_COMERCIAL: 'facturaComercial',
+    FACTURA_SERVICIO: 'facturaServicio',
+    CERTIFICACION: 'certificacionObra',
+    PRESUPUESTO: 'presupuestoObra',
+  }
+  const modelo = modelos[adjunto.refTipo]
+  if (!modelo) {
+    // Tipo sin ejercicio asociado (p. ej. expediente): permitir.
+    return { ok: true }
+  }
+  const check = await validarPertenenciaEjercicio(
+    modelo as Parameters<typeof validarPertenenciaEjercicio>[0],
+    adjunto.refId,
+    sesion,
+  )
+  if (!check.ok) return { ok: false, response: check.response }
+  return { ok: true }
 }

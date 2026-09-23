@@ -9,6 +9,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { eliminarArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  validarPertenenciaEjercicio,
+  validarPertenenciaHijo,
+  validarPertenenciaAdjunto,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function DELETE(
   _request: NextRequest,
@@ -21,6 +27,9 @@ export async function DELETE(
     }
 
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('fotoObra', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
     const foto = await db.fotoObra.findUnique({ where: { id } })
     if (!foto) {
       return NextResponse.json({ error: 'Foto no encontrada' }, { status: 404 })
@@ -54,6 +63,12 @@ export async function PATCH(
     }
 
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('fotoObra', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
+    // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const { descripcion, periodo } = body as {
       descripcion?: string

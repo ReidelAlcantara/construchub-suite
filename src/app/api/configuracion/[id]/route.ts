@@ -12,6 +12,12 @@ import {
   eliminarConfiguracionUseCase,
 } from '@/infrastructure/container'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  validarPertenenciaEjercicio,
+  validarPertenenciaHijo,
+  validarPertenenciaAdjunto,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function PATCH(
   request: NextRequest,
@@ -24,6 +30,12 @@ export async function PATCH(
     }
 
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('configuracionItem', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
+    // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const { nombre, nit, factor, descripcion, activo } = body as {
       nombre?: string
@@ -60,6 +72,9 @@ export async function DELETE(
     }
 
     const { id } = await params
+    // SEC-02: el recurso debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('configuracionItem', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
     await eliminarConfiguracionUseCase.ejecutar(id)
     return NextResponse.json({ ok: true })
   } catch (error) {

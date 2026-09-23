@@ -15,6 +15,12 @@ import {
 } from '@/infrastructure/container'
 import { objetoObraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import {
+  validarPertenenciaEjercicio,
+  validarPertenenciaHijo,
+  validarPertenenciaAdjunto,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function GET(
   request: NextRequest,
@@ -83,6 +89,9 @@ export async function POST(
     }
 
     const { id: obraId } = await params
+    // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
+    const bloqueo = await requerirEjercicioAbierto(sesion)
+    if (bloqueo) return bloqueo
     const body = await request.json()
     const {
       nombre,
