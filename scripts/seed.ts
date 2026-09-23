@@ -69,12 +69,18 @@ async function main() {
   console.log('--- Ejercicios contables ---')
   await asegurarEjercicios(2024)
 
-  // 2. Crear al dueño Reidel Alcantara con PIN 8504 si no existe.
+  // 2. Crear al dueño si no existe.
+  // SEC-13: el PIN inicial NUNCA está hardcodeado en el repo.
+  // Se toma de la variable de entorno PIN_DUENO; si no está definida
+  // se genera uno aleatorio de 6 dígitos que se imprime UNA sola vez.
   console.log('\n--- Usuario Dueño ---')
   const nombreDueño = 'Reidel Alcantara'
   let dueño = await db.usuario.findUnique({ where: { nombre: nombreDueño } })
   if (!dueño) {
-    const pinHash = await hashearPin('8504')
+    const pinDueño =
+      process.env.PIN_DUENO ??
+      String(Math.floor(100000 + Math.random() * 900000))
+    const pinHash = await hashearPin(pinDueño)
     dueño = await db.usuario.create({
       data: {
         nombre: nombreDueño,
@@ -83,7 +89,14 @@ async function main() {
         activo: true,
       },
     })
-    console.log(`✅ Dueño creado: ${dueño.nombre} (rol: DUEÑO, PIN: 8504)`)
+    if (process.env.PIN_DUENO) {
+      console.log(`✅ Dueño creado: ${dueño.nombre} (rol: DUEÑO, PIN: desde PIN_DUENO)`)
+    } else {
+      console.log(
+        `✅ Dueño creado: ${dueño.nombre} (rol: DUEÑO). ` +
+        `PIN inicial generado: ${pinDueño} — anótelo y cámbielo en el primer login.`,
+      )
+    }
   } else {
     console.log(`ℹ️  Dueño ${nombreDueño} ya existe`)
   }

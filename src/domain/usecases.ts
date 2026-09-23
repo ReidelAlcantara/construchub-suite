@@ -53,12 +53,17 @@ export class AutenticarUsuarioUseCase {
    * Devuelve el usuario sin el hash, o lanza un error descriptivo.
    */
   async ejecutar(usuarioId: string, pin: string): Promise<Usuario> {
+    // HASH de un PIN inexistente: se usa para igualar el tiempo de
+    // respuesta cuando el usuario NO existe (anti-enumeración por
+    // timing). El coste de bcrypt hace viable distinguir ~100 ms.
+    const HASH_DUMMY =
+      '$2b$10$TklWdw9lSH7zDfp9FsFE9OQPTN5y8rL07ajE7/X3v2DPjhnSUvpPq'
+
     const usuario = await this.usuarioRepo.obtenerPorId(usuarioId)
-    if (!usuario) {
-      throw new Error('Usuario no encontrado')
-    }
-    if (!usuario.activo) {
-      throw new Error('El usuario está desactivado. Contacte al administrador.')
+    if (!usuario || !usuario.activo) {
+      // Igualar timing + error uniforme (no revela la causa real).
+      await this.verificarPin(pin, HASH_DUMMY)
+      throw new Error('Usuario o PIN incorrectos')
     }
 
     // El hash se obtiene del repositorio (incluye pinHash internamente).
@@ -66,7 +71,7 @@ export class AutenticarUsuarioUseCase {
     const pinHash = (usuario as Usuario & { pinHash: string }).pinHash
     const pinValido = await this.verificarPin(pin, pinHash)
     if (!pinValido) {
-      throw new Error('PIN incorrecto')
+      throw new Error('Usuario o PIN incorrectos')
     }
 
     return usuario

@@ -470,7 +470,33 @@ model Movimiento {
 // Registro de sesiones activas (JWT). Permite auditoría y logout.
 // ===================================================================
 
+
+// ===================================================================
+// MODELO: IntentoLogin (SEC-01)
+// Registro de intentos de login fallidos para rate-limiting
+// persistente (5 fallos/15 min por usuario, 20/15 min por IP) y
+// auditoría de ataques de fuerza bruta contra el PIN.
+// ===================================================================
+
+model IntentoLogin {
+  id        String   @id @default(cuid())
+  usuarioId String
+  ip        String   @default("desconocida")
+  createdAt DateTime @default(now())
+
+  @@index([usuarioId, createdAt])
+  @@index([ip, createdAt])
+}
+
+// ===================================================================
+// MODELO: Sesion (SEC-05 — ahora SÍ se usa)
+// Sesiones persistidas para revocación real: el JWT lleva el jti y
+// el servidor verifica en cada petición que la sesión siga viva,
+// el usuario activo y el rol vigente.
+// ===================================================================
+
 model Sesion {
+
   id          String   @id @default(cuid())
   token       String   @unique
   usuarioId   String
