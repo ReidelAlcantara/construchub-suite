@@ -352,6 +352,209 @@ export const almacenValeRepository = {
     await db.valeSalida.delete({ where: { id } })
   },
 
+  /**
+   * BUG-01: crear vale + materiales + descuento de inventario en UNA
+   * sola transacción. Antes eran 3 escrituras separadas: si el descuento
+   * fallaba, el vale quedaba creado (reintento del usuario = vale
+   * duplicado con stock contado una sola vez).
+   *
+   * BUG-06: el descuento es CONDICIONAL y atómico
+   * (WHERE disponible >= cantidad ... SET disponible = disponible - x):
+   * dos vales concurrentes ya no pierden descuentos por read-modify-write,
+   * y el stock no puede quedar negativo silenciosamente — se rechaza.
+   */
+  async crearConMateriales(input: {
+    fecha: Date
+    observaciones?: string | null
+    clienteId?: string | null
+    entregadoAId?: string | null
+    solicitadoPorId?: string | null
+    elaboradoPorId?: string | null
+    aprobadoPorId?: string | null
+    obraId: string
+    objetoObraId?: string | null
+    ejercicioId: string
+    usuarioId: string
+    materiales: Array<{
+      codigo: string
+      descripcion: string
+      um: string
+      cantidad: number
+      observaciones?: string | null
+    }>
+  }): Promise<ValeSalida> {
+    const { materiales, ...datosVale } = input
+
+    return db.$transaction(async (tx) => {
+      const vale = await tx.valeSalida.create({ data: { ...datosVale } })
+
+      if (materiales.length > 0) {
+        await tx.materialVale.createMany({
+          data: materiales.map((m) => ({
+            valeId: vale.id,
+            codigo: m.codigo,
+            descripcion: m.descripcion,
+            um: m.um,
+            cantidad: m.cantidad,
+            observaciones: m.observaciones ?? null,
+          })),
+        })
+
+        // Descuento atómico agrupado por referencia.
+        const porReferencia = new Map<string, number>()
+        for (const m of materiales) {
+          if (m.cantidad <= 0) {
+            throw new Error(
+              `Cantidad inválida (${m.cantidad}) para la referencia ${m.codigo}: debe ser mayor que cero`,
+            )
+          }
+          porReferencia.set(m.codigo, (porReferencia.get(m.codigo) ?? 0) + m.cantidad)
+        }
+
+        for (const [referencia, cantidad] of porReferencia) {
+          const resultado = await tx.inventarioItem.updateMany({
+            where: {
+              referencia,
+              ejercicioId: datosVale.ejercicioId,
+              disponible: { gte: cantidad },
+            },
+            data: { disponible: { decrement: cantidad } },
+          })
+          if (resultado.count === 0) {
+            throw new Error(
+              `Stock insuficiente o referencia inexistente: ${referencia} (se piden ${cantidad})`,
+            )
+          }
+        }
+      }
+
+      return vale
+    })
+  },
+
+  /**
+   * BUG-02: eliminar el vale Y restaurar el inventario descontado en
+   * la misma transacción. Antes el borrado era unidireccional: el stock
+   * descontado quedaba "secuestrado" para siempre y ninguna ruta podía
+   * corregirlo.
+   */
+  async eliminarYRestaurar(id: string): Promise<void> {
+    await db.$transaction(async (tx) => {
+      const vale = await tx.valeSalida.findUnique({
+        where: { id },
+        select: {
+          ejercicioId: true,
+          materiales: { select: { codigo: true, cantidad: true } },
+        },
+      })
+      if (!vale) {
+        throw new Error('Vale no encontrado')
+      }
+
+      // Agregar de vuelta lo descontado (por referencia, agrupado).
+      const porReferencia = new Map<string, number>()
+      for (const m of vale.materiales) {
+        porReferencia.set(m.codigo, (porReferencia.get(m.codigo) ?? 0) + Number(m.cantidad))
+      }
+      for (const [referencia, cantidad] of porReferencia) {
+        await tx.inventarioItem.updateMany({
+          where: { referencia, ejercicioId: vale.ejercicioId },
+          data: { disponible: { increment: cantidad } },
+        })
+      }
+
+      // El delete en cascada elimina también los materiales del vale.
+      await tx.valeSalida.delete({ where: { id } })
+    })
+  },
+
+  /**
+   * BUG-02 (material individual): eliminar un material del vale y
+   * devolver su cantidad al inventario.
+   */
+  async eliminarMaterialYRestaurar(id: string): Promise<void> {
+    await db.$transaction(async (tx) => {
+      const material = await tx.materialVale.findUnique({
+        where: { id },
+        select: { codigo: true, cantidad: true, vale: { select: { ejercicioId: true } } },
+      })
+      if (!material) {
+        throw new Error('Material no encontrado')
+      }
+      await tx.inventarioItem.updateMany({
+        where: { referencia: material.codigo, ejercicioId: material.vale.ejercicioId },
+        data: { disponible: { increment: Number(material.cantidad) } },
+      })
+      await tx.materialVale.delete({ where: { id } })
+    })
+  },
+
+  /**
+   * BUG-02 (edición de material): ajustar el inventario por la
+   * DIFERENCIA de cantidad (permite aumentar o reducir dentro del
+   * stock disponible).
+   */
+  async actualizarMaterialYAjusar(
+    id: string,
+    input: Partial<{ codigo: string; descripcion: string; um: string; cantidad: number; observaciones: string | null }>,
+  ): Promise<MaterialVale> {
+    return db.$transaction(async (tx) => {
+      const actual = await tx.materialVale.findUnique({
+        where: { id },
+        select: { codigo: true, cantidad: true, vale: { select: { ejercicioId: true } } },
+      })
+      if (!actual) {
+        throw new Error('Material no encontrado')
+      }
+
+      const nuevaCantidad = input.cantidad ?? Number(actual.cantidad)
+      const nuevoCodigo = input.codigo ?? actual.codigo
+      if (nuevaCantidad <= 0) {
+        throw new Error('La cantidad debe ser mayor que cero')
+      }
+      const delta = nuevaCantidad - Number(actual.cantidad)
+
+      if (delta > 0 && nuevoCodigo === actual.codigo) {
+        // Se pide más stock: descuento condicional (BUG-06).
+        const resultado = await tx.inventarioItem.updateMany({
+          where: {
+            referencia: actual.codigo,
+            ejercicioId: actual.vale.ejercicioId,
+            disponible: { gte: delta },
+          },
+          data: { disponible: { decrement: delta } },
+        })
+        if (resultado.count === 0) {
+          throw new Error(`Stock insuficiente para ${actual.codigo} (faltan ${delta})`)
+        }
+      } else if (delta < 0 || nuevoCodigo !== actual.codigo) {
+        // Devolver el stock del material tal cual estaba…
+        await tx.inventarioItem.updateMany({
+          where: { referencia: actual.codigo, ejercicioId: actual.vale.ejercicioId },
+          data: { disponible: { increment: Number(actual.cantidad) } },
+        })
+        // …y descontar el nuevo (código o cantidad) si aplica.
+        const descontar = nuevoCodigo === actual.codigo ? nuevaCantidad : nuevaCantidad
+        if (descontar > 0) {
+          const resultado = await tx.inventarioItem.updateMany({
+            where: {
+              referencia: nuevoCodigo,
+              ejercicioId: actual.vale.ejercicioId,
+              disponible: { gte: descontar },
+            },
+            data: { disponible: { decrement: descontar } },
+          })
+          if (resultado.count === 0) {
+            throw new Error(`Stock insuficiente para ${nuevoCodigo} (se piden ${descontar})`)
+          }
+        }
+      }
+
+      const actualizado = await tx.materialVale.update({ where: { id }, data: input })
+      return actualizado
+    })
+  },
+
   // Marca el vale como asociado a una oferta (al crear la oferta).
   async marcarAsociadoAOferta(id: string): Promise<void> {
     await db.valeSalida.update({

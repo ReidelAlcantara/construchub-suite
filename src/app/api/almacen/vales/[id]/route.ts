@@ -89,7 +89,8 @@ export async function DELETE(
     // FLU-01: no se escribe en un ejercicio cerrado
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
-    await almacenValeRepository.eliminar(id)
+    // BUG-02: eliminar RESTAURANDO el inventario descontado.
+    await almacenValeRepository.eliminarYRestaurar(id)
     return NextResponse.json({ ok: true })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al eliminar vale'

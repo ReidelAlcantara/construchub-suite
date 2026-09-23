@@ -5,7 +5,7 @@
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
-import { almacenValeRepository, inventarioRepository } from '@/data/repositories/almacen'
+import { almacenValeRepository } from '@/data/repositories/almacen'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 
@@ -78,8 +78,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // === Crear el vale ===
-    const nuevo = await almacenValeRepository.crear({
+    // === Crear el vale con materiales + descuento en UNA transacción ===
+    // BUG-01: antes eran 3 escrituras separadas (vale → createMany →
+    // descontar); un fallo intermedio dejaba el vale creado sin descuento
+    // y el reintento duplicaba vales. BUG-06: el descuento es atómico y
+    // rechaza stock insuficiente en lugar de clavarse en 0.
+    const nuevo = await almacenValeRepository.crearConMateriales({
       fecha: new Date(fecha),
       observaciones: observaciones ?? null,
       clienteId: clienteId || null,
@@ -91,42 +95,20 @@ export async function POST(request: NextRequest) {
       objetoObraId: objetoObraId || null,
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
+      materiales: (materiales ?? []).map((mat: {
+        referencia: string
+        descripcion: string
+        um: string
+        cantidad: number
+        costoMN: number
+      }) => ({
+        codigo: mat.referencia,
+        descripcion: mat.descripcion,
+        um: mat.um,
+        cantidad: mat.cantidad,
+        observaciones: `${Number(mat.costoMN).toFixed(2)} CUP`,
+      })),
     })
-
-    // === Si hay materiales, agregarlos al vale y descontar inventario ===
-    // Optimización: usar agregarMaterialesLote + descontarLote para reducir
-    // de 2N queries a 2 queries fijas (1 createMany + 1 transacción).
-    if (materiales && materiales.length > 0) {
-      // Insertar todos los materiales en una sola query (createMany)
-      await almacenValeRepository.agregarMaterialesLote({
-        valeId: nuevo.id,
-        materiales: materiales.map((mat: {
-          referencia: string
-          descripcion: string
-          um: string
-          cantidad: number
-          costoMN: number
-        }) => ({
-          codigo: mat.referencia,
-          descripcion: mat.descripcion,
-          um: mat.um,
-          cantidad: mat.cantidad,
-          observaciones: `${mat.costoMN.toFixed(2)} CUP`,
-        })),
-      })
-
-      // Descontar todas las referencias en una sola transacción
-      await inventarioRepository.descontarLote(
-        materiales.map((mat: {
-          referencia: string
-          cantidad: number
-        }) => ({
-          referencia: mat.referencia,
-          cantidad: mat.cantidad,
-        })),
-        sesion.ejercicioId!,
-      )
-    }
 
     return NextResponse.json({ vale: nuevo }, { status: 201 })
   } catch (error) {

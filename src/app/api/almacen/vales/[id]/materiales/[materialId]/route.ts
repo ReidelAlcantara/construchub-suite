@@ -59,7 +59,8 @@ export async function DELETE(
     // SEC-02: el recurso hijo se valida a través de su padre.
     const pertenencia = await validarPertenenciaHijo('materialVale', materialId, 'valeId', 'valeSalida', sesion)
     if (!pertenencia.ok) return pertenencia.response
-    await almacenValeRepository.eliminarMaterial(materialId)
+    // BUG-02: devuelve la cantidad al inventario antes de borrar.
+    await almacenValeRepository.eliminarMaterialYRestaurar(materialId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al eliminar material'
