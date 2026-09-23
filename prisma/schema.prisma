@@ -53,6 +53,7 @@ model Usuario {
   modelosPrecons3      ModeloPrecons3[]
   cartasLimites       CartaLimite[]
   areasEjecucion      AreaEjecucion[]
+  notificacionesLeidas NotificacionLeida[]
 
   @@index([rol])
   @@index([activo])
@@ -1302,10 +1303,32 @@ model Notificacion {
 
   ejercicio    EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: Cascade)
   usuario      Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  leidasPor    NotificacionLeida[]
 
   @@index([usuarioId, leida])
   @@index([ejercicioId, leida])
   @@index([ejercicioId])
   @@index([tipo])
   @@index([createdAt])
+}
+
+// ===================================================================
+// MODELO: NotificacionLeida (SEC-11/BUG-03)
+// Registro POR USUARIO de las notificaciones leídas (incluidas las
+// globales, usuarioId = null). Antes el campo `leida` era de la fila
+// compartida: un usuario marcaba como leídas las de TODO el equipo y
+// "leer todas" silenciaba las alertas globales para todos.
+// ===================================================================
+
+model NotificacionLeida {
+  id             String       @id @default(cuid())
+  notificacionId String
+  usuarioId      String
+  leidaEn        DateTime     @default(now())
+
+  notificacion Notificacion @relation(fields: [notificacionId], references: [id], onDelete: Cascade)
+  usuario      Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([notificacionId, usuarioId])
+  @@index([usuarioId])
 }

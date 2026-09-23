@@ -17,7 +17,10 @@ export async function POST(
     if (!sesion) {
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
-    if (sesion.rol !== 'DUEÑO' && sesion.rol !== 'ADMINISTRADOR') {
+    // SEC-12: reabrir un ejercicio cerrado es una decisión contable de
+    // máxima responsabilidad: solo el DUEÑO (un ADMIN podía reabrir,
+    // escribir en el año cerrado y volver a cerrar sin trazabilidad).
+    if (sesion.rol !== 'DUEÑO') {
       return NextResponse.json({ error: 'Sin permisos' }, { status: 403 })
     }
 

@@ -23,7 +23,6 @@ const nextConfig: NextConfig = {
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [
       { protocol: 'https', hostname: 'res.cloudinary.com' },
-      { protocol: 'https', hostname: 'images.unsplash.com' },
     ],
   },
   // Cabeceras de seguridad para producción.
@@ -34,8 +33,23 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'X-XSS-Protection', value: '1; mode=block' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // SEC-14: HSTS — fuerza HTTPS durante 2 años (con preload).
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          // SEC-14: CSP real (la de images solo cubría el optimizador).
+          // Next requiere inline para el bootstrap y estilos inyectados.
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "default-src 'self'; " +
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+              "style-src 'self' 'unsafe-inline'; " +
+              "img-src 'self' data: blob: https://res.cloudinary.com; " +
+              "font-src 'self' data:; " +
+              "connect-src 'self' https://res.cloudinary.com; " +
+              "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+          },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
     ]

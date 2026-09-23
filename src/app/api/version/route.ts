@@ -13,6 +13,7 @@
 // ===================================================================
 
 import { NextResponse } from 'next/server'
+import { secretosIguales } from '@/lib/secret-compare'
 import { db } from '@/lib/db'
 import { VERSION_ACTUAL } from '@/domain/changelog/versions'
 
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
   // === Protección: requiere header Authorization: Bearer <CRON_SECRET> ===
   const authHeader = request.headers.get('authorization')
   const providedSecret = authHeader?.replace('Bearer ', '')
-  if (!CRON_SECRET || providedSecret !== CRON_SECRET) {
+  if (!CRON_SECRET || !secretosIguales(providedSecret, CRON_SECRET)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 

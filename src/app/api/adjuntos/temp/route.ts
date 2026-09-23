@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { subirArchivoCloudinary, eliminarArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { db } from '@/lib/db'
 
 const TAMANIO_MAX = 10 * 1024 * 1024 // 10 MB
 
@@ -94,15 +95,33 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'publicId requerido' }, { status: 400 })
     }
 
-    // Seguridad: solo se pueden eliminar assets del namespace de la app.
-    // Los módulos suben temporales con carpetas propias
-    // (construchub/temporales, construchub/certificaciones, etc.), por lo
-    // que se valida el prefijo raíz construchub/ para no tocar assets
-    // ajenos que compartan la cuenta de Cloudinary.
-    if (!publicId.startsWith('construchub/')) {
+    // SEGURIDAD (SEC-06): SOLO se pueden eliminar assets de la carpeta
+    // TEMPORAL. El prefijo 'construchub/' era insuficiente: incluía los
+    // definitivos (vales, facturas, certificaciones, expedientes…), y un
+    // usuario de rol mínimo podía destruir el escaneo físico de cualquier
+    // documento de cualquier ejercicio con solo cambiar el publicId.
+    if (!publicId.startsWith('construchub/temporales')) {
       return NextResponse.json(
-        { error: 'Solo se pueden eliminar archivos temporales de ConstrucHub' },
-        { status: 400 },
+        {
+          error:
+            'Solo se pueden eliminar archivos temporales (pendientes de commitear). ' +
+            'Los documentos definitivos se gestionan desde su módulo.',
+        },
+        { status: 403 },
+      )
+    }
+
+    // Doble verificación: el asset no debe estar referenciado como
+    // definitivo en la BD (defensa en profundencia ante carpetas mal
+    // asignadas por módulos antiguos).
+    const referenciado = await db.adjuntoDocumento.findFirst({
+      where: { publicId },
+      select: { id: true },
+    })
+    if (referenciado) {
+      return NextResponse.json(
+        { error: 'El archivo ya está commiteado como documento definitivo' },
+        { status: 409 },
       )
     }
 

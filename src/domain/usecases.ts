@@ -191,6 +191,27 @@ export class ActualizarUsuarioUseCase {
         throw new Error('Solo el dueño puede cambiar su propio PIN')
       }
 
+      // SEC-09: cambiar el PIN DE OTRO usuario exige re-autenticarse con el
+      // PIN del solicitante. Antes, un ADMINISTRADOR podía fijar el PIN de
+      // cualquier USUARIO sin conocer nada y operar como él (suplantación
+      // sin trazabilidad real de autor).
+      if (solicitadoPor.usuarioId !== id) {
+        if (!input.pinActual) {
+          throw new Error(
+            'Para cambiar el PIN de otro usuario debe confirmar con SU propio PIN actual',
+          )
+        }
+        const solicitante = await this.usuarioRepo.obtenerPorId(solicitadoPor.usuarioId)
+        if (!solicitante) {
+          throw new Error('Usuario solicitante no encontrado')
+        }
+        const hashSolicitante = (solicitante as Usuario & { pinHash: string }).pinHash
+        const pinSolicitanteValido = await this.verificarPin(input.pinActual, hashSolicitante)
+        if (!pinSolicitanteValido) {
+          throw new Error('Su PIN actual es incorrecto')
+        }
+      }
+
       // Cambio de PIN propio: exigir el PIN vigente como confirmación
       // (protege la cuenta aunque la sesión se vea comprometida).
       if (solicitadoPor.usuarioId === id) {

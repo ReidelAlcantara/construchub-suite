@@ -16,6 +16,7 @@
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
+import { secretosIguales } from '@/lib/secret-compare'
 import { db } from '@/lib/db'
 import { generarAlertasAutomaticas } from '@/lib/alertas'
 
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
   // === Protección: solo Vercel Cron puede invocar ===
   const authHeader = request.headers.get('authorization')
   const providedSecret = authHeader?.replace('Bearer ', '')
-  if (!CRON_SECRET || providedSecret !== CRON_SECRET) {
+  if (!CRON_SECRET || !secretosIguales(providedSecret, CRON_SECRET)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 

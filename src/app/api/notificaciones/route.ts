@@ -48,12 +48,21 @@ export async function GET() {
       take: 50,
     })
 
+    // SEC-11/BUG-03: `leida` se calcula POR USUARIO. Las globales
+    // (usuarioId null) se marcan vía NotificacionLeida; las propias,
+    // por su campo leida O por NotificacionLeida (compatibilidad).
+    const leidasDelUsuario = await db.notificacionLeida.findMany({
+      where: { usuarioId: sesion.usuarioId },
+      select: { notificacionId: true },
+    })
+    const idsLeidos = new Set(leidasDelUsuario.map((l) => l.notificacionId))
+
     const mapeadas = notificaciones.map((n) => ({
       id: n.id,
       tipo: n.tipo,
       titulo: n.titulo,
       mensaje: n.mensaje,
-      leida: n.leida,
+      leida: n.leida || idsLeidos.has(n.id),
       link: n.link,
       refId: n.refId,
       createdAt: n.createdAt.toISOString(),
