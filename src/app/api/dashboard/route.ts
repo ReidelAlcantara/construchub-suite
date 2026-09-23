@@ -30,7 +30,7 @@ export async function GET() {
       certificacionesData,
       certificacionesPagadas,
     ] = await Promise.all([
-      db.obra.count({ where: { ejercicioId: ejId } }),
+      db.obra.count({ where: { ejercicioId: ejId, deletedAt: null } }),
       db.objetoObra.count({ where: { ejercicioId: ejId } }),
       db.valeSalida.count({ where: { ejercicioId: ejId } }),
       db.ofertaComercial.count({ where: { ejercicioId: ejId } }),
@@ -40,7 +40,7 @@ export async function GET() {
       db.facturaServicio.count({ where: { ejercicioId: ejId } }),
       db.usuario.count({ where: { activo: true } }),
       db.objetoObra.findMany({
-        where: { ejercicioId: ejId },
+        where: { ejercicioId: ejId, deletedAt: null },
         select: {
           valorContratoInicial: true,
           suplemento1: true,
@@ -99,7 +99,7 @@ export async function GET() {
     const tendenciaMensual = Array(12).fill(0).map((_, i) => ({ mes: meses[i], valor: 0, pagado: 0 }))
 
     for (const cert of certificacionesData) {
-      const mes = new Date(cert.fecha).getMonth()
+      const mes = new Date(cert.fecha).getUTCMonth()
       const total = Number(cert.valorCertificado) - Number(cert.descuentoMateriales)
       tendenciaMensual[mes].valor += total
       if (cert.pagada) tendenciaMensual[mes].pagado += total

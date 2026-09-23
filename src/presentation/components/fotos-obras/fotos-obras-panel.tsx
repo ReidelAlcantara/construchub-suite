@@ -43,6 +43,7 @@ import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
+import { fechaHoyLocal } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { formatFechaUTC as formatDate } from '@/lib/format'
 
@@ -93,7 +94,7 @@ export function FotosObrasPanel() {
   const [subirObjetoId, setSubirObjetoId] = useState('')
   const [subirDescripcion, setSubirDescripcion] = useState('')
   const [subirPeriodo, setSubirPeriodo] = useState<PeriodoFoto>('DETALLADO')
-  const [subirFecha, setSubirFecha] = useState(new Date().toISOString().slice(0, 10))
+  const [subirFecha, setSubirFecha] = useState(fechaHoyLocal())
   const [archivoPendiente, setArchivoPendiente] = useState<File | null>(null)
 
   const { data: objetosObra = [] } = useObjetosObra(subirObraId || null)

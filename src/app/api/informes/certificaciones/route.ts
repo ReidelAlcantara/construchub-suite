@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
       }
 
       const obj = objetosMap.get(objId)!
-      const mesIdx = new Date(cert.fecha).getMonth()
+      const mesIdx = new Date(cert.fecha).getUTCMonth()
       obj.meses[mesIdx] += totalFactura
       obj.total += totalFactura
       obj.cantidadCertificaciones += 1

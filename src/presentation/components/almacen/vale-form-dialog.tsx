@@ -31,6 +31,7 @@ import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import { useInventario } from '@/presentation/viewmodels/almacen-inventario.viewmodel'
 import type { EstadoDocumento } from '@/domain/types'
+import { fechaHoyLocal } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface ValeFormDialogProps {
@@ -96,7 +97,7 @@ function ValeFormContent({
   const [fecha, setFecha] = useState(
     valeInicial?.fecha
       ? new Date(valeInicial.fecha).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      : fechaHoyLocal(),
   )
   const [observaciones, setObservaciones] = useState(valeInicial?.observaciones ?? '')
   const [clienteId, setClienteId] = useState(valeInicial?.clienteId ?? '')

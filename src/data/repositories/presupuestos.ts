@@ -136,6 +136,11 @@ const presupuestoInclude = {
   },
   usuario: { select: { id: true, nombre: true } },
   _count: { select: { certificaciones: true } },
+  // BUG-08: certificaciones completas para calcular totalCertificado.
+  certificaciones: {
+    where: { estado: { not: 'ANULADO' } },
+    select: { valorCertificado: true, descuentoMateriales: true, estado: true },
+  },
 }
 
 const certificacionInclude = {
@@ -168,8 +173,13 @@ export const presupuestoRepository = {
     })
     return items.map((p) => {
       const base = mapPresupuesto(p)
-      // Sumar certificaciones asociadas al presupuesto
-      const totalCertificado = 0 // Por ahora; cuando exista relación se calcula
+      // BUG-08: total certificado REAL (la relación existía: el include
+      // ya traía _count.certificaciones). Se suman las certificaciones no
+      // anuladas: valorCertificado - descuentoMateriales.
+      const certificaciones = (p as { certificaciones?: Array<{ valorCertificado: unknown; descuentoMateriales: unknown; estado: string }> }).certificaciones ?? []
+      const totalCertificado = certificaciones
+        .filter((c) => c.estado !== 'ANULADO')
+        .reduce((suma, c) => suma + (Number(c.valorCertificado) - Number(c.descuentoMateriales)), 0)
       // Fórmula financiera núcleo única: src/domain/finanzas.ts (CAL-03)
       const derivados = calcularValoresFinancieros(base, totalCertificado)
       return {

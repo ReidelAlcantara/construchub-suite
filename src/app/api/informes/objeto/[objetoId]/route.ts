@@ -228,7 +228,7 @@ export async function GET(
       pendiente: 0,
     }))
     for (const c of certificacionesMapeadas) {
-      const mesIdx = new Date(c.fecha).getMonth()
+      const mesIdx = new Date(c.fecha).getUTCMonth()
       tendenciaMensual[mesIdx].valor += c.totalFactura
       if (c.pagada) {
         tendenciaMensual[mesIdx].pagado += c.totalFactura

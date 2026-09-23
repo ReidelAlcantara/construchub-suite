@@ -195,7 +195,7 @@ export async function GET(_request: NextRequest) {
           },
         }),
         db.configuracionItem.findFirst({
-          where: { tipo: 'FACTOR_CERTIFICACION', ejercicioId, activo: true },
+          where: { tipo: 'FACTOR_CERTIFICACION', activo: true, OR: [{ ejercicioId }, { ejercicioId: null }] },
         }),
         db.configuracionItem.findMany({
           where: {

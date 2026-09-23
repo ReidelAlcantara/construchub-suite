@@ -127,6 +127,15 @@ export const useAuthViewModel = create<AuthState>((set, get) => ({
       },
     })
 
+    // BUG-04: avisar al resto de la app de que el ejercicio cambió.
+    // use-sync-manager (montado en el shell) escucha este evento y
+    // purga TODA la caché de TanStack Query — antes los informes
+    // mostraban datos del año anterior hasta 5 minutos (staleTime)
+    // y los paneles ya montados no refrescaban nunca.
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('construchub:ejercicio-cambiado'))
+    }
+
     try {
       const res = await fetch('/api/auth/ejercicio', { cache: 'no-store', 
         method: 'POST',

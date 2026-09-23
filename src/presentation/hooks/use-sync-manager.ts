@@ -71,6 +71,20 @@ export function useSyncManager(online: boolean): {
   const [procesando, setProcesando] = useState(false)
   const [forcer, setForcer] = useState(0)
 
+  // BUG-04: al cambiar de ejercicio se purga TODA la caché de queries.
+  // Ninguna queryKey incluía el ejercicio: los datos del año anterior
+  // sobrevivían hasta 5 min (staleTime de informes) o mientras el panel
+  // siguiera montado. El evento lo emite auth.viewmodel.seleccionarEjercicio.
+  useEffect(() => {
+    const alCambiarEjercicio = () => {
+      qc.clear()
+    }
+    window.addEventListener('construchub:ejercicio-cambiado', alCambiarEjercicio)
+    return () => {
+      window.removeEventListener('construchub:ejercicio-cambiado', alCambiarEjercicio)
+    }
+  }, [qc])
+
   const procesarCola = useCallback(async () => {
     if (procesando) return
     setProcesando(true)

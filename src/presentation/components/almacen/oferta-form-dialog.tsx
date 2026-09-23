@@ -29,6 +29,7 @@ import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import { useValesDisponibles } from '@/presentation/viewmodels/almacen-vales.viewmodel'
+import { fechaHoyLocal } from '@/lib/format'
 import { formatFechaUTC } from '@/lib/format'
 
 interface OfertaFormDialogProps {
@@ -83,7 +84,7 @@ function OfertaFormContent({
   const [fecha, setFecha] = useState(
     ofertaInicial?.fecha
       ? new Date(ofertaInicial.fecha).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      : fechaHoyLocal(),
   )
   const [observaciones, setObservaciones] = useState(ofertaInicial?.observaciones ?? '')
   const [valeId, setValeId] = useState(ofertaInicial?.valeId ?? '')

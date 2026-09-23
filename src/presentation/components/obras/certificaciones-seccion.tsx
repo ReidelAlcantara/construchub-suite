@@ -56,6 +56,7 @@ import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { toast } from 'sonner'
+import { fechaHoyLocal } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { formatFechaUTC as formatDate } from '@/lib/format'
 
@@ -630,7 +631,7 @@ function CertFormDialog({
 }) {
   const escanerRef = useRef<SubirEscanerPendienteRef>(null)
   const [fecha, setFecha] = useState(
-    certInicial ? new Date(certInicial.fecha).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+    certInicial ? new Date(certInicial.fecha).toISOString().slice(0, 10) : fechaHoyLocal(),
   )
   const [numeroFactura, setNumeroFactura] = useState(certInicial?.numeroFactura ?? '')
   const [valorCertificado, setValorCertificado] = useState(

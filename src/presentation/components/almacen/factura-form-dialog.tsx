@@ -34,6 +34,7 @@ import {
   type SubirEscanerPendienteRef,
 } from '@/presentation/components/compartidos/subir-escaner-pendiente'
 import { SubirEscanerFactura } from '@/presentation/components/compartidos/subir-escaner-factura'
+import { fechaHoyLocal } from '@/lib/format'
 import { formatFechaUTC } from '@/lib/format'
 
 interface FacturaFormDialogProps {
@@ -88,7 +89,7 @@ function FacturaFormContent({
   const [fecha, setFecha] = useState(
     facturaInicial?.fecha
       ? new Date(facturaInicial.fecha).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      : fechaHoyLocal(),
   )
   const [observaciones, setObservaciones] = useState(facturaInicial?.observaciones ?? '')
   const [ofertaId, setOfertaId] = useState(facturaInicial?.ofertaId ?? '')

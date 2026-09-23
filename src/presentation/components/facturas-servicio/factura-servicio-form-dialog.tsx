@@ -5,6 +5,7 @@
 'use client'
 
 import { useState, useRef } from 'react'
+import { fechaHoyLocal } from '@/lib/format'
 import { Calendar, Save, X, Loader2, Receipt, Wallet } from 'lucide-react'
 import {
   Dialog,
@@ -97,7 +98,7 @@ function FacturaServicioFormContent({
   const [fecha, setFecha] = useState(
     facturaInicial?.fecha
       ? new Date(facturaInicial.fecha).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      : fechaHoyLocal(),
   )
   const [monto, setMonto] = useState(facturaInicial ? String(facturaInicial.monto) : '')
   const [observaciones, setObservaciones] = useState(facturaInicial?.observaciones ?? '')
