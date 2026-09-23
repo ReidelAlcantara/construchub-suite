@@ -5,6 +5,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { fechaHoyLocal } from '@/lib/format'
 import { Calendar, Save, X, Loader2, TrendingUp, Calculator } from 'lucide-react'
 import {
   Dialog,
@@ -96,7 +97,7 @@ function CertificacionFormContent({
   const [fecha, setFecha] = useState(
     certificacionInicial?.fecha
       ? new Date(certificacionInicial.fecha).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      : fechaHoyLocal(),
   )
   // El mes se deriva automáticamente de la fecha (no es editable)
   const mes = useMemo(() => {
