@@ -49,6 +49,8 @@ export function generarToken(sesion: {
   rol: string
   ejercicioId: string | null
   ejercicioAnio: number | null
+  /** Identificador de la sesión persistente (SEC-05, revocable). */
+  jti?: string
 }): string {
   return jwt.sign(sesion, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN })
 }

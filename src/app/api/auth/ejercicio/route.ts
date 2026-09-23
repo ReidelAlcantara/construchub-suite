@@ -10,7 +10,7 @@
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
-import { obtenerSesionActual, establecerSesion } from '@/infrastructure/auth/session'
+import { obtenerSesionActual, establecerSesion, jtiSesionActual } from '@/infrastructure/auth/session'
 import { ejercicioRepository } from '@/data/repositories'
 import type { SesionUsuario } from '@/domain/types'
 
@@ -53,8 +53,10 @@ export async function POST(request: NextRequest) {
       ejercicioAnio: ejercicio.anio,
     }
 
-    // Establecer la cookie actualizada.
-    await establecerSesion(nuevaSesion)
+    // Establecer la cookie actualizada RENOVANDO la misma sesión
+    // persistente (mismo jti: no se multiplican sesiones válidas).
+    const jti = await jtiSesionActual()
+    await establecerSesion(nuevaSesion, jti ? { jtiExistente: jti } : undefined)
 
     return NextResponse.json({ sesion: nuevaSesion })
   } catch (error) {

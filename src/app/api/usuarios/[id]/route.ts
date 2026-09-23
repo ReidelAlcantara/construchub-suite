@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actualizarUsuarioUseCase } from '@/infrastructure/container'
-import { obtenerSesionActual } from '@/infrastructure/auth/session'
+import { obtenerSesionActual, revocarSesionesUsuario } from '@/infrastructure/auth/session'
 import { usuarioRepository } from '@/data/repositories'
 import type { RolUsuario } from '@/domain/types'
 
@@ -37,6 +37,13 @@ export async function PATCH(
       { nombre, pin, pinActual, rol, activo },
       sesion,
     )
+
+    // SEC-05: si cambió rol, estado o PIN → revocar TODAS las sesiones
+    // del usuario afectado (incluida la del propio editor si se cambia a
+    // sí mismo: el 401 del interceptor le llevará al login de nuevo).
+    if (pin !== undefined || rol !== undefined || activo !== undefined) {
+      await revocarSesionesUsuario(id)
+    }
 
     return NextResponse.json({ usuario: actualizado })
   } catch (error) {
@@ -74,6 +81,8 @@ export async function DELETE(
     }
 
     await usuarioRepository.eliminar(id)
+    // SEC-05: revocar las sesiones del usuario eliminado.
+    await revocarSesionesUsuario(id)
     return NextResponse.json({ ok: true })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al eliminar usuario'
