@@ -168,6 +168,7 @@ export async function requerirEjercicioAbierto(
  */
 export async function validarPertenenciaEjercicio(
   modelo:
+    | 'obra'
     | 'objetoObra'
     | 'cartaLimite'
     | 'areaEjecucion'

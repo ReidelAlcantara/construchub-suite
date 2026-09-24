@@ -3,6 +3,7 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
+import type { Prisma } from '@prisma/client'
 import type { Decimal } from '@prisma/client/runtime/library'
 import type {
   PresupuestoObra,
@@ -121,7 +122,9 @@ function mapCertificacion(p: {
 }
 
 // Includes
-const presupuestoInclude = {
+// (tipado explícito: evita el widening de 'ANULADO' a string y mantiene
+// el tipo del resultado de findMany con las relaciones incluidas)
+const presupuestoInclude: Prisma.PresupuestoObraInclude = {
   constructorItem: { select: { id: true, nombre: true } },
   elaboradoPor: { select: { id: true, nombre: true } },
   aprobadoPor: { select: { id: true, nombre: true } },

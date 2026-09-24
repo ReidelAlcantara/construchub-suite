@@ -551,7 +551,8 @@ export const almacenValeRepository = {
       }
 
       const actualizado = await tx.materialVale.update({ where: { id }, data: input })
-      return actualizado
+      // Mapear al tipo de dominio (cantidad Decimal -> number).
+      return mapMaterial(actualizado)
     })
   },
 
