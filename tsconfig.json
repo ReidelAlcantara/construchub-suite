@@ -42,6 +42,7 @@
     "tests",
     "examples",
     "mini-services",
-    ".zscripts"
+    ".zscripts",
+    "desktop"
   ]
 }

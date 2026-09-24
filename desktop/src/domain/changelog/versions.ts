@@ -1,0 +1,473 @@
+// ===================================================================
+// DATOS DE VERSIONES — ConstrucHub
+// ===================================================================
+// Historial completo de versiones con cambios agrupados.
+// Se usa en:
+//   - ChangelogPanel (módulo Configuración)
+//   - UpdateNotifier (diálogo "de versión X a versión Y")
+//
+// Formato de versión: SemVer (MAJOR.MINOR.PATCH)
+//   - MAJOR: cambios breaking
+//   - MINOR: nuevas funcionalidades
+//   - PATCH: correcciones de bugs
+// ===================================================================
+
+export interface CambioVersion {
+  tipo: 'feature' | 'fix' | 'refactor' | 'breaking'
+  descripcion: string
+}
+
+export interface VersionInfo {
+  version: string
+  fecha: string // ISO date
+  titulo: string
+  cambios: CambioVersion[]
+}
+
+export const VERSION_ACTUAL = '1.18.0'
+
+export const VERSIONES: VersionInfo[] = [
+  // === v1.18.0 — Actual ===
+  {
+    version: '1.18.0',
+    fecha: '2026-09-02',
+    titulo: 'Pantalla de expediente detallado por objeto de obra',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nueva pantalla de Expediente Detallado: cada objeto de obra tiene su propia pantalla con todo el expediente en cronología (8 pasos numerados sobre línea de tiempo).' },
+      { tipo: 'feature', descripcion: 'Progreso visual del expediente: las tarjetas de objeto muestran badges de avance (Solicitud, Contrato y N documentos) que se van marcando a medida que se crean los elementos.' },
+      { tipo: 'feature', descripcion: 'Nuevo paso 3 — Documentos del Expediente: gestión completa de los 15 tipos de documento (actas, planos, licencias, cronogramas, etc.) con título, descripción, fecha y archivo opcional (PDF/imagen) subido a Cloudinary.' },
+      { tipo: 'feature', descripcion: 'Resumen integrado del expediente: cartas límites (resumen + gestión embebida), áreas de ejecución, certificaciones (con estado de pago), registro fotográfico (galería) y almacén vinculado (vales y facturas comerciales).' },
+      { tipo: 'feature', descripcion: 'Gestión del estado del expediente (Abierto / En revisión / Cerrado) con observaciones directamente desde el encabezado de la pantalla.' },
+      { tipo: 'feature', descripcion: 'KPIs financieros del objeto en la parte superior: total contratado, total certificado, pendiente por facturar (con alerta de sobregiro) y pagado/pendiente de pago.' },
+      { tipo: 'refactor', descripcion: 'Secciones de Solicitud y Contrato extraídas a expediente-secciones.tsx para reutilización; endpoint POST /api/expedientes/[id]/documentos ampliado para aceptar multipart con archivo.' },
+    ],
+  },
+  // === v1.17.0 ===
+  {
+    version: '1.17.0',
+    fecha: '2026-08-24',
+    titulo: 'Modo offline completo en TODOS los viewmodels',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Migrados 100% de los viewmodels a modo offline. Las mutaciones se encolan automáticamente en IndexedDB cuando no hay conexión y se sincronizan al recuperarla.' },
+      { tipo: 'feature', descripcion: 'Nuevo helper ejecutarOEncolar() (src/presentation/hooks/ejecutar-o-encolar.ts) que centraliza la lógica: si online → fetch normal; si offline → encola + toast informativo.' },
+      { tipo: 'feature', descripcion: 'Módulos migrados (creación, edición y eliminación): Obras (crear, actualizar, eliminar, restaurar), Objetos (crear, actualizar, eliminar), Presupuestos (crear, actualizar, eliminar), Certificaciones (crear, actualizar, eliminar, togglePagada), Vales (crear, actualizar, eliminar, materiales), Ofertas Comerciales (crear, actualizar, eliminar), Facturas Comerciales (crear, actualizar, eliminar), Facturas Servicio (crear, eliminar), Cartas Límites (crear, actualizar, eliminar + items), Áreas de Ejecución (crear, actualizar, eliminar + cantidades), Configuración (crear, actualizar, eliminar), Fotos (actualizar metadatos, eliminar). El upload binario de fotos sigue requiriendo online.' },
+      { tipo: 'refactor', descripcion: 'Patrón unificado: cuando una mutación se encola offline, devuelve null en lugar del objeto creado. Los componentes UI deben manejar este caso (mostrar toast en vez de navegación automática al nuevo recurso).' },
+    ],
+  },
+  // === v1.16.0 ===
+  {
+    version: '1.16.0',
+    fecha: '2026-08-24',
+    titulo: 'Modo Offline Real conectado a UI',
+    cambios: [
+      { tipo: 'fix', descripcion: 'BUG: los botones de crear/editar usaban `disabled={offline}` directamente, impidiendo trabajar aunque la infraestructura de cola offline existía. Se eliminó el disabled en 6 módulos: Obras, Certificaciones, Presupuestos (2 botones), Facturas Comerciales, Facturas Servicio. Las fotos siguen bloqueadas offline (requieren subir binarios).' },
+      { tipo: 'feature', descripcion: 'OfflineBanner rediseñado: cambió de rojo destructivo a ámbar warning con mensaje "Puedes seguir trabajando. Las operaciones se guardarán cuando recuperes conexión." en vez de "está deshabilitada".' },
+      { tipo: 'feature', descripcion: 'Botones principales ahora muestran "(offline)" al lado del label cuando no hay conexión, para indicar al usuario que la operación se encolará.' },
+      { tipo: 'feature', descripcion: 'useCrearObra migrado a usar navigator.onLine para detectar offline automáticamente y encolar en IndexedDB en vez de hacer fetch fallido.' },
+      { tipo: 'feature', descripcion: 'Nuevo hook genérico useOfflineMutation (src/presentation/hooks/use-offline-mutation.ts) que envuelve useMutation para encolar operaciones automáticamente cuando offline. Muestra toast "Operación encolada".' },
+      { tipo: 'fix', descripcion: 'useSyncManager ahora escucha también el evento window.online como respaldo al contexto, con delay de 500ms para asegurar que el contexto se actualice antes de procesar la cola.' },
+    ],
+  },
+  // === v1.15.0 ===
+  {
+    version: '1.15.0',
+    fecha: '2026-08-24',
+    titulo: 'Fix bug soft-delete + Paginación objetos + Zod validation',
+    cambios: [
+      { tipo: 'fix', descripcion: 'BUG CRÍTICO: el módulo Obras no mostraba obras porque el repositorio filtraba deletedAt:null pero la columna no existía en Neon. Causa: el postinstall cambió a prisma generate solo, no sincronizaba schema. Solución: revertido a prisma db push --accept-data-loss (seguro porque solo AÑADIMOS columnas) + creación de migración SQL explícita para deletedAt.' },
+      { tipo: 'feature', descripcion: 'Paginación server-side en Objetos: endpoint GET /api/obras/[id]/objetos?page=1&pageSize=20&q=busqueda. Repositorio listarPaginadoPorObraYEjercicio() con Promise.all. Hook useObjetosObraPaginado.' },
+      { tipo: 'feature', descripcion: 'Schemas Zod centralizados en src/lib/validation-schemas.ts: crearObraSchema, crearObjetoSchema, crearCartaLimiteSchema, crearItemCartaSchema, crearAreaSchema, crearCantidadAreaSchema, crearCertificacionSchema, crearValeSchema, crearConfiguracionSchema. Helper formatZodErrors().' },
+      { tipo: 'feature', descripcion: 'Migrados 3 endpoints críticos a Zod + apiSuccess/apiError: POST /api/obras, POST /api/cartas-limites, POST /api/areas-ejecucion. Validación robusta con mensajes de error por campo.' },
+      { tipo: 'refactor', descripcion: 'Interfaz IObjetoObraRepository: nuevo método listarPaginadoPorObraYEjercicio. Implementación en PrismaObjetoObraRepository con Promise.all para findMany + count en paralelo.' },
+      { tipo: 'refactor', descripcion: '3 endpoints migrados a usar logger.exception() y apiSuccess/apiError helpers en vez de console.error + NextResponse.json directo.' },
+    ],
+  },
+  // === v1.14.0 ===
+  {
+    version: '1.14.0',
+    fecha: '2026-08-23',
+    titulo: 'Auditoría final: logger, tipos API, paginación, exports PDF/Excel',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Logger estructurado (src/lib/logger.ts): reemplaza console.error/log con JSON en producción y formato legible con colores en desarrollo. Método logger.exception() para errores capturados.' },
+      { tipo: 'feature', descripcion: 'Tipado end-to-end de API (src/lib/api-response.ts): helpers apiSuccess<T>, apiError, apiValidationError, apiUnauthorized, apiForbidden, apiNotFound, apiServerError. Convención { ok, data } / { error, code, details }.' },
+      { tipo: 'feature', descripcion: 'Signed URLs para Cloudinary: helper generarUrlFirmada(publicId, expiraSegundos=3600) y esAssetAuthenticado() en cloudinary.ts. Listo para migrar assets a modo authenticated cuando se requiera.' },
+      { tipo: 'feature', descripcion: 'Paginación server-side en Obras: endpoint GET /api/obras?page=1&pageSize=20&q=busqueda. Repositorio listarPaginado() con filtros y total. Hook useObrasPaginado() en viewmodel. Compatibilidad hacia atrás: sin ?page= devuelve todo.' },
+      { tipo: 'feature', descripcion: 'Exportación PDF de Cartas Límites: genera PDF profesional con portada, resumen por especialidad y tabla detallada de partidas por carta. Helper exportarCartasLimitesPDF en informes/export-cartas-pdf.ts.' },
+      { tipo: 'feature', descripcion: 'Botón "Exportar PDF" en panel de Cartas Límites (junto a Nueva Carta).' },
+      { tipo: 'feature', descripcion: 'Exportación Excel en Certificaciones: botón Excel con 11 columnas (fecha, mes, constructor, contrato, factura, valor, descuento, total, factor, pagada, observaciones).' },
+      { tipo: 'feature', descripcion: 'Exportación Excel en Inventario: botón Excel con 6 columnas (referencia, descripción, UM, cantidad, disponible, costo).' },
+      { tipo: 'feature', descripcion: 'Exportación Excel en Vales de Salida: botón Excel con 11 columnas (fecha, cliente, entregado a, solicitado por, elaborado por, aprobado por, obra, objeto, estado, asociado a oferta, observaciones).' },
+      { tipo: 'refactor', descripcion: 'Interfaz IObraRepository: nuevo método listarPaginado con tipos. Implementación en PrismaObraRepository con Promise.all para findMany + count en paralelo.' },
+    ],
+  },
+  // === v1.13.0 ===
+  {
+    version: '1.13.0',
+    fecha: '2026-08-23',
+    titulo: 'Modo Offline Real + Reportes Comparativos + Dashboard Cartas vs Áreas',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Modo Offline Real con IndexedDB: las operaciones de escritura se encolan en el navegador cuando no hay conexión y se sincronizan automáticamente al recuperarla. Store en src/lib/offline-store.ts + hook useSyncManager.' },
+      { tipo: 'feature', descripcion: 'Badge de operaciones pendientes en el indicador de conexión: muestra cuántas operaciones hay en cola. Clic para forzar sincronización cuando hay conexión.' },
+      { tipo: 'feature', descripcion: 'Banner offline mejorado: informa cuántas operaciones están en cola y que se guardarán al recuperar conexión (en vez de bloquear la escritura).' },
+      { tipo: 'feature', descripcion: 'Hook usePuedeEscribir ahora permite escribir offline (las ops se encolan). Hook nuevo usePuedeEscribirEstricto para módulos que requieren online real (ej: adjuntos binarios).' },
+      { tipo: 'feature', descripcion: 'Nuevo informe: Comparativo de Ejercicios. Compara año A vs año B mostrando obras, objetos, valor contratado, certificado, pendiente y variación absoluta y porcentual. Top 10 obras con mayor crecimiento.' },
+      { tipo: 'feature', descripcion: 'Endpoint /api/informes/comparativo con auto-detección de los 2 últimos ejercicios si no se especifican.' },
+      { tipo: 'feature', descripcion: 'Nuevo dashboard: Cartas Límites vs Áreas de Ejecución. Por cada especialidad muestra valor límite, ejecutado, pendiente, % ejecución y semáforo (verde <80%, amarillo 80-100%, rojo >100%).' },
+      { tipo: 'feature', descripcion: 'Endpoint /api/informes/cartas-vs-areas con totales generales y ranking por semáforo (rojos primero).' },
+      { tipo: 'feature', descripcion: 'Componente CartasVsAreasPanel integrado en el detalle de cada objeto, debajo de Áreas de Ejecución. Muestra barra de progreso general y detalle por especialidad.' },
+      { tipo: 'refactor', descripcion: 'Hook useSyncManager escucha cambios de estado online/offline y procesa cola FIFO automáticamente. Invalida todas las queries de TanStack Query al finalizar.' },
+    ],
+  },
+  // === v1.12.0 ===
+  {
+    version: '1.12.0',
+    fecha: '2026-08-23',
+    titulo: 'Soft-delete, Undo, Excel export, memoización y búsqueda',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Soft-delete en Obra y ObjetoObra: al eliminar, se marca con deletedAt en vez de borrar físicamente. Sigue en la BD para auditoría y posible restauración.' },
+      { tipo: 'feature', descripcion: 'Botón "Deshacer" en toast tras eliminar obra: 8 segundos para revertir la eliminación sin tener que ir a la papelera.' },
+      { tipo: 'feature', descripcion: 'Endpoint POST /api/obras/[id]/restaurar y /api/objetos/[id]/restaurar para restaurar recursos soft-deleted.' },
+      { tipo: 'feature', descripcion: 'Exportación Excel (.xlsx) del listado de Obras con todas las columnas relevantes. Helper reutilizable `exportarExcel` y `exportarExcelSimple` en src/lib/export-excel.ts.' },
+      { tipo: 'feature', descripcion: 'Búsqueda local en certificaciones: input que filtra por factura, mes, constructor, contrato u observaciones. Aparece solo cuando hay más de 3 certificaciones.' },
+      { tipo: 'refactor', descripcion: 'ObjetoCard envuelto en React.memo para evitar re-renders innecesarios cuando el listado de objetos cambia.' },
+      { tipo: 'refactor', descripcion: 'Repositorios Obra y ObjetoObra filtran automáticamente deletedAt: null en todos los queries. Métodos nuevos: restaurar() y eliminarDefinitivo().' },
+    ],
+  },
+  // === v1.11.0 ===
+  {
+    version: '1.11.0',
+    fecha: '2026-08-23',
+    titulo: 'Auditoría técnica: seguridad, performance y accesibilidad',
+    cambios: [
+      { tipo: 'breaking', descripcion: 'JWT_SECRET ahora es OBLIGATORIO (mínimo 32 caracteres). Si no está definido, la app falla al arrancar en lugar de usar un secreto hardcoded inseguro.' },
+      { tipo: 'fix', descripcion: 'Eliminado `prisma db push --accept-data-loss` del postinstall. Era peligroso: podía borrar datos en producción si alguien ejecutaba `npm install` en el servidor. Ahora solo hace `prisma generate`.' },
+      { tipo: 'fix', descripcion: 'Corregido WCAG 1.4.4: eliminado `maximumScale: 1` y `userScalable: false` del viewport. Usuarios con baja visión ahora pueden hacer zoom en móvil.' },
+      { tipo: 'fix', descripcion: 'POST /api/adjuntos ahora valida que el refId pertenezca al ejercicio activo. Antes cualquiera podía adjuntar archivos a cualquier documento por ID.' },
+      { tipo: 'fix', descripcion: 'Eliminado `dotenv.config()` redundante de lib/db.ts. Next.js ya carga .env* automáticamente; el código manual podía causar orden de inicialización impredecible en serverless.' },
+      { tipo: 'fix', descripcion: 'Eliminado `export { usuarioRepository }` del route handler de /api/usuarios (anti-patrón App Router). Si alguien lo necesita, debe importarlo desde data/repositories.' },
+      { tipo: 'feature', descripcion: 'Nuevo helper `src/lib/format.ts` con formatCUP, formatNumero, formatCantidad, formatDate, formatBytes, formatPorcentaje, parseFormatted, formatWithThousands y calcularMes. Elimina las 22+17 duplicaciones de helpers de formato esparcidas por la codebase.' },
+      { tipo: 'feature', descripcion: 'Nuevo helper `src/lib/api-fetch.ts` con `apiFetch<T>()` tipado genérico para reemplazar el patrón repetitivo `fetch + json + error handling + cast` que aparecía 60+ veces.' },
+      { tipo: 'feature', descripcion: 'Nuevo módulo `src/infrastructure/auth/authorization.ts` con helpers `requiereSesion()`, `requiereRol()`, `requiereSesionYEjercicio()`, `requiereRolYEjercicio()` y `validarPertenenciaEjercicio()`. Centraliza validaciones de autorización que antes estaban inline.' },
+      { tipo: 'feature', descripcion: 'Galería de fotos migrada a `next/image` con `remotePatterns` para Cloudinary. Optimización automática de formato WebP, lazy-loading y redimensionado. Reduce peso en móviles ~90%.' },
+      { tipo: 'feature', descripcion: 'POST /api/almacen/vales optimizado con `agregarMaterialesLote` (createMany) + `descontarLote` (transacción). Reduce de 2N queries a 2 queries fijas para cualquier número de materiales.' },
+      { tipo: 'feature', descripcion: 'Alertas automáticas ahora se ejecutan en background (no bloquean el GET de notificaciones). Nuevo endpoint /api/cron/alertas para Vercel Cron cada hora con protección por CRON_SECRET.' },
+      { tipo: 'feature', descripcion: 'Nuevos componentes Skeleton en `src/presentation/components/skeletons/`: ObrasListSkeleton, ObjetosListSkeleton, ObjetoDetalleSkeleton, TablaSkeleton. Reemplazan spinners por placeholders estructurados.' },
+      { tipo: 'feature', descripcion: 'Añadidos aria-labels en botones de navegación del lightbox de fotos (anterior/siguiente). Mejora accesibilidad para lectores de pantalla.' },
+      { tipo: 'refactor', descripcion: 'Eliminado `cache: \'no-store\'` redundante de 19 viewmodels. TanStack Query con staleTime:30s ya controla la frescura; el no-store era contraproducente y obligaba a re-fetchear en cada montaje.' },
+      { tipo: 'refactor', descripcion: 'Añadidos índices compuestos en schema.prisma: Notificacion(ejercicioId, leida), CertificacionObra(objetoObraId, ejercicioId, estado) y (fecha, ejercicioId), AdjuntoDocumento(createdAt). Mejora queries de informes y notificaciones.' },
+    ],
+  },
+  // === v1.10.1 ===
+  {
+    version: '1.10.1',
+    fecha: '2026-08-22',
+    titulo: 'Catálogo configurable de Actividades de Ejecución',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nuevo tipo de configuración ACTIVIDAD_EJECUCION: gestione desde Configuración → Listas desplegables → Actividades de Ejecución todas las actividades típicas (enchape de gres cerámico en piso, pintura vinil en paredes, etc.) con su unidad de medida' },
+      { tipo: 'feature', descripcion: 'Al crear o editar una cantidad en una sub-área, ahora se usa una lista desplegable con las actividades configuradas; al seleccionar una, la unidad se rellena automáticamente' },
+      { tipo: 'feature', descripcion: 'Opción "+ Otro (escribir manual)" para registrar actividades no catalogadas sin tener que salir del formulario' },
+      { tipo: 'feature', descripcion: 'Si no hay actividades configuradas, se muestra un mensaje guía con instrucciones para crearlas' },
+      { tipo: 'refactor', descripcion: 'Eliminado el catálogo estático TIPOS_TRABAJO_SUGERIDOS del viewmodel; ahora el catálogo vive en la base de datos y es configurable por el usuario' },
+      { tipo: 'fix', descripcion: 'Endpoint /api/configuracion ahora acepta el tipo ACTIVIDAD_EJECUCION' },
+    ],
+  },
+  // === v1.10.0 ===
+  {
+    version: '1.10.0',
+    fecha: '2026-08-22',
+    titulo: 'Cartas Límites por Especialidad + Estructura de Áreas de Ejecución',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nuevo módulo Cartas Límites por Especialidad (basado en NC 1134:2012 y Resolución 153/2025 del MICONS): un objeto puede tener una carta por cada especialidad (Arquitectura, Estructural, Eléctrica, Hidrosanitaria, Climatización, Ventilación, Comunicaciones, Gas, Urbanismo, Especial)' },
+      { tipo: 'feature', descripcion: 'Cada carta límite incluye partidas con código, descripción, unidad, cantidad, precio unitario y valor total calculado automáticamente' },
+      { tipo: 'feature', descripcion: 'Cartas con flujo de estados BORRADOR → EMITIDO → APROBADO, fecha de emisión, elaborado por, aprobado por y observaciones' },
+      { tipo: 'feature', descripcion: 'Tabla de partidas editable inline: haga clic en el lápiz para editar cualquier campo directamente sin abrir un modal' },
+      { tipo: 'feature', descripcion: 'Nuevo módulo Estructura de Áreas de Ejecución: árbol jerárquico Área → Sub-área → Cantidades por tipo de trabajo' },
+      { tipo: 'feature', descripcion: 'Catálogo inteligente de 17 tipos de trabajo predefinidos (Piso, Enchape paredes, Pintura, Cielo falso, Carpintería, Hormigón, Acero, etc.) con unidad sugerida + opción de tipo personalizado' },
+      { tipo: 'feature', descripcion: 'Vinculación opcional de cada cantidad con una especialidad de carta límite (permite cruzar datos entre módulos)' },
+      { tipo: 'feature', descripcion: 'Resumen agregado por tipo de trabajo: totales de cantidad y valor consolidados a nivel de objeto' },
+      { tipo: 'feature', descripcion: 'Árbol expandible/colapsable con conectores visuales, soporte hasta 4 niveles de profundidad' },
+      { tipo: 'feature', descripcion: 'Integración de ambos paneles en el detalle de cada objeto de obra, debajo de Certificaciones' },
+      { tipo: 'refactor', descripcion: 'Modelos Prisma CartaLimite, CartaLimiteItem, AreaEjecucion y AreaCantidad con borrado en cascada y aislamiento por ejercicio contable' },
+      { tipo: 'refactor', descripcion: 'Valor total de cada carta y área se recalcula automáticamente al añadir/editar/eliminar ítems' },
+    ],
+  },
+  // === v1.9.3 ===
+  {
+    version: '1.9.3',
+    fecha: '2026-08-16',
+    titulo: 'Optimización de rendimiento + bloqueo solo en edición',
+    cambios: [
+      { tipo: 'fix', descripcion: 'Optimización de TanStack Query: staleTime 30s + refetchOnWindowFocus false → actualizaciones instantáneas (antes 6-7s)' },
+      { tipo: 'fix', descripcion: 'Eliminados window.location.reload() en ejercicios-panel (cerrar/reabrir/eliminar)' },
+      { tipo: 'fix', descripcion: 'Bloqueo de obras ahora solo aplica al editar (crear/editar/eliminar objetos), no al visualizar' },
+      { tipo: 'fix', descripcion: 'Hooks useCerrarEjercicio, useReabrirEjercicio, useEliminarEjercicio añadidos al viewmodel' },
+    ],
+  },
+  // === v1.9.2 ===
+  {
+    version: '1.9.2',
+    fecha: '2026-08-16',
+    titulo: 'Exportación PDF de informes + factor solo pendientes',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Exportación PDF profesional del Informe de Factor Calculado (con tabla detallada por constructor + total general)' },
+      { tipo: 'feature', descripcion: 'Exportación PDF del Informe Comparativo de Objetos (tabla completa con totales)' },
+      { tipo: 'feature', descripcion: 'Exportación PDF del Estado de Certificaciones (tabla pivote mensual)' },
+      { tipo: 'fix', descripcion: 'Informe Factor Calculado ahora filtra solo certificaciones pendientes de pago (pagada: false)' },
+    ],
+  },
+  // === v1.9.1 ===
+  {
+    version: '1.9.1',
+    fecha: '2026-08-16',
+    titulo: 'PRECONS 3: 22 filas + importador multi-página inteligente',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Modelo actualizado de 19 a 22 filas con etiquetas correctas (Resolución 153/2025 Anexo I)' },
+      { tipo: 'feature', descripcion: 'Fila 21: Impuesto s/ventas a aportar ONAT (10% Serv. Const.)' },
+      { tipo: 'feature', descripcion: 'Fila 22: Total (valida contra valor contratado del objeto)' },
+      { tipo: 'feature', descripcion: 'Importador Excel multi-página: lee todas las hojas y elige la correcta' },
+      { tipo: 'feature', descripcion: 'Importador inteligente: detecta filas incluso si el Excel no es idéntico al modelo' },
+      { tipo: 'feature', descripcion: 'Respuesta del importador muestra hoja seleccionada + análisis de todas las hojas' },
+      { tipo: 'feature', descripcion: 'Validación visual: fila 22 vs valor contratado (verde/rojo)' },
+      { tipo: 'fix', descripcion: 'Fila 19 ahora es Impuesto s/ventas a aportar ONAT (% x 18), no el total' },
+      { tipo: 'fix', descripcion: 'Reetiquetado correcto de las 22 filas con secciones (gastos directos, indirectos, impuestos, componentes, resumen)' },
+    ],
+  },
+  // === v1.9.0 ===
+  {
+    version: '1.9.0',
+    fecha: '2026-08-16',
+    titulo: 'Modelo PRECONS 3 (Resolución 153/2025 Cuba)',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Modelo PRECONS 3 completo: 19 filas para cálculo de precio de construcción y montaje' },
+      { tipo: 'feature', descripcion: 'Importador Excel inteligente: detecta filas por número (Fila 1..19, F1..F19)' },
+      { tipo: 'feature', descripcion: 'Edición manual de las 19 filas con separadores de miles' },
+      { tipo: 'feature', descripcion: 'Validación: total (fila 19) vs valor contratado del objeto (badge verde/rojo)' },
+      { tipo: 'feature', descripcion: 'Soporte para contrato inicial + suplementos 1-4 (selector de tipo)' },
+      { tipo: 'feature', descripcion: 'Tabla con subtotales destacados (filas 5, 7, 9, 13) y total (fila 19)' },
+      { tipo: 'feature', descripcion: 'Eliminación con confirmación irreversible' },
+      { tipo: 'feature', descripcion: 'Tercera pestaña "PRECONS 3" en módulo Control de Presupuestos' },
+      { tipo: 'feature', descripcion: 'Selector de obra → objeto → modelo PRECONS 3 vinculado' },
+    ],
+  },
+  // === v1.8.0 ===
+  {
+    version: '1.8.0',
+    fecha: '2026-08-16',
+    titulo: 'Panel de Notificaciones con alertas automáticas',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Sistema de notificaciones con campana en barra superior (badge de no leídas)' },
+      { tipo: 'feature', descripcion: 'Alerta automática: contratos sobregirados (pendiente por facturar negativo)' },
+      { tipo: 'feature', descripcion: 'Alerta automática: certificaciones pendientes de pago con total' },
+      { tipo: 'feature', descripcion: 'Alerta automática: inventario agotado o bajo stock (<20% del total)' },
+      { tipo: 'feature', descripcion: 'Alerta automática: obras sin actividad en 30 días' },
+      { tipo: 'feature', descripcion: 'Panel desplegable con lista de notificaciones, iconos por tipo y colores' },
+      { tipo: 'feature', descripcion: 'Marcar individual o todas como leídas' },
+      { tipo: 'feature', descripcion: 'Clic en notificación → navega a la vista relacionada' },
+      { tipo: 'feature', descripcion: 'Deduplicación: no crea alertas duplicadas el mismo día' },
+      { tipo: 'feature', descripcion: 'Refresco automático cada 1 minuto' },
+    ],
+  },
+  // === v1.7.0 ===
+  {
+    version: '1.7.0',
+    fecha: '2026-08-16',
+    titulo: 'Módulo Fotos de Obras — registro fotográfico de avance',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Fotos de Obras completo: galería visual con subida a Cloudinary' },
+      { tipo: 'feature', descripcion: 'Registro por periodo: Semanal, Mensual o Detallado' },
+      { tipo: 'feature', descripcion: 'Galería agrupada por mes con badges de periodo' },
+      { tipo: 'feature', descripcion: 'Lightbox con navegación entre fotos + info detallada' },
+      { tipo: 'feature', descripcion: 'Drag & drop de imágenes + barra de progreso de subida' },
+      { tipo: 'feature', descripcion: 'Filtros por obra y por periodo' },
+      { tipo: 'feature', descripcion: 'Edición de descripción y periodo después de subir' },
+      { tipo: 'feature', descripcion: 'Eliminación con confirmación irreversible (borra de Cloudinary también)' },
+      { tipo: 'feature', descripcion: 'Asociación opcional con objeto de obra específico' },
+      { tipo: 'feature', descripcion: 'NIT autocompletado readOnly en formulario de objeto de obra' },
+    ],
+  },
+  // === v1.6.1 ===
+  {
+    version: '1.6.1',
+    fecha: '2026-08-16',
+    titulo: 'NIT autocompletado readOnly + indicador visual',
+    cambios: [
+      { tipo: 'fix', descripcion: 'NIT de constructor y entidad inversionista se autocompleta al seleccionar del dropdown y es readOnly (no editable manualmente)' },
+      { tipo: 'fix', descripcion: 'Indicador visual "(autocompletado)" en labels de NIT cuando vienen de la configuración' },
+      { tipo: 'fix', descripcion: 'Fondo gris en inputs readOnly para diferenciar de campos editables' },
+    ],
+  },
+  // === v1.6.0 ===
+  {
+    version: '1.6.0',
+    fecha: '2026-08-16',
+    titulo: 'Informe de Factor Calculado (solo Dueño) + fixes gráficos',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Informe de Factor Calculado exclusivo para Dueño con detalle por certificación y constructor' },
+      { tipo: 'feature', descripcion: 'Agrupación por constructor con subtotales expandibles' },
+      { tipo: 'feature', descripcion: 'Total general destacado con suma de todos los valores calculados' },
+      { tipo: 'feature', descripcion: 'Resumen de factores: global + constructores personalizados' },
+      { tipo: 'feature', descripcion: 'Indicador de origen del factor (global vs constructor) por certificación' },
+      { tipo: 'fix', descripcion: 'PieChart tooltips: nameKey + labelStyle + itemStyle para texto visible' },
+      { tipo: 'fix', descripcion: 'Legend con formatter adaptativo al tema (var(--foreground))' },
+      { tipo: 'fix', descripcion: 'BarChart Top 10: texto del eje Y ampliado (width 140 + truncado)' },
+      { tipo: 'fix', descripcion: 'Botones editar/eliminar en Configuración siempre visibles' },
+      { tipo: 'fix', descripcion: 'Factor personalizado de constructor solo visible para Dueño/Admin' },
+    ],
+  },
+  // === v1.5.1 ===
+  {
+    version: '1.5.1',
+    fecha: '2026-08-16',
+    titulo: 'Fixes de gráficos + edición de items + factor solo Dueño',
+    cambios: [
+      { tipo: 'fix', descripcion: 'Botones editar/eliminar en Configuración ahora siempre visibles (no requieren hover)' },
+      { tipo: 'fix', descripcion: 'Factor personalizado de constructor solo visible para Dueño/Administrador' },
+      { tipo: 'fix', descripcion: 'PieChart "Distribución por estado": tooltip ahora muestra texto correctamente (nameKey + labelStyle + itemStyle)' },
+      { tipo: 'fix', descripcion: 'Legend de todos los gráficos con color adaptativo al tema via formatter' },
+      { tipo: 'fix', descripcion: 'BarChart "Top 10": texto del eje Y ampliado (width 140 + truncado con …)' },
+    ],
+  },
+  // === v1.5.0 ===
+  {
+    version: '1.5.0',
+    fecha: '2026-08-16',
+    titulo: 'Módulo Inventario + fixes de gráficos y UpdateNotifier',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Inventario del Almacén con importación Excel inteligente' },
+      { tipo: 'feature', descripcion: 'Selección de suministros desde inventario en formulario de vales' },
+      { tipo: 'feature', descripcion: 'Descuento automático de inventario al crear vales' },
+      { tipo: 'feature', descripcion: 'Factor personalizado por constructor (anula el global)' },
+      { tipo: 'feature', descripcion: 'Fase 3 Informes: Estado de Certificaciones (tabla pivote + heatmap)' },
+      { tipo: 'feature', descripcion: 'Bloqueo de obras en tiempo real (heartbeat + beforeunload)' },
+      { tipo: 'feature', descripcion: 'Indicador de conexión online/offline + bloqueo de escritura' },
+      { tipo: 'feature', descripcion: 'Changelog en Configuración + diálogo de actualización con cambios' },
+      { tipo: 'fix', descripcion: 'Diálogo de actualización no aparecía (lógica simplificada)' },
+      { tipo: 'fix', descripcion: 'Tooltips de gráficos con texto invisible (color: white)' },
+      { tipo: 'fix', descripcion: 'Ejes y leyendas de gráficos adaptativos al tema (var(--muted-foreground))' },
+      { tipo: 'fix', descripcion: 'Texto cortado en BarChart Top 10 (width ampliado + truncado)' },
+      { tipo: 'fix', descripcion: 'Tooltip del PieChart sin texto (formatter con name)' },
+      { tipo: 'fix', descripcion: 'Bug "Julio 5" en certificaciones: mes recalculado en backend con UTC' },
+      { tipo: 'fix', descripcion: 'Botones de certificaciones siempre visibles (sin hover)' },
+      { tipo: 'fix', descripcion: 'Flecha decorativa eliminada de tarjetas de obra' },
+    ],
+  },
+  // === v1.4.0 ===
+  {
+    version: '1.4.0',
+    fecha: '2026-08-15',
+    titulo: 'Changelog + ajustes de UI',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Changelog completo en Configuración con historial de versiones' },
+      { tipo: 'feature', descripcion: 'Diálogo de actualización muestra "de versión X a versión Y" con cambios' },
+      { tipo: 'fix', descripcion: 'Eliminar flecha decorativa del borde derecho de tarjetas de obra' },
+      { tipo: 'fix', descripcion: 'Botones de certificaciones siempre visibles (sin depender de hover)' },
+      { tipo: 'fix', descripcion: 'Eliminar flecha "Ver detalle" de tarjetas de objetos (ya son clickeables)' },
+    ],
+  },
+  // === v1.3.0 — Informes ===
+  {
+    version: '1.3.0',
+    fecha: '2026-08-14',
+    titulo: 'Módulo Informes + edición de certificaciones',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Informes: Ficha de Objeto de Obra con gráficos + PDF' },
+      { tipo: 'feature', descripcion: 'Comparativa de Objetos del ejercicio con ranking, top constructores y tabla ordenable' },
+      { tipo: 'feature', descripcion: 'Edición de certificaciones en módulo Presupuestos (botón lápiz funcional)' },
+      { tipo: 'feature', descripcion: 'Diálogos de eliminación con aviso explícito de irreversibilidad' },
+      { tipo: 'fix', descripcion: 'Bug "Julio 5" en certificaciones: mes se recalcula en backend con UTC' },
+    ],
+  },
+  // === v1.2.0 — Splash + landing ===
+  {
+    version: '1.2.0',
+    fecha: '2026-08-13',
+    titulo: 'Splash screen + WelcomeScreen + landing actualizado',
+    cambios: [
+      { tipo: 'feature', descripcion: 'SplashScreen con logo animado al iniciar la app (1.5s)' },
+      { tipo: 'feature', descripcion: 'WelcomeScreen post-login con avatar, partículas y año del ejercicio' },
+      { tipo: 'feature', descripcion: 'Landing actualizado con features reales (8 módulos activos)' },
+      { tipo: 'fix', descripcion: 'Botón X duplicado en formulario de login (PIN)' },
+      { tipo: 'fix', descripcion: 'Select dropdown overflow: nombres largos ya no se superponen' },
+      { tipo: 'fix', descripcion: 'ENTIDAD_INVERSIONISTA como tipo configurable con NIT' },
+      { tipo: 'fix', descripcion: 'Entidad inversionista siempre es Select (no Input libre)' },
+    ],
+  },
+  // === v1.1.0 — Cloudinary + adjuntos ===
+  {
+    version: '1.1.0',
+    fecha: '2026-08-12',
+    titulo: 'Escaneos de facturas en Cloudinary + NIT + entidad inversionista',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Subida de escaneos PDF/imágenes a Cloudinary desde formularios' },
+      { tipo: 'feature', descripcion: 'Modo pendiente: subir adjuntos antes de crear el documento' },
+      { tipo: 'feature', descripcion: 'Campo NIT para constructores y clientes en Configuración' },
+      { tipo: 'feature', descripcion: 'Entidad inversionista (nombre + NIT) en objetos de obra' },
+      { tipo: 'feature', descripcion: 'Dropdown de constructores desde configuración con autocompletado de NIT' },
+      { tipo: 'feature', descripcion: 'Botón 📎 en listas de facturas para ver/subir adjuntos' },
+      { tipo: 'feature', descripcion: 'Certificaciones organizadas por pestañas mensuales (Ene–Dic)' },
+      { tipo: 'fix', descripcion: 'Bug "marcar como pagada" redirigía al dashboard — ahora se queda en el módulo' },
+      { tipo: 'fix', descripcion: 'Diálogo "presupuesto sobregirado" cuando pendiente es negativo' },
+    ],
+  },
+  // === v1.0.0 — Lanzamiento ===
+  {
+    version: '1.0.0',
+    fecha: '2026-08-10',
+    titulo: 'Lanzamiento oficial — ConstrucHub v1.0',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Módulo Obras y Objetos con aislamiento por ejercicio contable' },
+      { tipo: 'feature', descripcion: 'Módulo Almacén: Vales, Ofertas y Facturas Comerciales en cascada' },
+      { tipo: 'feature', descripcion: 'Módulo Presupuestos con certificaciones y factor global' },
+      { tipo: 'feature', descripcion: 'Módulo Facturas de Servicio (7 categorías)' },
+      { tipo: 'feature', descripcion: 'Módulo Configuración con listas desplegables (constructores, clientes, etc.)' },
+      { tipo: 'feature', descripcion: 'Módulo Usuarios con roles (Dueño, Administrador, Usuario) y PIN bcrypt' },
+      { tipo: 'feature', descripcion: 'Módulo Ejercicios Contables (activar, cerrar, reabrir)' },
+      { tipo: 'feature', descripcion: 'Dashboard con gráficos (área, radiales, pie, estado certificaciones)' },
+      { tipo: 'feature', descripcion: 'Export PDF de objeto de obra con jsPDF' },
+      { tipo: 'feature', descripcion: 'Sistema de bloqueo de obras (30 min) con diálogo informativo' },
+      { tipo: 'feature', descripcion: 'Notificación de deploy con UpdateNotifier' },
+      { tipo: 'feature', descripcion: 'PWA + dock flotante inferior estilo macOS' },
+      { tipo: 'feature', descripcion: 'Tema dual light/dark con glassmorphism y neón' },
+      { tipo: 'feature', descripcion: 'Separadores de miles en campos financieros' },
+      { tipo: 'feature', descripcion: 'Factor global de certificación configurable' },
+    ],
+  },
+  // === v0.1.0 — Inicial ===
+  {
+    version: '0.1.0',
+    fecha: '2026-08-05',
+    titulo: 'Inicialización del proyecto',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Setup inicial: Next.js 16 + TypeScript + Prisma + Neon PostgreSQL' },
+      { tipo: 'feature', descripcion: 'Clean Architecture + MVVM con shadcn/ui y Tailwind' },
+      { tipo: 'feature', descripcion: 'Autenticación con JWT + PIN hasheado con bcrypt' },
+    ],
+  },
+]
+
+/**
+ * Obtiene la información de una versión específica.
+ */
+export function obtenerVersion(version: string): VersionInfo | undefined {
+  return VERSIONES.find((v) => v.version === version)
+}
+
+/**
+ * Obtiene todas las versiones entre dos versiones (excluyendo la anterior,
+ * incluyendo la nueva). Útil para mostrar "qué cambió desde tu versión".
+ */
+export function obtenerCambiosEntreVersiones(
+  versionAnterior: string,
+  versionNueva: string,
+): VersionInfo[] {
+  const idxAnterior = VERSIONES.findIndex((v) => v.version === versionAnterior)
+  const idxNueva = VERSIONES.findIndex((v) => v.version === versionNueva)
+
+  if (idxAnterior === -1 || idxNueva === -1 || idxAnterior >= idxNueva) {
+    // Si no encuentra la anterior, devolver solo la nueva
+    return idxNueva !== -1 ? [VERSIONES[idxNueva]] : []
+  }
+
+  // Devolver las versiones entre (sin incluir) la anterior y (incluyendo) la nueva
+  return VERSIONES.slice(idxAnterior + 1, idxNueva + 1)
+}

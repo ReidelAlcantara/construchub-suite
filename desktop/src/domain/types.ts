@@ -1,0 +1,502 @@
+// ===================================================================
+// CAPA DE DOMINIO - Tipos compartidos
+// ===================================================================
+// Estos tipos representan las entidades centrales del negocio,
+// independientes de cualquier framework o base de datos.
+// Cualquier referencia a Prisma, Next.js, etc. está PROHIBIDA aquí.
+// ===================================================================
+
+/**
+ * Roles de usuario en el sistema.
+ * - DUEÑO: acceso total a todos los datos y herramientas.
+ * - ADMINISTRADOR: gestión operativa (definida por el dueño).
+ * - USUARIO: acceso solo a sus propios datos.
+ */
+export type RolUsuario = 'DUEÑO' | 'ADMINISTRADOR' | 'USUARIO'
+
+/**
+ * Usuario del sistema. El PIN nunca se expone fuera del backend.
+ */
+export interface Usuario {
+  id: string
+  nombre: string
+  rol: RolUsuario
+  activo: boolean
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * Usuario sin campos sensibles para listados públicos (lista de acceso).
+ */
+export interface UsuarioPublico {
+  id: string
+  nombre: string
+  rol: RolUsuario
+}
+
+/**
+ * Ejercicio contable (año). Permite el aislamiento de datos por años.
+ */
+export interface EjercicioContable {
+  id: string
+  anio: number
+  nombre: string
+  activo: boolean
+  cerrado: boolean
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * Datos del usuario autenticado en la sesión actual.
+ */
+export interface SesionUsuario {
+  usuarioId: string
+  nombre: string
+  rol: RolUsuario
+  ejercicioId: string | null
+  ejercicioAnio: number | null
+}
+
+// ===================================================================
+// ENTIDAD: Obra
+// ===================================================================
+// Una obra pertenece a un usuario responsable y está asociada al
+// ejercicio contable activo en el momento de su creación. Las obras
+// se aíslan por ejercicio contable (año) al igual que el resto de
+// las entidades del sistema.
+// ===================================================================
+
+export interface Obra {
+  id: string
+  nombre: string
+  instalacionHotelera: string
+  cadenaHotelera: string
+  habitacionesTotales: number
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * Obra con datos adicionales para listados (nombre del responsable,
+ * cantidad de objetos en el ejercicio activo, etc.).
+ */
+export interface ObraConStats extends Obra {
+  nombreResponsable: string
+  totalObjetosEnEjercicio: number
+}
+
+// ===================================================================
+// ENTIDAD: ObjetoObra
+// ===================================================================
+// Es donde se llevan las estadísticas de la obra. SÍ se aísla
+// por ejercicio contable: cada año tiene sus propios objetos.
+//
+// Los campos financieros son todos en CUP (moneda nacional cubana)
+// y son opcionales (null) para permitir crear el objeto primero y
+// completar los valores después.
+// ===================================================================
+
+/**
+ * Campos financieros de un objeto de obra (todos en CUP).
+ * Todos son opcionales para permitir edición progresiva.
+ *
+ * Nota: Ya NO existe "valorPlanInversiones" ni "diferenciaContraPlan".
+ * La nueva lógica es:
+ *   - valorTotalContratado = valorContratoInicial + suplementos
+ *   - totalCertificado = Σ certificaciones asociadas (cuando exista el módulo)
+ *   - pendientePorFacturar = valorTotalContratado - totalCertificado
+ */
+export interface ValoresFinancierosObjeto {
+  /** Valor del contrato inicial (CUP). */
+  valorContratoInicial: number | null
+  /** Suplemento 1 al contrato (CUP). */
+  suplemento1: number | null
+  /** Suplemento 2 al contrato (CUP). */
+  suplemento2: number | null
+  /** Suplemento 3 al contrato (CUP). */
+  suplemento3: number | null
+  /** Suplemento 4 al contrato (CUP). */
+  suplemento4: number | null
+}
+
+export interface ObjetoObra extends ValoresFinancierosObjeto {
+  id: string
+  nombre: string
+  constructorContratado: string
+  numeroContrato: string
+  constructorNit: string | null
+  entidadInversionistaNombre: string | null
+  entidadInversionistaNit: string | null
+  obraId: string
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * ObjetoObra con campos calculados (no almacenados en BD).
+ * Se calculan en runtime a partir de los valores financieros.
+ */
+export interface ObjetoObraConStats extends ObjetoObra {
+  nombreObra: string
+  nombreResponsable: string
+  ejercicioAnio: number
+  /** Valor Total Contratado = contrato inicial + suma de suplementos. */
+  valorTotalContratado: number | null
+  /**
+   * Total certificado = Σ certificaciones asociadas al objeto.
+   * (Cuando exista el módulo de Certificaciones).
+   * Por ahora siempre es 0.
+   */
+  totalCertificado: number
+  /**
+   * Pendiente por facturar = valorTotalContratado - totalCertificado.
+   * - Positivo: queda por facturar (azul en UI)
+   * - Negativo: se facturó de más (rojo en UI)
+   * - null: no se puede calcular porque falta valorTotalContratado
+   */
+  pendientePorFacturar: number | null
+}
+
+// ===================================================================
+// MÓDULO DE CONFIGURACIÓN
+// ===================================================================
+
+export type TipoConfiguracion =
+  | 'CONSTRUCTOR'
+  | 'CLIENTE'
+  | 'ENTIDAD_INVERSIONISTA'
+  | 'ELABORADO_POR'
+  | 'APROBADO_POR'
+  | 'ENTREGADO_A'
+  | 'SOLICITADO_POR'
+  | 'SERVICIO'
+  | 'FACTOR_CERTIFICACION'
+  | 'ACTIVIDAD_EJECUCION'
+
+export interface ConfiguracionItem {
+  id: string
+  tipo: TipoConfiguracion
+  nombre: string
+  nit: string | null
+  factor: number | null  // Factor personalizado para constructores (anula el global)
+  descripcion: string | null
+  activo: boolean
+  /**
+   * Si es null, el item es GLOBAL y se comparte entre todos los ejercicios.
+   * Si tiene valor, es específico de un ejercicio (legacy).
+   * Los items nuevos siempre se crean como null (globales).
+   */
+  ejercicioId: string | null
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+// ===================================================================
+// MÓDULO 2: ALMACÉN
+// ===================================================================
+
+export type EstadoDocumento = 'BORRADOR' | 'EMITIDO' | 'APROBADO' | 'ANULADO'
+
+export interface InventarioItem {
+  id: string
+  referencia: string
+  descripcion: string
+  um: string
+  cantidad: number
+  disponible: number
+  costoMN: number
+  ejercicioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type TipoAdjunto = 'PDF' | 'IMAGEN'
+
+export type RefAdjunto =
+  | 'VALE_SALIDA'
+  | 'OFERTA_COMERCIAL'
+  | 'FACTURA_COMERCIAL'
+  | 'PRESUPUESTO_OBRA'
+  | 'CERTIFICACION_OBRA'
+  | 'FACTURA_SERVICIO'
+
+export interface AdjuntoDocumento {
+  id: string
+  tipo: TipoAdjunto
+  refTipo: RefAdjunto
+  refId: string
+  url: string
+  nombre: string
+  tamaño: number
+  mimeType: string
+  usuarioId: string
+  createdAt: Date
+}
+
+export interface MaterialVale {
+  id: string
+  valeId: string
+  codigo: string
+  descripcion: string
+  um: string
+  cantidad: number
+  observaciones: string | null
+  createdAt: Date
+}
+
+export interface ValeSalida {
+  id: string
+  fecha: Date
+  observaciones: string | null
+  clienteId: string | null
+  entregadoAId: string | null
+  solicitadoPorId: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  obraId: string
+  objetoObraId: string | null
+  estado: EstadoDocumento
+  asociadoAOferta: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface ValeSalidaConRelaciones extends ValeSalida {
+  cliente?: { id: string; nombre: string } | null
+  entregadoA?: { id: string; nombre: string } | null
+  solicitadoPor?: { id: string; nombre: string } | null
+  elaboradoPor?: { id: string; nombre: string } | null
+  aprobadoPor?: { id: string; nombre: string } | null
+  obra: { id: string; nombre: string }
+  objetoObra?: { id: string; nombre: string; numeroContrato: string; constructorContratado: string } | null
+  usuario: { id: string; nombre: string }
+  materiales: MaterialVale[]
+  totalMateriales: number
+  nombreResponsable: string
+}
+
+export interface OfertaComercial {
+  id: string
+  fecha: Date
+  observaciones: string | null
+  valeId: string
+  clienteId: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  obraId: string
+  objetoObraId: string | null
+  estado: EstadoDocumento
+  asociadoAFactura: boolean
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface OfertaComercialConRelaciones extends OfertaComercial {
+  vale?: { id: string; fecha: Date } | null
+  cliente?: { id: string; nombre: string } | null
+  elaboradoPor?: { id: string; nombre: string } | null
+  aprobadoPor?: { id: string; nombre: string } | null
+  obra: { id: string; nombre: string }
+  objetoObra?: { id: string; nombre: string; numeroContrato: string; constructorContratado: string } | null
+  usuario: { id: string; nombre: string }
+  nombreResponsable: string
+}
+
+export interface FacturaComercial {
+  id: string
+  fecha: Date
+  observaciones: string | null
+  ofertaId: string
+  clienteId: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  obraId: string
+  objetoObraId: string | null
+  estado: EstadoDocumento
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface FacturaComercialConRelaciones extends FacturaComercial {
+  oferta?: { id: string; fecha: Date } | null
+  cliente?: { id: string; nombre: string } | null
+  elaboradoPor?: { id: string; nombre: string } | null
+  aprobadoPor?: { id: string; nombre: string } | null
+  obra: { id: string; nombre: string }
+  objetoObra?: { id: string; nombre: string; numeroContrato: string; constructorContratado: string } | null
+  usuario: { id: string; nombre: string }
+  nombreResponsable: string
+}
+
+// ===================================================================
+// MÓDULO 3: CONTROL DE PRESUPUESTOS
+// ===================================================================
+
+export interface PresupuestoObra {
+  id: string
+  observaciones: string | null
+  obraId: string
+  objetoObraId: string
+  constructorId: string | null
+  numeroContrato: string | null
+  valorContratoInicial: number | null
+  suplemento1: number | null
+  suplemento2: number | null
+  suplemento3: number | null
+  suplemento4: number | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  estado: EstadoDocumento
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface PresupuestoObraConRelaciones extends PresupuestoObra {
+  constructorItem?: { id: string; nombre: string } | null
+  elaboradoPor?: { id: string; nombre: string } | null
+  aprobadoPor?: { id: string; nombre: string } | null
+  obra: { id: string; nombre: string }
+  objetoObra?: { id: string; nombre: string; numeroContrato: string; constructorContratado: string } | null
+  usuario: { id: string; nombre: string }
+  nombreResponsable: string
+  // Campos calculados
+  valorTotalContratado: number | null
+  totalCertificado: number
+  pendientePorFacturar: number | null
+}
+
+export interface CertificacionObra {
+  id: string
+  fecha: Date
+  mes: string
+  observaciones: string | null
+  obraId: string
+  objetoObraId: string
+  presupuestoId: string | null
+  constructorId: string | null
+  numeroContrato: string | null
+  numeroFactura: string | null
+  valorCertificado: number
+  descuentoMateriales: number
+  /** Factor configurable por Dueño/Admin (ej. 2.5 = 2.5%) */
+  factor: number | null
+  /** Estado de pago: false = pendiente, true = pagada */
+  pagada: boolean
+  /** Fecha en que se marcó como pagada. null si aún está pendiente. */
+  fechaPago: Date | null
+  /** Mes calculado de fechaPago (ej: "Agosto 2026"). null si pendiente. */
+  mesPago: string | null
+  elaboradoPorId: string | null
+  aprobadoPorId: string | null
+  estado: EstadoDocumento
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface CertificacionObraConRelaciones extends CertificacionObra {
+  constructorItem?: { id: string; nombre: string } | null
+  elaboradoPor?: { id: string; nombre: string } | null
+  aprobadoPor?: { id: string; nombre: string } | null
+  obra: { id: string; nombre: string }
+  objetoObra?: { id: string; nombre: string; numeroContrato: string; constructorContratado: string } | null
+  presupuesto?: { id: string } | null
+  usuario: { id: string; nombre: string }
+  nombreResponsable: string
+  // Campo calculado
+  totalFactura: number
+  /** valorCalculado = totalFactura * (factor / 100), null si no hay factor */
+  valorCalculado: number | null
+}
+
+// ===================================================================
+// MÓDULO 4: FACTURAS DE SERVICIOS
+// ===================================================================
+
+export type CategoriaFacturaServicio =
+  | 'ALIMENTACION'
+  | 'ALOJAMIENTO'
+  | 'TAXICUBA'
+  | 'TRANSCARGO'
+  | 'EPROB'
+  | 'MATERIALES_CONSTRUCCION'
+  | 'ESCAMBRAY'
+
+export interface FacturaServicio {
+  id: string
+  categoria: CategoriaFacturaServicio
+  numeroFactura: string
+  fecha: Date
+  monto: number
+  observaciones: string | null
+  servicioId: string | null
+  estado: EstadoDocumento
+  ejercicioId: string
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface FacturaServicioConRelaciones extends FacturaServicio {
+  servicio?: { id: string; nombre: string } | null
+  usuario: { id: string; nombre: string }
+  nombreResponsable: string
+}
+
+// ===================================================================
+// MÓDULO 7: EXPEDIENTES DE OBRA
+// ===================================================================
+
+export type EstadoExpediente = 'ABIERTO' | 'EN_REVISION' | 'CERRADO'
+
+export type TipoDocumentoExpediente =
+  | 'CONTRATO'
+  | 'SOLICITUD_TRABAJO'
+  | 'CERTIFICACION'
+  | 'ACTA_INICIO'
+  | 'ACTA_INSPECCION'
+  | 'ACTA_ENTREGA_RECEPCION'
+  | 'PLANO'
+  | 'LICENCIA'
+  | 'ESPECIFICACION_TECNICA'
+  | 'CRONOGRAMA'
+  | 'CONTROL_CALIDAD'
+  | 'LIBRO_OBRA'
+  | 'PRESUPUESTO'
+  | 'LIQUIDACION'
+  | 'OTRO'
+
+export interface DocumentoExpediente {
+  id: string
+  expedienteId: string
+  tipo: TipoDocumentoExpediente
+  titulo: string
+  descripcion: string | null
+  fecha: Date
+  url: string | null
+  nombreArchivo: string | null
+  createdAt: Date
+}
+
+/**
+ * Resultado de una operación que puede fallar.
+ * Permite manejar errores de forma tipada sin excepciones.
+ */
+export type Resultado<T, E = string> =
+  | { ok: true; valor: T }
+  | { ok: false; error: E }

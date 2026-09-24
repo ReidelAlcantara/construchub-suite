@@ -1,0 +1,112 @@
+name: "Release ConstrucHub Desktop (build privado, publicación pública)"
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: "Checkout (repo privado)"
+        uses: actions/checkout@v4
+
+      - name: "Node 22"
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: "Rust stable"
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: "Caché de Rust"
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: "Instalar dependencias frontend"
+        run: npm install --no-audit --no-fund
+
+      - name: "Compilar y firmar (sin publicar)"
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --target x86_64-pc-windows-msvc
+
+      - name: "Subir artefactos"
+        uses: actions/upload-artifact@v4
+        with:
+          name: construchub-desktop-win
+          path: |
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe.sig
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.sig
+            desktop/src-tauri/tauri.conf.json
+          retention-days: 7
+
+  publish-release:
+    needs: build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Descargar artefactos"
+        uses: actions/download-artifact@v4
+        with:
+          name: construchub-desktop-win
+          path: dist
+
+      - name: "Preparar assets y latest.json"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          VERSION=$(python3 -c "import json; print(json.load(open('tauri.conf.json'))['version'])")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          EXE=$(ls *-setup.exe | head -n1)
+          MSI=$(ls *.msi | head -n1)
+          echo "EXE=$EXE" >> "$GITHUB_ENV"
+          echo "MSI=$MSI" >> "$GITHUB_ENV"
+          # La firma para latest.json es el contenido del .sig del instalador NSIS.
+          SIGNATURE=$(cat "${EXE}.sig")
+          PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          cat > latest.json <<JSON
+          {
+            "version": "${VERSION}",
+            "notes": "Nueva versión de la app de escritorio de ConstrucHub.\n\n- Instalador recomendado: **NSIS (.exe)** — soporta la auto-actualización interna.\n- El instalador MSI se ofrece como alternativa.\n- Si ya tienes la app instalada, se actualizará sola al abrirla.",
+            "pub_date": "${PUB_DATE}",
+            "platforms": {
+              "windows-x86_64": {
+                "signature": "${SIGNATURE}",
+                "url": "https://github.com/ReidelAlcantara/ConstrucHub-Desktop/releases/download/v${VERSION}/${EXE}"
+              }
+            }
+          }
+          JSON
+
+      - name: "Publicar release en el repo público de releases"
+        env:
+          GH_TOKEN: ${{ secrets.DESKTOP_RELEASES_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          gh release create "v${VERSION}" \
+            --repo ReidelAlcantara/ConstrucHub-Desktop \
+            --title "ConstrucHub Desktop v${VERSION}" \
+            --notes "Nueva versión de la app de escritorio de ConstrucHub.
+
+          - Instalador recomendado: **NSIS (.exe)** — soporta la auto-actualización interna.
+          - El instalador MSI se ofrece como alternativa.
+          - Si ya tienes la app instalada, se actualizará sola al abrirla." \
+            "${EXE}" "${EXE}.sig" "${MSI}" "${MSI}.sig" "latest.json"

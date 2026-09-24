@@ -73,3 +73,15 @@ examples/
 mini-services/
 bun.lock
 package-lock.json
+
+# ============================================================
+# App de escritorio (desktop/) — artefactos de build Tauri
+# (el código fuente SÍ se versiona; su package-lock.json también)
+# ============================================================
+desktop/src-tauri/target/
+desktop/src-tauri/gen/schemas/
+desktop/dist/
+desktop/.vite/
+# El .gitignore raíz ignora package-lock.json globalmente:
+# excepción para el lockfile del desktop (build reproducible).
+!desktop/package-lock.json

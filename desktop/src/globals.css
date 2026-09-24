@@ -1,0 +1,351 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* ============================================================
+   TEMA CLARO — Blanco perla con neón violeta/cian
+   Fondo claro pero no plano: gradientes sutiles.
+   Neón funciona sobre fondos claros con sombras de color.
+   ============================================================ */
+:root {
+  --radius: 0.875rem;
+
+  /* Fondo: blanco perla con tinte cálido */
+  --background: oklch(0.97 0.005 280);
+  --foreground: oklch(0.15 0.01 280);
+
+  /* Cards: blanco puro translúcido */
+  --card: oklch(1 0 0 / 70%);
+  --card-foreground: oklch(0.15 0.01 280);
+
+  --popover: oklch(1 0 0 / 90%);
+  --popover-foreground: oklch(0.15 0.01 280);
+
+  /* Primary: violeta eléctrico */
+  --primary: oklch(0.55 0.28 295);
+  --primary-foreground: oklch(0.98 0.005 280);
+
+  /* Secondary: gris claro con tinte */
+  --secondary: oklch(0.93 0.01 280);
+  --secondary-foreground: oklch(0.2 0.01 280);
+
+  --muted: oklch(0.94 0.008 280);
+  --muted-foreground: oklch(0.5 0.015 280);
+
+  /* Accent: cian eléctrico */
+  --accent: oklch(0.65 0.2 200);
+  --accent-foreground: oklch(0.1 0.01 280);
+
+  /* Destructive: rojo coral */
+  --destructive: oklch(0.58 0.24 15);
+
+  /* Bordes: muy sutiles */
+  --border: oklch(0.85 0.01 280);
+  --input: oklch(0.88 0.01 280);
+  --ring: oklch(0.55 0.28 295);
+
+  /* Charts */
+  --chart-1: oklch(0.55 0.28 295); /* violeta */
+  --chart-2: oklch(0.65 0.2 200);  /* cian */
+  --chart-3: oklch(0.6 0.22 160);  /* verde */
+  --chart-4: oklch(0.65 0.24 40);  /* naranja */
+  --chart-5: oklch(0.58 0.24 15);  /* rojo */
+
+  /* Sidebar: translúcido claro */
+  --sidebar: oklch(1 0 0 / 60%);
+  --sidebar-foreground: oklch(0.15 0.01 280);
+  --sidebar-primary: oklch(0.55 0.28 295);
+  --sidebar-primary-foreground: oklch(0.98 0.005 280);
+  --sidebar-accent: oklch(0.93 0.01 280);
+  --sidebar-accent-foreground: oklch(0.15 0.01 280);
+  --sidebar-border: oklch(0.85 0.01 280);
+  --sidebar-ring: oklch(0.55 0.28 295);
+}
+
+/* ============================================================
+   TEMA OSCURO — Azul medianoche con neón violeta/cian
+   Fondo oscuro pero NO negro: azul profundo.
+   ============================================================ */
+.dark {
+  --background: oklch(0.14 0.015 265);
+  --foreground: oklch(0.93 0.008 265);
+
+  --card: oklch(0.18 0.018 265 / 70%);
+  --card-foreground: oklch(0.93 0.008 265);
+
+  --popover: oklch(0.18 0.018 265 / 90%);
+  --popover-foreground: oklch(0.93 0.008 265);
+
+  /* Primary: violeta neón brillante */
+  --primary: oklch(0.72 0.28 295);
+  --primary-foreground: oklch(0.12 0.015 265);
+
+  --secondary: oklch(0.24 0.018 265);
+  --secondary-foreground: oklch(0.93 0.008 265);
+
+  --muted: oklch(0.22 0.015 265);
+  --muted-foreground: oklch(0.62 0.015 265);
+
+  /* Accent: cian neón brillante */
+  --accent: oklch(0.78 0.18 200);
+  --accent-foreground: oklch(0.12 0.015 265);
+
+  --destructive: oklch(0.68 0.24 15);
+
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.72 0.28 295);
+
+  --chart-1: oklch(0.72 0.28 295);
+  --chart-2: oklch(0.78 0.18 200);
+  --chart-3: oklch(0.72 0.22 160);
+  --chart-4: oklch(0.75 0.24 40);
+  --chart-5: oklch(0.68 0.24 15);
+
+  --sidebar: oklch(0.16 0.015 265 / 60%);
+  --sidebar-foreground: oklch(0.85 0.008 265);
+  --sidebar-primary: oklch(0.72 0.28 295);
+  --sidebar-primary-foreground: oklch(0.12 0.015 265);
+  --sidebar-accent: oklch(0.22 0.018 265);
+  --sidebar-accent-foreground: oklch(0.93 0.008 265);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.72 0.28 295);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    /* Fondo con gradientes dinámicos */
+    background-image:
+      radial-gradient(ellipse 60% 40% at 20% 0%, oklch(0.55 0.28 295 / 0.08), transparent),
+      radial-gradient(ellipse 50% 35% at 80% 100%, oklch(0.65 0.2 200 / 0.06), transparent),
+      radial-gradient(ellipse 40% 30% at 50% 50%, oklch(0.6 0.22 160 / 0.03), transparent);
+    background-attachment: fixed;
+  }
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 60% 40% at 20% 0%, oklch(0.72 0.28 295 / 0.12), transparent),
+      radial-gradient(ellipse 50% 35% at 80% 100%, oklch(0.78 0.18 200 / 0.1), transparent),
+      radial-gradient(ellipse 40% 30% at 50% 50%, oklch(0.72 0.22 160 / 0.05), transparent);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* ============================================================
+   UTILIDADES NEÓN — funcionan en ambos temas
+   ============================================================ */
+
+/* Gradiente de texto: violeta → cian */
+.text-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Gradiente de texto: multicolor animado */
+.text-gradient-animated {
+  background: linear-gradient(135deg, var(--primary), var(--accent), var(--primary));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: gradient-shift 6s ease infinite;
+}
+
+/* Glassmorphism premium */
+.glass {
+  background: oklch(1 0 0 / 60%);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid oklch(1 0 0 / 50%);
+}
+.dark .glass {
+  background: oklch(1 0 0 / 5%);
+  border: 1px solid oklch(1 0 0 / 8%);
+}
+
+.glass-strong {
+  background: oklch(1 0 0 / 75%);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid oklch(1 0 0 / 60%);
+}
+.dark .glass-strong {
+  background: oklch(1 0 0 / 8%);
+  border: 1px solid oklch(1 0 0 / 12%);
+}
+
+/* Patrón grid */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--primary) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--primary) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.03;
+}
+.dark .bg-grid {
+  opacity: 0.05;
+}
+
+/* Patrón de puntos */
+.bg-dots {
+  background-image: radial-gradient(var(--primary) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.04;
+}
+.dark .bg-dots {
+  opacity: 0.06;
+}
+
+/* Glow neón */
+.glow-primary {
+  box-shadow: 0 0 60px -15px var(--primary), 0 0 20px -5px var(--primary);
+}
+.glow-accent {
+  box-shadow: 0 0 60px -15px var(--accent), 0 0 20px -5px var(--accent);
+}
+
+/* Borde con glow al hover */
+.border-glow {
+  transition: all 0.3s ease;
+}
+.border-glow:hover {
+  border-color: var(--primary);
+  box-shadow: 0 0 30px -8px var(--primary);
+  transform: translateY(-2px);
+}
+
+/* Animaciones */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s ease-out forwards;
+}
+
+@keyframes pulse-neon {
+  0%, 100% { box-shadow: 0 0 20px -5px var(--primary); }
+  50% { box-shadow: 0 0 40px -5px var(--primary), 0 0 10px -2px var(--primary); }
+}
+.animate-pulse-neon {
+  animation: pulse-neon 3s ease-in-out infinite;
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+/* Línea neón */
+.neon-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--primary);
+  opacity: 0.3;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+  opacity: 0.5;
+}
+
+/* Shimmer en botones */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shimmer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.3), transparent);
+  transition: left 0.6s ease;
+}
+.btn-shimmer:hover::before {
+  left: 100%;
+}
+
+/* Dock flotante */
+.dock {
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  box-shadow:
+    0 8px 32px -4px oklch(0 0 0 / 0.15),
+    0 2px 8px -2px oklch(0 0 0 / 0.1),
+    inset 0 1px 0 0 oklch(1 0 0 / 0.1);
+}

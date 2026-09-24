@@ -1,0 +1,46 @@
+[package]
+name = "construchub-desktop"
+version = "1.0.0"
+description = "ConstrucHub — App de escritorio con persistencia local y sincronización bidireccional"
+authors = ["Reidel Alcantara"]
+edition = "2021"
+rust-version = "1.77.2"
+
+# ============================================================
+# MOTOR DE SINCRONIZACIÓN Y PROXY LOCAL
+# ============================================================
+# Este crate contiene el corazón del desktop:
+#   - proxy.rs  : comando api_request (intercepta los fetch del
+#                 webview), caché SQLite de respuestas y cookie jar
+#   - sync.rs   : bucle bidireccional (push outbox FIFO + pull
+#                 periódico) con eventos y auditoría
+#   - db.rs     : esquema SQLite (response_cache, outbox,
+#                 audit_log, sync_state)
+# ============================================================
+
+[lib]
+name = "construchub_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dependencies]
+tauri = { version = "2.11", features = [] }
+tauri-plugin-updater = "2.12"
+tauri-plugin-process = "2.3"
+tauri-plugin-dialog = "2.7"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
