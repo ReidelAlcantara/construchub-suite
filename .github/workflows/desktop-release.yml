@@ -72,14 +72,21 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
+          # El artefacto v4 conserva la estructura del repo (todo anida
+          # bajo src-tauri/target/.../bundle/...): aplanar a la raíz de dist.
+          EXE_PATH=$(find . -name '*-setup.exe' | head -n1)
+          MSI_PATH=$(find . -name '*.msi' | head -n1)
+          CONF_PATH=$(find . -name 'tauri.conf.json' | head -n1)
+          if [ -z "$EXE_PATH" ] || [ -z "$MSI_PATH" ] || [ -z "$CONF_PATH" ]; then
+            echo "FALTA: exe='$EXE_PATH' msi='$MSI_PATH' conf='$CONF_PATH'"; exit 1
+          fi
+          cp "$EXE_PATH" "$EXE_PATH.sig" "$MSI_PATH" "$MSI_PATH.sig" "$CONF_PATH" .
           VERSION=$(python3 -c "import json; print(json.load(open('tauri.conf.json'))['version'])")
+          EXE=$(basename "$EXE_PATH")
+          MSI=$(basename "$MSI_PATH")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          EXE=$(ls *-setup.exe | head -n1)
-          MSI=$(ls *.msi | head -n1)
           echo "EXE=$EXE" >> "$GITHUB_ENV"
           echo "MSI=$MSI" >> "$GITHUB_ENV"
-          # La firma para latest.json es el contenido del .sig del instalador NSIS.
-          SIGNATURE=$(cat "${EXE}.sig")
           # Notas de la versión: desktop/RELEASE-NOTES.md si viene en el
           # artefacto; si no, unas genéricas. latest.json se construye con
           # python3 para escapar el JSON correctamente (multilinea).
