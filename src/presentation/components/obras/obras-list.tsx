@@ -56,6 +56,7 @@ import {
   calcularEstadoCronograma,
   etiquetaCompacta,
 } from '@/domain/cronograma'
+import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
 import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
@@ -85,6 +86,10 @@ export function ObrasList({
   const eliminarObra = useEliminarObra()
   const restaurarObra = useRestaurarObra()
   const { puede: puedeEscribir, offline } = usePuedeEscribir()
+
+  // Modalidad de conteo de plazos (v1.21.0): la misma preferencia
+  // global del cronograma (selector en detalle de obra/objeto).
+  const { modalidad } = useModalidadDias()
 
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
@@ -251,6 +256,9 @@ export function ObrasList({
         // una cache offline antigua aún no lo trae.
         const info = calcularEstadoCronograma(
           o.cronograma ?? { fechaInicio: null, fechaFin: null, terminada: false, fechaFinReal: null },
+          undefined,
+          'obra',
+          modalidad,
         )
         return <GlowBadge variant={info.variante}>{etiquetaCompacta(info)}</GlowBadge>
       },

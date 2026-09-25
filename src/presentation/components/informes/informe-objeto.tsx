@@ -3,8 +3,8 @@
 // ===================================================================
 // Vista de pantalla completa con:
 //   - Datos generales (obra, constructor, entidad inversionista, NITs)
-//   - Cronograma de ejecución: plazo, estado en días hábiles y
-//     avance (v1.20.0)
+//   - Cronograma de ejecución: plazo, estado según la modalidad de
+//     conteo de días y avance (v1.20.0 · v1.21.0)
 //   - KPIs financieros (contratado, certificado, pendiente, pagado)
 //   - BarChart: Contratado vs Certificado vs Pagado vs Pendiente
 //   - AreaChart: Evolución mensual de certificaciones (12 meses)
@@ -86,8 +86,11 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
     )
   }
 
-  const { objeto, cronograma, finanzas, certificaciones, almacen, adjuntos, tendenciaMensual, alertas } = informe
+  const { objeto, cronograma, cronogramaModalidad, finanzas, certificaciones, almacen, adjuntos, tendenciaMensual, alertas } = informe
   const progresoCronograma = cronograma.progreso
+  // Cómo se contaron los días del plazo (v1.21.0): puede faltar en
+  // informes cacheados de una versión anterior del servidor.
+  const modalidadConteo = cronogramaModalidad ?? null
 
   // Datos para BarChart: Contratado vs Certificado vs Pagado vs Pendiente
   const barData = [
@@ -233,7 +236,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
         </Card>
       </motion.div>
 
-      {/* === CRONOGRAMA DE EJECUCIÓN (v1.20.0) === */}
+      {/* === CRONOGRAMA DE EJECUCIÓN (v1.20.0 · v1.21.0) === */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.18 }}>
         <Card className="glass border-border/50">
           <CardContent className="p-5 space-y-4">
@@ -247,7 +250,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
               </GlowBadge>
             </div>
 
-            {/* Descripción del estado calculada en días hábiles */}
+            {/* Descripción del estado calculada según la modalidad */}
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {cronograma.descripcion}
             </p>
@@ -274,7 +277,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                 <DatoGeneral
                   label="Avance del plazo"
                   valor={progresoCronograma != null ? `${Math.round(progresoCronograma * 100)}%` : '—'}
-                  sub="medido en días hábiles"
+                  sub={modalidadConteo ? `en ${modalidadConteo.unidadPlural}` : undefined}
                   icon={<Clock className="h-3.5 w-3.5" />}
                 />
               </div>
@@ -306,7 +309,8 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                   />
                 </div>
                 <p className="text-[10px] text-muted-foreground/70">
-                  Avance del plazo en días hábiles: los fines de semana y feriados no consumen plazo.
+                  Avance del plazo en {modalidadConteo ? modalidadConteo.unidadPlural : 'días del plazo'}
+                  {modalidadConteo ? `: ${modalidadConteo.descripcion}` : '.'}
                 </p>
               </div>
             )}

@@ -4,8 +4,8 @@
 // Genera un PDF profesional con:
 //   - Portada con título y datos principales
 //   - Datos generales (obra, constructor, entidad inversionista, NITs)
-//   - Cronograma de ejecución: plazo, estado en días hábiles y
-//     avance (v1.20.0)
+//   - Cronograma de ejecución: plazo, estado según la modalidad de
+//     conteo y avance (v1.20.0 · v1.21.0)
 //   - Resumen financiero (4 KPIs con cajas destacadas)
 //   - Tabla de certificaciones del ejercicio
 //   - Resumen de almacén vinculado
@@ -45,7 +45,7 @@ export async function exportarInformeObjetoPDF(
   informe: InformeObjetoData,
   opts: { esAdmin?: boolean } = {},
 ): Promise<void> {
-  const { objeto, cronograma, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
+  const { objeto, cronograma, cronogramaModalidad, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
   const { esAdmin = false } = opts
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
@@ -122,7 +122,7 @@ export async function exportarInformeObjetoPDF(
   y = doc.lastAutoTable.finalY + 10
 
   // ============================================================
-  // SECCIÓN 1.5: CRONOGRAMA DE EJECUCIÓN (v1.20.0)
+  // SECCIÓN 1.5: CRONOGRAMA DE EJECUCIÓN (v1.20.0 · v1.21.0)
   // ============================================================
   if (cronograma) {
     doc.setFont('helvetica', 'bold')
@@ -151,9 +151,18 @@ export async function exportarInformeObjetoPDF(
           'Terminación real',
           objeto.fechaFinReal ? formatDate(objeto.fechaFinReal) : '—',
           'Avance del plazo',
-          progreso != null ? `${Math.round(progreso * 100)}% (días hábiles)` : '—',
+          progreso != null
+            ? `${Math.round(progreso * 100)}% (${cronogramaModalidad?.unidadPlural ?? 'días del plazo'})`
+            : '—',
         ],
         ['Estado', cronograma.etiqueta, 'Sujeto', 'Objeto de obra'],
+        // v1.21.0: transparencia del cálculo — cómo se contaron los días.
+        [
+          'Conteo de días',
+          cronogramaModalidad?.etiqueta ?? 'Sábados hábiles',
+          'Regla',
+          cronogramaModalidad?.descripcion ?? 'Solo domingos y feriados descansan',
+        ],
       ],
       columnStyles: {
         0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },

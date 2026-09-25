@@ -24,10 +24,22 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.20.0'
+export const VERSION_ACTUAL = '1.21.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.20.0 — Actual ===
+  // === v1.21.0 — Actual ===
+  {
+    version: '1.21.0',
+    fecha: '2026-09-26',
+    titulo: 'Modalidad de conteo de días: sábados hábiles por defecto',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Nueva MODALIDAD DE CONTEO de los plazos del cronograma, elegible desde un selector en la cabecera de las secciones del cronograma (objeto y obra): "Sábados hábiles" (NUEVA POR DEFECTO — los sábados consumen plazo, solo descansan domingos y feriados), "Lunes a viernes" (sábados, domingos y feriados no consumen) y "Días calendario" (todos los días consumen). La preferencia se recuerda en el dispositivo y se aplica al instante en listas, detalles y el consolidado de la obra.' },
+      { tipo: 'feature', descripcion: 'El INFORME del objeto respeta la misma modalidad: la sección "Cronograma de ejecución" se recalcula con el conteo elegido y muestra con qué regla se contaron los días (transparencia del cálculo). La exportación a PDF incluye la fila "Conteo de días" con la regla aplicada.' },
+      { tipo: 'fix', descripcion: 'Corregido el conteo para el sector construcción: v1.20.0 excluía los sábados del plazo; a partir de ahora el conteo por defecto los considera hábiles, y modalidades alternativas quedan disponibles sin tocar código.' },
+      { tipo: 'refactor', descripcion: 'Todo el cálculo del dominio (estado, adelantos, atrasos, restantes y barra de avance) es paramétrico a la modalidad: una sola fuente de verdad compartida por web, desktop e informes. Los textos ("días hábiles" / "días calendario") se adaptan a la modalidad activa.' },
+    ],
+  },
+  // === v1.20.0 ===
   {
     version: '1.20.0',
     fecha: '2026-09-25',
