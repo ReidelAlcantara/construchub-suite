@@ -105,8 +105,8 @@ function LoginDialogContent({
       <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/30">
         <div className="flex items-center gap-3">
           {usuarioSel && (
-            <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={() => { setUsuarioSel(null); setPin('') }}>
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={() => { setUsuarioSel(null); setPin('') }} aria-label="Volver a la lista de usuarios">
+              <ArrowLeft className="h-4 w-4" aria-hidden />
             </Button>
           )}
           <div>
@@ -201,7 +201,8 @@ function LoginDialogContent({
               <Button
                 onClick={handleAcceder}
                 disabled={pin.length < 4 || enviando}
-                className="btn-shimmer w-full h-12 rounded-2xl bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all"
+                variant="neon"
+                className="btn-shimmer w-full h-12 rounded-2xl"
               >
                 {enviando ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Verificando...</>

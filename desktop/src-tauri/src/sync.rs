@@ -115,7 +115,7 @@ async fn push_outbox(m: &Arc<Motor>) -> (u32, u32) {
         } {
             req = req.header(reqwest::header::COOKIE, cookie);
         }
-        req = req.header("x-construchub-client", "desktop/1.0.0 (outbox)");
+        req = req.header("x-construchub-client", concat!("desktop/", env!("CARGO_PKG_VERSION"), " (outbox)"));
         if let Some(cuerpo) = &op.body {
             req = req
                 .header(reqwest::header::CONTENT_TYPE, "application/json")

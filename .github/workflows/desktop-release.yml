@@ -54,6 +54,7 @@ jobs:
             desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
             desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.sig
             desktop/src-tauri/tauri.conf.json
+            desktop/RELEASE-NOTES.md
           retention-days: 7
 
   publish-release:
@@ -79,20 +80,37 @@ jobs:
           echo "MSI=$MSI" >> "$GITHUB_ENV"
           # La firma para latest.json es el contenido del .sig del instalador NSIS.
           SIGNATURE=$(cat "${EXE}.sig")
-          PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          cat > latest.json <<JSON
-          {
-            "version": "${VERSION}",
-            "notes": "Nueva versión de la app de escritorio de ConstrucHub.\n\n- Instalador recomendado: **NSIS (.exe)** — soporta la auto-actualización interna.\n- El instalador MSI se ofrece como alternativa.\n- Si ya tienes la app instalada, se actualizará sola al abrirla.",
-            "pub_date": "${PUB_DATE}",
-            "platforms": {
-              "windows-x86_64": {
-                "signature": "${SIGNATURE}",
-                "url": "https://github.com/ReidelAlcantara/ConstrucHub-Desktop/releases/download/v${VERSION}/${EXE}"
-              }
-            }
+          # Notas de la versión: desktop/RELEASE-NOTES.md si viene en el
+          # artefacto; si no, unas genéricas. latest.json se construye con
+          # python3 para escapar el JSON correctamente (multilinea).
+          python3 - "$EXE" "$VERSION" <<'PY'
+          import json, pathlib, sys
+          exe, version = sys.argv[1], sys.argv[2]
+          notas_path = pathlib.Path('RELEASE-NOTES.md')
+          notas = (
+              notas_path.read_text(encoding='utf-8').strip()
+              if notas_path.exists()
+              else 'Nueva versión de la app de escritorio de ConstrucHub.'
+          )
+          from datetime import datetime, timezone
+          latest = {
+              'version': version,
+              'notes': notas,
+              'pub_date': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'platforms': {
+                  'windows-x86_64': {
+                      'signature': pathlib.Path(exe + '.sig').read_text(encoding='utf-8').strip(),
+                      # URL versionada: la firma y el binario de ESTA versión
+                      # siempre coinciden (patrón tauri-action).
+                      'url': f'https://github.com/ReidelAlcantara/ConstrucHub-Desktop/releases/download/v{version}/{exe}',
+                  }
+              },
           }
-          JSON
+          pathlib.Path('latest.json').write_text(
+              json.dumps(latest, ensure_ascii=False, indent=2), encoding='utf-8'
+          )
+          print('latest.json preparado')
+          PY
 
       - name: "Publicar release en el repo público de releases"
         env:
@@ -101,12 +119,17 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          gh release create "v${VERSION}" \
-            --repo ReidelAlcantara/ConstrucHub-Desktop \
-            --title "ConstrucHub Desktop v${VERSION}" \
-            --notes "Nueva versión de la app de escritorio de ConstrucHub.
-
-          - Instalador recomendado: **NSIS (.exe)** — soporta la auto-actualización interna.
-          - El instalador MSI se ofrece como alternativa.
-          - Si ya tienes la app instalada, se actualizará sola al abrirla." \
-            "${EXE}" "${EXE}.sig" "${MSI}" "${MSI}.sig" "latest.json"
+          # Notas: RELEASE-NOTES.md (del artefacto) o texto genérico.
+          if [ -f RELEASE-NOTES.md ]; then
+            gh release create "v${VERSION}" \
+              --repo ReidelAlcantara/ConstrucHub-Desktop \
+              --title "ConstrucHub Desktop v${VERSION}" \
+              --notes-file RELEASE-NOTES.md \
+              "${EXE}" "${EXE}.sig" "${MSI}" "${MSI}.sig" "latest.json"
+          else
+            gh release create "v${VERSION}" \
+              --repo ReidelAlcantara/ConstrucHub-Desktop \
+              --title "ConstrucHub Desktop v${VERSION}" \
+              --notes "Nueva versión de la app de escritorio de ConstrucHub. Instalador recomendado: NSIS (.exe), con soporte de auto-actualización." \
+              "${EXE}" "${EXE}.sig" "${MSI}" "${MSI}.sig" "latest.json"
+          fi

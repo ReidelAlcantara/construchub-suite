@@ -254,7 +254,7 @@ pub async fn proxy_request(
     if let Some(cookie) = m.header_cookie() {
         req = req.header(reqwest::header::COOKIE, cookie);
     }
-    req = req.header("x-construchub-client", "desktop/1.0.0");
+    req = req.header("x-construchub-client", concat!("desktop/", env!("CARGO_PKG_VERSION")));
     if let Some(cuerpo) = body {
         if !cuerpo.is_empty() {
             req = req

@@ -25,6 +25,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -41,6 +42,29 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* =========================================================
+     SPRINT 1 — CAPA 0: elevación, tipografía y motion
+     (Plan UI Nivel Dios — docs/UI-NIVEL-DIOS.md)
+     ========================================================= */
+  /* Elevación: utilities shadow-e1 … shadow-e5 */
+  --shadow-e1: var(--elevation-1);
+  --shadow-e2: var(--elevation-2);
+  --shadow-e3: var(--elevation-3);
+  --shadow-e4: var(--elevation-4);
+  --shadow-e5: var(--elevation-5);
+
+  /* Tipografía extendida: display y caption */
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.03em;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.02em;
+
+  /* Curvas de movimiento */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ============================================================
@@ -77,12 +101,15 @@
   --accent: oklch(0.65 0.2 200);
   --accent-foreground: oklch(0.1 0.01 280);
 
-  /* Destructive: rojo coral */
-  --destructive: oklch(0.58 0.24 15);
+  /* Destructive: rojo coral (Sprint 4: L 0.58→0.55 para contraste AA
+     4.5:1 como texto y con texto blanco encima) */
+  --destructive: oklch(0.55 0.24 15);
+  --destructive-foreground: oklch(0.99 0 0);
 
-  /* Bordes: muy sutiles */
-  --border: oklch(0.85 0.01 280);
-  --input: oklch(0.88 0.01 280);
+  /* Bordes: sutiles pero perceptibles (Sprint 4: reforzados para
+     identificar límites de componentes en fondos claros) */
+  --border: oklch(0.80 0.01 280);
+  --input: oklch(0.83 0.01 280);
   --ring: oklch(0.55 0.28 295);
 
   /* Charts */
@@ -99,8 +126,15 @@
   --sidebar-primary-foreground: oklch(0.98 0.005 280);
   --sidebar-accent: oklch(0.93 0.01 280);
   --sidebar-accent-foreground: oklch(0.15 0.01 280);
-  --sidebar-border: oklch(0.85 0.01 280);
+  --sidebar-border: oklch(0.80 0.01 280);
   --sidebar-ring: oklch(0.55 0.28 295);
+
+  /* Elevación (Capa 0) — 5 niveles; los superiores llevan tinte neón */
+  --elevation-1: 0 1px 2px oklch(0.15 0.01 280 / 0.06);
+  --elevation-2: 0 2px 6px -1px oklch(0.15 0.01 280 / 0.08), 0 1px 2px oklch(0.15 0.01 280 / 0.05);
+  --elevation-3: 0 8px 24px -6px oklch(0.15 0.01 280 / 0.12), 0 2px 6px -2px oklch(0.15 0.01 280 / 0.06);
+  --elevation-4: 0 16px 40px -12px oklch(0.15 0.01 280 / 0.16), 0 0 24px -8px oklch(0.55 0.28 295 / 0.18);
+  --elevation-5: 0 24px 64px -16px oklch(0.15 0.01 280 / 0.2), 0 0 48px -12px oklch(0.55 0.28 295 / 0.28);
 }
 
 /* ============================================================
@@ -132,9 +166,15 @@
   --accent-foreground: oklch(0.12 0.015 265);
 
   --destructive: oklch(0.68 0.24 15);
+  /* Sprint 4: texto OSCURO sobre el rojo brillante (mismo patrón que
+     primary-foreground) → 5.8:1 en vez de 3.5:1 con blanco */
+  --destructive-foreground: oklch(0.12 0.015 265);
 
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 12%);
+  /* Sprint 4: bordes reforzados (10%→16%, 12%→20%) para que los
+     límites de tarjetas y campos sean perceptibles sin romper el
+     acabado glass del tema oscuro */
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 20%);
   --ring: oklch(0.72 0.28 295);
 
   --chart-1: oklch(0.72 0.28 295);
@@ -149,13 +189,30 @@
   --sidebar-primary-foreground: oklch(0.12 0.015 265);
   --sidebar-accent: oklch(0.22 0.018 265);
   --sidebar-accent-foreground: oklch(0.93 0.008 265);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-border: oklch(1 0 0 / 16%);
   --sidebar-ring: oklch(0.72 0.28 295);
+
+  /* Elevación (Capa 0) — sombras profundas con glow neón en oscuridad */
+  --elevation-1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --elevation-2: 0 2px 6px -1px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.3);
+  --elevation-3: 0 8px 24px -6px oklch(0 0 0 / 0.55), 0 2px 6px -2px oklch(0 0 0 / 0.35);
+  --elevation-4: 0 16px 40px -12px oklch(0 0 0 / 0.6), 0 0 24px -8px oklch(0.72 0.28 295 / 0.3);
+  --elevation-5: 0 24px 64px -16px oklch(0 0 0 / 0.65), 0 0 48px -12px oklch(0.72 0.28 295 / 0.45);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Sprint 4 · foco visible global: anillo para TODO control
+     interactivo. En capa base para que `outline-none` (utilidad,
+     capa utilities) lo desactive donde el control define su
+     propio anillo (primitivos shadcn). Los botones custom (dock,
+     chips) que no definen focus-visible heredan este contorno —
+     antes eran invisibles al navegar con Tab. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;
@@ -178,6 +235,37 @@
     font-family: var(--font-display), var(--font-sans), sans-serif;
     letter-spacing: -0.03em;
   }
+}
+
+/* ============================================================
+   CAPA 1 — PRIMITIVOS DE MARCA (Plan UI Nivel Dios)
+   ============================================================
+   Los primitivos shadcn adoptan la identidad de marca:
+   - Button: gradiente violeta + glow (shadow-e2→e4), variante
+     "neon" para acciones hero (aro cian, glow e5);
+   - Input/Textarea/Select: focus ring violeta de marca (primary)
+     con halo suave (shadow-e1) y borde con afinidad al hover;
+   - Card: glassmorphism — el token --card translúcido + backdrop
+     -blur; variante "glass" con blur-2xl y línea de luz superior
+     (.card-brillo).
+   El contraste AA de Sprint 4 se conserva (primary-foreground
+   sobre primary, idéntico al token).
+   ============================================================ */
+
+/* Línea de luz superior de las tarjetas glass (Capa 1) */
+.card-brillo {
+  position: relative;
+}
+.card-brillo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, oklch(1 0 0 / 0.14), transparent 22%);
+}
+.dark .card-brillo::before {
+  background: linear-gradient(to bottom, oklch(1 0 0 / 0.09), transparent 16%);
 }
 
 /* ============================================================
@@ -348,4 +436,52 @@
     0 8px 32px -4px oklch(0 0 0 / 0.15),
     0 2px 8px -2px oklch(0 0 0 / 0.1),
     inset 0 1px 0 0 oklch(1 0 0 / 0.1);
+}
+
+/* ============================================================
+   SPRINT 1 — CAPA 0: gramática de movimiento y datos numéricos
+   (tokens consumibles también desde framer-motion: var(--motion-*))
+   ============================================================ */
+
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+  --motion-stagger: 30ms;
+}
+
+/* Números tabulares: montos alineados por columna en tablas y cards */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.monto {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.01em;
+}
+
+/* Accesibilidad: respetar la preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   SPRINT 3 — CAPA 4: estado de error de los campos de formulario
+   CampoFormulario añade .campo-invalido al wrapper cuando el
+   campo tiene error; cualquier control descendiente (input,
+   textarea o trigger de select) adopta el borde destructivo
+   sin repetir clases control por control.
+   ============================================================ */
+
+.campo-invalido :where(input, textarea, [role="combobox"]) {
+  border-color: var(--destructive);
+}
+.campo-invalido :where(input, textarea, [role="combobox"]):focus-visible {
+  outline-color: var(--destructive);
 }
