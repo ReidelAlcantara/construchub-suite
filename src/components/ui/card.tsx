@@ -2,12 +2,27 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+// ===================================================================
+// CAPA 1 — PRIMITIVOS DE MARCA (Plan UI Nivel Dios · docs/UI-NIVEL-DIOS.md)
+// ===================================================================
+// Card glassmorphism: el token --card es translúcido (70%) desde
+// Capa 0; con backdrop-blur el borde de la tarjeta se comporta como
+// vidrio real sobre los gradientes del fondo. Dos acabados:
+//   - default: vidrio fino (blur-lg, elevación e2)
+//   - glass:   vidrio hero (blur-2xl, elevación e3, borde de luz)
+// Sin soporte de backdrop-filter, la translucidez del token sigue
+// funcionando como degradación elegante.
+// ===================================================================
+
+function Card({ className, variant = "default", ...props }: React.ComponentProps<"div"> & {
+  variant?: "default" | "glass"
+}) {
   return (
     <div
       data-slot="card"
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
+        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6",
+        variant === "glass" ? "card-brillo backdrop-blur-2xl border-white/50 shadow-e3 dark:border-white/10" : "backdrop-blur-lg border-border/70 shadow-e2",
         className
       )}
       {...props}

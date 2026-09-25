@@ -24,10 +24,22 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.21.0'
+export const VERSION_ACTUAL = '1.22.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.21.0 — Actual ===
+  // === v1.22.0 — Actual ===
+  {
+    version: '1.22.0',
+    fecha: '2026-09-26',
+    titulo: 'Capa 1 · UI Nivel Dios: primitivos de marca',
+    cambios: [
+      { tipo: 'feature', descripcion: 'BOTONES de marca: el botón primario ahora lleva un degradado violeta con glow de elevación que respira al pasar el cursor (sombra e2→e4 del sistema de diseño) y una micro-interacción de presión. Nueva variante "neon" para acciones destacadas: relleno violeta con aro cian y máximo brillo, ideal para el botón principal de cada pantalla.' },
+      { tipo: 'feature', descripcion: 'CAMPOS con focus ring de marca: inputs, áreas de texto y selectores encienden al enfocarse un anillo violeta con halo suave, y su borde insinúa la marca al pasar el cursor. La coherencia llega a TODOS los formularios de la app de una sola vez, sin tocar pantalla por pantalla.' },
+      { tipo: 'feature', descripcion: 'TARJETAS glassmorphism: las tarjetas adoptan un acabado de vidrio real (fondo translúcido + desenfoque) sobre los gradientes del fondo; nueva variante "glass" con desenfoque mayor, borde de luz y línea de brillo superior para tarjetas protagonistas. Sin soporte de desenfoque, el acabado degrada con elegancia.' },
+      { tipo: 'refactor', descripcion: 'La identidad visual ya no vive solo en pantallas puntuales (login, dashboard): los primitivos compartidos (button, card, input, textarea, select) la llevan a cada módulo — la regla de oro del plan (un extraño no distingue qué módulo programó qué pantalla) da otro paso. El contraste AA de Sprint 4 se conserva intacto.' },
+    ],
+  },
+  // === v1.21.0 ===
   {
     version: '1.21.0',
     fecha: '2026-09-26',
