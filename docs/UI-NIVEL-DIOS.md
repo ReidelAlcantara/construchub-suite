@@ -29,8 +29,13 @@ el reto no es añadir, sino **consolidar y elevar** lo que existe.
 1. **Capa 0 — Tokens**: consolidar `globals.css` con escala tipográfica
    (display/h1…/caption), espaciado 4/8, radios, elevación (5 niveles con
    sombras de color neón) y estados interactivos (hover/active/focus/disabled).
-2. **Capa 1 — Primitivos**: sobrescribir la paleta shadcn con variantes de
-   marca (button "neón", inputs con focus ring violeta, cards glassmorphism).
+2. **Capa 1 — Primitivos** ✅ (v1.22.0): sobrescribir la paleta shadcn con
+   variantes de marca — Button con gradiente violeta + glow de elevación
+   (shadow-e2→e4) y variante `neon` (aro cian, glow e5) para acciones hero;
+   Input/Textarea/Select con focus ring violeta de marca, halo suave
+   (shadow-e1) y afinidad al hover; Card glassmorphism (token translúcido +
+   backdrop-blur) con variante `glass` (blur-2xl, borde de luz y línea de
+   luz superior `.card-brillo`). Contraste AA de Sprint 4 conservado.
 3. **Capa 2 — Shell**: header/nav/sidebar unificados, breadcrumbs, cambio de
    ejercicio prominente, bandeja de notificaciones y estado de conexión
    (online/offline) siempre visible.

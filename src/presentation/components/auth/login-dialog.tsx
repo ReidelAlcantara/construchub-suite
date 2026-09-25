@@ -201,7 +201,8 @@ function LoginDialogContent({
               <Button
                 onClick={handleAcceder}
                 disabled={pin.length < 4 || enviando}
-                className="btn-shimmer w-full h-12 rounded-2xl bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all"
+                variant="neon"
+                className="btn-shimmer w-full h-12 rounded-2xl"
               >
                 {enviando ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Verificando...</>
