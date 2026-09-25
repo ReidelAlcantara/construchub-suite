@@ -11,7 +11,6 @@ import {
   Search,
   Pencil,
   Trash2,
-  Loader2,
   FileText,
   Calendar,
   Building2,
@@ -21,13 +20,8 @@ import {
   ChevronRight,
   Download,
 } from 'lucide-react'
-import {
-  Card,
-  CardContent,
-} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,19 +40,14 @@ import {
 } from '@/presentation/viewmodels/almacen-vales.viewmodel'
 import { ValeFormDialog } from './vale-form-dialog'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
+import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
+import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
+import { FilasSkeleton } from '@/presentation/components/skeletons'
 import { toast } from 'sonner'
-import type { EstadoDocumento } from '@/domain/types'
 import { formatFechaUTC } from '@/lib/format'
 
 interface ValesListProps {
   onSeleccionarVale: (id: string) => void
-}
-
-const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
-  BORRADOR: { label: 'Borrador', variant: 'default' },
-  EMITIDO: { label: 'Emitido', variant: 'info' },
-  APROBADO: { label: 'Aprobado', variant: 'success' },
-  ANULADO: { label: 'Anulado', variant: 'danger' },
 }
 
 export function ValesList({ onSeleccionarVale }: ValesListProps) {
@@ -209,24 +198,25 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
 
       {/* Lista */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
+        <FilasSkeleton filas={6} />
       ) : valesFiltrados.length === 0 ? (
-        <Card className="border-dashed border-2 border-border bg-card/30">
-          <CardContent className="p-12 text-center">
-            <FileText className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground mb-4">
-              {busqueda
-                ? `No se encontraron vales con "${busqueda}"`
-                : 'No hay vales registrados. Cree el primero.'}
-            </p>
-            <Button onClick={() => setModalCrear(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Crear primer vale
-            </Button>
-          </CardContent>
-        </Card>
+        <EstadoVacio
+          icono={FileText}
+          titulo={busqueda ? 'Sin resultados' : 'No hay vales registrados'}
+          descripcion={
+            busqueda
+              ? `No se encontraron vales con "${busqueda}". Ajuste o limpie la búsqueda.`
+              : 'Cree el primer vale de salida del almacén.'
+          }
+          accion={
+            !busqueda ? (
+              <Button onClick={() => setModalCrear(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Crear primer vale
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-3">
           <AnimatePresence>
@@ -283,8 +273,6 @@ function ValeCard({
   onEliminar: () => void
   onAbrirDetalle: () => void
 }) {
-  const estadoCfg = ESTADO_CONFIG[vale.estado]
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -310,9 +298,7 @@ function ValeCard({
                 <span className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors">
                   Vale de Salida
                 </span>
-                <GlowBadge variant={estadoCfg.variant}>
-                  {estadoCfg.label}
-                </GlowBadge>
+                <EstadoBadge estado={vale.estado} />
                 {vale.asociadoAOferta && (
                   <GlowBadge variant="info">
                     <Link2 className="h-3 w-3" />

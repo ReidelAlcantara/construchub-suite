@@ -7,11 +7,10 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Receipt, Plus, Search, Trash2, Loader2, Calendar, Wallet,
+  Receipt, Plus, Search, Trash2, Calendar, Wallet,
   Utensils, BedDouble, Car, Truck, Box, Hammer, Mountain,
   Paperclip,
 } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -30,14 +29,18 @@ import {
   useEliminarFacturaServicio,
   type FacturaServicioItem,
 } from '@/presentation/viewmodels/facturas-servicio.viewmodel'
-import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
+import { GradientText } from '@/presentation/components/ui-futurista'
+import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
+import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
+import { Monto } from '@/presentation/components/compartidos/monto'
+import { TarjetasSkeleton } from '@/presentation/components/skeletons'
 import { FacturaServicioFormDialog } from './factura-servicio-form-dialog'
 import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
-import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
+import type { CategoriaFacturaServicio } from '@/domain/types'
 import { cn } from '@/lib/utils'
-import { formatFechaUTC as formatDate } from '@/lib/format'
+import { formatFechaUTC as formatDate, formatCUP } from '@/lib/format'
 
 const CATEGORIAS: { id: CategoriaFacturaServicio; label: string; icon: typeof Receipt; color: string }[] = [
   { id: 'ALIMENTACION', label: 'Alimentación', icon: Utensils, color: 'bg-orange-500/10 text-orange-500' },
@@ -48,17 +51,6 @@ const CATEGORIAS: { id: CategoriaFacturaServicio; label: string; icon: typeof Re
   { id: 'MATERIALES_CONSTRUCCION', label: 'Materiales', icon: Hammer, color: 'bg-amber-500/10 text-amber-500' },
   { id: 'ESCAMBRAY', label: 'Escambray', icon: Mountain, color: 'bg-teal-500/10 text-teal-500' },
 ]
-
-const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
-  BORRADOR: { label: 'Borrador', variant: 'default' },
-  EMITIDO: { label: 'Emitido', variant: 'info' },
-  APROBADO: { label: 'Aprobado', variant: 'success' },
-  ANULADO: { label: 'Anulado', variant: 'danger' },
-}
-
-function formatCUP(valor: number): string {
-  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valor) + ' CUP'
-}
 
 
 export function FacturasServicioPanel() {
@@ -154,7 +146,7 @@ export function FacturasServicioPanel() {
                 : CATEGORIAS.find((c) => c.id === categoriaActiva)?.label}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {filtradas.length} factura(s) · Total: <strong className="text-foreground">{formatCUP(totalMonto)}</strong>
+              {filtradas.length} factura(s) · Total: <strong className="text-foreground monto num-tabular">{formatCUP(totalMonto)}</strong>
             </p>
           </div>
         </div>
@@ -181,23 +173,17 @@ export function FacturasServicioPanel() {
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
+        <TarjetasSkeleton count={9} />
       ) : filtradas.length === 0 ? (
-        <Card className="border-dashed border-2 border-border bg-card/30">
-          <CardContent className="p-12 text-center">
-            <Receipt className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              No hay facturas registradas en esta categoría.
-            </p>
-          </CardContent>
-        </Card>
+        <EstadoVacio
+          icono={Receipt}
+          titulo="No hay facturas registradas"
+          descripcion="No hay facturas registradas en esta categoría. Cree una con el botón Nueva factura."
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <AnimatePresence>
             {filtradas.map((f, idx) => {
-              const estadoCfg = ESTADO_CONFIG[f.estado]
               const catCfg = CATEGORIAS.find((c) => c.id === f.categoria)
               const Icon = catCfg?.icon ?? Receipt
               return (
@@ -252,9 +238,7 @@ export function FacturasServicioPanel() {
                         <Wallet className="h-3 w-3" />
                         Monto
                       </p>
-                      <p className="font-display text-lg font-bold text-primary">
-                        {formatCUP(f.monto)}
-                      </p>
+                      <Monto valor={f.monto} className="font-display text-lg font-bold text-primary" />
                     </div>
 
                     {f.servicio && (
@@ -264,7 +248,7 @@ export function FacturasServicioPanel() {
                     )}
 
                     <div className="mt-2">
-                      <GlowBadge variant={estadoCfg.variant}>{estadoCfg.label}</GlowBadge>
+                      <EstadoBadge estado={f.estado} />
                     </div>
                   </div>
                 </motion.div>

@@ -34,7 +34,10 @@ import {
   type PresupuestoItem,
   type CertificacionItem,
 } from '@/presentation/viewmodels/presupuestos.viewmodel'
-import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
+import { GradientText } from '@/presentation/components/ui-futurista'
+import { EstadoBadge, PagoBadge } from '@/presentation/components/compartidos/estado-badge'
+import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
+import { FilasSkeleton } from '@/presentation/components/skeletons'
 import { PresupuestoFormDialog } from './presupuesto-form-dialog'
 import { CertificacionFormDialog } from './certificacion-form-dialog'
 import { toast } from 'sonner'
@@ -42,21 +45,8 @@ import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-in
 import { ModeloPrecons3Panel } from '@/presentation/components/precons3/modelo-precons3-panel'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
-import type { EstadoDocumento } from '@/domain/types'
 import { cn } from '@/lib/utils'
-import { formatFechaUTC as formatDate } from '@/lib/format'
-
-const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
-  BORRADOR: { label: 'Borrador', variant: 'default' },
-  EMITIDO: { label: 'Emitido', variant: 'info' },
-  APROBADO: { label: 'Aprobado', variant: 'success' },
-  ANULADO: { label: 'Anulado', variant: 'danger' },
-}
-
-function formatCUP(valor: number | null | undefined): string {
-  if (valor === null || valor === undefined) return '—'
-  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valor) + ' CUP'
-}
+import { formatFechaUTC as formatDate, formatCUP } from '@/lib/format'
 
 
 type Tab = 'presupuestos' | 'certificaciones' | 'precons3'
@@ -195,22 +185,16 @@ function PresupuestosList() {
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
+        <FilasSkeleton filas={6} />
       ) : filtrados.length === 0 ? (
-        <Card className="border-dashed border-2 border-border bg-card/30">
-          <CardContent className="p-12 text-center">
-            <FileText className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              No hay presupuestos registrados.
-            </p>
-          </CardContent>
-        </Card>
+        <EstadoVacio
+          icono={FileText}
+          titulo="No hay presupuestos"
+          descripcion="No hay presupuestos registrados. Cree el primero con el botón Nuevo presupuesto."
+        />
       ) : (
         <div className="space-y-3">
           {filtrados.map((p, idx) => {
-            const estadoCfg = ESTADO_CONFIG[p.estado]
             const pendientePositivo = p.pendientePorFacturar !== null && p.pendientePorFacturar >= 0
             const pendienteNegativo = p.pendientePorFacturar !== null && p.pendientePorFacturar < 0
             return (
@@ -234,7 +218,7 @@ function PresupuestosList() {
                           <span className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors">
                             Presupuesto
                           </span>
-                          <GlowBadge variant={estadoCfg.variant}>{estadoCfg.label}</GlowBadge>
+                          <EstadoBadge estado={p.estado} />
                           {p.numeroContrato && (
                             <span className="text-xs text-muted-foreground font-mono">
                               {p.numeroContrato}
@@ -559,24 +543,20 @@ function CertificacionesList() {
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
+        <FilasSkeleton filas={6} />
       ) : filtrados.length === 0 ? (
-        <Card className="border-dashed border-2 border-border bg-card/30">
-          <CardContent className="p-12 text-center">
-            <TrendingUp className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              {tabMes === 'TODAS'
-                ? 'No hay certificaciones registradas.'
-                : `No hay certificaciones en ${MESES_NOMBRES[tabMes as number]}.`}
-            </p>
-          </CardContent>
-        </Card>
+        <EstadoVacio
+          icono={TrendingUp}
+          titulo="No hay certificaciones"
+          descripcion={
+            tabMes === 'TODAS'
+              ? 'No hay certificaciones registradas. Cree la primera desde Presupuestos.'
+              : `No hay certificaciones en ${MESES_NOMBRES[tabMes as number]}.`
+          }
+        />
       ) : (
         <div className="space-y-3">
           {filtrados.map((c, idx) => {
-            const estadoCfg = ESTADO_CONFIG[c.estado]
             return (
               <motion.div
                 key={c.id}
@@ -598,13 +578,8 @@ function CertificacionesList() {
                           <span className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors">
                             {c.mes}
                           </span>
-                          <GlowBadge variant={estadoCfg.variant}>{estadoCfg.label}</GlowBadge>
-                          {c.pagada && (
-                            <GlowBadge variant="success">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Pagada
-                            </GlowBadge>
-                          )}
+                          <EstadoBadge estado={c.estado} />
+                          <PagoBadge pagada={c.pagada} />
                           {c.numeroFactura && (
                             <span className="text-xs text-muted-foreground font-mono">
                               Fact. {c.numeroFactura}
@@ -795,7 +770,7 @@ function DatoFin({
         {icon}
         {label}
       </p>
-      <p className={cn('text-xs font-mono font-semibold truncate', colorClass)}>{valor}</p>
+      <p className={cn('text-xs font-mono font-semibold truncate num-tabular', colorClass)}>{valor}</p>
     </div>
   )
 }

@@ -11,7 +11,6 @@ import {
   Search,
   Pencil,
   Trash2,
-  Loader2,
   Receipt,
   Calendar,
   Building2,
@@ -20,10 +19,6 @@ import {
   ChevronRight,
   Paperclip,
 } from 'lucide-react'
-import {
-  Card,
-  CardContent,
-} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -44,18 +39,13 @@ import {
 } from '@/presentation/viewmodels/almacen-ofertas.viewmodel'
 import { FacturaFormDialog } from './factura-form-dialog'
 import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
-import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
+import { GradientText } from '@/presentation/components/ui-futurista'
+import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
+import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
+import { FilasSkeleton } from '@/presentation/components/skeletons'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
-import type { EstadoDocumento } from '@/domain/types'
 import { formatFechaUTC } from '@/lib/format'
-
-const ESTADO_CONFIG: Record<EstadoDocumento, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
-  BORRADOR: { label: 'Borrador', variant: 'default' },
-  EMITIDO: { label: 'Emitido', variant: 'info' },
-  APROBADO: { label: 'Aprobado', variant: 'success' },
-  ANULADO: { label: 'Anulado', variant: 'danger' },
-}
 
 export function FacturasList() {
   const { data: facturas = [], isLoading } = useFacturas()
@@ -126,29 +116,29 @@ export function FacturasList() {
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
+        <FilasSkeleton filas={6} />
       ) : facturasFiltradas.length === 0 ? (
-        <Card className="border-dashed border-2 border-border bg-card/30">
-          <CardContent className="p-12 text-center">
-            <Receipt className="h-16 w-16 mx-auto mb-4 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground mb-4">
-              {busqueda
-                ? `No se encontraron facturas con "${busqueda}"`
-                : 'No hay facturas registradas. Cree la primera.'}
-            </p>
-            <Button onClick={() => setModalCrear(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Crear primera factura
-            </Button>
-          </CardContent>
-        </Card>
+        <EstadoVacio
+          icono={Receipt}
+          titulo={busqueda ? 'Sin resultados' : 'No hay facturas registradas'}
+          descripcion={
+            busqueda
+              ? `No se encontraron facturas con "${busqueda}". Ajuste o limpie la búsqueda.`
+              : 'Cree la primera factura comercial del almacén.'
+          }
+          accion={
+            !busqueda ? (
+              <Button onClick={() => setModalCrear(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Crear primera factura
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-3">
           <AnimatePresence>
             {facturasFiltradas.map((factura, idx) => {
-              const estadoCfg = ESTADO_CONFIG[factura.estado]
               return (
                 <motion.div
                   key={factura.id}
@@ -171,9 +161,7 @@ export function FacturasList() {
                             <span className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors">
                               Factura Comercial
                             </span>
-                            <GlowBadge variant={estadoCfg.variant}>
-                              {estadoCfg.label}
-                            </GlowBadge>
+                            <EstadoBadge estado={factura.estado} />
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                             <Calendar className="h-3 w-3" />

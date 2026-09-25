@@ -20,7 +20,6 @@ import {
   Pencil,
   Trash2,
   Search,
-  Loader2,
   Building2,
   Hotel,
   BedDouble,
@@ -58,6 +57,8 @@ import {
 } from '@/presentation/viewmodels/obras.viewmodel'
 import { ObraFormDialog } from './obra-form-dialog'
 import { ObraDetalle } from './obra-detalle'
+import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
+import { FilasSkeleton } from '@/presentation/components/skeletons'
 import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
@@ -340,18 +341,17 @@ export function ObrasList({
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            </div>
+            <FilasSkeleton filas={6} />
           ) : obrasFiltradas.length === 0 ? (
-            <div className="text-center py-12">
-              <Building2 className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
-              <p className="text-sm text-muted-foreground">
-                {busqueda
-                  ? `No se encontraron obras con "${busqueda}"`
-                  : 'No hay obras registradas. Cree la primera con el botón "Nueva obra".'}
-              </p>
-            </div>
+            <EstadoVacio
+              icono={Building2}
+              titulo={busqueda ? 'Sin resultados' : 'No hay obras registradas'}
+              descripcion={
+                busqueda
+                  ? `No se encontraron obras con "${busqueda}". Ajuste o limpie la búsqueda.`
+                  : 'Cree la primera obra con el botón "Nueva obra".'
+              }
+            />
           ) : (
             <div className="space-y-3">
               {obrasFiltradas.map((obra) => (
