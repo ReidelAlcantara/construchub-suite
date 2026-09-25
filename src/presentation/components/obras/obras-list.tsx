@@ -51,6 +51,11 @@ import {
 import { ObraFormDialog } from './obra-form-dialog'
 import { ObraDetalle } from './obra-detalle'
 import { DataTable, type ColumnaTabla } from '@/presentation/components/compartidos/data-table'
+import { GlowBadge } from '@/presentation/components/ui-futurista'
+import {
+  calcularEstadoCronograma,
+  etiquetaCompacta,
+} from '@/domain/cronograma'
 import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
@@ -234,6 +239,16 @@ export function ObrasList({
         </span>
       ),
       className: 'w-28',
+    },
+    {
+      key: 'cronograma',
+      header: 'Cronograma',
+      valor: (o) => o.fechaFin ?? '',
+      celda: (o) => {
+        const info = calcularEstadoCronograma(o)
+        return <GlowBadge variant={info.variante}>{etiquetaCompacta(info)}</GlowBadge>
+      },
+      className: 'w-40',
     },
     {
       key: 'responsable',

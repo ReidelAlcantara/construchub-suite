@@ -130,7 +130,7 @@ export interface IObraRepository {
     ejercicioId: string
   }): Promise<Obra>
 
-  /** Actualiza los datos de una obra. */
+  /** Actualiza los datos de una obra (incluye el cronograma de ejecución). */
   actualizar(
     id: string,
     input: Partial<{
@@ -138,6 +138,10 @@ export interface IObraRepository {
       instalacionHotelera: string
       cadenaHotelera: string
       habitacionesTotales: number
+      fechaInicio: Date | null
+      fechaFin: Date | null
+      terminada: boolean
+      fechaFinReal: Date | null
     }>,
   ): Promise<Obra>
 

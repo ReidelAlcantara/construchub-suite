@@ -77,6 +77,13 @@ export interface Obra {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // === Cronograma de ejecución (v1.19.0) ===
+  // Plazo planificado + marcador de terminación. El estado (en término,
+  // atrasada, cumplida...) se calcula con domain/cronograma.ts.
+  fechaInicio: Date | null
+  fechaFin: Date | null
+  terminada: boolean
+  fechaFinReal: Date | null
 }
 
 /**

@@ -23,6 +23,13 @@ export interface ObraItem {
   totalObjetosEnEjercicio: number
   createdAt: string
   updatedAt: string
+  // Cronograma de ejecución (v1.19.0). Las fechas llegan como ISO
+  // string desde la API; el estado se calcula en el cliente con
+  // domain/cronograma.ts (calcularEstadoCronograma).
+  fechaInicio: string | null
+  fechaFin: string | null
+  terminada: boolean
+  fechaFinReal: string | null
 }
 
 export interface PaginationMeta {
@@ -57,6 +64,10 @@ export function useObras() {
         totalObjetosEnEjercicio: number
         createdAt: string
         updatedAt: string
+        fechaInicio: string | null
+        fechaFin: string | null
+        terminada: boolean
+        fechaFinReal: string | null
       }>
     },
   })
@@ -112,6 +123,48 @@ export function useActualizarObra() {
         method: 'PATCH',
         body: datos,
         descripcion: `Actualizar obra ${input.nombre ?? id}`,
+        modulo: 'obras',
+      })
+      return result.encolada ? null : (result.data as { obra: unknown }).obra
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: OBRAS_KEY, refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+    },
+  })
+}
+
+/**
+ * Hook para actualizar el cronograma de ejecución de una obra
+ * (v1.19.0): plazo (fechaInicio/fechaFin) y marcador de terminada
+ * con su fecha real de terminación.
+ *
+ * Si el usuario está offline, la operación se encola en IndexedDB
+ * y se sincronizará automáticamente al recuperar conexión.
+ */
+export function useActualizarCronograma() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      id: string
+      fechaInicio?: string | null
+      fechaFin?: string | null
+      terminada?: boolean
+      fechaFinReal?: string | null
+    }) => {
+      const { id, ...datos } = input
+      // Descripción legible para el toast de la cola offline.
+      const descripcion =
+        datos.terminada === true
+          ? 'Marcar obra como terminada'
+          : datos.terminada === false
+            ? 'Reabrir obra (quitar marca de terminada)'
+            : 'Actualizar cronograma de la obra (plazo de ejecución)'
+      const result = await ejecutarOEncolar({
+        url: `/api/obras/${id}/cronograma`,
+        method: 'PATCH',
+        body: datos,
+        descripcion,
         modulo: 'obras',
       })
       return result.encolada ? null : (result.data as { obra: unknown }).obra

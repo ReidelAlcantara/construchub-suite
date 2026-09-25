@@ -245,6 +245,10 @@ function mapObra(p: {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  fechaInicio: Date | null
+  fechaFin: Date | null
+  terminada: boolean
+  fechaFinReal: Date | null
 }): Obra {
   return {
     id: p.id,
@@ -255,6 +259,10 @@ function mapObra(p: {
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    fechaInicio: p.fechaInicio,
+    fechaFin: p.fechaFin,
+    terminada: p.terminada,
+    fechaFinReal: p.fechaFinReal,
   }
 }
 
@@ -386,6 +394,10 @@ export class PrismaObraRepository implements IObraRepository {
       instalacionHotelera: string
       cadenaHotelera: string
       habitacionesTotales: number
+      fechaInicio: Date | null
+      fechaFin: Date | null
+      terminada: boolean
+      fechaFinReal: Date | null
     }>,
   ): Promise<Obra> {
     const actualizada = await db.obra.update({

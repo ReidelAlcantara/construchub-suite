@@ -67,6 +67,7 @@ import {
   useEliminarObjeto,
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
+import { CronogramaSeccion } from './cronograma-seccion'
 import { toast } from 'sonner'
 
 interface ObraDetalleProps {
@@ -230,6 +231,11 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
           </p>
         </div>
       </motion.div>
+
+      {/* === Cronograma de ejecución de la obra (v1.19.0) ===
+          Plazo (inicio/terminación), marcador de obra terminada y
+          estado calculado: cumplió / atraso / atrasada / en término. */}
+      <CronogramaSeccion obra={obra} onIntentarEditar={onIntentarEditar} />
 
       {/* === Resumen financiero consolidado (solo si hay objetos) === */}
       {objetos.length > 0 && (

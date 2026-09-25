@@ -20,6 +20,7 @@ import {
   ListarObrasUseCase,
   CrearObraUseCase,
   ActualizarObraUseCase,
+  ActualizarCronogramaObraUseCase,
   EliminarObraUseCase,
   ListarObjetosObraUseCase,
   CrearObjetoObraUseCase,
@@ -75,6 +76,9 @@ export const activarEjercicioUseCase = new ActivarEjercicioUseCase(
 export const listarObrasUseCase = new ListarObrasUseCase(obraRepository)
 export const crearObraUseCase = new CrearObraUseCase(obraRepository)
 export const actualizarObraUseCase = new ActualizarObraUseCase(obraRepository)
+export const actualizarCronogramaObraUseCase = new ActualizarCronogramaObraUseCase(
+  obraRepository,
+)
 export const eliminarObraUseCase = new EliminarObraUseCase(obraRepository)
 
 // --- Casos de uso de objetos de obra ---
