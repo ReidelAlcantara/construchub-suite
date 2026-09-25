@@ -1,27 +1,37 @@
 // ===================================================================
-// API ROUTE: /api/obras/[id]/cronograma
+// API ROUTE: /api/objetos/[id]/cronograma
 // ===================================================================
-// PATCH -> actualiza el cronograma de ejecución de la obra (v1.19.0):
+// PATCH -> actualiza el cronograma de ejecución de un OBJETO de obra
+// (v1.19.0):
 //   - fechaInicio:  "YYYY-MM-DD" | null (fecha de inicio del plazo)
 //   - fechaFin:     "YYYY-MM-DD" | null (fecha de terminación / plazo)
-//   - terminada:    true | false (marcador de obra terminada)
+//   - terminada:    true | false (marcador de objeto terminado)
 //   - fechaFinReal: "YYYY-MM-DD" (fecha real de terminación; al marcar
 //                   terminada=true es obligatoria y por defecto HOY)
 //
 // Reglas del cronograma (el estado se calcula, no se guarda):
-//   - terminada en fecha <= fechaFin  -> cumplió el cronograma
-//   - terminada luego de fechaFin     -> terminada con X días de atraso
-//   - sin terminar y plazo vencido    -> atrasada por X días
+//   - terminado en fecha <= fechaFin  -> cumplió el cronograma
+//   - terminado luego de fechaFin     -> terminado con X días de atraso
+//   - sin terminar y plazo vencido    -> atrasado por X días
 //   - sin terminar y plazo vigente    -> en término, X días restantes
 //
-// Seguridad: sesión obligatoria + escrituras bloqueadas si el
-// ejercicio contable activo está cerrado (SEC-03 · FLU-01).
+// La OBRA consolida automáticamente el cronograma de sus objetos:
+//   - inicio = la fecha más antigua registrada en sus objetos
+//   - terminación = la fecha de terminación más lejana
+//   - terminada cuando TODOS sus objetos lo están
+//
+// Seguridad: sesión obligatoria + pertenencia al ejercicio activo
+// (SEC-02) + escrituras bloqueadas si el ejercicio está cerrado
+// (SEC-03 · FLU-01).
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
-import { actualizarCronogramaObraUseCase } from '@/infrastructure/container'
+import { actualizarCronogramaObjetoUseCase } from '@/infrastructure/container'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
-import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
+import {
+  validarPertenenciaEjercicio,
+  requerirEjercicioAbierto,
+} from '@/infrastructure/auth/authorization'
 
 export async function PATCH(
   request: NextRequest,
@@ -34,6 +44,9 @@ export async function PATCH(
     }
 
     const { id } = await params
+    // SEC-02: el objeto debe pertenecer al ejercicio contable activo.
+    const pertenencia = await validarPertenenciaEjercicio('objetoObra', id, sesion)
+    if (!pertenencia.ok) return pertenencia.response
     // SEC-03 (FLU-01): escrituras bloqueadas en ejercicios cerrados.
     const bloqueo = await requerirEjercicioAbierto(sesion)
     if (bloqueo) return bloqueo
@@ -62,7 +75,7 @@ export async function PATCH(
     }
     if (terminada === true && fechaFinReal === null) {
       return NextResponse.json(
-        { error: 'Para marcar la obra como terminada indique la fecha de terminación real' },
+        { error: 'Para marcar el objeto como terminado indique la fecha de terminación real' },
         { status: 400 },
       )
     }
@@ -70,7 +83,7 @@ export async function PATCH(
     // Nota: los valores se pasan tal cual — undefined = "no tocar",
     // null = "limpiar el campo", string = nuevo valor. NO usar `??`
     // aquí porque convertiría los null (limpiar) en undefined (no tocar).
-    const obra = await actualizarCronogramaObraUseCase.ejecutar(
+    const objeto = await actualizarCronogramaObjetoUseCase.ejecutar(
       id,
       {
         fechaInicio,
@@ -80,10 +93,10 @@ export async function PATCH(
       },
       sesion,
     )
-    return NextResponse.json({ obra })
+    return NextResponse.json({ objeto })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar el cronograma'
-    console.error('[API] Error al actualizar cronograma de obra:', mensaje)
+    console.error('[API] Error al actualizar cronograma del objeto:', mensaje)
     return NextResponse.json({ error: mensaje }, { status: 400 })
   }
 }

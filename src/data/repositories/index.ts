@@ -32,6 +32,7 @@ import type {
 import {
   calcularValoresFinancieros,
 } from '@/domain/finanzas'
+import { consolidarCronograma } from '@/domain/cronograma'
 
 // -------------------------------------------------------------------
 // Mapeadores: convierten registros de Prisma a entidades de dominio.
@@ -245,10 +246,6 @@ function mapObra(p: {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
-  fechaInicio: Date | null
-  fechaFin: Date | null
-  terminada: boolean
-  fechaFinReal: Date | null
 }): Obra {
   return {
     id: p.id,
@@ -259,12 +256,20 @@ function mapObra(p: {
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
-    fechaInicio: p.fechaInicio,
-    fechaFin: p.fechaFin,
-    terminada: p.terminada,
-    fechaFinReal: p.fechaFinReal,
   }
 }
+
+/**
+ * Select de los campos de cronograma de los objetos de una obra,
+ * para consolidar el cronograma de la obra (v1.19.0).
+ */
+const selectCronogramaObjetos = {
+  id: true,
+  fechaInicio: true,
+  fechaFin: true,
+  terminada: true,
+  fechaFinReal: true,
+} as const
 
 export class PrismaObraRepository implements IObraRepository {
   async listar(ejercicioId: string): Promise<ObraConStats[]> {
@@ -276,7 +281,7 @@ export class PrismaObraRepository implements IObraRepository {
         usuario: { select: { nombre: true } },
         objetosObra: {
           where: { ejercicioId, deletedAt: null },
-          select: { id: true },
+          select: selectCronogramaObjetos,
         },
       },
     })
@@ -284,6 +289,8 @@ export class PrismaObraRepository implements IObraRepository {
       ...mapObra(p),
       nombreResponsable: p.usuario.nombre,
       totalObjetosEnEjercicio: p.objetosObra.length,
+      // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
+      cronograma: consolidarCronograma(p.objetosObra),
     }))
   }
 
@@ -295,7 +302,7 @@ export class PrismaObraRepository implements IObraRepository {
         usuario: { select: { nombre: true } },
         objetosObra: {
           where: { ejercicioId, deletedAt: null },
-          select: { id: true },
+          select: selectCronogramaObjetos,
         },
       },
     })
@@ -303,6 +310,8 @@ export class PrismaObraRepository implements IObraRepository {
       ...mapObra(p),
       nombreResponsable: p.usuario.nombre,
       totalObjetosEnEjercicio: p.objetosObra.length,
+      // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
+      cronograma: consolidarCronograma(p.objetosObra),
     }))
   }
 
@@ -347,7 +356,7 @@ export class PrismaObraRepository implements IObraRepository {
           usuario: { select: { nombre: true } },
           objetosObra: {
             where: { ejercicioId, deletedAt: null },
-            select: { id: true },
+            select: selectCronogramaObjetos,
           },
         },
       }),
@@ -359,6 +368,8 @@ export class PrismaObraRepository implements IObraRepository {
         ...mapObra(p),
         nombreResponsable: p.usuario.nombre,
         totalObjetosEnEjercicio: p.objetosObra.length,
+        // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
+        cronograma: consolidarCronograma(p.objetosObra),
       })),
       total,
       page,
@@ -394,10 +405,6 @@ export class PrismaObraRepository implements IObraRepository {
       instalacionHotelera: string
       cadenaHotelera: string
       habitacionesTotales: number
-      fechaInicio: Date | null
-      fechaFin: Date | null
-      terminada: boolean
-      fechaFinReal: Date | null
     }>,
   ): Promise<Obra> {
     const actualizada = await db.obra.update({
@@ -463,6 +470,10 @@ function mapObjetoObra(p: {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  fechaInicio: Date | null
+  fechaFin: Date | null
+  terminada: boolean
+  fechaFinReal: Date | null
 }): ObjetoObra {
   return {
     id: p.id,
@@ -482,6 +493,10 @@ function mapObjetoObra(p: {
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    fechaInicio: p.fechaInicio,
+    fechaFin: p.fechaFin,
+    terminada: p.terminada,
+    fechaFinReal: p.fechaFinReal,
   }
 }
 
@@ -655,9 +670,14 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       entidadInversionistaNombre: string | null
       entidadInversionistaNit: string | null
       valoresFinancieros: Partial<ValoresFinancierosObjeto>
+      fechaInicio: Date | null
+      fechaFin: Date | null
+      terminada: boolean
+      fechaFinReal: Date | null
     }>,
   ): Promise<ObjetoObra> {
-    // Aplanamos valoresFinancieros en el top-level del data.
+    // Aplanamos valoresFinancieros en el top-level del data. Los
+    // campos del cronograma ya vienen top-level (columnas de la tabla).
     const { valoresFinancieros, ...datosBasicos } = input
     const actualizado = await db.objetoObra.update({
       where: { id },

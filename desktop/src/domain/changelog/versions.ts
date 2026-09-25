@@ -31,13 +31,13 @@ export const VERSIONES: VersionInfo[] = [
   {
     version: '1.19.0',
     fecha: '2026-09-25',
-    titulo: 'Cronograma de ejecución de obras',
+    titulo: 'Cronograma de ejecución por objeto de obra',
     cambios: [
-      { tipo: 'feature', descripcion: 'Nuevo cronograma de ejecución en el detalle de cada obra: registre la fecha de inicio y la fecha de terminación (plazo) y siga su cumplimiento en una línea de tiempo con porcentaje del plazo transcurrido.' },
-      { tipo: 'feature', descripcion: 'Marcador de obra terminada: al marcarla se registra la fecha real de terminación y el cronograma culmina en esa fecha. Si termina en o antes del plazo, la obra CUMPLIÓ el cronograma (con días de adelanto si terminó antes); si termina después, queda registrada como terminada con X días de atraso.' },
-      { tipo: 'feature', descripcion: 'Estado del cronograma calculado en vivo mientras la obra no se marca como terminada: EN TÉRMINO con X días restantes si el plazo sigue vigente, o ATRASADA por X días si el plazo ya venció.' },
-      { tipo: 'feature', descripcion: 'Columna "Cronograma" en la lista de obras con el estado de cada obra (badge compacto) y ordenación por fecha de plazo.' },
-      { tipo: 'feature', descripcion: 'Obras terminadas se pueden reabrir (se quita la marca y la fecha real, y el cronograma vuelve a evaluarse contra el plazo). Todas las operaciones del cronograma funcionan también offline (se encolan y sincronizan).' },
+      { tipo: 'feature', descripcion: 'Nuevo cronograma de ejecución en el detalle de cada OBJETO de obra: registre la fecha de inicio y la fecha de terminación (plazo) y siga su cumplimiento en una línea de tiempo con porcentaje del plazo transcurrido.' },
+      { tipo: 'feature', descripcion: 'Marcador de objeto terminado: al marcarlo se registra la fecha real de terminación y el cronograma culmina en esa fecha. Si termina en o antes del plazo, el objeto CUMPLIÓ el cronograma (con días de adelanto si terminó antes); si termina después, queda registrado como terminado con X días de atraso.' },
+      { tipo: 'feature', descripcion: 'Estado del cronograma calculado en vivo mientras el objeto no se marca como terminado: EN TÉRMINO con X días restantes si el plazo sigue vigente, o ATRASADO por X días si el plazo ya venció. Badge compacto de estado en la tarjeta de cada objeto dentro del detalle de la obra.' },
+      { tipo: 'feature', descripcion: 'La OBRA no registra su propio cronograma: lo CONSOLIDA automáticamente a partir de las fechas de sus objetos — la fecha de inicio es la más antigua registrada en sus objetos y la de terminación la más lejana; la obra se considera terminada cuando todos sus objetos lo están. Se muestra como sección de solo lectura en el detalle de la obra, con el resumen "X de N objetos terminados".' },
+      { tipo: 'feature', descripcion: 'Columna "Cronograma" en la lista de obras con el estado consolidado de cada obra (badge compacto) y ordenación por fecha de plazo. Objetos terminados se pueden reabrir. Todas las operaciones del cronograma funcionan también offline (se encolan y sincronizan).' },
     ],
   },
   {

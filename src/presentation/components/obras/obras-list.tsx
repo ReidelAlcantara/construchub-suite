@@ -243,9 +243,15 @@ export function ObrasList({
     {
       key: 'cronograma',
       header: 'Cronograma',
-      valor: (o) => o.fechaFin ?? '',
+      // Orden por la fecha de terminación del cronograma CONSOLIDADO
+      // (la más lejana de sus objetos).
+      valor: (o) => o.cronograma?.fechaFin ?? '',
       celda: (o) => {
-        const info = calcularEstadoCronograma(o)
+        // El consolidado llega desde la API (v1.19.0). Guarda por si
+        // una cache offline antigua aún no lo trae.
+        const info = calcularEstadoCronograma(
+          o.cronograma ?? { fechaInicio: null, fechaFin: null, terminada: false, fechaFinReal: null },
+        )
         return <GlowBadge variant={info.variante}>{etiquetaCompacta(info)}</GlowBadge>
       },
       className: 'w-40',

@@ -130,7 +130,7 @@ export interface IObraRepository {
     ejercicioId: string
   }): Promise<Obra>
 
-  /** Actualiza los datos de una obra (incluye el cronograma de ejecución). */
+  /** Actualiza los datos de una obra (el cronograma se gestiona por objeto). */
   actualizar(
     id: string,
     input: Partial<{
@@ -138,10 +138,6 @@ export interface IObraRepository {
       instalacionHotelera: string
       cadenaHotelera: string
       habitacionesTotales: number
-      fechaInicio: Date | null
-      fechaFin: Date | null
-      terminada: boolean
-      fechaFinReal: Date | null
     }>,
   ): Promise<Obra>
 
@@ -198,7 +194,7 @@ export interface IObjetoObraRepository {
     valoresFinancieros?: Partial<ValoresFinancierosObjeto>
   }): Promise<ObjetoObra>
 
-  /** Actualiza los datos de un objeto (incluyendo valores financieros). */
+  /** Actualiza los datos de un objeto (valores financieros y cronograma). */
   actualizar(
     id: string,
     input: Partial<{
@@ -209,6 +205,10 @@ export interface IObjetoObraRepository {
       entidadInversionistaNombre: string | null
       entidadInversionistaNit: string | null
       valoresFinancieros: Partial<ValoresFinancierosObjeto>
+      fechaInicio: Date | null
+      fechaFin: Date | null
+      terminada: boolean
+      fechaFinReal: Date | null
     }>,
   ): Promise<ObjetoObra>
 

@@ -122,16 +122,10 @@ model Obra {
   // Soft-delete: si tiene fecha, la obra está "eliminada" pero se conserva
   // para auditoría y posible restauración. Los queries normales la excluyen.
   deletedAt            DateTime?
-  // === Cronograma de ejecución (v1.19.0) ===
-  // fechaInicio / fechaFin: plazo planificado de la obra, registrado en
-  // el detalle. terminada: marcador de obra terminada. fechaFinReal:
-  // fecha real de terminación, se registra al marcar la obra terminada.
-  // El estado del cronograma se calcula: en término (días restantes),
-  // atrasada (días de atraso), terminada en plazo o con atraso.
-  fechaInicio          DateTime?
-  fechaFin             DateTime?
-  terminada            Boolean   @default(false)
-  fechaFinReal         DateTime?
+  // Nota: el cronograma de ejecución de la obra NO se almacena aquí:
+  // se registra en cada objeto de obra (ObjetoObra) y la obra lo CONSOLIDA
+  // en runtime (fecha de inicio = la más antigua de sus objetos, fecha de
+  // terminación = la más lejana). Ver domain/cronograma.ts (v1.19.0).
 
   usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
@@ -255,6 +249,19 @@ model ObjetoObra {
   updatedAt             DateTime @updatedAt
   // Soft-delete: si tiene fecha, el objeto está "eliminado" pero se conserva.
   deletedAt             DateTime?
+
+  // === Cronograma de ejecución (v1.19.0) ===
+  // fechaInicio / fechaFin: plazo planificado del objeto, registrado en
+  // su detalle. terminada: marcador de objeto terminado. fechaFinReal:
+  // fecha real de terminación, se registra al marcar el objeto terminado.
+  // El estado del cronograma se calcula: en término (días restantes),
+  // atrasado (días de atraso), terminado en plazo o con atraso.
+  // La OBRA no guarda cronograma propio: consolida el de sus objetos
+  // (inicio = fecha más antigua, terminación = la más lejana).
+  fechaInicio           DateTime?
+  fechaFin              DateTime?
+  terminada             Boolean  @default(false)
+  fechaFinReal          DateTime?
 
   obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
   ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)

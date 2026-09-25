@@ -416,21 +416,22 @@ export class ActualizarObraUseCase {
 }
 
 // -------------------------------------------------------------------
-// Caso de uso: Actualizar cronograma de ejecución de una obra
+// Caso de uso: Actualizar cronograma de ejecución de un OBJETO de obra
 // -------------------------------------------------------------------
-// v1.19.0 — Gestiona el plazo de la obra (fecha de inicio y fecha de
-// terminación) y el marcador de obra terminada con su fecha real.
+// v1.19.0 — Gestiona el plazo del objeto (fecha de inicio y fecha de
+// terminación) y el marcador de objeto terminado con su fecha real.
+// La obra NO registra cronograma propio: consolida el de sus objetos.
 //
 // Reglas:
 //   - La fecha de terminación no puede ser anterior a la de inicio.
 //   - Al marcar terminada=true se registra la fecha real de
 //     terminación (obligatoria; por defecto HOY si no viene).
-//   - Al marcar terminada=false se limpia la fecha real (reabrir obra).
+//   - Al marcar terminada=false se limpia la fecha real (reabrir).
 //   - Las fechas llegan como "YYYY-MM-DD" y se normalizan a
 //     medianoche UTC para contar días de calendario.
 // -------------------------------------------------------------------
-export class ActualizarCronogramaObraUseCase {
-  constructor(private readonly obraRepo: IObraRepository) {}
+export class ActualizarCronogramaObjetoUseCase {
+  constructor(private readonly objetoRepo: IObjetoObraRepository) {}
 
   async ejecutar(
     id: string,
@@ -441,10 +442,10 @@ export class ActualizarCronogramaObraUseCase {
       fechaFinReal?: string | null
     },
     _solicitadoPor: SesionUsuario,
-  ): Promise<Obra> {
-    const obra = await this.obraRepo.obtenerPorId(id)
-    if (!obra) {
-      throw new Error('Obra no encontrada')
+  ): Promise<ObjetoObra> {
+    const objeto = await this.objetoRepo.obtenerPorId(id)
+    if (!objeto) {
+      throw new Error('Objeto de obra no encontrado')
     }
 
     const cambios: Partial<{
@@ -465,13 +466,13 @@ export class ActualizarCronogramaObraUseCase {
     }
 
     // Coherencia del plazo: el fin no puede ser anterior al inicio.
-    const inicioFinal = cambios.fechaInicio !== undefined ? cambios.fechaInicio : obra.fechaInicio
-    const finFinal = cambios.fechaFin !== undefined ? cambios.fechaFin : obra.fechaFin
+    const inicioFinal = cambios.fechaInicio !== undefined ? cambios.fechaInicio : objeto.fechaInicio
+    const finFinal = cambios.fechaFin !== undefined ? cambios.fechaFin : objeto.fechaFin
     if (inicioFinal && finFinal && finFinal.getTime() < inicioFinal.getTime()) {
       throw new Error('La fecha de terminación no puede ser anterior a la fecha de inicio')
     }
 
-    // --- Marcador de obra terminada ---
+    // --- Marcador de objeto terminado ---
     if (input.terminada !== undefined) {
       if (input.terminada) {
         // Fecha real de terminación: la que viene u HOY por defecto.
@@ -482,16 +483,16 @@ export class ActualizarCronogramaObraUseCase {
         cambios.fechaFinReal = fechaReal
         cambios.terminada = true
       } else {
-        // Reabrir la obra: se limpia la fecha real de terminación.
+        // Reabrir el objeto: se limpia la fecha real de terminación.
         cambios.terminada = false
         cambios.fechaFinReal = null
       }
     } else if (input.fechaFinReal !== undefined) {
-      // Ajuste de la fecha real sin cambiar el marcador (obra terminada).
+      // Ajuste de la fecha real sin cambiar el marcador (objeto terminado).
       cambios.fechaFinReal = input.fechaFinReal ? parsearFecha(input.fechaFinReal) : null
     }
 
-    return this.obraRepo.actualizar(id, cambios)
+    return this.objetoRepo.actualizar(id, cambios)
   }
 }
 

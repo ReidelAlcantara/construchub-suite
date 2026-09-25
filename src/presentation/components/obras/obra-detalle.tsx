@@ -67,7 +67,12 @@ import {
   useEliminarObjeto,
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
-import { CronogramaSeccion } from './cronograma-seccion'
+import { CronogramaObraSeccion } from './cronograma-seccion'
+import { GlowBadge } from '@/presentation/components/ui-futurista'
+import {
+  calcularEstadoCronograma,
+  etiquetaCompacta,
+} from '@/domain/cronograma'
 import { toast } from 'sonner'
 
 interface ObraDetalleProps {
@@ -232,10 +237,12 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
         </div>
       </motion.div>
 
-      {/* === Cronograma de ejecución de la obra (v1.19.0) ===
-          Plazo (inicio/terminación), marcador de obra terminada y
-          estado calculado: cumplió / atraso / atrasada / en término. */}
-      <CronogramaSeccion obra={obra} onIntentarEditar={onIntentarEditar} />
+      {/* === Cronograma de la obra (v1.19.0) ===
+          CONSOLIDADO en solo lectura a partir de las fechas
+          registradas en los objetos de obra: inicio = la más
+          antigua, terminación = la más lejana, terminada cuando
+          todos los objetos lo están. Se edita en cada objeto. */}
+      <CronogramaObraSeccion cronograma={obra.cronograma} />
 
       {/* === Resumen financiero consolidado (solo si hay objetos) === */}
       {objetos.length > 0 && (
@@ -502,6 +509,11 @@ interface ObjetoCardProps {
     pendientePorFacturar: number | null
     nombreResponsable: string
     ejercicioAnio: number
+    // Cronograma de ejecución (v1.19.0).
+    fechaInicio: string | null
+    fechaFin: string | null
+    terminada: boolean
+    fechaFinReal: string | null
   }
   onAbrirDetalle: () => void
   onEditar: () => void
@@ -525,6 +537,13 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
     : pendienteNegativo
     ? 'text-destructive'
     : 'text-muted-foreground'
+
+  // Badge del cronograma del objeto (v1.19.0): solo si tiene plazo
+  // o está marcado como terminado (evita ruido con "Sin plazo").
+  const tieneCronograma = Boolean(objeto.fechaFin || objeto.terminada)
+  const infoCronograma = tieneCronograma
+    ? calcularEstadoCronograma(objeto, undefined, 'objeto')
+    : null
 
   return (
     <motion.div
@@ -606,6 +625,14 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
               <Wallet className="h-3 w-3" />
               —
             </div>
+          )}
+
+          {infoCronograma && (
+            <span title={infoCronograma.descripcion} className="hidden sm:inline-flex">
+              <GlowBadge variant={infoCronograma.variante}>
+                {etiquetaCompacta(infoCronograma)}
+              </GlowBadge>
+            </span>
           )}
 
           <Badge variant="outline" className="text-[10px]">
