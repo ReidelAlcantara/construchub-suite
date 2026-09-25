@@ -113,19 +113,22 @@ export function CampanaNotificaciones({ onNavegar }: CampanaNotificacionesProps)
         className="h-9 w-9 relative"
         onClick={() => setAbierto(!abierto)}
         title="Notificaciones"
+        aria-label={noLeidas > 0 ? `Notificaciones: ${noLeidas} sin leer` : 'Notificaciones'}
+        aria-expanded={abierto}
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-4 w-4" aria-hidden />
         {noLeidas > 0 && (
           <motion.span
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center"
+            aria-hidden
           >
             {noLeidas > 99 ? '99+' : noLeidas}
           </motion.span>
         )}
         {noLeidas > 0 && (
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-ping" />
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-ping" aria-hidden />
         )}
       </Button>
 

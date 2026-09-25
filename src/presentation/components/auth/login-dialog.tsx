@@ -105,8 +105,8 @@ function LoginDialogContent({
       <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/30">
         <div className="flex items-center gap-3">
           {usuarioSel && (
-            <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={() => { setUsuarioSel(null); setPin('') }}>
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={() => { setUsuarioSel(null); setPin('') }} aria-label="Volver a la lista de usuarios">
+              <ArrowLeft className="h-4 w-4" aria-hidden />
             </Button>
           )}
           <div>

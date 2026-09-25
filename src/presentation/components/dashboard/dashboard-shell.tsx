@@ -51,6 +51,8 @@ import { InformeFactorCalculado } from '@/presentation/components/informes/infor
 import { FotosObrasPanel } from '@/presentation/components/fotos-obras/fotos-obras-panel'
 import { ExpedientesPanel } from '@/presentation/components/expedientes/expedientes-panel'
 import { CampanaNotificaciones } from '@/presentation/components/notificaciones/campana-notificaciones'
+import { ChangelogPanel } from '@/presentation/components/changelog/changelog-panel'
+import { OnboardingPrimerUso } from '@/presentation/components/compartidos/onboarding'
 import { ConexionIndicator, OfflineBanner, usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { useMotionReducido, transicionPagina } from '@/presentation/components/compartidos/motion'
 import { cn } from '@/lib/utils'
@@ -101,8 +103,11 @@ export function DashboardShell() {
     () => false,
   )
 
-  // Etiqueta del módulo activo (breadcrumb del header unificado · Sprint 2)
-  const etiquetaVista = NAV_ITEMS.find((i) => i.id === vistaActiva)?.label
+  // Etiqueta del módulo activo (breadcrumb del header unificado · Sprint 2).
+  // 'novedades' no está en el dock: botón del header (Sprint 4).
+  const etiquetaVista =
+    NAV_ITEMS.find((i) => i.id === vistaActiva)?.label ??
+    (vistaActiva === 'novedades' ? 'Novedades' : undefined)
 
   if (!sesion) return null
 
@@ -187,12 +192,18 @@ export function DashboardShell() {
       case 'fotos-obras': return <FotosObrasPanel />
       case 'ejercicios': return <EjerciciosPanel />
       case 'configuracion': return <ConfiguracionPanel onNavegar={setVistaActiva} />
+      // Historial de versiones visible desde el header (Sprint 4:
+      // antes solo accesible desde Configuración › Sistema)
+      case 'novedades': return <ChangelogPanel onVolver={() => setVistaActiva('dashboard')} />
       default: return null
     }
   }
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
+      {/* Onboarding de primer uso (Sprint 4 · una vez por navegador) */}
+      <OnboardingPrimerUso onVerNovedades={() => setVistaActiva('novedades')} />
+
       {/* === HEADER FLOTANTE SUPERIOR === */}
       <header className="flex-shrink-0 z-40 px-4 pt-4">
         <div className="dock rounded-2xl glass-strong h-14 flex items-center justify-between px-4 sm:px-6">
@@ -200,15 +211,15 @@ export function DashboardShell() {
           <div className="flex items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden h-9 w-9">
-                  <Menu className="h-5 w-5" />
+                <Button variant="ghost" size="icon" className="lg:hidden h-9 w-9" aria-label="Abrir menú de módulos">
+                  <Menu className="h-5 w-5" aria-hidden />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-72 p-0 glass-strong">
                 <div className="flex items-center justify-between p-4 border-b border-border/30">
                   <Logo size={32} />
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setMobileOpen(false)}>
-                    <X className="h-4 w-4" />
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setMobileOpen(false)} aria-label="Cerrar menú">
+                    <X className="h-4 w-4" aria-hidden />
                   </Button>
                 </div>
                 <div className="p-3 flex flex-col gap-1">
@@ -286,6 +297,19 @@ export function DashboardShell() {
 
           {/* Right: notifications + connection + theme toggle + user */}
           <div className="flex items-center gap-2">
+            {/* Novedades / historial de versiones (Sprint 4: visible
+                desde cualquier pantalla, no solo Configuración) */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9"
+              onClick={() => setVistaActiva('novedades')}
+              aria-label="Novedades e historial de versiones"
+              title="Novedades e historial de versiones"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden />
+            </Button>
+
             {/* Campana de notificaciones */}
             <CampanaNotificaciones onNavegar={setVistaActiva} />
 
@@ -299,15 +323,16 @@ export function DashboardShell() {
                 size="icon"
                 className="h-9 w-9"
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
               >
-                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
               </Button>
             )}
 
             {/* User */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 hover:bg-muted/50 rounded-xl p-1.5 transition-colors">
+                <button className="flex items-center gap-2 hover:bg-muted/50 rounded-xl p-1.5 transition-colors" aria-label="Menú de usuario y cerrar sesión">
                   <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center font-bold text-xs text-primary-foreground">
                     {sesion.nombre.charAt(0).toUpperCase()}
                   </div>
@@ -366,12 +391,14 @@ export function DashboardShell() {
                 whileTap={{ scale: 0.95 }}
                 onClick={() => { setVistaActiva(item.id); setObraSeleccionada(null); setObjetoSeleccionado(null); setObjetoInforme(null); setVistaComparativa(false); setVistaCertificaciones(false); setVistaFactorCalculado(false) }}
                 className={cn(
-                  'relative flex flex-col items-center justify-center h-12 w-12 sm:h-14 sm:w-14 rounded-xl transition-all flex-shrink-0',
+                  'relative flex flex-col items-center justify-center h-12 w-12 sm:h-14 sm:w-14 rounded-xl transition-all flex-shrink-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
                   activo
                     ? 'bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/30'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
                 )}
                 title={item.label}
+                aria-label={item.label}
+                aria-current={activo ? 'page' : undefined}
               >
                 <Icon className="h-5 w-5" />
                 {/* Tooltip label en hover (desktop) */}
