@@ -42,6 +42,14 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // PostCSS en línea VACÍO y explícito: Tailwind 4 corre por el plugin
+  // @tailwindcss/vite, no por PostCSS. Sin esto, Vite busca postcss.config
+  // subiendo por el árbol de directorios y hereda el del repo web
+  // (plugins en formato Next, inválidos para Vite) — en CI rompe el build
+  // del desktop. La config en línea desactiva esa búsqueda.
+  css: {
+    postcss: { plugins: [] },
+  },
   clearScreen: false,
   server: {
     port: 1420,
