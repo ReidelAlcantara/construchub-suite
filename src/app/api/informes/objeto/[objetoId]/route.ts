@@ -3,11 +3,13 @@
 // ===================================================================
 // Genera el informe completo de un objeto de obra:
 //   - Datos del objeto + obra + constructor + entidad inversionista
+//   - Cronograma de ejecución del objeto con su estado calculado
+//     en días hábiles (v1.20.0)
 //   - Resumen financiero (contratado, certificado, pendiente, pagado)
 //   - Certificaciones del ejercicio con sus totales
 //   - Vales, ofertas y facturas comerciales vinculadas
 //   - Adjuntos (escaneos PDF) subidos al objeto
-//   - Alertas: sobregiro, pendientes de pago
+//   - Alertas: sobregiro, pendientes de pago, cronograma atrasado
 //
 // Permisos: cualquier usuario autenticado puede ver el informe de
 // cualquier objeto (no hay aislamiento por usuario en informes).
@@ -21,6 +23,10 @@ import {
   calcularValoresFinancieros,
   sumarSuplementos,
 } from '@/domain/finanzas'
+import {
+  calcularEstadoCronograma,
+  progresoCronograma,
+} from '@/domain/cronograma'
 
 export async function GET(
   _request: NextRequest,
@@ -237,8 +243,45 @@ export async function GET(
       }
     }
 
+    // === Cronograma de ejecución del objeto (v1.20.0) ===
+    // Estado calculado en el DOMINIO con conteo en días hábiles:
+    // la misma lógica que el detalle del objeto y el de la obra.
+    const datosCronograma = {
+      fechaInicio: objeto.fechaInicio,
+      fechaFin: objeto.fechaFin,
+      terminada: objeto.terminada,
+      fechaFinReal: objeto.fechaFinReal,
+    }
+    const infoCronograma = calcularEstadoCronograma(
+      datosCronograma,
+      undefined,
+      'objeto',
+    )
+    const progreso = progresoCronograma(datosCronograma)
+
     // === Alertas ===
     const alertas: Array<{ tipo: 'warning' | 'danger' | 'info'; mensaje: string }> = []
+    // Alertas del cronograma de ejecución (días hábiles).
+    if (infoCronograma.estado === 'atrasada') {
+      alertas.push({
+        tipo: 'warning',
+        mensaje: `Cronograma atrasado — ${infoCronograma.descripcion}`,
+      })
+    } else if (infoCronograma.estado === 'terminada-atraso') {
+      alertas.push({
+        tipo: 'warning',
+        mensaje: `Cronograma cumplido con atraso — ${infoCronograma.descripcion}`,
+      })
+    } else if (
+      infoCronograma.estado === 'en-termino' &&
+      (infoCronograma.dias ?? 0) > 0 &&
+      (infoCronograma.dias ?? 0) <= 5
+    ) {
+      alertas.push({
+        tipo: 'info',
+        mensaje: `Cronograma: ${infoCronograma.descripcion}`,
+      })
+    }
     if (sobregirado) {
       alertas.push({
         tipo: 'danger',
@@ -271,7 +314,16 @@ export async function GET(
         usuario: objeto.usuario,
         ejercicio: objeto.ejercicio,
         createdAt: objeto.createdAt,
+        // Cronograma de ejecución registrado en el objeto (v1.20.0):
+        // las fechas crudas; el estado va en `cronograma`.
+        fechaInicio: objeto.fechaInicio,
+        fechaFin: objeto.fechaFin,
+        terminada: objeto.terminada,
+        fechaFinReal: objeto.fechaFinReal,
       },
+      // Estado del cronograma calculado en días hábiles (domain/cronograma):
+      // estado, etiqueta, dias, descripcion, variante + progreso [0..1].
+      cronograma: { ...infoCronograma, progreso },
       finanzas: {
         valorContratoInicial,
         suplementos: {

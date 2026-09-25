@@ -4,10 +4,12 @@
 // Genera un PDF profesional con:
 //   - Portada con título y datos principales
 //   - Datos generales (obra, constructor, entidad inversionista, NITs)
+//   - Cronograma de ejecución: plazo, estado en días hábiles y
+//     avance (v1.20.0)
 //   - Resumen financiero (4 KPIs con cajas destacadas)
 //   - Tabla de certificaciones del ejercicio
 //   - Resumen de almacén vinculado
-//   - Alertas (sobregiro, pendientes de pago)
+//   - Alertas (sobregiro, pendientes de pago, cronograma)
 //   - Pie con fecha de emisión y paginación
 // ===================================================================
 
@@ -43,7 +45,7 @@ export async function exportarInformeObjetoPDF(
   informe: InformeObjetoData,
   opts: { esAdmin?: boolean } = {},
 ): Promise<void> {
-  const { objeto, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
+  const { objeto, cronograma, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
   const { esAdmin = false } = opts
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
@@ -118,6 +120,64 @@ export async function exportarInformeObjetoPDF(
 
   // @ts-expect-error - autoTable añade lastAutoTable al doc
   y = doc.lastAutoTable.finalY + 10
+
+  // ============================================================
+  // SECCIÓN 1.5: CRONOGRAMA DE EJECUCIÓN (v1.20.0)
+  // ============================================================
+  if (cronograma) {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(12)
+    doc.setTextColor(...C.dark)
+    doc.text('Cronograma de ejecución', margin, y)
+    y += 2
+    doc.setDrawColor(...C.primary)
+    doc.setLineWidth(0.5)
+    doc.line(margin, y, pageW - margin, y)
+    y += 6
+
+    const progreso = cronograma.progreso
+    autoTable(doc, {
+      startY: y,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      body: [
+        [
+          'Inicio',
+          objeto.fechaInicio ? formatDate(objeto.fechaInicio) : '—',
+          'Plazo de terminación',
+          objeto.fechaFin ? formatDate(objeto.fechaFin) : '—',
+        ],
+        [
+          'Terminación real',
+          objeto.fechaFinReal ? formatDate(objeto.fechaFinReal) : '—',
+          'Avance del plazo',
+          progreso != null ? `${Math.round(progreso * 100)}% (días hábiles)` : '—',
+        ],
+        ['Estado', cronograma.etiqueta, 'Sujeto', 'Objeto de obra'],
+      ],
+      columnStyles: {
+        0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },
+        1: { textColor: C.text, cellWidth: 55 },
+        2: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },
+        3: { textColor: C.text, cellWidth: 55 },
+      },
+      margin: { left: margin, right: margin },
+    })
+
+    // @ts-expect-error - autoTable añade lastAutoTable al doc
+    y = doc.lastAutoTable.finalY + 4
+
+    // Descripción del estado (en gris, puede ocupar varias líneas)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(...C.muted)
+    const lineasDescripcion = doc.splitTextToSize(
+      cronograma.descripcion,
+      contentW,
+    )
+    doc.text(lineasDescripcion, margin, y)
+    y += lineasDescripcion.length * 4 + 6
+  }
 
   // ============================================================
   // SECCIÓN 2: RESUMEN FINANCIERO (4 KPIs en cajas)
