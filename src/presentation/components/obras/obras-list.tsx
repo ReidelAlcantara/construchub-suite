@@ -21,22 +21,14 @@ import {
   Trash2,
   Search,
   Building2,
-  Hotel,
   BedDouble,
   Layers,
   Lock,
   Download,
 } from 'lucide-react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,11 +46,11 @@ import {
   useActualizarObra,
   useEliminarObra,
   useRestaurarObra,
+  type ObraItem,
 } from '@/presentation/viewmodels/obras.viewmodel'
 import { ObraFormDialog } from './obra-form-dialog'
 import { ObraDetalle } from './obra-detalle'
-import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
-import { FilasSkeleton } from '@/presentation/components/skeletons'
+import { DataTable, type ColumnaTabla } from '@/presentation/components/compartidos/data-table'
 import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
@@ -206,6 +198,51 @@ export function ObrasList({
     )
   })
 
+  // Columnas compartidas (Sprint 2 · Capa 3 — DataTable unificada)
+  const columnasObras: ColumnaTabla<ObraItem>[] = [
+    {
+      key: 'nombre',
+      header: 'Obra',
+      valor: (o) => o.nombre,
+      celda: (o) => (
+        <div className="min-w-0">
+          <p className="font-medium truncate">{o.nombre}</p>
+          <p className="text-xs text-muted-foreground truncate">
+            {o.instalacionHotelera} · {o.cadenaHotelera}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'habitaciones',
+      header: 'Habitaciones',
+      valor: (o) => o.habitacionesTotales,
+      align: 'right',
+      celda: (o) => (
+        <span className="num-tabular">{o.habitacionesTotales.toLocaleString('es-CU')}</span>
+      ),
+      className: 'w-28',
+    },
+    {
+      key: 'objetos',
+      header: `Objetos ${sesion.ejercicioAnio ?? ''}`.trim(),
+      valor: (o) => o.totalObjetosEnEjercicio,
+      align: 'right',
+      celda: (o) => (
+        <span className="num-tabular font-semibold text-primary">
+          {o.totalObjetosEnEjercicio}
+        </span>
+      ),
+      className: 'w-28',
+    },
+    {
+      key: 'responsable',
+      header: 'Responsable',
+      valor: (o) => o.nombreResponsable,
+      celda: (o) => <span className="text-muted-foreground truncate">{o.nombreResponsable}</span>,
+    },
+  ]
+
   // Estadísticas de resumen.
   const totalHabitaciones = obras.reduce(
     (sum, o) => sum + o.habitacionesTotales,
@@ -318,135 +355,71 @@ export function ObrasList({
         </div>
       )}
 
-      {/* Búsqueda + lista */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <CardTitle>Obras del sistema</CardTitle>
-              <CardDescription>
-                Las obras son globales · El contador de objetos depende del ejercicio activo
-              </CardDescription>
-            </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Buscar obra, hotel o cadena..."
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <FilasSkeleton filas={6} />
-          ) : obrasFiltradas.length === 0 ? (
-            <EstadoVacio
-              icono={Building2}
-              titulo={busqueda ? 'Sin resultados' : 'No hay obras registradas'}
-              descripcion={
-                busqueda
-                  ? `No se encontraron obras con "${busqueda}". Ajuste o limpie la búsqueda.`
-                  : 'Cree la primera obra con el botón "Nueva obra".'
-              }
+      {/* Búsqueda + tabla unificada (Sprint 2 · Capa 3) */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar obra, hotel o cadena..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              className="pl-9"
             />
-          ) : (
-            <div className="space-y-3">
-              {obrasFiltradas.map((obra) => (
-                <motion.div
-                  key={obra.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="group rounded-xl border border-border hover:border-primary/40 transition-all overflow-hidden cursor-pointer"
-                  onClick={() => abrirObra(obra.id)}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Las obras son globales · El contador de objetos depende del ejercicio activo
+          </p>
+        </div>
+        <DataTable
+          columnas={columnasObras}
+          filas={obrasFiltradas}
+          keyDe={(obra) => obra.id}
+          cargando={isLoading}
+          onFilaClick={(obra) => abrirObra(obra.id)}
+          acciones={(obra) => (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                title="Editar obra"
+                onClick={() =>
+                  setObraEditar({
+                    id: obra.id,
+                    nombre: obra.nombre,
+                    instalacionHotelera: obra.instalacionHotelera,
+                    cadenaHotelera: obra.cadenaHotelera,
+                    habitacionesTotales: obra.habitacionesTotales,
+                  })
+                }
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              {esAdmin && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-destructive hover:text-destructive"
+                  title="Eliminar obra"
+                  onClick={() => setObraEliminar({ id: obra.id, nombre: obra.nombre })}
                 >
-                  <div className="flex items-stretch">
-                    {/* Indicador lateral coloreado */}
-                    <div className="w-1.5 bg-gradient-to-b from-primary to-accent flex-shrink-0" />
-
-                    <div className="flex-1 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-                      {/* Icono + nombre */}
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
-                        <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <Hotel className="h-6 w-6 text-primary" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-display font-semibold text-base truncate">
-                            {obra.nombre}
-                          </h3>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Building2 className="h-3 w-3" />
-                              {obra.instalacionHotelera}
-                            </span>
-                            <span className="text-border">·</span>
-                            <span>{obra.cadenaHotelera}</span>
-                            <span className="text-border">·</span>
-                            <span className="flex items-center gap-1">
-                              <BedDouble className="h-3 w-3" />
-                              {obra.habitacionesTotales} hab.
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Stats y acciones */}
-                      <div className="flex items-center gap-3 flex-shrink-0">
-                        <Badge
-                          variant="secondary"
-                          className="gap-1 bg-primary/10 text-primary hover:bg-primary/10"
-                        >
-                          <Layers className="h-3 w-3" />
-                          {obra.totalObjetosEnEjercicio} objeto(s)
-                        </Badge>
-
-                        <div
-                          className="flex items-center gap-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() =>
-                              setObraEditar({
-                                id: obra.id,
-                                nombre: obra.nombre,
-                                instalacionHotelera: obra.instalacionHotelera,
-                                cadenaHotelera: obra.cadenaHotelera,
-                                habitacionesTotales: obra.habitacionesTotales,
-                              })
-                            }
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          {esAdmin && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:text-destructive"
-                              onClick={() =>
-                                setObraEliminar({
-                                  id: obra.id,
-                                  nombre: obra.nombre,
-                                })
-                              }
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
+            </>
           )}
-        </CardContent>
-      </Card>
+          ordenInicial={{ key: 'nombre', dir: 'asc' }}
+          etiquetaFilas="obras"
+          vacio={{
+            icono: Building2,
+            titulo: busqueda ? 'Sin resultados' : 'No hay obras registradas',
+            descripcion: busqueda
+              ? `No se encontraron obras con "${busqueda}". Ajuste o limpie la búsqueda.`
+              : 'Cree la primera obra con el botón "Nueva obra".',
+          }}
+        />
+      </div>
 
       {/* Modal: Crear obra */}
       <ObraFormDialog

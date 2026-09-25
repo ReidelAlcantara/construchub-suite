@@ -9,7 +9,7 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Building2, Package, Calculator, Receipt,
@@ -52,6 +52,7 @@ import { FotosObrasPanel } from '@/presentation/components/fotos-obras/fotos-obr
 import { ExpedientesPanel } from '@/presentation/components/expedientes/expedientes-panel'
 import { CampanaNotificaciones } from '@/presentation/components/notificaciones/campana-notificaciones'
 import { ConexionIndicator, OfflineBanner, usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
+import { useMotionReducido, transicionPagina } from '@/presentation/components/compartidos/motion'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -80,6 +81,7 @@ export function DashboardShell() {
   const { data: ejercicios = [] } = useEjercicios()
   const queryClient = useQueryClient()
   const { theme, setTheme } = useTheme()
+  const reducido = useMotionReducido()
 
   const [vistaActiva, setVistaActiva] = useState('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -90,9 +92,17 @@ export function DashboardShell() {
   const [vistaCertificaciones, setVistaCertificaciones] = useState(false)
   const [vistaFactorCalculado, setVistaFactorCalculado] = useState(false)
   const [vistaComparativoEjercicios, setVistaComparativoEjercicios] = useState(false)
-  const [mounted, setMounted] = useState(false)
 
-  useEffect(() => setMounted(true), [])
+  // "¿Ya hidratado?" sin setState-en-efecto (regla set-state-in-effect):
+  // snapshot del servidor = false, del cliente = true, suscripción noop.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  )
+
+  // Etiqueta del módulo activo (breadcrumb del header unificado · Sprint 2)
+  const etiquetaVista = NAV_ITEMS.find((i) => i.id === vistaActiva)?.label
 
   if (!sesion) return null
 
@@ -225,14 +235,33 @@ export function DashboardShell() {
 
             <Logo size={30} conTexto={false} />
 
-            {/* Ejercicio selector */}
+            {/* Breadcrumb: módulo activo, visible desde cualquier pantalla */}
+            {etiquetaVista && (
+              <span className="hidden md:flex items-center gap-2.5 text-sm font-medium">
+                <span className="h-4 w-px bg-border/60" aria-hidden />
+                <span className="text-muted-foreground">{etiquetaVista}</span>
+              </span>
+            )}
+
+            {/* Ejercicio activo — chip prominente (Sprint 2 · Capa 2):
+                micro-etiqueta + año + selector en el mismo control */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="gap-2 h-9 px-3">
-                  <CalendarRange className="h-4 w-4 text-primary" />
-                  <Badge variant="secondary" className="font-mono">{sesion.ejercicioAnio ?? '—'}</Badge>
-                  <ChevronDown className="h-3 w-3 opacity-50" />
-                </Button>
+                <button
+                  className="group flex items-center gap-2 h-9 px-3 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 hover:border-primary/40 transition-colors"
+                  title="Cambiar ejercicio contable"
+                >
+                  <CalendarRange className="h-4 w-4 text-primary flex-shrink-0" />
+                  <span className="flex flex-col items-start leading-none">
+                    <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-semibold">
+                      Ejercicio
+                    </span>
+                    <span className="text-sm font-bold num-tabular">
+                      {sesion.ejercicioAnio ?? '—'}
+                    </span>
+                  </span>
+                  <ChevronDown className="h-3 w-3 opacity-50 group-hover:opacity-100 group-hover:translate-y-0.5 transition-all" />
+                </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64 glass-strong">
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Cambiar ejercicio</DropdownMenuLabel>
@@ -313,10 +342,10 @@ export function DashboardShell() {
         <AnimatePresence mode="wait">
           <motion.div
             key={vistaActiva}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: reducido ? 0 : 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, y: reducido ? 0 : -10 }}
+            transition={transicionPagina(reducido)}
             className="p-4 lg:p-6"
           >
             {renderContenido()}

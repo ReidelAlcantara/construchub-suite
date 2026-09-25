@@ -1,11 +1,16 @@
 // ===================================================================
 // COMPONENTE: Lista de Vales de Salida (con diseño futurista)
 // ===================================================================
+// Sprint 2 · Capa 3: migrada a la DataTable unificada (orden por
+// columna, paginación, densidad y vista tarjeta en móvil).
+// Además: se añadió el diálogo de confirmación de eliminación que
+// faltaba (el estado valeEliminar existía pero no se renderizaba).
+// ===================================================================
 
 'use client'
 
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   Plus,
   Search,
@@ -13,11 +18,8 @@ import {
   Trash2,
   FileText,
   Calendar,
-  Building2,
-  HardHat,
   Package,
   Link2,
-  ChevronRight,
   Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -41,8 +43,7 @@ import {
 import { ValeFormDialog } from './vale-form-dialog'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
-import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
-import { FilasSkeleton } from '@/presentation/components/skeletons'
+import { DataTable, type ColumnaTabla } from '@/presentation/components/compartidos/data-table'
 import { toast } from 'sonner'
 import { formatFechaUTC } from '@/lib/format'
 
@@ -71,7 +72,51 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
     )
   })
 
-  const formatDate = (iso: string) => formatFechaUTC(iso)
+  // Columnas compartidas (Sprint 2 · Capa 3 — DataTable unificada)
+  const columnasVales: ColumnaTabla<ValeListaItem>[] = [
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      valor: (v) => v.fecha,
+      celda: (v) => (
+        <span className="num-tabular font-medium">{formatFechaUTC(v.fecha)}</span>
+      ),
+      className: 'w-28',
+    },
+    { key: 'obra', header: 'Obra', valor: (v) => v.obra.nombre },
+    { key: 'objeto', header: 'Objeto', valor: (v) => v.objetoObra?.nombre ?? '' },
+    { key: 'cliente', header: 'Cliente', valor: (v) => v.cliente?.nombre ?? '' },
+    {
+      key: 'materiales',
+      header: 'Materiales',
+      valor: (v) => v.totalMateriales,
+      align: 'right',
+      celda: (v) => <span className="num-tabular">{v.totalMateriales}</span>,
+      className: 'w-24',
+    },
+    {
+      key: 'oferta',
+      header: 'Oferta',
+      valor: (v) => (v.asociadoAOferta ? 'Sí' : ''),
+      celda: (v) =>
+        v.asociadoAOferta ? (
+          <GlowBadge variant="info">
+            <Link2 className="h-3 w-3" />
+            Con oferta
+          </GlowBadge>
+        ) : (
+          <span className="text-muted-foreground/50">—</span>
+        ),
+      className: 'w-28',
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      valor: (v) => v.estado,
+      celda: (v) => <EstadoBadge estado={v.estado} />,
+      className: 'w-28',
+    },
+  ]
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -196,44 +241,51 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
         </div>
       )}
 
-      {/* Lista */}
-      {isLoading ? (
-        <FilasSkeleton filas={6} />
-      ) : valesFiltrados.length === 0 ? (
-        <EstadoVacio
-          icono={FileText}
-          titulo={busqueda ? 'Sin resultados' : 'No hay vales registrados'}
-          descripcion={
-            busqueda
-              ? `No se encontraron vales con "${busqueda}". Ajuste o limpie la búsqueda.`
-              : 'Cree el primer vale de salida del almacén.'
-          }
-          accion={
-            !busqueda ? (
-              <Button onClick={() => setModalCrear(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Crear primer vale
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="space-y-3">
-          <AnimatePresence>
-            {valesFiltrados.map((vale, idx) => (
-              <ValeCard
-                key={vale.id}
-                vale={vale}
-                idx={idx}
-                formatDate={formatDate}
-                onEditar={() => setValeEditar(vale)}
-                onEliminar={() => setValeEliminar(vale)}
-                onAbrirDetalle={() => onSeleccionarVale(vale.id)}
-              />
-            ))}
-          </AnimatePresence>
-        </div>
-      )}
+      {/* Tabla unificada (Sprint 2 · Capa 3) */}
+      <DataTable
+        columnas={columnasVales}
+        filas={valesFiltrados}
+        keyDe={(v) => v.id}
+        cargando={isLoading}
+        onFilaClick={(v) => onSeleccionarVale(v.id)}
+        acciones={(v) => (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              title="Editar vale"
+              onClick={() => setValeEditar(v)}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-destructive hover:text-destructive"
+              title="Eliminar vale"
+              onClick={() => setValeEliminar(v)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </>
+        )}
+        ordenInicial={{ key: 'fecha', dir: 'desc' }}
+        etiquetaFilas="vales"
+        vacio={{
+          icono: FileText,
+          titulo: busqueda ? 'Sin resultados' : 'No hay vales registrados',
+          descripcion: busqueda
+            ? `No se encontraron vales con "${busqueda}". Ajuste o limpie la búsqueda.`
+            : 'Cree el primer vale de salida del almacén.',
+          accion: !busqueda ? (
+            <Button onClick={() => setModalCrear(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Crear primer vale
+            </Button>
+          ) : undefined,
+        }}
+      />
 
       {/* Modal crear */}
       <ValeFormDialog
@@ -250,163 +302,46 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
           }
         }}
       />
-    </div>
-  )
-}
 
-// ===================================================================
-// Subcomponente: Card de Vale
-// ===================================================================
-
-function ValeCard({
-  vale,
-  idx,
-  formatDate,
-  onEditar,
-  onEliminar,
-  onAbrirDetalle,
-}: {
-  vale: ValeListaItem
-  idx: number
-  formatDate: (iso: string) => string
-  onEditar: () => void
-  onEliminar: () => void
-  onAbrirDetalle: () => void
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.3, delay: idx * 0.05 }}
-      whileHover={{ y: -2 }}
-      onClick={onAbrirDetalle}
-      className="group relative rounded-2xl border border-border bg-card/40 backdrop-blur-sm hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all overflow-hidden cursor-pointer"
-    >
-      {/* Indicador lateral */}
-      <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-accent opacity-0 group-hover:opacity-100 transition-opacity" />
-
-      <div className="p-4 sm:p-5">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/15 to-accent/15 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-              <FileText className="h-5 w-5 text-primary" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors">
-                  Vale de Salida
-                </span>
-                <EstadoBadge estado={vale.estado} />
-                {vale.asociadoAOferta && (
-                  <GlowBadge variant="info">
-                    <Link2 className="h-3 w-3" />
-                    Con oferta
-                  </GlowBadge>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {formatDate(vale.fecha)}
-              </p>
-            </div>
-          </div>
-
-          {/* Acciones */}
-          <div
-            className="flex items-center gap-1 flex-shrink-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={onEditar}
+      {/* Confirmar eliminación (añadido en Sprint 2: existía el estado
+          valeEliminar pero nunca se renderizaba el diálogo) */}
+      <AlertDialog
+        open={!!valeEliminar}
+        onOpenChange={(open) => !open && setValeEliminar(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar vale?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminará permanentemente el vale del{' '}
+              {valeEliminar ? formatFechaUTC(valeEliminar.fecha) : ''} de la obra{' '}
+              <strong>{valeEliminar?.obra.nombre}</strong>. Si está asociado a una
+              oferta, los materiales volverán a estar disponibles. Esta acción es
+              irreversible.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!valeEliminar) return
+                try {
+                  await eliminarVale.mutateAsync(valeEliminar.id)
+                  toast.success('Vale eliminado')
+                  setValeEliminar(null)
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error ? error.message : 'Error al eliminar vale',
+                  )
+                }
+              }}
             >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-destructive hover:text-destructive"
-              onClick={onEliminar}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Datos principales en grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-          <DatoMini
-            icon={<Building2 className="h-3 w-3" />}
-            label="Obra"
-            valor={vale.obra.nombre}
-          />
-          <DatoMini
-            icon={<HardHat className="h-3 w-3" />}
-            label="Objeto"
-            valor={vale.objetoObra?.nombre ?? '—'}
-          />
-          <DatoMini
-            icon={<Package className="h-3 w-3" />}
-            label="Materiales"
-            valor={`${vale.totalMateriales} item(s)`}
-          />
-          <DatoMini
-            icon={<FileText className="h-3 w-3" />}
-            label="Cliente"
-            valor={vale.cliente?.nombre ?? '—'}
-          />
-        </div>
-
-        {/* Footer */}
-        {(vale.entregadoA || vale.solicitadoPor || vale.elaboradoPor || vale.aprobadoPor) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border/50 text-xs text-muted-foreground">
-            {vale.entregadoA && (
-              <span>Entregado a: <strong className="text-foreground">{vale.entregadoA.nombre}</strong></span>
-            )}
-            {vale.solicitadoPor && (
-              <span>Solicitado: <strong className="text-foreground">{vale.solicitadoPor.nombre}</strong></span>
-            )}
-            {vale.elaboradoPor && (
-              <span>Elaboró: <strong className="text-foreground">{vale.elaboradoPor.nombre}</strong></span>
-            )}
-            {vale.aprobadoPor && (
-              <span>Aprobó: <strong className="text-foreground">{vale.aprobadoPor.nombre}</strong></span>
-            )}
-          </div>
-        )}
-
-        {/* CTA ver detalle */}
-        <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-end text-xs">
-          <span className="flex items-center gap-1 text-primary font-medium group-hover:gap-2 transition-all">
-            Ver detalle y materiales
-            <ChevronRight className="h-3 w-3" />
-          </span>
-        </div>
-      </div>
-    </motion.div>
-  )
-}
-
-function DatoMini({
-  icon,
-  label,
-  valor,
-}: {
-  icon: React.ReactNode
-  label: string
-  valor: string
-}) {
-  return (
-    <div className="rounded-lg bg-muted/30 border border-border/40 px-2.5 py-1.5">
-      <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-0.5">
-        {icon}
-        {label}
-      </p>
-      <p className="text-xs font-medium truncate">{valor}</p>
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
@@ -439,7 +374,7 @@ function StatChip({
         {icon}
       </div>
       <div>
-        <p className="font-display text-xl font-bold leading-none">{value}</p>
+        <p className="font-display text-xl font-bold leading-none num-tabular">{value}</p>
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground mt-1">{label}</p>
       </div>
     </motion.div>

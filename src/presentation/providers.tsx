@@ -16,6 +16,7 @@
 'use client'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'framer-motion'
 import { useState, type ReactNode } from 'react'
 
 export function QueryProvider({ children }: { children: ReactNode }) {
@@ -38,4 +39,19 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   )
 
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+// ===================================================================
+// PROVIDER: Motion — gramática de movimiento global (Sprint 2 · Capa 6)
+// ===================================================================
+// MotionConfig reducedMotion="user": cuando el usuario tiene
+// prefers-reduced-motion activo, framer-motion desactiva las
+// animaciones de transform/layout en TODA la app (la opacidad se
+// conserva, que es la recomendación de accesibilidad). Complementa
+// la regla CSS equivalente de globals.css y los tokens de
+// compartidos/motion.ts (duraciones/easing/stagger compartidos).
+// ===================================================================
+
+export function MotionProvider({ children }: { children: ReactNode }) {
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>
 }

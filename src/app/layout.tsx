@@ -9,7 +9,7 @@ import { Inter, Outfit, JetBrains_Mono } from "next/font/google"
 import "./globals.css"
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import { QueryProvider } from "@/presentation/providers"
+import { QueryProvider, MotionProvider } from "@/presentation/providers"
 import { ThemeProvider } from "@/presentation/components/theme-provider"
 import { ServiceWorkerRegistration } from "@/presentation/components/sw-registration"
 import { UpdateNotifier } from "@/presentation/components/update-notify/update-notifier"
@@ -43,14 +43,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${inter.variable} ${outfit.variable} ${jetbrainsMono.variable} antialiased bg-background text-foreground`}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <QueryProvider>
-            <ConexionProvider>
-              <InterceptorSesion401 />
-              {children}
-              <Toaster />
-              <SonnerToaster position="top-right" richColors />
-              <ServiceWorkerRegistration />
-              <UpdateNotifier />
-            </ConexionProvider>
+            <MotionProvider>
+              <ConexionProvider>
+                <InterceptorSesion401 />
+                {children}
+                <Toaster />
+                <SonnerToaster position="top-right" richColors />
+                <ServiceWorkerRegistration />
+                <UpdateNotifier />
+              </ConexionProvider>
+            </MotionProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>

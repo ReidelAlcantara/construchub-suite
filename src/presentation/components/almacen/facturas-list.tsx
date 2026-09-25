@@ -1,22 +1,21 @@
 // ===================================================================
 // COMPONENTE: Lista de Facturas Comerciales
 // ===================================================================
+// Sprint 2 · Capa 3: migrada a la DataTable unificada (orden por
+// columna, paginación, densidad y vista tarjeta en móvil). Se retira
+// el botón "editar" decorativo (no tenía funcionalidad asociada).
+// ===================================================================
 
 'use client'
 
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   Plus,
   Search,
-  Pencil,
   Trash2,
   Receipt,
-  Calendar,
-  Building2,
-  HardHat,
   Link2,
-  ChevronRight,
   Paperclip,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -41,8 +40,7 @@ import { FacturaFormDialog } from './factura-form-dialog'
 import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { GradientText } from '@/presentation/components/ui-futurista'
 import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
-import { EstadoVacio } from '@/presentation/components/compartidos/estado-vacio'
-import { FilasSkeleton } from '@/presentation/components/skeletons'
+import { DataTable, type ColumnaTabla } from '@/presentation/components/compartidos/data-table'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { formatFechaUTC } from '@/lib/format'
@@ -69,6 +67,42 @@ export function FacturasList() {
   })
 
   const formatDate = (iso: string) => formatFechaUTC(iso)
+
+  // Columnas compartidas (Sprint 2 · Capa 3 — DataTable unificada)
+  const columnasFacturas: ColumnaTabla<FacturaListaItem>[] = [
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      valor: (f) => f.fecha,
+      celda: (f) => <span className="num-tabular font-medium">{formatDate(f.fecha)}</span>,
+      className: 'w-28',
+    },
+    { key: 'obra', header: 'Obra', valor: (f) => f.obra.nombre },
+    { key: 'objeto', header: 'Objeto', valor: (f) => f.objetoObra?.nombre ?? '' },
+    { key: 'cliente', header: 'Cliente', valor: (f) => f.cliente?.nombre ?? '' },
+    {
+      key: 'oferta',
+      header: 'Oferta',
+      valor: (f) => f.oferta?.fecha ?? '',
+      celda: (f) =>
+        f.oferta ? (
+          <span className="flex items-center gap-1 text-muted-foreground num-tabular">
+            <Link2 className="h-3 w-3 text-primary" />
+            {formatDate(f.oferta.fecha)}
+          </span>
+        ) : (
+          <span className="text-muted-foreground/50">—</span>
+        ),
+      className: 'w-32',
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      valor: (f) => f.estado,
+      celda: (f) => <EstadoBadge estado={f.estado} />,
+      className: 'w-28',
+    },
+  ]
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -115,121 +149,50 @@ export function FacturasList() {
         </div>
       )}
 
-      {isLoading ? (
-        <FilasSkeleton filas={6} />
-      ) : facturasFiltradas.length === 0 ? (
-        <EstadoVacio
-          icono={Receipt}
-          titulo={busqueda ? 'Sin resultados' : 'No hay facturas registradas'}
-          descripcion={
-            busqueda
-              ? `No se encontraron facturas con "${busqueda}". Ajuste o limpie la búsqueda.`
-              : 'Cree la primera factura comercial del almacén.'
-          }
-          accion={
-            !busqueda ? (
-              <Button onClick={() => setModalCrear(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Crear primera factura
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="space-y-3">
-          <AnimatePresence>
-            {facturasFiltradas.map((factura, idx) => {
-              return (
-                <motion.div
-                  key={factura.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.3, delay: idx * 0.05 }}
-                  whileHover={{ y: -2 }}
-                  className="group relative rounded-2xl border border-border bg-card/40 backdrop-blur-sm hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all overflow-hidden"
-                >
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-accent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <div className="p-4 sm:p-5">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/15 to-accent/15 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                          <Receipt className="h-5 w-5 text-primary" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors">
-                              Factura Comercial
-                            </span>
-                            <EstadoBadge estado={factura.estado} />
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            {formatDate(factura.fecha)}
-                            {factura.oferta && (
-                              <>
-                                <span className="mx-1">·</span>
-                                <Link2 className="h-3 w-3" />
-                                Oferta del {formatDate(factura.oferta.fecha)}
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => setFacturaAdjuntos(factura)}
-                          title="Adjuntar / ver escáner"
-                        >
-                          <Paperclip className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => setFacturaEliminar(factura)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
-                      <DatoMini icon={<Building2 className="h-3 w-3" />} label="Obra" valor={factura.obra.nombre} />
-                      <DatoMini icon={<HardHat className="h-3 w-3" />} label="Objeto" valor={factura.objetoObra?.nombre ?? '—'} />
-                      <DatoMini icon={<Receipt className="h-3 w-3" />} label="Cliente" valor={factura.cliente?.nombre ?? '—'} />
-                    </div>
-
-                    {(factura.elaboradoPor || factura.aprobadoPor) && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border/50 text-xs text-muted-foreground">
-                        {factura.elaboradoPor && (
-                          <span>Elaboró: <strong className="text-foreground">{factura.elaboradoPor.nombre}</strong></span>
-                        )}
-                        {factura.aprobadoPor && (
-                          <span>Aprobó: <strong className="text-foreground">{factura.aprobadoPor.nombre}</strong></span>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-end text-xs">
-                      <span className="flex items-center gap-1 text-primary font-medium group-hover:gap-2 transition-all">
-                        Ver detalle
-                        <ChevronRight className="h-3 w-3" />
-                      </span>
-                    </div>
-                  </div>
-                </motion.div>
-              )
-            })}
-          </AnimatePresence>
-        </div>
-      )}
+      {/* Tabla unificada (Sprint 2 · Capa 3) */}
+      <DataTable
+        columnas={columnasFacturas}
+        filas={facturasFiltradas}
+        keyDe={(f) => f.id}
+        cargando={isLoading}
+        acciones={(f) => (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              title="Adjuntar / ver escáner"
+              onClick={() => setFacturaAdjuntos(f)}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-destructive hover:text-destructive"
+              title="Eliminar factura"
+              onClick={() => setFacturaEliminar(f)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </>
+        )}
+        ordenInicial={{ key: 'fecha', dir: 'desc' }}
+        etiquetaFilas="facturas"
+        vacio={{
+          icono: Receipt,
+          titulo: busqueda ? 'Sin resultados' : 'No hay facturas registradas',
+          descripcion: busqueda
+            ? `No se encontraron facturas con "${busqueda}". Ajuste o limpie la búsqueda.`
+            : 'Cree la primera factura comercial del almacén.',
+          accion: !busqueda ? (
+            <Button onClick={() => setModalCrear(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Crear primera factura
+            </Button>
+          ) : undefined,
+        }}
+      />
 
       {/* Modal crear */}
       <FacturaFormDialog
@@ -290,18 +253,6 @@ export function FacturasList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  )
-}
-
-function DatoMini({ icon, label, valor }: { icon: React.ReactNode; label: string; valor: string }) {
-  return (
-    <div className="rounded-lg bg-muted/30 border border-border/40 px-2.5 py-1.5">
-      <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-0.5">
-        {icon}
-        {label}
-      </p>
-      <p className="text-xs font-medium truncate">{valor}</p>
     </div>
   )
 }
