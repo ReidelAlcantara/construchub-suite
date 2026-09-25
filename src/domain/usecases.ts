@@ -27,6 +27,7 @@ import type {
   ConfiguracionItem,
   TipoConfiguracion,
 } from '@/domain/types'
+import { hoyNegocio } from '@/domain/cronograma'
 
 // -------------------------------------------------------------------
 // Caso de uso: Listar usuarios activos (para la pantalla de acceso)
@@ -412,6 +413,100 @@ export class ActualizarObraUseCase {
 
     return this.obraRepo.actualizar(id, input)
   }
+}
+
+// -------------------------------------------------------------------
+// Caso de uso: Actualizar cronograma de ejecución de un OBJETO de obra
+// -------------------------------------------------------------------
+// v1.19.0 — Gestiona el plazo del objeto (fecha de inicio y fecha de
+// terminación) y el marcador de objeto terminado con su fecha real.
+// La obra NO registra cronograma propio: consolida el de sus objetos.
+//
+// Reglas:
+//   - La fecha de terminación no puede ser anterior a la de inicio.
+//   - Al marcar terminada=true se registra la fecha real de
+//     terminación (obligatoria; por defecto HOY si no viene).
+//   - Al marcar terminada=false se limpia la fecha real (reabrir).
+//   - Las fechas llegan como "YYYY-MM-DD" y se normalizan a
+//     medianoche UTC para contar días de calendario.
+// -------------------------------------------------------------------
+export class ActualizarCronogramaObjetoUseCase {
+  constructor(private readonly objetoRepo: IObjetoObraRepository) {}
+
+  async ejecutar(
+    id: string,
+    input: {
+      fechaInicio?: string | null
+      fechaFin?: string | null
+      terminada?: boolean
+      fechaFinReal?: string | null
+    },
+    _solicitadoPor: SesionUsuario,
+  ): Promise<ObjetoObra> {
+    const objeto = await this.objetoRepo.obtenerPorId(id)
+    if (!objeto) {
+      throw new Error('Objeto de obra no encontrado')
+    }
+
+    const cambios: Partial<{
+      fechaInicio: Date | null
+      fechaFin: Date | null
+      terminada: boolean
+      fechaFinReal: Date | null
+    }> = {}
+
+    // --- Plazo: fecha de inicio ---
+    if (input.fechaInicio !== undefined) {
+      cambios.fechaInicio = input.fechaInicio ? parsearFecha(input.fechaInicio) : null
+    }
+
+    // --- Plazo: fecha de terminación ---
+    if (input.fechaFin !== undefined) {
+      cambios.fechaFin = input.fechaFin ? parsearFecha(input.fechaFin) : null
+    }
+
+    // Coherencia del plazo: el fin no puede ser anterior al inicio.
+    const inicioFinal = cambios.fechaInicio !== undefined ? cambios.fechaInicio : objeto.fechaInicio
+    const finFinal = cambios.fechaFin !== undefined ? cambios.fechaFin : objeto.fechaFin
+    if (inicioFinal && finFinal && finFinal.getTime() < inicioFinal.getTime()) {
+      throw new Error('La fecha de terminación no puede ser anterior a la fecha de inicio')
+    }
+
+    // --- Marcador de objeto terminado ---
+    if (input.terminada !== undefined) {
+      if (input.terminada) {
+        // Fecha real de terminación: la que viene u HOY por defecto.
+        const fechaReal =
+          input.fechaFinReal !== undefined && input.fechaFinReal !== null
+            ? parsearFecha(input.fechaFinReal)
+            : hoyNegocio()
+        cambios.fechaFinReal = fechaReal
+        cambios.terminada = true
+      } else {
+        // Reabrir el objeto: se limpia la fecha real de terminación.
+        cambios.terminada = false
+        cambios.fechaFinReal = null
+      }
+    } else if (input.fechaFinReal !== undefined) {
+      // Ajuste de la fecha real sin cambiar el marcador (objeto terminado).
+      cambios.fechaFinReal = input.fechaFinReal ? parsearFecha(input.fechaFinReal) : null
+    }
+
+    return this.objetoRepo.actualizar(id, cambios)
+  }
+}
+
+/**
+ * Convierte "YYYY-MM-DD" (o ISO completo) en Date a medianoche UTC.
+ * Lanza error descriptivo si el formato es inválido.
+ */
+function parsearFecha(valor: string): Date {
+  const soloFecha = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? `${valor}T00:00:00.000Z` : valor
+  const d = new Date(soloFecha)
+  if (Number.isNaN(d.getTime())) {
+    throw new Error(`Fecha inválida: "${valor}" (use el formato AAAA-MM-DD)`)
+  }
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
 }
 
 // -------------------------------------------------------------------

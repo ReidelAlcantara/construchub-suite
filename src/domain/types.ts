@@ -6,6 +6,8 @@
 // Cualquier referencia a Prisma, Next.js, etc. está PROHIBIDA aquí.
 // ===================================================================
 
+import type { CronogramaConsolidado } from './cronograma'
+
 /**
  * Roles de usuario en el sistema.
  * - DUEÑO: acceso total a todos los datos y herramientas.
@@ -77,15 +79,23 @@ export interface Obra {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // Nota: el cronograma de ejecución NO se guarda en la obra: se
+  // registra en cada ObjetoObra y la obra lo CONSOLIDA en runtime
+  // (ver ObraConStats.cronograma y domain/cronograma.ts · v1.19.0).
 }
 
 /**
  * Obra con datos adicionales para listados (nombre del responsable,
- * cantidad de objetos en el ejercicio activo, etc.).
+ * cantidad de objetos en el ejercicio activo, etc.) + el cronograma
+ * de ejecución CONSOLIDADO a partir de las fechas de sus objetos:
+ * inicio = la más antigua, terminación = la más lejana, terminada
+ * cuando todos sus objetos lo están.
  */
 export interface ObraConStats extends Obra {
   nombreResponsable: string
   totalObjetosEnEjercicio: number
+  /** Cronograma consolidado desde los objetos del ejercicio activo. */
+  cronograma: CronogramaConsolidado
 }
 
 // ===================================================================
@@ -135,6 +145,14 @@ export interface ObjetoObra extends ValoresFinancierosObjeto {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // === Cronograma de ejecución (v1.19.0) ===
+  // Plazo planificado del objeto + marcador de terminado. El estado
+  // (en término, atrasado, cumplió...) se calcula con
+  // domain/cronograma.ts; la obra consolida el de sus objetos.
+  fechaInicio: Date | null
+  fechaFin: Date | null
+  terminada: boolean
+  fechaFinReal: Date | null
 }
 
 /**

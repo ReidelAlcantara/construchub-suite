@@ -85,3 +85,4 @@ desktop/.vite/
 # El .gitignore raíz ignora package-lock.json globalmente:
 # excepción para el lockfile del desktop (build reproducible).
 !desktop/package-lock.json
+.env*

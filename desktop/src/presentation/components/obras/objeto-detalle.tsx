@@ -2,8 +2,8 @@
 // COMPONENTE: Detalle de Objeto de Obra (vista completa)
 // ===================================================================
 // Vista de pantalla completa que muestra toda la información de un
-// objeto de obra: datos básicos, valores financieros, resumen con
-// cálculos, y en el futuro: estadísticas, ejecución, etc.
+// objeto de obra: datos básicos, cronograma de ejecución (v1.19.0),
+// valores financieros, resumen con cálculos y certificaciones.
 //
 // Se accede al hacer clic en un ObjetoCard desde el detalle de obra.
 // ===================================================================
@@ -61,6 +61,7 @@ import {
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CertificacionesSeccion } from './certificaciones-seccion'
 import { AreasEstructuraPanel } from './areas-estructura-panel'
+import { CronogramaObjetoSeccion } from './cronograma-seccion'
 import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
 
@@ -337,6 +338,13 @@ export function ObjetoDetalle({
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* === Cronograma de ejecución del objeto (v1.19.0) ===
+          Plazo (inicio/terminación), marcador de terminado y estado
+          calculado: cumplió / atraso / atrasado / en término. La obra
+          consolida automáticamente estas fechas con las de sus demás
+          objetos. */}
+      <CronogramaObjetoSeccion objeto={objeto} />
 
       {/* === Card: Valores y Suplementos === */}
       <motion.div

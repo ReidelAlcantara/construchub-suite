@@ -12,6 +12,25 @@ import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const OBRAS_KEY = ['obras'] as const
 
+/**
+ * Cronograma de ejecución CONSOLIDADO de la obra, calculado en el
+ * servidor a partir de las fechas registradas en sus objetos de
+ * obra (v1.19.0): inicio = la más antigua, terminación = la más
+ * lejana, terminada cuando todos los objetos lo están. Las fechas
+ * llegan como ISO string desde la API; el estado se calcula en el
+ * cliente con domain/cronograma.ts (calcularEstadoCronograma con
+ * sujeto 'obra').
+ */
+export interface CronogramaObraItem {
+  fechaInicio: string | null
+  fechaFin: string | null
+  terminada: boolean
+  fechaFinReal: string | null
+  totalObjetos: number
+  objetosTerminados: number
+  objetosConPlazo: number
+}
+
 export interface ObraItem {
   id: string
   nombre: string
@@ -23,6 +42,8 @@ export interface ObraItem {
   totalObjetosEnEjercicio: number
   createdAt: string
   updatedAt: string
+  // Cronograma consolidado desde los objetos de obra (v1.19.0).
+  cronograma: CronogramaObraItem
 }
 
 export interface PaginationMeta {
@@ -57,6 +78,7 @@ export function useObras() {
         totalObjetosEnEjercicio: number
         createdAt: string
         updatedAt: string
+        cronograma: CronogramaObraItem
       }>
     },
   })

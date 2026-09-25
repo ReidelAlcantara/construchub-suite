@@ -20,6 +20,7 @@ import {
   ListarObrasUseCase,
   CrearObraUseCase,
   ActualizarObraUseCase,
+  ActualizarCronogramaObjetoUseCase,
   EliminarObraUseCase,
   ListarObjetosObraUseCase,
   CrearObjetoObraUseCase,
@@ -86,6 +87,9 @@ export const crearObjetoObraUseCase = new CrearObjetoObraUseCase(
   obraRepository,
 )
 export const actualizarObjetoObraUseCase = new ActualizarObjetoObraUseCase(
+  objetoObraRepository,
+)
+export const actualizarCronogramaObjetoUseCase = new ActualizarCronogramaObjetoUseCase(
   objetoObraRepository,
 )
 export const eliminarObjetoObraUseCase = new EliminarObjetoObraUseCase(
