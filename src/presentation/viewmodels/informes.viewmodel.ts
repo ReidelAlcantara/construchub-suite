@@ -7,7 +7,8 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import type { InfoCronograma } from '@/domain/cronograma'
+import type { InfoCronograma, ModalidadInfo } from '@/domain/cronograma'
+import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
 
 export interface InformeObjetoData {
   objeto: {
@@ -36,9 +37,13 @@ export interface InformeObjetoData {
   }
   /**
    * Estado del cronograma de ejecución del objeto, calculado en el
-   * servidor con domain/cronograma (días hábiles) + progreso [0..1].
+   * servidor con domain/cronograma (según la modalidad de conteo)
+   * + progreso [0..1].
    */
   cronograma: InfoCronograma & { progreso: number | null }
+  /** Cómo se contaron los días del plazo (v1.21.0) — etiqueta y
+   * explicación de la modalidad usada por el servidor. */
+  cronogramaModalidad: ModalidadInfo
   finanzas: {
     valorContratoInicial: number
     suplementos: {
@@ -126,11 +131,17 @@ export interface InformeObjetoData {
 }
 
 export function useInformeObjeto(objetoId: string | null) {
+  // Modalidad de conteo (v1.21.0): se envía al servidor para que
+  // el informe respete la preferencia del negocio elegida en el
+  // selector del cronograma. Cambiar la modalidad refresca el
+  // informe (misma queryKey + modalidad).
+  const { modalidad } = useModalidadDias()
+
   return useQuery({
-    queryKey: ['informe-objeto', objetoId],
+    queryKey: ['informe-objeto', objetoId, modalidad],
     queryFn: async (): Promise<InformeObjetoData> => {
       if (!objetoId) throw new Error('objetoId requerido')
-      const res = await fetch(`/api/informes/objeto/${objetoId}`)
+      const res = await fetch(`/api/informes/objeto/${objetoId}?modalidad=${modalidad}`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error ?? 'Error al cargar informe')

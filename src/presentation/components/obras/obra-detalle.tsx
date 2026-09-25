@@ -73,6 +73,7 @@ import {
   calcularEstadoCronograma,
   etiquetaCompacta,
 } from '@/domain/cronograma'
+import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
 import { toast } from 'sonner'
 
 interface ObraDetalleProps {
@@ -524,6 +525,10 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
   // Estado local: ¿está la tarjeta expandida mostrando los datos financieros?
   const [expandido, setExpandido] = useState(false)
 
+  // Modalidad de conteo de plazos (v1.21.0): la misma preferencia
+  // global del cronograma (selector en la sección de la obra).
+  const { modalidad } = useModalidadDias()
+
   // Determinar si el pendiente es positivo (azul) o negativo (rojo).
   // null = no se puede calcular (faltan datos).
   const pendientePositivo =
@@ -542,7 +547,7 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
   // o está marcado como terminado (evita ruido con "Sin plazo").
   const tieneCronograma = Boolean(objeto.fechaFin || objeto.terminada)
   const infoCronograma = tieneCronograma
-    ? calcularEstadoCronograma(objeto, undefined, 'objeto')
+    ? calcularEstadoCronograma(objeto, undefined, 'objeto', modalidad)
     : null
 
   return (

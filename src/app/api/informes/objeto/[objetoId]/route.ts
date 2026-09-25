@@ -4,7 +4,7 @@
 // Genera el informe completo de un objeto de obra:
 //   - Datos del objeto + obra + constructor + entidad inversionista
 //   - Cronograma de ejecución del objeto con su estado calculado
-//     en días hábiles (v1.20.0)
+//     según la modalidad de conteo (?modalidad=, v1.21.0)
 //   - Resumen financiero (contratado, certificado, pendiente, pagado)
 //   - Certificaciones del ejercicio con sus totales
 //   - Vales, ofertas y facturas comerciales vinculadas
@@ -26,10 +26,12 @@ import {
 import {
   calcularEstadoCronograma,
   progresoCronograma,
+  normalizarModalidad,
+  modalidadDiasInfo,
 } from '@/domain/cronograma'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ objetoId: string }> },
 ) {
   try {
@@ -42,6 +44,15 @@ export async function GET(
     }
 
     const { objetoId } = await params
+
+    // === Modalidad de conteo (v1.21.0) ===
+    // El informe respeta la preferencia del negocio que el cliente
+    // envía como ?modalidad= (persistida en localStorage por el
+    // selector del cronograma). Valor inválido o ausente → la
+    // modalidad por defecto (sábados hábiles).
+    const modalidadParam = request.nextUrl.searchParams.get('modalidad')
+    const modalidad = normalizarModalidad(modalidadParam)
+    const infoModalidad = modalidadDiasInfo(modalidad)
 
     // === Consulta 1: Objeto de obra con relaciones ===
     const objeto = await db.objetoObra.findUnique({
@@ -243,9 +254,10 @@ export async function GET(
       }
     }
 
-    // === Cronograma de ejecución del objeto (v1.20.0) ===
-    // Estado calculado en el DOMINIO con conteo en días hábiles:
-    // la misma lógica que el detalle del objeto y el de la obra.
+    // === Cronograma de ejecución del objeto (v1.20.0 · v1.21.0) ===
+    // Estado calculado en el DOMINIO con la modalidad de conteo
+    // indicada (?modalidad=): la misma lógica que el detalle del
+    // objeto y el de la obra.
     const datosCronograma = {
       fechaInicio: objeto.fechaInicio,
       fechaFin: objeto.fechaFin,
@@ -256,12 +268,13 @@ export async function GET(
       datosCronograma,
       undefined,
       'objeto',
+      modalidad,
     )
-    const progreso = progresoCronograma(datosCronograma)
+    const progreso = progresoCronograma(datosCronograma, undefined, modalidad)
 
     // === Alertas ===
     const alertas: Array<{ tipo: 'warning' | 'danger' | 'info'; mensaje: string }> = []
-    // Alertas del cronograma de ejecución (días hábiles).
+    // Alertas del cronograma de ejecución (según la modalidad).
     if (infoCronograma.estado === 'atrasada') {
       alertas.push({
         tipo: 'warning',
@@ -321,9 +334,13 @@ export async function GET(
         terminada: objeto.terminada,
         fechaFinReal: objeto.fechaFinReal,
       },
-      // Estado del cronograma calculado en días hábiles (domain/cronograma):
-      // estado, etiqueta, dias, descripcion, variante + progreso [0..1].
+      // Estado del cronograma calculado en la modalidad indicada
+      // (domain/cronograma): estado, etiqueta, dias, descripcion,
+      // variante + progreso [0..1] + cómo se contaron los días.
       cronograma: { ...infoCronograma, progreso },
+      // Modalidad de conteo usada (v1.21.0): etiqueta y explicación
+      // para mostrarla en el informe (transparencia del cálculo).
+      cronogramaModalidad: { ...infoModalidad, valor: modalidad },
       finanzas: {
         valorContratoInicial,
         suplementos: {

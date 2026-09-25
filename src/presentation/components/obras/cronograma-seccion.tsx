@@ -67,12 +67,16 @@ import {
   calcularEstadoCronograma,
   progresoCronograma,
   etiquetaCompacta,
+  modalidadDiasInfo,
   hoyISO,
   isoSoloFecha,
   type DatosCronograma,
   type InfoCronograma,
+  type ModalidadDiasPlazo,
 } from '@/domain/cronograma'
 import { formatFechaUTC } from '@/lib/format'
+import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
+import { SelectorModalidadDias } from '@/presentation/components/compartidos/selector-modalidad-dias'
 import { useActualizarCronogramaObjeto } from '@/presentation/viewmodels/objetos.viewmodel'
 import type { CronogramaObraItem } from '@/presentation/viewmodels/obras.viewmodel'
 import { toast } from 'sonner'
@@ -217,9 +221,15 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
   const [dialogoTerminar, setDialogoTerminar] = useState(false)
   const [dialogoReabrir, setDialogoReabrir] = useState(false)
 
+  // Modalidad de conteo (v1.21.0): preferencia del negocio, leíble
+  // y cambiable desde el selector de la cabecera. Al cambiar, todo
+  // lo que depende de `modalidad` se recalcula al instante.
+  const { modalidad } = useModalidadDias()
+  const infoModalidad = modalidadDiasInfo(modalidad)
+
   // Sujeto 'objeto': textos y badges en masculino ("atrasado").
-  const info = calcularEstadoCronograma(objeto, undefined, 'objeto')
-  const progreso = progresoCronograma(objeto)
+  const info = calcularEstadoCronograma(objeto, undefined, 'objeto', modalidad)
+  const progreso = progresoCronograma(objeto, undefined, modalidad)
   const tienePlazo = Boolean(objeto.fechaInicio && objeto.fechaFin)
 
   /** Guardar el plazo (inicio + terminación). */
@@ -253,7 +263,7 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
       })
       // Calcular el resultado que verá el usuario para el toast.
       const previa: DatosCronograma = { ...objeto, terminada: true, fechaFinReal }
-      const resultado = calcularEstadoCronograma(previa, undefined, 'objeto')
+      const resultado = calcularEstadoCronograma(previa, undefined, 'objeto', modalidad)
       toast.success(`Objeto marcado como terminado el ${formatFechaUTC(fechaFinReal)}`, {
         description: resultado.descripcion,
       })
@@ -297,13 +307,18 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
                 Cronograma de ejecución
               </CardTitle>
               <CardDescription>
-                Plazo del objeto y control de su cumplimiento, medido en días
-                hábiles (sin fines de semana ni feriados).
+                Plazo del objeto y control de su cumplimiento, contado en{' '}
+                {infoModalidad.unidadPlural}: {infoModalidad.descripcion}
               </CardDescription>
             </div>
-            <GlowBadge variant={info.variante} className="self-start sm:self-auto">
-              {etiquetaCompacta(info)}
-            </GlowBadge>
+            <div className="flex flex-col items-start sm:items-end gap-2.5 self-start">
+              <GlowBadge variant={info.variante} className="self-start sm:self-auto">
+                {etiquetaCompacta(info)}
+              </GlowBadge>
+              {/* v1.21.0: cómo se cuentan los días (sábados hábiles por
+                  defecto). Preferencia persistida y compartida. */}
+              <SelectorModalidadDias compacto className="w-auto" />
+            </div>
           </div>
         </CardHeader>
 
@@ -368,6 +383,7 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
         cargando={actualizar.isPending}
         fechaInicial={isoSoloFecha(objeto.fechaInicio)}
         finInicial={isoSoloFecha(objeto.fechaFin)}
+        modalidad={modalidad}
         onGuardar={guardarPlazo}
       />
 
@@ -377,6 +393,7 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
         onOpenChange={setDialogoTerminar}
         cargando={actualizar.isPending}
         fechaFin={isoSoloFecha(objeto.fechaFin)}
+        modalidad={modalidad}
         onConfirmar={marcarTerminado}
       />
 
@@ -421,9 +438,14 @@ export interface CronogramaObraSeccionProps {
 }
 
 export function CronogramaObraSeccion({ cronograma }: CronogramaObraSeccionProps) {
+  // Modalidad de conteo (v1.21.0): la misma preferencia que en el
+  // detalle de los objetos — cambia aquí y cambia allí.
+  const { modalidad } = useModalidadDias()
+  const infoModalidad = modalidadDiasInfo(modalidad)
+
   // Sujeto 'obra' (default): textos y badges en femenino ("atrasada").
-  const info = calcularEstadoCronograma(cronograma)
-  const progreso = progresoCronograma(cronograma)
+  const info = calcularEstadoCronograma(cronograma, undefined, 'obra', modalidad)
+  const progreso = progresoCronograma(cronograma, undefined, modalidad)
   const tienePlazo = Boolean(cronograma.fechaInicio && cronograma.fechaFin)
   const total = cronograma.totalObjetos
   const terminados = cronograma.objetosTerminados
@@ -445,12 +467,17 @@ export function CronogramaObraSeccion({ cronograma }: CronogramaObraSeccionProps
               </CardTitle>
               <CardDescription>
                 Consolidado a partir de las fechas registradas en sus objetos de
-                obra. Plazos medidos en días hábiles.
+                obra. Plazos contados en {infoModalidad.unidadPlural}.
               </CardDescription>
             </div>
-            <GlowBadge variant={info.variante} className="self-start sm:self-auto">
-              {etiquetaCompacta(info)}
-            </GlowBadge>
+            <div className="flex flex-col items-start sm:items-end gap-2.5 self-start">
+              <GlowBadge variant={info.variante} className="self-start sm:self-auto">
+                {etiquetaCompacta(info)}
+              </GlowBadge>
+              {/* v1.21.0: cómo se cuentan los días (sábados hábiles por
+                  defecto). Preferencia persistida y compartida. */}
+              <SelectorModalidadDias compacto className="w-auto" />
+            </div>
           </div>
         </CardHeader>
 
@@ -517,6 +544,8 @@ interface DialogoEditarPlazoProps {
   cargando: boolean
   fechaInicial: string
   finInicial: string
+  /** Modalidad de conteo de días (v1.21.0) para los textos. */
+  modalidad: ModalidadDiasPlazo
   onGuardar: (fechaInicio: string | null, fechaFin: string | null) => Promise<void>
 }
 
@@ -526,6 +555,7 @@ function DialogoEditarPlazo({
   cargando,
   fechaInicial,
   finInicial,
+  modalidad,
   onGuardar,
 }: DialogoEditarPlazoProps) {
   const [inicio, setInicio] = useState(fechaInicial)
@@ -567,8 +597,8 @@ function DialogoEditarPlazo({
           <DialogDescription>
             Registre la fecha de inicio y la fecha de terminación (plazo) del objeto de
             obra. La obra consolida automáticamente estas fechas. Los plazos se
-            cuentan en días hábiles (lunes a viernes, sin feriados). Puede dejar un
-            campo vacío si aún no se conoce.
+            cuentan en {modalidadDiasInfo(modalidad).unidadPlural} ({modalidadDiasInfo(modalidad).etiqueta.toLowerCase()}).
+            Puede dejar un campo vacío si aún no se conoce.
           </DialogDescription>
         </DialogHeader>
 
@@ -637,6 +667,8 @@ interface DialogoTerminarObjetoProps {
   onOpenChange: (open: boolean) => void
   cargando: boolean
   fechaFin: string // plazo ISO YYYY-MM-DD (vacío si no hay)
+  /** Modalidad de conteo de días (v1.21.0) para la vista previa. */
+  modalidad: ModalidadDiasPlazo
   onConfirmar: (fechaFinReal: string) => Promise<void>
 }
 
@@ -645,6 +677,7 @@ function DialogoTerminarObjeto({
   onOpenChange,
   cargando,
   fechaFin,
+  modalidad,
   onConfirmar,
 }: DialogoTerminarObjetoProps) {
   const [fechaReal, setFechaReal] = useState(hoyISO())
@@ -659,13 +692,14 @@ function DialogoTerminarObjeto({
   if (!open && abierta) setAbierta(false)
 
   // Vista previa del resultado según la fecha que va registrando.
-  // Usa la MISMA lógica del dominio (días hábiles) que verá el
-  // usuario al confirmar: una sola fuente de verdad.
+  // Usa la MISMA lógica del dominio (misma modalidad de conteo) que
+  // verá el usuario al confirmar: una sola fuente de verdad.
   const preview = fechaFin && fechaReal
     ? `El objeto quedará registrado así: ${calcularEstadoCronograma(
         { fechaInicio: null, fechaFin, terminada: true, fechaFinReal: fechaReal },
         undefined,
         'objeto',
+        modalidad,
       ).descripcion}`
     : null
 
@@ -688,7 +722,8 @@ function DialogoTerminarObjeto({
           <DialogDescription>
             El cronograma del objeto culminará en la fecha que registre como
             terminación. Se comparará contra el plazo para determinar el
-            cumplimiento; los adelantos y atrasos se cuentan en días hábiles.
+            cumplimiento; los adelantos y atrasos se cuentan en{' '}
+            {modalidadDiasInfo(modalidad).unidadPlural}.
           </DialogDescription>
         </DialogHeader>
 
