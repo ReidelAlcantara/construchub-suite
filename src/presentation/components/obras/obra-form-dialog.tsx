@@ -1,8 +1,9 @@
 // ===================================================================
 // COMPONENTE: Formulario de Obra (crear/editar)
 // ===================================================================
-// Modal con los campos: Nombre, Instalación Hotelera, Cadena Hotelera,
-// Habitaciones Totales.
+// Sprint 3 · Capa 4 — primer flujo migrado al kit estándar:
+// DialogoFormulario + CampoFormulario + PieFormulario y errores
+// inline con useErroresFormulario (antes: botón mudo sin explicación).
 //
 // El componente interno se remonta con key cuando se abre, lo que
 // reinicia los valores del formulario sin usar setState en effect.
@@ -11,18 +12,14 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+import { Building2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Loader2 } from 'lucide-react'
+import {
+  CampoFormulario,
+  DialogoFormulario,
+  PieFormulario,
+} from '@/presentation/components/compartidos/formulario'
+import { useErroresFormulario } from '@/presentation/components/compartidos/use-errores'
 
 interface ObraFormDialogProps {
   open: boolean
@@ -47,13 +44,23 @@ interface ObraFormDialogProps {
 export function ObraFormDialog(props: ObraFormDialogProps) {
   const { open, onOpenChange } = props
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        {/* key fuerza el remount para reiniciar el estado del formulario
-            cuando el modal se abre. Esto evita setState en useEffect. */}
-        {open && <ObraFormContent key={`obra-${props.obraInicial?.id ?? 'new'}`} {...props} />}
-      </DialogContent>
-    </Dialog>
+    <DialogoFormulario
+      open={open}
+      onOpenChange={onOpenChange}
+      titulo={props.obraInicial ? 'Editar obra' : 'Nueva obra'}
+      descripcion={
+        props.obraInicial
+          ? 'Modifique los datos de la obra. Los cambios se aplican a todos los ejercicios contables.'
+          : 'Complete los datos de la nueva obra. La obra será válida para todos los ejercicios contables.'
+      }
+      icono={<Building2 className="h-5 w-5 text-primary" />}
+    >
+      {/* key fuerza el remount para reiniciar el estado del formulario
+          cuando el modal se abre. Esto evita setState en useEffect. */}
+      {open && (
+        <ObraFormContent key={`obra-${props.obraInicial?.id ?? 'new'}`} {...props} />
+      )}
+    </DialogoFormulario>
   )
 }
 
@@ -75,13 +82,50 @@ function ObraFormContent({
     obraInicial ? String(obraInicial.habitacionesTotales) : '',
   )
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const { errores, validar, limpiar } = useErroresFormulario()
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     // Habitaciones es opcional: si está vacío, se envía 0.
-    const habitaciones = habitacionesTotales.trim() === ''
-      ? 0
-      : parseInt(habitacionesTotales, 10)
-    if (Number.isNaN(habitaciones) || habitaciones < 0) return
+    const strHabitaciones = habitacionesTotales.trim()
+    const habitaciones =
+      strHabitaciones === '' ? 0 : parseInt(strHabitaciones, 10)
+
+    const esValido = validar([
+      {
+        campo: 'nombre',
+        id: 'obra-nombre',
+        error:
+          nombre.trim().length < 3
+            ? 'El nombre debe tener al menos 3 caracteres.'
+            : undefined,
+      },
+      {
+        campo: 'instalacionHotelera',
+        id: 'obra-instalacion',
+        error:
+          instalacionHotelera.trim().length < 3
+            ? 'La instalación hotelera debe tener al menos 3 caracteres.'
+            : undefined,
+      },
+      {
+        campo: 'cadenaHotelera',
+        id: 'obra-cadena',
+        error:
+          cadenaHotelera.trim().length < 2
+            ? 'La cadena hotelera debe tener al menos 2 caracteres.'
+            : undefined,
+      },
+      {
+        campo: 'habitacionesTotales',
+        id: 'obra-habitaciones',
+        error:
+          strHabitaciones !== '' && (Number.isNaN(habitaciones) || habitaciones < 0)
+            ? 'Introduzca un número de habitaciones válido (0 o más).'
+            : undefined,
+      },
+    ])
+    if (!esValido) return
 
     await onGuardar({
       nombre: nombre.trim(),
@@ -91,94 +135,88 @@ function ObraFormContent({
     })
   }
 
-  const esValido =
-    nombre.trim().length >= 3 &&
-    instalacionHotelera.trim().length >= 3 &&
-    cadenaHotelera.trim().length >= 2
-
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>
-          {obraInicial ? 'Editar obra' : 'Nueva obra'}
-        </DialogTitle>
-        <DialogDescription>
-          {obraInicial
-            ? 'Modifique los datos de la obra. Los cambios se aplican a todos los ejercicios contables.'
-            : 'Complete los datos de la nueva obra. La obra será válida para todos los ejercicios contables.'}
-        </DialogDescription>
-      </DialogHeader>
-
-      <form onSubmit={handleSubmit} className="space-y-4 py-2">
-        <div className="space-y-2">
-          <Label htmlFor="obra-nombre">Nombre de la obra *</Label>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <CampoFormulario
+          id="obra-nombre"
+          etiqueta="Nombre de la obra"
+          requerido
+          error={errores.nombre}
+        >
           <Input
             id="obra-nombre"
             value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
+            onChange={(e) => {
+              setNombre(e.target.value)
+              limpiar('nombre')
+            }}
             placeholder="Ej. Remodelación Hotel Varadero"
             autoFocus
-            required
           />
-        </div>
+        </CampoFormulario>
 
-        <div className="space-y-2">
-          <Label htmlFor="obra-instalacion">Instalación hotelera *</Label>
+        <CampoFormulario
+          id="obra-instalacion"
+          etiqueta="Instalación hotelera"
+          requerido
+          error={errores.instalacionHotelera}
+        >
           <Input
             id="obra-instalacion"
             value={instalacionHotelera}
-            onChange={(e) => setInstalacionHotelera(e.target.value)}
+            onChange={(e) => {
+              setInstalacionHotelera(e.target.value)
+              limpiar('instalacionHotelera')
+            }}
             placeholder="Ej. Hotel Varadero Internacional"
-            required
           />
-        </div>
+        </CampoFormulario>
 
-        <div className="space-y-2">
-          <Label htmlFor="obra-cadena">Cadena hotelera *</Label>
+        <CampoFormulario
+          id="obra-cadena"
+          etiqueta="Cadena hotelera"
+          requerido
+          error={errores.cadenaHotelera}
+        >
           <Input
             id="obra-cadena"
             value={cadenaHotelera}
-            onChange={(e) => setCadenaHotelera(e.target.value)}
+            onChange={(e) => {
+              setCadenaHotelera(e.target.value)
+              limpiar('cadenaHotelera')
+            }}
             placeholder="Ej. Cubanacan, Gaviota, Meliá..."
-            required
           />
-        </div>
+        </CampoFormulario>
 
-        <div className="space-y-2">
-          <Label htmlFor="obra-habitaciones">Habitaciones totales</Label>
+        <CampoFormulario
+          id="obra-habitaciones"
+          etiqueta="Habitaciones totales"
+          ayuda="Número total de habitaciones (opcional)."
+          error={errores.habitacionesTotales}
+        >
           <Input
             id="obra-habitaciones"
             type="number"
             min={0}
             value={habitacionesTotales}
-            onChange={(e) => setHabitacionesTotales(e.target.value)}
-            placeholder="Ej. 350 (opcional)"
+            onChange={(e) => {
+              setHabitacionesTotales(e.target.value)
+              limpiar('habitacionesTotales')
+            }}
+            placeholder="Ej. 350"
             inputMode="numeric"
           />
-          <p className="text-xs text-muted-foreground">
-            Número total de habitaciones (opcional).
-          </p>
-        </div>
+        </CampoFormulario>
       </form>
 
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => onOpenChange(false)}
-          disabled={cargando}
-        >
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!esValido || cargando}
-        >
-          {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {obraInicial ? 'Guardar cambios' : 'Crear obra'}
-        </Button>
-      </DialogFooter>
+      <PieFormulario
+        onCancelar={() => onOpenChange(false)}
+        onGuardar={() => void handleSubmit()}
+        cargando={cargando}
+        etiquetaGuardar={obraInicial ? 'Guardar cambios' : 'Crear obra'}
+      />
     </>
   )
 }

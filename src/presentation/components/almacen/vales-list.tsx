@@ -24,16 +24,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ConfirmarEliminacion } from '@/presentation/components/compartidos/confirmar'
 import {
   useVales,
   useCrearVale,
@@ -305,43 +296,34 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
 
       {/* Confirmar eliminación (añadido en Sprint 2: existía el estado
           valeEliminar pero nunca se renderizaba el diálogo) */}
-      <AlertDialog
-        open={!!valeEliminar}
-        onOpenChange={(open) => !open && setValeEliminar(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar vale?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se eliminará permanentemente el vale del{' '}
-              {valeEliminar ? formatFechaUTC(valeEliminar.fecha) : ''} de la obra{' '}
-              <strong>{valeEliminar?.obra.nombre}</strong>. Si está asociado a una
-              oferta, los materiales volverán a estar disponibles. Esta acción es
-              irreversible.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                if (!valeEliminar) return
-                try {
-                  await eliminarVale.mutateAsync(valeEliminar.id)
-                  toast.success('Vale eliminado')
-                  setValeEliminar(null)
-                } catch (error) {
-                  toast.error(
-                    error instanceof Error ? error.message : 'Error al eliminar vale',
-                  )
-                }
-              }}
-            >
-              Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmarEliminacion
+        abierto={!!valeEliminar}
+        onAbrir={(abierto) => !abierto && setValeEliminar(null)}
+        titulo="¿Eliminar vale?"
+        cargando={eliminarVale.isPending}
+        onConfirmar={() => {
+          if (!valeEliminar) return
+          void eliminarVale
+            .mutateAsync(valeEliminar.id)
+            .then(() => {
+              toast.success('Vale eliminado')
+              setValeEliminar(null)
+            })
+            .catch((error: unknown) => {
+              toast.error(
+                error instanceof Error ? error.message : 'Error al eliminar vale',
+              )
+            })
+        }}
+        descripcion={
+          <>
+            Se eliminará permanentemente el vale del{' '}
+            {valeEliminar ? formatFechaUTC(valeEliminar.fecha) : ''} de la obra{' '}
+            <strong>{valeEliminar?.obra.nombre}</strong>. Si está asociado a una
+            oferta, los materiales volverán a estar disponibles.
+          </>
+        }
+      />
     </div>
   )
 }

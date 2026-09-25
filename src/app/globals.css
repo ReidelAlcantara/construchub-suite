@@ -419,3 +419,18 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   SPRINT 3 — CAPA 4: estado de error de los campos de formulario
+   CampoFormulario añade .campo-invalido al wrapper cuando el
+   campo tiene error; cualquier control descendiente (input,
+   textarea o trigger de select) adopta el borde destructivo
+   sin repetir clases control por control.
+   ============================================================ */
+
+.campo-invalido :where(input, textarea, [role="combobox"]) {
+  border-color: var(--destructive);
+}
+.campo-invalido :where(input, textarea, [role="combobox"]):focus-visible {
+  outline-color: var(--destructive);
+}

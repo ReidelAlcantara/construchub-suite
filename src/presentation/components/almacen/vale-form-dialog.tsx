@@ -1,24 +1,19 @@
 // ===================================================================
 // COMPONENTE: Formulario de Vale de Salida (crear/editar)
 // ===================================================================
+// Sprint 3 · Capa 4 — migrado al kit estándar: secciones y campos con
+// CampoFormulario/SeccionFormulario, errores inline (fecha, obra y
+// cantidades por material, antes solo se deshabilitaba el botón),
+// total con tipografía tabular (Monto) y PieFormulario.
+// ===================================================================
 
 'use client'
 
 import { useState, useMemo } from 'react'
-import { Calendar, Save, X, Loader2, FileText, Package, Search, Plus, Trash2, AlertCircle } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Calendar, FileText, Package, Search, Plus, Trash2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -26,6 +21,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  CampoFormulario,
+  DialogoFormulario,
+  PieFormulario,
+  SeccionFormulario,
+} from '@/presentation/components/compartidos/formulario'
+import { Monto } from '@/presentation/components/compartidos/monto'
+import { useErroresFormulario } from '@/presentation/components/compartidos/use-errores'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
@@ -75,16 +78,21 @@ interface ValeFormDialogProps {
 export function ValeFormDialog(props: ValeFormDialogProps) {
   const { open, onOpenChange } = props
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        {open && (
-          <ValeFormContent
-            key={`vale-${props.valeInicial?.id ?? 'new'}`}
-            {...props}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <DialogoFormulario
+      open={open}
+      onOpenChange={onOpenChange}
+      anchura="amplio"
+      titulo={props.valeInicial ? 'Editar Vale de Salida' : 'Nuevo Vale de Salida'}
+      descripcion="Complete la información general del vale y seleccione los suministros del inventario que se descontarán automáticamente."
+      icono={<FileText className="h-5 w-5 text-primary" />}
+    >
+      {open && (
+        <ValeFormContent
+          key={`vale-${props.valeInicial?.id ?? 'new'}`}
+          {...props}
+        />
+      )}
+    </DialogoFormulario>
   )
 }
 
@@ -119,6 +127,8 @@ function ValeFormContent({
   }>>([])
   const [busquedaInv, setBusquedaInv] = useState('')
 
+  const { errores, validar, limpiar } = useErroresFormulario()
+
   const { data: obras = [] } = useObras()
   const { data: objetosObra = [] } = useObjetosObra(obraId || null)
   const { data: clientes = [] } = useConfiguracionPorTipo('CLIENTE')
@@ -145,16 +155,45 @@ function ValeFormContent({
 
   const totalMateriales = materialesSel.reduce((s, m) => s + m.cantidad * m.costoMN, 0)
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!fecha || !obraId) return
-
-    // Validar que las cantidades no excedan el disponible
-    for (const m of materialesSel) {
-      if (m.cantidad > m.disponible) {
-        return // El botón ya está deshabilitado, pero validación extra
-      }
+  // Primer material inválido (para el foco al enviar)
+  const primerMaterialInvalido = useMemo(() => {
+    for (let i = 0; i < materialesSel.length; i++) {
+      const m = materialesSel[i]
+      if (m.cantidad <= 0 || m.cantidad > m.disponible) return i
     }
+    return -1
+  }, [materialesSel])
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+
+    const esValido = validar([
+      {
+        campo: 'fecha',
+        id: 'vale-fecha',
+        error:
+          !fecha
+            ? 'Seleccione la fecha del vale.'
+            : undefined,
+      },
+      {
+        campo: 'obraId',
+        id: 'vale-obra',
+        error:
+          !obraId
+            ? 'Seleccione la obra destino.'
+            : undefined,
+      },
+      {
+        campo: 'materiales',
+        id: primerMaterialInvalido >= 0 ? `vale-mat-${primerMaterialInvalido}` : undefined,
+        error:
+          primerMaterialInvalido >= 0
+            ? 'Revise las cantidades marcadas: deben ser mayores que 0 y no exceder el disponible.'
+            : undefined,
+      },
+    ])
+    if (!esValido) return
 
     await onGuardar({
       fecha,
@@ -180,295 +219,246 @@ function ValeFormContent({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5 text-primary" />
-          {valeInicial ? 'Editar Vale de Salida' : 'Nuevo Vale de Salida'}
-        </DialogTitle>
-        <DialogDescription>
-          Complete la información general del vale y seleccione los suministros
-          del inventario que se descontarán automáticamente.
-        </DialogDescription>
-      </DialogHeader>
-
-      <form onSubmit={handleSubmit} className="space-y-5 py-2">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {/* Sección 1: Información general */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-            <span className="h-px flex-1 bg-border" />
-            Información general
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-fecha" className="text-xs">
-                Fecha del vale *
-              </Label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                <Input
-                  id="vale-fecha"
-                  type="date"
-                  value={fecha}
-                  onChange={(e) => setFecha(e.target.value)}
-                  className="pl-9"
-                  required
-                />
-              </div>
+        <SeccionFormulario titulo="Información general" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CampoFormulario
+            id="vale-fecha"
+            etiqueta="Fecha del vale"
+            requerido
+            error={errores.fecha}
+          >
+            <div className="relative">
+              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                id="vale-fecha"
+                type="date"
+                value={fecha}
+                onChange={(e) => {
+                  setFecha(e.target.value)
+                  limpiar('fecha')
+                }}
+                className="pl-9"
+              />
             </div>
+          </CampoFormulario>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-cliente" className="text-xs">
-                Cliente
-              </Label>
-              <Select value={clienteId} onValueChange={setClienteId}>
-                <SelectTrigger id="vale-cliente">
-                  <SelectValue placeholder="Seleccionar cliente..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {clientes.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <CampoFormulario id="vale-cliente" etiqueta="Cliente">
+            <Select value={clienteId} onValueChange={setClienteId}>
+              <SelectTrigger id="vale-cliente">
+                <SelectValue placeholder="Seleccionar cliente..." />
+              </SelectTrigger>
+              <SelectContent>
+                {clientes.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
         </div>
 
         {/* Sección 2: Obra destino */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-            <span className="h-px flex-1 bg-border" />
-            Obra destino
-            <span className="h-px flex-1 bg-border" />
-          </div>
+        <SeccionFormulario titulo="Obra destino" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CampoFormulario
+            id="vale-obra"
+            etiqueta="Obra destino"
+            requerido
+            error={errores.obraId}
+          >
+            <Select
+              value={obraId}
+              onValueChange={(v) => {
+                setObraId(v)
+                setObjetoObraId('')
+                limpiar('obraId')
+              }}
+            >
+              <SelectTrigger id="vale-obra">
+                <SelectValue placeholder="Seleccionar obra..." />
+              </SelectTrigger>
+              <SelectContent>
+                {obras.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-obra" className="text-xs">
-                Obra destino *
-              </Label>
-              <Select
-                value={obraId}
-                onValueChange={(v) => {
-                  setObraId(v)
-                  setObjetoObraId('')
-                }}
-              >
-                <SelectTrigger id="vale-obra">
-                  <SelectValue placeholder="Seleccionar obra..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {obras.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-objeto" className="text-xs">
-                Objeto de obra
-              </Label>
-              <Select
-                value={objetoObraId}
-                onValueChange={setObjetoObraId}
-                disabled={!obraId}
-              >
-                <SelectTrigger id="vale-objeto">
-                  <SelectValue
-                    placeholder={
-                      obraId
-                        ? 'Seleccionar objeto...'
-                        : 'Primero seleccione obra'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {objetosObra.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      <span className="flex flex-col">
-                        <span>{o.nombre}</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          {o.numeroContrato} · {o.constructorContratado}
-                        </span>
+          <CampoFormulario id="vale-objeto" etiqueta="Objeto de obra">
+            <Select value={objetoObraId} onValueChange={setObjetoObraId} disabled={!obraId}>
+              <SelectTrigger id="vale-objeto">
+                <SelectValue
+                  placeholder={
+                    obraId
+                      ? 'Seleccionar objeto...'
+                      : 'Primero seleccione obra'
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {objetosObra.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    <span className="flex flex-col">
+                      <span>{o.nombre}</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {o.numeroContrato} · {o.constructorContratado}
                       </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
         </div>
 
         {/* Sección 3: Personas involucradas */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-            <span className="h-px flex-1 bg-border" />
-            Personas involucradas
-            <span className="h-px flex-1 bg-border" />
-          </div>
+        <SeccionFormulario titulo="Personas involucradas" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CampoFormulario id="vale-entregado" etiqueta="Entregado a">
+            <Select value={entregadoAId} onValueChange={setEntregadoAId}>
+              <SelectTrigger id="vale-entregado">
+                <SelectValue placeholder="Seleccionar..." />
+              </SelectTrigger>
+              <SelectContent>
+                {entregadosA.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-entregado" className="text-xs">
-                Entregado a
-              </Label>
-              <Select value={entregadoAId} onValueChange={setEntregadoAId}>
-                <SelectTrigger id="vale-entregado">
-                  <SelectValue placeholder="Seleccionar..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {entregadosA.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <CampoFormulario id="vale-solicitado" etiqueta="Solicitado por">
+            <Select value={solicitadoPorId} onValueChange={setSolicitadoPorId}>
+              <SelectTrigger id="vale-solicitado">
+                <SelectValue placeholder="Seleccionar..." />
+              </SelectTrigger>
+              <SelectContent>
+                {solicitadoPor.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-solicitado" className="text-xs">
-                Solicitado por
-              </Label>
-              <Select value={solicitadoPorId} onValueChange={setSolicitadoPorId}>
-                <SelectTrigger id="vale-solicitado">
-                  <SelectValue placeholder="Seleccionar..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {solicitadoPor.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <CampoFormulario id="vale-elaborado" etiqueta="Elaborado por">
+            <Select value={elaboradoPorId} onValueChange={setElaboradoPorId}>
+              <SelectTrigger id="vale-elaborado">
+                <SelectValue placeholder="Seleccionar..." />
+              </SelectTrigger>
+              <SelectContent>
+                {elaboradoPor.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-elaborado" className="text-xs">
-                Elaborado por
-              </Label>
-              <Select value={elaboradoPorId} onValueChange={setElaboradoPorId}>
-                <SelectTrigger id="vale-elaborado">
-                  <SelectValue placeholder="Seleccionar..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {elaboradoPor.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="vale-aprobado" className="text-xs">
-                Aprobado por
-              </Label>
-              <Select value={aprobadoPorId} onValueChange={setAprobadoPorId}>
-                <SelectTrigger id="vale-aprobado">
-                  <SelectValue placeholder="Seleccionar..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {aprobadoPor.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <CampoFormulario id="vale-aprobado" etiqueta="Aprobado por">
+            <Select value={aprobadoPorId} onValueChange={setAprobadoPorId}>
+              <SelectTrigger id="vale-aprobado">
+                <SelectValue placeholder="Seleccionar..." />
+              </SelectTrigger>
+              <SelectContent>
+                {aprobadoPor.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
         </div>
 
         {/* Sección: Suministros del inventario */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-            <span className="h-px flex-1 bg-border" />
-            <Package className="h-3.5 w-3.5" />
-            Suministros del inventario
-            <span className="h-px flex-1 bg-border" />
+        <SeccionFormulario titulo="Suministros del inventario" icono={<Package className="h-3.5 w-3.5" />} />
+
+        {inventario.length === 0 ? (
+          <div className="text-center py-4 text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border/50">
+            <AlertCircle className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
+            No hay items en el inventario. Importe un Excel desde la pestaña Inventario.
           </div>
-
-          {inventario.length === 0 ? (
-            <div className="text-center py-4 text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border/50">
-              <AlertCircle className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
-              No hay items en el inventario. Importe un Excel desde la pestaña Inventario.
+        ) : (
+          <>
+            {/* Buscador de inventario */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Buscar suministro por referencia o descripción..."
+                value={busquedaInv}
+                onChange={(e) => setBusquedaInv(e.target.value)}
+                className="pl-9"
+              />
             </div>
-          ) : (
-            <>
-              {/* Buscador de inventario */}
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                <Input
-                  placeholder="Buscar suministro por referencia o descripción..."
-                  value={busquedaInv}
-                  onChange={(e) => setBusquedaInv(e.target.value)}
-                  className="pl-9"
-                />
+
+            {/* Resultados de búsqueda */}
+            {busquedaInv && inventarioFiltrado.length > 0 && (
+              <div className="max-h-40 overflow-y-auto rounded-lg border border-border/50 divide-y divide-border/20">
+                {inventarioFiltrado.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMaterialesSel((prev) => [...prev, {
+                        referencia: item.referencia,
+                        descripcion: item.descripcion,
+                        um: item.um,
+                        cantidad: 1,
+                        costoMN: item.costoMN,
+                        disponible: item.disponible,
+                      }])
+                      setBusquedaInv('')
+                      limpiar('materiales')
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted/30 transition-colors text-left"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium truncate">{item.descripcion}</p>
+                      <p className="text-[10px] text-muted-foreground font-mono num-tabular">
+                        {item.referencia} · {item.um} · Disp: {item.disponible}
+                      </p>
+                    </div>
+                    <Plus className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+                  </button>
+                ))}
               </div>
+            )}
 
-              {/* Resultados de búsqueda */}
-              {busquedaInv && inventarioFiltrado.length > 0 && (
-                <div className="max-h-40 overflow-y-auto rounded-lg border border-border/50 divide-y divide-border/20">
-                  {inventarioFiltrado.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setMaterialesSel((prev) => [...prev, {
-                          referencia: item.referencia,
-                          descripcion: item.descripcion,
-                          um: item.um,
-                          cantidad: 1,
-                          costoMN: item.costoMN,
-                          disponible: item.disponible,
-                        }])
-                        setBusquedaInv('')
-                      }}
-                      className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted/30 transition-colors text-left"
+            {/* Lista de suministros seleccionados */}
+            {materialesSel.length > 0 && (
+              <div className="space-y-2">
+                {materialesSel.map((mat, idx) => {
+                  const excede = mat.cantidad > mat.disponible
+                  const vacio = mat.cantidad <= 0
+                  return (
+                    <div
+                      key={idx}
+                      className={cn(
+                        'rounded-lg border px-3 py-2',
+                        (excede || vacio) ? 'border-destructive/40 bg-destructive/5' : 'border-border/50 bg-muted/20',
+                      )}
                     >
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate">{item.descripcion}</p>
-                        <p className="text-[10px] text-muted-foreground font-mono">
-                          {item.referencia} · {item.um} · Disp: {item.disponible}
-                        </p>
-                      </div>
-                      <Plus className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Lista de suministros seleccionados */}
-              {materialesSel.length > 0 && (
-                <div className="space-y-2">
-                  {materialesSel.map((mat, idx) => {
-                    const excede = mat.cantidad > mat.disponible
-                    return (
-                      <div
-                        key={idx}
-                        className={cn(
-                          'flex items-center gap-2 rounded-lg border px-3 py-2',
-                          excede ? 'border-destructive/40 bg-destructive/5' : 'border-border/50 bg-muted/20',
-                        )}
-                      >
+                      <div className="flex items-center gap-2">
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-medium truncate">{mat.descripcion}</p>
-                          <p className="text-[10px] text-muted-foreground font-mono">
-                            {mat.referencia} · {mat.um} · {mat.costoMN.toFixed(2)} CUP
+                          <p className="text-[10px] text-muted-foreground font-mono num-tabular">
+                            {mat.referencia} · {mat.um} · <Monto valor={mat.costoMN} />
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 flex-shrink-0">
                           <Input
+                            id={`vale-mat-${idx}`}
                             type="number"
                             min={0}
                             step="0.01"
@@ -480,13 +470,14 @@ function ValeFormContent({
                                   i === idx ? { ...m, cantidad: val } : m
                                 )
                               )
+                              limpiar('materiales')
                             }}
                             className={cn(
                               'h-7 w-20 text-xs text-right',
-                              excede && 'border-destructive text-destructive',
+                              (excede || vacio) && 'border-destructive text-destructive',
                             )}
                           />
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                          <span className="text-[10px] text-muted-foreground whitespace-nowrap num-tabular">
                             / {mat.disponible}
                           </span>
                           <Button
@@ -500,70 +491,57 @@ function ValeFormContent({
                           </Button>
                         </div>
                       </div>
-                    )
-                  })}
+                      {(excede || vacio) && (
+                        <p role="alert" className="mt-1 text-[10px] font-medium text-destructive">
+                          {excede
+                            ? `Excede el disponible (${mat.disponible}).`
+                            : 'La cantidad debe ser mayor que 0.'}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
 
-                  {/* Total */}
-                  <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-primary/5 border border-primary/20">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Total: {materialesSel.length} item(s)
-                    </span>
-                    <span className="text-sm font-display font-bold text-primary font-mono">
-                      {new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2 }).format(totalMateriales)} CUP
-                    </span>
-                  </div>
+                {/* Total */}
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-primary/5 border border-primary/20">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Total: {materialesSel.length} item(s)
+                  </span>
+                  <Monto
+                    valor={totalMateriales}
+                    className="text-sm font-bold text-primary"
+                  />
                 </div>
-              )}
-            </>
-          )}
-        </div>
+              </div>
+            )}
+
+            {errores.materiales && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {errores.materiales}
+              </p>
+            )}
+          </>
+        )}
 
         {/* Sección 4: Observaciones */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-            <span className="h-px flex-1 bg-border" />
-            Observaciones
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="vale-obs" className="text-xs">
-              Observaciones generales
-            </Label>
-            <Textarea
-              id="vale-obs"
-              value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Información adicional sobre este vale..."
-              rows={3}
-            />
-          </div>
-        </div>
+        <SeccionFormulario titulo="Observaciones" />
+        <CampoFormulario id="vale-obs" etiqueta="Observaciones generales">
+          <Textarea
+            id="vale-obs"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            placeholder="Información adicional sobre este vale..."
+            rows={3}
+          />
+        </CampoFormulario>
       </form>
 
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => onOpenChange(false)}
-          disabled={cargando}
-        >
-          <X className="mr-2 h-4 w-4" />
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          onClick={handleSubmit}
-          disabled={cargando || !fecha || !obraId}
-        >
-          {cargando ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Save className="mr-2 h-4 w-4" />
-          )}
-          {valeInicial ? 'Guardar cambios' : 'Crear vale'}
-        </Button>
-      </DialogFooter>
+      <PieFormulario
+        onCancelar={() => onOpenChange(false)}
+        onGuardar={() => void handleSubmit()}
+        cargando={cargando}
+        etiquetaGuardar={valeInicial ? 'Guardar cambios' : 'Crear vale'}
+      />
     </>
   )
 }

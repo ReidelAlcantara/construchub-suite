@@ -32,13 +32,13 @@ import { Input } from '@/components/ui/input'
 import {
   AlertDialog,
   AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { ConfirmarEliminacion } from '@/presentation/components/compartidos/confirmar'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import {
   useObras,
@@ -461,63 +461,55 @@ export function ObrasList({
       )}
 
       {/* Confirmar eliminación */}
-      <AlertDialog
-        open={!!obraEliminar}
-        onOpenChange={(open) => !open && setObraEliminar(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar obra?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta acción no se puede deshacer. Se eliminará permanentemente la
-              obra <strong>{obraEliminar?.nombre}</strong> y todos sus objetos
-              asociados en todos los ejercicios contables.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                if (!obraEliminar) return
-                const obraEliminada = obraEliminar
-                try {
-                  await eliminarObra.mutateAsync(obraEliminar.id)
-                  setObraEliminar(null)
-                  // Toast con botón "Deshacer" para restaurar la obra
-                  toast.success('Obra eliminada', {
-                    description: `"${obraEliminada.nombre}" se movió a la papelera.`,
-                    action: {
-                      label: 'Deshacer',
-                      onClick: async () => {
-                        try {
-                          await restaurarObra.mutateAsync(obraEliminada.id)
-                          toast.success('Obra restaurada')
-                        } catch (error) {
-                          toast.error(
-                            error instanceof Error
-                              ? error.message
-                              : 'No se pudo restaurar',
-                          )
-                        }
-                      },
-                    },
-                    duration: 8000, // 8 segundos para dar tiempo a hacer clic
-                  })
-                } catch (error) {
-                  toast.error(
-                    error instanceof Error
-                      ? error.message
-                      : 'Error al eliminar obra',
-                  )
-                }
-              }}
-            >
-              Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmarEliminacion
+        abierto={!!obraEliminar}
+        onAbrir={(abierto) => !abierto && setObraEliminar(null)}
+        titulo="¿Eliminar obra?"
+        cargando={eliminarObra.isPending}
+        onConfirmar={() => {
+          if (!obraEliminar) return
+          const obraEliminada = obraEliminar
+          void eliminarObra
+            .mutateAsync(obraEliminada.id)
+            .then(() => {
+              setObraEliminar(null)
+              // Toast con botón "Deshacer" para restaurar la obra
+              toast.success('Obra eliminada', {
+                description: `"${obraEliminada.nombre}" se movió a la papelera.`,
+                action: {
+                  label: 'Deshacer',
+                  onClick: async () => {
+                    try {
+                      await restaurarObra.mutateAsync(obraEliminada.id)
+                      toast.success('Obra restaurada')
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : 'No se pudo restaurar',
+                      )
+                    }
+                  },
+                },
+                duration: 8000, // 8 segundos para dar tiempo a hacer clic
+              })
+            })
+            .catch((error: unknown) => {
+              toast.error(
+                error instanceof Error
+                  ? error.message
+                  : 'Error al eliminar obra',
+              )
+            })
+        }}
+        descripcion={
+          <>
+            Se eliminará permanentemente la obra{' '}
+            <strong>{obraEliminar?.nombre}</strong> y todos sus objetos
+            asociados en todos los ejercicios contables.
+          </>
+        }
+      />
 
       {/* Diálogo: obra bloqueada por otro usuario */}
       <AlertDialog open={!!obraBloqueada} onOpenChange={(open) => !open && setObraBloqueada(null)}>

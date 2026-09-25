@@ -21,19 +21,13 @@ import {
   Wallet, Calculator, ChevronRight, HardHat, Pencil,
   CheckCircle2, Clock, DollarSign, Search, Download,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter,
-  DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -43,6 +37,15 @@ import {
   type SubirEscanerPendienteRef,
 } from '@/presentation/components/compartidos/subir-escaner-pendiente'
 import { SubirEscanerFactura } from '@/presentation/components/compartidos/subir-escaner-factura'
+import {
+  CampoAuto,
+  CampoFormulario,
+  DialogoFormulario,
+  PieFormulario,
+  SeccionFormulario,
+} from '@/presentation/components/compartidos/formulario'
+import { ConfirmarEliminacion } from '@/presentation/components/compartidos/confirmar'
+import { useErroresFormulario } from '@/presentation/components/compartidos/use-errores'
 import {
   useCertificaciones,
   useCrearCertificacion,
@@ -56,9 +59,8 @@ import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { toast } from 'sonner'
-import { fechaHoyLocal } from '@/lib/format'
+import { fechaHoyLocal, formatCUP, formatFechaUTC as formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { formatFechaUTC as formatDate } from '@/lib/format'
 
 // === Helpers de formato con separadores de miles ===
 function formatWithThousands(numStr: string): string {
@@ -75,11 +77,6 @@ function parseFormatted(str: string): number | undefined {
   const limpio = str.replace(/[,\s]/g, '')
   const num = parseFloat(limpio)
   return Number.isNaN(num) ? undefined : num
-}
-
-function formatCUP(n: number | null | undefined): string {
-  if (n === null || n === undefined) return '—'
-  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
 }
 
 
@@ -378,47 +375,35 @@ export function CertificacionesSeccion({
       )}
 
       {/* Confirmar eliminación */}
-      <AlertDialog open={!!certEliminar} onOpenChange={(open) => !open && setCertEliminar(null)}>
-        <AlertDialogContent className="glass-strong">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <Trash2 className="h-5 w-5 text-destructive" />
-              ¿Eliminar certificación?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Se eliminará permanentemente la certificación de{' '}
-              <strong>{certEliminar?.mes}</strong>
-              {certEliminar?.numeroFactura && (
-                <> (Factura <strong className="font-mono">{certEliminar.numeroFactura}</strong>)</>
-              )}.
-              <br /><br />
-              <span className="text-destructive font-medium">
-                ⚠ Esta acción es irreversible.
-              </span>{' '}
-              Una vez eliminada, no se podrá recuperar el registro.
-              El pendiente por facturar del objeto de obra se recalculará automáticamente.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                if (!certEliminar) return
-                try {
-                  await eliminar.mutateAsync(certEliminar.id)
-                  toast.success('Certificación eliminada')
-                  setCertEliminar(null)
-                } catch (error) {
-                  toast.error(error instanceof Error ? error.message : 'Error')
-                }
-              }}
-            >
-              Sí, eliminar permanentemente
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmarEliminacion
+        abierto={!!certEliminar}
+        onAbrir={(abierto) => !abierto && setCertEliminar(null)}
+        titulo="¿Eliminar certificación?"
+        etiquetaConfirmar="Sí, eliminar permanentemente"
+        cargando={eliminar.isPending}
+        onConfirmar={() => {
+          if (!certEliminar) return
+          void eliminar
+            .mutateAsync(certEliminar.id)
+            .then(() => {
+              toast.success('Certificación eliminada')
+              setCertEliminar(null)
+            })
+            .catch((error: unknown) => {
+              toast.error(error instanceof Error ? error.message : 'Error')
+            })
+        }}
+        descripcion={
+          <>
+            Se eliminará permanentemente la certificación de{' '}
+            <strong>{certEliminar?.mes}</strong>
+            {certEliminar?.numeroFactura && (
+              <> (Factura <strong className="font-mono num-tabular">{certEliminar.numeroFactura}</strong>)</>
+            )}
+            . El pendiente por facturar del objeto de obra se recalculará automáticamente.
+          </>
+        }
+      />
 
       {/* Confirmar toggle pagada/pendiente */}
       <AlertDialog open={!!certPagada} onOpenChange={(open) => !open && setCertPagada(null)}>
@@ -596,6 +581,9 @@ function CertCard({
 
 // ===================================================================
 // Formulario de certificación (con separadores de miles)
+// Sprint 3 · Capa 4 — mismo kit estándar que obra/vale/certificación
+// de presupuestos: DialogoFormulario, SeccionFormulario,
+// CampoFormulario, CampoAuto y errores inline.
 // ===================================================================
 
 function CertFormDialog({
@@ -648,6 +636,8 @@ function CertFormDialog({
   const [aprobadoPorId, setAprobadoPorId] = useState('')
   const [observaciones, setObservaciones] = useState('')
 
+  const { errores, validar, limpiar } = useErroresFormulario()
+
   // El mes se deriva automáticamente de la fecha seleccionada
   const mes = useMemo(() => {
     const d = new Date(fecha + 'T00:00:00')
@@ -662,10 +652,38 @@ function CertFormDialog({
     ? totalFactura * (factorNum / 100)
     : null
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     const valCert = parseFormatted(valorCertificado)
-    if (!fecha || valCert === undefined) return
+    const valDesc = parseFormatted(descuentoMateriales) ?? 0
+
+    const esValido = validar([
+      {
+        campo: 'fecha',
+        id: 'certf-fecha',
+        error: !fecha ? 'Seleccione la fecha de la factura.' : undefined,
+      },
+      {
+        campo: 'valorCertificado',
+        id: 'certf-valor',
+        error:
+          valCert === undefined
+            ? 'Introduzca el valor certificado.'
+            : valCert <= 0
+              ? 'El valor certificado debe ser mayor que 0.'
+              : undefined,
+      },
+      {
+        campo: 'descuentoMateriales',
+        id: 'certf-descuento',
+        error:
+          valCert !== undefined && valDesc > valCert
+            ? 'El descuento no puede exceder el valor certificado.'
+            : undefined,
+      },
+    ])
+    if (!esValido || valCert === undefined) return
+
     const result = await onGuardar({
       fecha,
       mes,
@@ -675,7 +693,7 @@ function CertFormDialog({
       numeroContrato: numeroContratoDefault || undefined,
       numeroFactura: numeroFactura.trim() || undefined,
       valorCertificado: valCert,
-      descuentoMateriales: parseFormatted(descuentoMateriales) ?? 0,
+      descuentoMateriales: valDesc,
       // El factor solo lo gestiona el DUEÑO. Si no es dueño, no se guarda factor.
       factor: factorNum !== null && !Number.isNaN(factorNum) ? factorNum : null,
       elaboradoPorId: elaboradoPorId || undefined,
@@ -705,204 +723,216 @@ function CertFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg glass-strong">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-primary" />
-            {certInicial ? 'Editar Certificación' : 'Nueva Certificación de Obra'}
-          </DialogTitle>
-          <DialogDescription>
-            La certificación descuenta del pendiente por facturar del objeto de obra.
-            <br />
-            <span className="text-[10px]">Total Factura = Valor Certificado - Descuento de Materiales</span>
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          {/* Fecha (el mes se deriva automáticamente) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Fecha de la factura *</Label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="pl-9" required />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Mes certificado (auto)</Label>
-              <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2">
-                <p className="text-sm font-medium text-primary">{mes}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Datos del objeto (solo lectura - asociados a la obra) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Constructor (de la obra)</Label>
-              <div className="rounded-lg bg-muted/20 border border-border/40 px-3 py-2">
-                <p className="text-sm font-medium truncate">{constructorDefault || '—'}</p>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">No. contrato (de la obra)</Label>
-              <div className="rounded-lg bg-muted/20 border border-border/40 px-3 py-2">
-                <p className="text-sm font-mono font-medium truncate">{numeroContratoDefault || '—'}</p>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">No. factura</Label>
-              <Input value={numeroFactura} onChange={(e) => setNumeroFactura(e.target.value)} placeholder="F-001" />
-            </div>
-          </div>
-
-          {/* Valores con separadores de miles */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-              <span className="h-px flex-1 bg-border" />
-              Valores (CUP)
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Valor certificado *</Label>
-                <Input
-                  type="text"
-                  value={valorCertificado}
-                  onChange={handleNum(setValorCertificado)}
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  required
-                />
-                {valorCertificado && (
-                  <p className="text-[10px] text-primary font-mono">
-                    {formatCUP(parseFormatted(valorCertificado))}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Descuento materiales</Label>
-                <Input
-                  type="text"
-                  value={descuentoMateriales}
-                  onChange={handleNum(setDescuentoMateriales)}
-                  placeholder="0.00"
-                  inputMode="decimal"
-                />
-                {descuentoMateriales && descuentoMateriales !== '0' && (
-                  <p className="text-[10px] text-muted-foreground font-mono">
-                    {formatCUP(parseFormatted(descuentoMateriales))}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Total factura</Label>
-                <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2">
-                  <p className="font-display text-lg font-bold text-primary font-mono">
-                    {formatCUP(totalFactura)}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground/60">Calc. automático</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Factor global (solo lectura, viene de Configuración) */}
-          {factorNum !== null && (
-            <div className="space-y-3 rounded-xl bg-primary/5 border border-primary/15 p-4">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-primary font-semibold">
-                <Calculator className="h-3.5 w-3.5" />
-                Factor global de certificación
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-[10px] text-muted-foreground/60 uppercase">Factor</p>
-                  <p className="font-display text-lg font-bold text-primary font-mono">
-                    {factorNum}%
-                  </p>
-                  <p className="text-[10px] text-muted-foreground/60">
-                    {factorConstructor !== null
-                      ? 'Factor personalizado del constructor'
-                      : 'Configurado globalmente'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted-foreground/60 uppercase">Valor calculado</p>
-                  <p className="font-display text-lg font-bold text-primary font-mono">
-                    {valorCalculado !== null ? formatCUP(valorCalculado) : '—'}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground/60">
-                    = {formatCUP(totalFactura)} × {factorNum}%
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Personas */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Elaborado por</Label>
-              <Select value={elaboradoPorId} onValueChange={setElaboradoPorId}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                <SelectContent>
-                  {elaboradoPor.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Aprobado por</Label>
-              <Select value={aprobadoPorId} onValueChange={setAprobadoPorId}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                <SelectContent>
-                  {aprobadoPor.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Observaciones */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Observaciones</Label>
-            <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Información adicional..." rows={2} />
-          </div>
-
-          {/* Escáner de la certificación (PDF o imagen) */}
-          {certInicial ? (
-            <SubirEscanerFactura
-              refTipo="CERTIFICACION_OBRA"
-              refId={certInicial.id}
-              compacto
-            />
-          ) : (
-            <SubirEscanerFacturaPendiente
-              ref={escanerRef}
-              refTipo="CERTIFICACION_OBRA"
-              carpeta="construchub/certificaciones"
-              compacto
-            />
-          )}
-        </form>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={cargando}>
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={cargando || !fecha || !valorCertificado}
-            className="btn-shimmer bg-gradient-to-r from-primary to-accent text-primary-foreground"
+    <DialogoFormulario
+      open={open}
+      onOpenChange={onOpenChange}
+      titulo={certInicial ? 'Editar Certificación' : 'Nueva Certificación de Obra'}
+      descripcion={
+        <>
+          La certificación descuenta del pendiente por facturar del objeto de obra.
+          <br />
+          <span className="text-[10px]">
+            Total Factura = Valor Certificado - Descuento de Materiales
+          </span>
+        </>
+      }
+      icono={<TrendingUp className="h-5 w-5 text-primary" />}
+      vidrio
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* Fecha (el mes se deriva automáticamente) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CampoFormulario
+            id="certf-fecha"
+            etiqueta="Fecha de la factura"
+            requerido
+            error={errores.fecha}
           >
-            {cargando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-            {certInicial ? 'Guardar cambios' : 'Crear certificación'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            <div className="relative">
+              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                id="certf-fecha"
+                type="date"
+                value={fecha}
+                onChange={(e) => {
+                  setFecha(e.target.value)
+                  limpiar('fecha')
+                }}
+                className="pl-9"
+              />
+            </div>
+          </CampoFormulario>
+          <CampoAuto etiqueta="Mes certificado (auto)" valor={mes} destacado />
+        </div>
+
+        {/* Datos del objeto (solo lectura - asociados a la obra) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <CampoAuto etiqueta="Constructor (de la obra)" valor={constructorDefault || '—'} />
+          <CampoAuto
+            etiqueta="No. contrato (de la obra)"
+            valor={
+              <span className="font-mono num-tabular">{numeroContratoDefault || '—'}</span>
+            }
+          />
+          <CampoFormulario id="certf-factura" etiqueta="No. factura">
+            <Input
+              id="certf-factura"
+              value={numeroFactura}
+              onChange={(e) => setNumeroFactura(e.target.value)}
+              placeholder="F-001"
+            />
+          </CampoFormulario>
+        </div>
+
+        {/* Valores con separadores de miles */}
+        <SeccionFormulario titulo="Valores (CUP)" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <CampoFormulario
+            id="certf-valor"
+            etiqueta="Valor certificado"
+            requerido
+            error={errores.valorCertificado}
+          >
+            <Input
+              id="certf-valor"
+              type="text"
+              value={valorCertificado}
+              onChange={(e) => {
+                handleNum(setValorCertificado)(e)
+                limpiar('valorCertificado')
+              }}
+              placeholder="0.00"
+              inputMode="decimal"
+            />
+            {valorCertificado && !errores.valorCertificado && (
+              <p className="text-[10px] text-primary font-mono num-tabular">
+                {formatCUP(parseFormatted(valorCertificado))}
+              </p>
+            )}
+          </CampoFormulario>
+          <CampoFormulario
+            id="certf-descuento"
+            etiqueta="Descuento materiales"
+            error={errores.descuentoMateriales}
+          >
+            <Input
+              id="certf-descuento"
+              type="text"
+              value={descuentoMateriales}
+              onChange={(e) => {
+                handleNum(setDescuentoMateriales)(e)
+                limpiar('descuentoMateriales')
+              }}
+              placeholder="0.00"
+              inputMode="decimal"
+            />
+            {descuentoMateriales && descuentoMateriales !== '0' && !errores.descuentoMateriales && (
+              <p className="text-[10px] text-muted-foreground font-mono num-tabular">
+                {formatCUP(parseFormatted(descuentoMateriales))}
+              </p>
+            )}
+          </CampoFormulario>
+          <CampoAuto
+            etiqueta="Total factura"
+            valor={<span className="monto num-tabular">{formatCUP(totalFactura)}</span>}
+            destacado
+            nota="Calc. automático"
+          />
+        </div>
+
+        {/* Factor global (solo lectura, viene de Configuración) */}
+        {factorNum !== null && (
+          <div className="space-y-3 rounded-xl bg-primary/5 border border-primary/15 p-4">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-primary font-semibold">
+              <Calculator className="h-3.5 w-3.5" />
+              Factor global de certificación
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[10px] text-muted-foreground/60 uppercase">Factor</p>
+                <p className="font-display text-lg font-bold text-primary font-mono num-tabular">
+                  {factorNum}%
+                </p>
+                <p className="text-[10px] text-muted-foreground/60">
+                  {factorConstructor !== null
+                    ? 'Factor personalizado del constructor'
+                    : 'Configurado globalmente'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-muted-foreground/60 uppercase">Valor calculado</p>
+                <p className="font-display text-lg font-bold text-primary font-mono num-tabular">
+                  {valorCalculado !== null ? formatCUP(valorCalculado) : '—'}
+                </p>
+                <p className="text-[10px] text-muted-foreground/60 num-tabular">
+                  = {formatCUP(totalFactura)} × {factorNum}%
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Personas */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CampoFormulario id="certf-elaborado" etiqueta="Elaborado por">
+            <Select value={elaboradoPorId} onValueChange={setElaboradoPorId}>
+              <SelectTrigger id="certf-elaborado">
+                <SelectValue placeholder="Seleccionar..." />
+              </SelectTrigger>
+              <SelectContent>
+                {elaboradoPor.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="certf-aprobado" etiqueta="Aprobado por">
+            <Select value={aprobadoPorId} onValueChange={setAprobadoPorId}>
+              <SelectTrigger id="certf-aprobado">
+                <SelectValue placeholder="Seleccionar..." />
+              </SelectTrigger>
+              <SelectContent>
+                {aprobadoPor.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </div>
+
+        {/* Observaciones */}
+        <CampoFormulario id="certf-obs" etiqueta="Observaciones">
+          <Textarea
+            id="certf-obs"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            placeholder="Información adicional..."
+            rows={2}
+          />
+        </CampoFormulario>
+
+        {/* Escáner de la certificación (PDF o imagen) */}
+        {certInicial ? (
+          <SubirEscanerFactura
+            refTipo="CERTIFICACION_OBRA"
+            refId={certInicial.id}
+            compacto
+          />
+        ) : (
+          <SubirEscanerFacturaPendiente
+            ref={escanerRef}
+            refTipo="CERTIFICACION_OBRA"
+            carpeta="construchub/certificaciones"
+            compacto
+          />
+        )}
+      </form>
+
+      <PieFormulario
+        onCancelar={() => onOpenChange(false)}
+        onGuardar={() => void handleSubmit()}
+        cargando={cargando}
+        etiquetaGuardar={certInicial ? 'Guardar cambios' : 'Crear certificación'}
+      />
+    </DialogoFormulario>
   )
 }
-
 // ===================================================================
 // Subcomponentes
 // ===================================================================
