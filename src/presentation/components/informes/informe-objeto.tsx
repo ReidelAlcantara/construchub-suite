@@ -3,13 +3,15 @@
 // ===================================================================
 // Vista de pantalla completa con:
 //   - Datos generales (obra, constructor, entidad inversionista, NITs)
+//   - Cronograma de ejecución: plazo, estado en días hábiles y
+//     avance (v1.20.0)
 //   - KPIs financieros (contratado, certificado, pendiente, pagado)
 //   - BarChart: Contratado vs Certificado vs Pagado vs Pendiente
 //   - AreaChart: Evolución mensual de certificaciones (12 meses)
 //   - PieChart: Distribución % ejecutado / pendiente / sobregiro
 //   - Tabla de certificaciones del ejercicio
 //   - Almacén vinculado (vales, ofertas, facturas comerciales)
-//   - Alertas (sobregiro, pendientes de pago)
+//   - Alertas (sobregiro, pendientes de pago, cronograma)
 //   - Botón Exportar PDF
 // ===================================================================
 
@@ -20,7 +22,7 @@ import { motion } from 'framer-motion'
 import {
   ArrowLeft, Download, FileText, Loader2, AlertTriangle, Info,
   Building2, HardHat, Wallet, TrendingUp, TrendingDown, Calendar,
-  Package, Receipt, CheckCircle2, Clock, Paperclip,
+  CalendarRange, Flag, Package, Receipt, CheckCircle2, Clock, Paperclip,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -84,7 +86,8 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
     )
   }
 
-  const { objeto, finanzas, certificaciones, almacen, adjuntos, tendenciaMensual, alertas } = informe
+  const { objeto, cronograma, finanzas, certificaciones, almacen, adjuntos, tendenciaMensual, alertas } = informe
+  const progresoCronograma = cronograma.progreso
 
   // Datos para BarChart: Contratado vs Certificado vs Pagado vs Pendiente
   const barData = [
@@ -226,6 +229,87 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                 icon={<Building2 className="h-3.5 w-3.5" />}
               />
             </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* === CRONOGRAMA DE EJECUCIÓN (v1.20.0) === */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.18 }}>
+        <Card className="glass border-border/50">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                <CalendarRange className="h-3.5 w-3.5" />
+                Cronograma de ejecución
+              </div>
+              <GlowBadge variant={cronograma.variante} className="self-start sm:self-auto">
+                {cronograma.etiqueta}
+              </GlowBadge>
+            </div>
+
+            {/* Descripción del estado calculada en días hábiles */}
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {cronograma.descripcion}
+            </p>
+
+            {/* Fechas del cronograma (mientras alguna esté registrada) */}
+            {(objeto.fechaInicio || objeto.fechaFin || objeto.fechaFinReal) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <DatoGeneral
+                  label="Inicio"
+                  valor={objeto.fechaInicio ? formatDate(objeto.fechaInicio) : '—'}
+                  icon={<CalendarRange className="h-3.5 w-3.5" />}
+                />
+                <DatoGeneral
+                  label="Plazo de terminación"
+                  valor={objeto.fechaFin ? formatDate(objeto.fechaFin) : '—'}
+                  icon={<Flag className="h-3.5 w-3.5" />}
+                />
+                <DatoGeneral
+                  label="Terminación real"
+                  valor={objeto.fechaFinReal ? formatDate(objeto.fechaFinReal) : '—'}
+                  sub={objeto.terminada ? 'Registrada' : 'Sin registrar'}
+                  icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                />
+                <DatoGeneral
+                  label="Avance del plazo"
+                  valor={progresoCronograma != null ? `${Math.round(progresoCronograma * 100)}%` : '—'}
+                  sub="medido en días hábiles"
+                  icon={<Clock className="h-3.5 w-3.5" />}
+                />
+              </div>
+            )}
+
+            {/* Barra de avance (solo con inicio + plazo registrados) */}
+            {progresoCronograma != null && (
+              <div className="space-y-1.5">
+                <div
+                  className="h-2 rounded-full bg-muted/40 overflow-hidden"
+                  role="progressbar"
+                  aria-valuenow={Math.round(progresoCronograma * 100)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Avance del plazo del cronograma"
+                >
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-all duration-500',
+                      cronograma.variante === 'danger'
+                        ? 'bg-destructive'
+                        : cronograma.variante === 'warning'
+                          ? 'bg-yellow-500'
+                          : cronograma.variante === 'success'
+                            ? 'bg-accent'
+                            : 'bg-primary',
+                    )}
+                    style={{ width: `${Math.round(progresoCronograma * 100)}%` }}
+                  />
+                </div>
+                <p className="text-[10px] text-muted-foreground/70">
+                  Avance del plazo en días hábiles: los fines de semana y feriados no consumen plazo.
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </motion.div>

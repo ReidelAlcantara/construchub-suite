@@ -297,7 +297,8 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
                 Cronograma de ejecución
               </CardTitle>
               <CardDescription>
-                Plazo del objeto y control de su cumplimiento.
+                Plazo del objeto y control de su cumplimiento, medido en días
+                hábiles (sin fines de semana ni feriados).
               </CardDescription>
             </div>
             <GlowBadge variant={info.variante} className="self-start sm:self-auto">
@@ -443,7 +444,8 @@ export function CronogramaObraSeccion({ cronograma }: CronogramaObraSeccionProps
                 Cronograma de la obra
               </CardTitle>
               <CardDescription>
-                Consolidado a partir de las fechas registradas en sus objetos de obra.
+                Consolidado a partir de las fechas registradas en sus objetos de
+                obra. Plazos medidos en días hábiles.
               </CardDescription>
             </div>
             <GlowBadge variant={info.variante} className="self-start sm:self-auto">
@@ -564,8 +566,9 @@ function DialogoEditarPlazo({
           <DialogTitle>Cronograma de ejecución</DialogTitle>
           <DialogDescription>
             Registre la fecha de inicio y la fecha de terminación (plazo) del objeto de
-            obra. La obra consolida automáticamente estas fechas. Puede dejar un campo
-            vacío si aún no se conoce.
+            obra. La obra consolida automáticamente estas fechas. Los plazos se
+            cuentan en días hábiles (lunes a viernes, sin feriados). Puede dejar un
+            campo vacío si aún no se conoce.
           </DialogDescription>
         </DialogHeader>
 
@@ -656,12 +659,14 @@ function DialogoTerminarObjeto({
   if (!open && abierta) setAbierta(false)
 
   // Vista previa del resultado según la fecha que va registrando.
+  // Usa la MISMA lógica del dominio (días hábiles) que verá el
+  // usuario al confirmar: una sola fuente de verdad.
   const preview = fechaFin && fechaReal
-    ? fechaReal < fechaFin
-      ? 'El objeto quedará registrado como CUMPLIÓ el cronograma (terminó antes del plazo).'
-      : fechaReal === fechaFin
-        ? 'El objeto quedará registrado como CUMPLIÓ el cronograma (terminó en su fecha).'
-        : `El objeto quedará registrado como TERMINADO CON ATRASO de ${contarDias(fechaFin, fechaReal)} días.`
+    ? `El objeto quedará registrado así: ${calcularEstadoCronograma(
+        { fechaInicio: null, fechaFin, terminada: true, fechaFinReal: fechaReal },
+        undefined,
+        'objeto',
+      ).descripcion}`
     : null
 
   const confirmar = async () => {
@@ -682,7 +687,8 @@ function DialogoTerminarObjeto({
           </DialogTitle>
           <DialogDescription>
             El cronograma del objeto culminará en la fecha que registre como
-            terminación. Se comparará contra el plazo para determinar el cumplimiento.
+            terminación. Se comparará contra el plazo para determinar el
+            cumplimiento; los adelantos y atrasos se cuentan en días hábiles.
           </DialogDescription>
         </DialogHeader>
 
@@ -730,11 +736,4 @@ function DialogoTerminarObjeto({
       </DialogContent>
     </Dialog>
   )
-}
-
-/** Días de calendario entre dos fechas "YYYY-MM-DD" (b - a). */
-function contarDias(a: string, b: string): number {
-  const fa = new Date(`${a}T00:00:00.000Z`).getTime()
-  const fb = new Date(`${b}T00:00:00.000Z`).getTime()
-  return Math.round((fb - fa) / 86_400_000)
 }

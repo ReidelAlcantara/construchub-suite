@@ -11,12 +11,20 @@
 //      real de terminación — el cronograma del objeto culmina en
 //      esa fecha.
 //   3. Si la fecha real de terminación es ANTERIOR O IGUAL al plazo
-//      → CUMPLIÓ el cronograma (con días de adelanto si terminó
-//      antes).
-//   4. Si se registra LUEGO del plazo → terminado con X DÍAS DE
-//      ATRASO.
-//   5. Sin marcar y plazo VENCIÓ → ATRASADO por X días.
-//   6. Sin marcar y plazo VIGENTE → EN TÉRMINO con X días restantes.
+//      → CUMPLIÓ el cronograma (con días hábiles de adelanto si
+//      terminó antes).
+//   4. Si se registra LUEGO del plazo → terminado con X DÍAS
+//      HÁBILES DE ATRASO.
+//   5. Sin marcar y plazo VENCIÓ → ATRASADO por X días hábiles.
+//   6. Sin marcar y plazo VIGENTE → EN TÉRMINO con X días hábiles
+//      restantes.
+//
+// TODOS los conteos de plazos son en DÍAS HÁBILES (v1.20.0):
+//   - día hábil = lunes a viernes que no sea feriado oficial de
+//     Cuba (ver FERIADOS_FIJOS_CUBA y VIERNES_SANTO_CUBA);
+//   - sábados, domingos y feriados NO consumen plazo;
+//   - si la fecha de terminación cae en día no hábil, el plazo se
+//     corre al día hábil siguiente (convención estándar).
 //
 // La OBRA no registra su propio cronograma: lo CONSOLIDA en runtime
 // a partir de las fechas registradas en sus objetos hijos:
@@ -27,9 +35,9 @@
 //   - la obra se considera "terminada" cuando TODOS sus objetos
 //     están terminados, y su fecha real es la última registrada.
 //
-// El conteo es en días de calendario (sin horas), comparando las
-// fechas normalizadas a medianoche UTC. "Hoy" se evalúa en la zona
-// horaria del negocio (America/Havana), igual que el resto de la app.
+// Las fechas se comparan normalizadas a medianoche UTC (sin horas).
+// "Hoy" se evalúa en la zona horaria del negocio (America/Havana),
+// igual que el resto de la app.
 // ===================================================================
 
 /** Variante visual del badge (misma gramática que GlowBadge). */
@@ -52,7 +60,7 @@ export interface InfoCronograma {
   sujeto: SujetoCronograma
   /** Etiqueta corta para badges: "En término", "Atrasada", ... */
   etiqueta: string
-  /** Magnitud en días: restantes, de atraso o de adelanto (null si no aplica). */
+  /** Magnitud en DÍAS HÁBILES: restantes, de atraso o de adelanto (null si no aplica). */
   dias: number | null
   /** Frase completa lista para mostrar bajo el badge. */
   descripcion: string
@@ -102,9 +110,84 @@ export function hoyNegocio(): Date {
   return new Date(Date.UTC(anio, mes - 1, dia))
 }
 
-/** Días de calendario entre dos fechas ya normalizadas (b - a). */
-function diasEntre(a: Date, b: Date): number {
-  return Math.round((b.getTime() - a.getTime()) / 86_400_000)
+// -------------------------------------------------------------------
+// DÍAS HÁBILES (v1.20.0)
+// -------------------------------------------------------------------
+
+/**
+ * Feriados oficiales de Cuba de fecha fija (formato "MM-DD").
+ * Fuente: calendario oficial de feriados del país.
+ */
+const FERIADOS_FIJOS_CUBA: readonly string[] = [
+  '01-01', // Triunfo de la Revolución / Año Nuevo
+  '01-02', // Día de la Victoria
+  '05-01', // Día Internacional de los Trabajadores
+  '07-25', // Jornada del 26 de julio
+  '07-26', // Día de la Rebeldía Nacional
+  '07-27', // Jornada del 26 de julio
+  '10-10', // Grito de Yara (inicio de las guerras de independencia)
+  '12-25', // Navidad
+]
+
+/**
+ * Viernes Santo (feriado movible) por año. Ampliar la tabla al
+ * acercarse el horizonte: la fecha depende del calendario lunar.
+ */
+const VIERNES_SANTO_CUBA: Readonly<Record<number, string>> = {
+  2025: '04-18',
+  2026: '04-03',
+  2027: '03-26',
+  2028: '04-14',
+  2029: '03-30',
+  2030: '04-19',
+}
+
+/** "MM-DD" de una fecha ya normalizada a medianoche UTC. */
+function claveMesDia(fecha: Date): string {
+  return fecha.toISOString().slice(5, 10)
+}
+
+/** true si la fecha es un feriado oficial de Cuba. */
+export function esFeriadoCuba(fecha: Date): boolean {
+  const clave = claveMesDia(fecha)
+  if (FERIADOS_FIJOS_CUBA.includes(clave)) return true
+  return VIERNES_SANTO_CUBA[fecha.getUTCFullYear()] === clave
+}
+
+/** true si la fecha cae de lunes a viernes y no es feriado. */
+export function esDiaHabil(fecha: Date): boolean {
+  const diaSemana = fecha.getUTCDay() // 0 = domingo, 6 = sábado
+  return diaSemana !== 0 && diaSemana !== 6 && !esFeriadoCuba(fecha)
+}
+
+/**
+ * La propia fecha si es hábil; si no, el PRÓXIMO día hábil (salta
+ * fines de semana y feriados). Un plazo que vence en día no hábil
+ * se corre al día hábil siguiente.
+ */
+export function siguienteDiaHabil(fecha: Date): Date {
+  const d = new Date(fecha.getTime())
+  while (!esDiaHabil(d)) {
+    d.setUTCDate(d.getUTCDate() + 1)
+  }
+  return d
+}
+
+/**
+ * Días hábiles del intervalo (desde, hasta]: cuenta los días
+ * hábiles ESTRICTAMENTE posteriores a "desde", hasta "hasta"
+ * inclusive ("hasta" solo cuenta si es hábil). Devuelve 0 si
+ * "hasta" <= "desde". Los fines de semana y feriados no suman.
+ */
+export function contarDiasHabiles(desde: Date, hasta: Date): number {
+  if (hasta.getTime() <= desde.getTime()) return 0
+  let dias = 0
+  const cursor = new Date(desde.getTime())
+  while (cursor.getTime() < hasta.getTime()) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+    if (esDiaHabil(cursor)) dias++
+  }
+  return dias
 }
 
 /** true si la cadena/fecha es inválida o imposible de interpretar. */
@@ -174,22 +257,26 @@ export function calcularEstadoCronograma(
       }
     }
 
+    // Plazo EFECTIVO: si la fecha de terminación cae en día no
+    // hábil (sábado, domingo o feriado), el plazo se corre al día
+    // hábil siguiente — los días no hábiles no consumen plazo.
     const fin = aMedianocheUTC(fechaFin)
-    const desvio = diasEntre(fin, real) // >0 = atraso, <0 = adelanto
+    const finEfectivo = siguienteDiaHabil(fin)
 
-    if (desvio < 0) {
-      // Terminó ANTES del plazo → cumplió, con adelanto.
+    if (real.getTime() < finEfectivo.getTime()) {
+      // Terminó ANTES del plazo efectivo → cumplió, con adelanto.
+      const adelanto = contarDiasHabiles(real, finEfectivo)
       return {
         estado: 'terminada-adelanto',
         sujeto,
         etiqueta: 'Cumplió el cronograma',
-        dias: -desvio,
-        descripcion: `${t.S} cumplió el cronograma: terminó ${-desvio} ${pluralDias(-desvio)} antes del plazo (${t.participio} el ${formatoCorto(real)}).`,
+        dias: adelanto,
+        descripcion: `${t.S} cumplió el cronograma: terminó ${adelanto} ${pluralDiasHabiles(adelanto)} antes del plazo (${t.participio} el ${formatoCorto(real)}).`,
         variante: 'success',
       }
     }
-    if (desvio === 0) {
-      // Terminó EXACTAMENTE en la fecha de terminación → cumplió.
+    if (real.getTime() === finEfectivo.getTime()) {
+      // Terminó EXACTAMENTE en el plazo efectivo → cumplió.
       return {
         estado: 'terminada-en-plazo',
         sujeto,
@@ -199,13 +286,26 @@ export function calcularEstadoCronograma(
         variante: 'success',
       }
     }
-    // Terminó LUEGO de la fecha de terminación → atraso.
+    // Terminó LUEGO del plazo efectivo → atraso en días hábiles.
+    const atraso = contarDiasHabiles(finEfectivo, real)
+    if (atraso === 0) {
+      // Terminó en un día no hábil inmediatamente posterior al
+      // plazo sin consumir ningún día hábil → se considera en plazo.
+      return {
+        estado: 'terminada-en-plazo',
+        sujeto,
+        etiqueta: 'Cumplió el cronograma',
+        dias: 0,
+        descripcion: `${t.S} cumplió el cronograma: se registró como ${t.participio} el ${formatoCorto(real)}, dentro del plazo hábil.`,
+        variante: 'success',
+      }
+    }
     return {
       estado: 'terminada-atraso',
       sujeto,
-      etiqueta: `${t.participio[0].toUpperCase() + t.participio.slice(1)} con ${desvio} ${pluralDias(desvio)} de atraso`,
-      dias: desvio,
-      descripcion: `${t.S} se terminó con ${desvio} ${pluralDias(desvio)} de atraso: el plazo vencía el ${formatoCorto(fin)} y se registró como ${t.participio} el ${formatoCorto(real)}.`,
+      etiqueta: `${t.participio[0].toUpperCase() + t.participio.slice(1)} con ${atraso} ${pluralDiasHabiles(atraso)} de atraso`,
+      dias: atraso,
+      descripcion: `${t.S} se terminó con ${atraso} ${pluralDiasHabiles(atraso)} de atraso: el plazo vencía el ${formatoCorto(fin)} y se registró como ${t.participio} el ${formatoCorto(real)}.`,
       variante: 'warning',
     }
   }
@@ -224,31 +324,45 @@ export function calcularEstadoCronograma(
 
   // --- Caso 3: no terminado → vigencia del plazo ---
   const fin = aMedianocheUTC(fechaFin)
-  const vencidos = diasEntre(fin, hoy) // >0 = el plazo ya venció
+  const finEfectivo = siguienteDiaHabil(fin)
+  // Días hábiles ya consumidos DESPUÉS del plazo (el atraso).
+  const vencidos = contarDiasHabiles(finEfectivo, hoy)
 
   if (vencidos > 0) {
-    // Plazo vencido y sin marcar terminado → atrasado por X días.
+    // Plazo vencido y sin marcar terminado → atrasado por X días hábiles.
     return {
       estado: 'atrasada',
       sujeto,
-      etiqueta: `Atrasad${t.genero} por ${vencidos} ${pluralDias(vencidos)}`,
+      etiqueta: `Atrasad${t.genero} por ${vencidos} ${pluralDiasHabiles(vencidos)}`,
       dias: vencidos,
-      descripcion: `${t.S} está atrasad${t.genero} por ${vencidos} ${pluralDias(vencidos)}: el plazo vencía el ${formatoCorto(fin)} y aún no se ha marcado como ${t.participio}.`,
+      descripcion: `${t.S} está atrasad${t.genero} por ${vencidos} ${pluralDiasHabiles(vencidos)}: el plazo vencía el ${formatoCorto(fin)} y aún no se ha marcado como ${t.participio}.`,
       variante: 'danger',
     }
   }
 
-  // Plazo aún vigente → en término con X días restantes.
-  const restantes = -vencidos // 0 si vence hoy
+  // Plazo aún vigente → en término con X días hábiles restantes.
+  const restantes = contarDiasHabiles(hoy, finEfectivo)
+  if (restantes === 0) {
+    // O vence hoy (finEfectivo == hoy), o estamos en un día no
+    // hábil inmediatamente posterior al plazo sin atraso consumido.
+    const venceHoy = finEfectivo.getTime() === hoy.getTime()
+    return {
+      estado: 'en-termino',
+      sujeto,
+      etiqueta: venceHoy ? 'Vence hoy' : 'En término',
+      dias: 0,
+      descripcion: venceHoy
+        ? `${t.S} se encuentra en término: el plazo de terminación vence hoy (${formatoCorto(fin)}).`
+        : `${t.S} se encuentra en término: el plazo vencía el ${formatoCorto(fin)}, día no hábil; el atraso comenzará a contarse en el próximo día hábil.`,
+      variante: 'info',
+    }
+  }
   return {
     estado: 'en-termino',
     sujeto,
-    etiqueta: restantes === 0 ? 'Vence hoy' : 'En término',
+    etiqueta: 'En término',
     dias: restantes,
-    descripcion:
-      restantes === 0
-        ? `${t.S} se encuentra en término: el plazo de terminación vence hoy (${formatoCorto(fin)}).`
-        : `${t.S} se encuentra en término: ${restantes} ${pluralDias(restantes)} restantes hasta el ${formatoCorto(fin)}.`,
+    descripcion: `${t.S} se encuentra en término: ${restantes} ${pluralDiasHabiles(restantes)} restantes hasta el ${formatoCorto(finEfectivo)}.`,
     variante: 'info',
   }
 }
@@ -352,7 +466,8 @@ export function consolidarCronograma(
  * Fracción del plazo transcurrido [0..1] para la barra del cronograma.
  * - En curso: desde fechaInicio hasta hoy (acotado al plazo).
  * - Terminado: desde fechaInicio hasta fechaFinReal.
- * Requiere fechaInicio y fechaFin; si no, null (no hay barra).
+ * El avance se mide en DÍAS HÁBILES: la barra no avanza en fines de
+ * semana ni feriados. Requiere fechaInicio y fechaFin; si no, null.
  */
 export function progresoCronograma(
   datos: DatosCronograma,
@@ -361,8 +476,8 @@ export function progresoCronograma(
   if (!fechaValida(datos.fechaInicio) || !fechaValida(datos.fechaFin)) return null
 
   const inicio = aMedianocheUTC(datos.fechaInicio)
-  const fin = aMedianocheUTC(datos.fechaFin)
-  const total = diasEntre(inicio, fin)
+  const finEfectivo = siguienteDiaHabil(aMedianocheUTC(datos.fechaFin))
+  const total = contarDiasHabiles(inicio, finEfectivo)
   if (total <= 0) return 1
 
   const referencia =
@@ -370,7 +485,7 @@ export function progresoCronograma(
       ? aMedianocheUTC(datos.fechaFinReal)
       : hoy
 
-  const transcurridos = diasEntre(inicio, referencia)
+  const transcurridos = contarDiasHabiles(inicio, referencia)
   return Math.min(1, Math.max(0, transcurridos / total))
 }
 
@@ -388,9 +503,9 @@ export function formatoCorto(fecha: Date): string {
   })
 }
 
-/** "día" / "días" */
-export function pluralDias(n: number): string {
-  return n === 1 ? 'día' : 'días'
+/** "día hábil" / "días hábiles" */
+export function pluralDiasHabiles(n: number): string {
+  return n === 1 ? 'día hábil' : 'días hábiles'
 }
 
 /**
@@ -405,15 +520,15 @@ export function etiquetaCompacta(info: InfoCronograma): string {
     case 'sin-cronograma':
       return 'Sin plazo'
     case 'terminada-adelanto':
-      return d && d > 0 ? `Cumplió · ${d}d adelanto` : 'Cumplió'
+      return d && d > 0 ? `Cumplió · ${d}d háb. adelanto` : 'Cumplió'
     case 'terminada-en-plazo':
       return 'Cumplió el cronograma'
     case 'terminada-atraso':
-      return `${t.participio[0].toUpperCase() + t.participio.slice(1)} · ${d ?? 0}d atraso`
+      return `${t.participio[0].toUpperCase() + t.participio.slice(1)} · ${d ?? 0}d háb. atraso`
     case 'atrasada':
-      return `Atrasad${t.genero} · ${d ?? 0}d`
+      return `Atrasad${t.genero} · ${d ?? 0}d háb.`
     case 'en-termino':
-      return d === 0 ? 'Vence hoy' : `En término · ${d}d`
+      return d === 0 ? 'Vence hoy' : `En término · ${d}d háb.`
   }
 }
 

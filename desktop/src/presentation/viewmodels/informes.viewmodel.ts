@@ -7,6 +7,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import type { InfoCronograma } from '@/domain/cronograma'
 
 export interface InformeObjetoData {
   objeto: {
@@ -27,7 +28,17 @@ export interface InformeObjetoData {
     usuario: { id: string; nombre: string }
     ejercicio: { id: string; anio: number; nombre: string }
     createdAt: string
+    // Cronograma de ejecución registrado en el objeto (v1.20.0).
+    fechaInicio: string | null
+    fechaFin: string | null
+    terminada: boolean
+    fechaFinReal: string | null
   }
+  /**
+   * Estado del cronograma de ejecución del objeto, calculado en el
+   * servidor con domain/cronograma (días hábiles) + progreso [0..1].
+   */
+  cronograma: InfoCronograma & { progreso: number | null }
   finanzas: {
     valorContratoInicial: number
     suplementos: {

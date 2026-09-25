@@ -24,10 +24,22 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.19.0'
+export const VERSION_ACTUAL = '1.20.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.19.0 — Actual ===
+  // === v1.20.0 — Actual ===
+  {
+    version: '1.20.0',
+    fecha: '2026-09-25',
+    titulo: 'Plazos en días hábiles y cronograma en el informe del objeto',
+    cambios: [
+      { tipo: 'feature', descripcion: 'Todos los plazos del cronograma de ejecución se cuentan ahora en DÍAS HÁBILES: sábados, domingos y feriados oficiales de Cuba (1 y 2 de enero, 1 de mayo, 25-27 de julio, 10 de octubre, 25 de diciembre y Viernes Santo) no consumen plazo. Si la fecha de terminación cae en día no hábil, el plazo se corre al día hábil siguiente.' },
+      { tipo: 'feature', descripcion: 'La barra de avance del cronograma también se mide en días hábiles: no avanza durante los fines de semana ni feriados, reflejando el consumo real del plazo.' },
+      { tipo: 'feature', descripcion: 'El INFORME de cada objeto de obra (módulo Informes) incorpora una nueva sección "Cronograma de ejecución": estado con badge, fechas de inicio, plazo y terminación real, avance del plazo y descripción del cumplimiento — todo contado en días hábiles. La exportación a PDF del informe incluye la misma sección.' },
+      { tipo: 'feature', descripcion: 'Nuevas alertas en el informe del objeto: cronograma atrasado (días hábiles de atraso), terminado con atraso y aviso de vencimiento próximo (5 o menos días hábiles restantes).' },
+      { tipo: 'refactor', descripcion: 'La vista previa del diálogo "Marcar objeto como terminado" usa ahora la misma lógica del dominio que el estado final (una sola fuente de verdad), mostrando exactamente el resultado que quedará registrado.' },
+    ],
+  },
   {
     version: '1.19.0',
     fecha: '2026-09-25',
