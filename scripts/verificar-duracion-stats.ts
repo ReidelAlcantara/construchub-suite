@@ -10,10 +10,10 @@ const iso = (d: Date) => d.toISOString().slice(0, 10)
 const d = (s: string) => new Date(`${s}T00:00:00Z`)
 
 let fallos = 0
-function check(nombre: string, cond: boolean, detalle: string) {
+function check(nombre: string, cond: boolean, detalle?: string) {
   if (!cond) {
     fallos++
-    console.log(`✗ ${nombre}: ${detalle}`)
+    console.log(`✗ ${nombre}${detalle ? ': ' + detalle : ''}`)
   } else {
     console.log(`✓ ${nombre}`)
   }
