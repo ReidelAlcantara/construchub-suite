@@ -18,13 +18,22 @@
 //   - completa (por defecto): etiqueta + select + ayuda de la
 //     modalidad activa — para cabeceras de sección.
 //   - compacta: solo el select — para toolbars de listas.
+//
+// v1.24.0 (fix overflow, obra y detalle de objeto): los ítems se
+// construyen con las primitivas crudas de Radix para que SOLO la
+// etiqueta viaje dentro de ItemText. Radix espeja TODO el contenido
+// de ItemText en el disparador (SelectValue): al incluir también la
+// descripción larga, el disparador medía ~380 px de ancho y sobresalía
+// de la grilla/tarjeta que lo contiene (y el menú, igual de ancho).
+// La descripción se renderiza FUERA de ItemText: visible en el menú,
+// nunca en el disparador.
 // ===================================================================
 
-import { CalendarClock } from 'lucide-react'
+import * as SelectPrimitive from '@radix-ui/react-select'
+import { CalendarClock, CheckIcon } from 'lucide-react'
 import {
   Select,
   SelectContent,
-  SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -72,23 +81,34 @@ export function SelectorModalidadDias({
         >
           <SelectValue placeholder="Conteo de días" />
         </SelectTrigger>
-        {/* v1.23.0 (fix): el menú ya no se desborda fuera de la tarjeta
-            que lo contiene — su anchura se ajusta a la del disparador
-            (las descripciones envuelven) y se alinea al borde derecho
-            para crecer hacia adentro en tarjetas estrechas. */}
+        {/* v1.23.0: anchura ligada al disparador y alineada al borde
+            derecho para crecer hacia adentro. v1.24.0: min-w para que
+            las descripciones respiren sin ensanchar el disparador. */}
         <SelectContent
           align="end"
-          className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+          className="w-[var(--radix-select-trigger-width)] min-w-56 max-w-[calc(100vw-2rem)]"
         >
           {MODALIDADES_DIAS_PLAZO.map((m) => (
-            <SelectItem key={m.valor} value={m.valor} className="text-xs">
-              <span className="flex flex-col gap-0.5 py-0.5">
-                <span>{m.etiqueta}</span>
-                <span className="text-[0.6875rem] leading-snug text-muted-foreground">
-                  {m.descripcion}
-                </span>
+            // Ítem crudo (no el wrapper SelectItem): el wrapper
+            // envuelve TODOS los hijos en ItemText y Radix los espeja
+            // en el disparador. Aquí ItemText recibe solo la etiqueta.
+            <SelectPrimitive.Item
+              key={m.valor}
+              value={m.valor}
+              className="focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default select-none flex-col items-start gap-0.5 rounded-sm py-1.5 pr-8 pl-2 text-xs outline-hidden data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+            >
+              <span className="absolute right-2 top-2 flex size-3.5 items-center justify-center">
+                <SelectPrimitive.ItemIndicator>
+                  <CheckIcon className="size-4" />
+                </SelectPrimitive.ItemIndicator>
               </span>
-            </SelectItem>
+              <SelectPrimitive.ItemText asChild>
+                <span className="font-medium">{m.etiqueta}</span>
+              </SelectPrimitive.ItemText>
+              <span className="text-[0.6875rem] leading-snug text-muted-foreground">
+                {m.descripcion}
+              </span>
+            </SelectPrimitive.Item>
           ))}
         </SelectContent>
       </Select>

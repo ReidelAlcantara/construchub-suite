@@ -63,6 +63,7 @@ import { CertificacionesSeccion } from './certificaciones-seccion'
 import { AreasEstructuraPanel } from './areas-estructura-panel'
 import { CronogramaObjetoSeccion } from './cronograma-seccion'
 import { InformeEjecucionPanel } from './informe-ejecucion-panel'
+import { PorcentajeCertificado } from '@/presentation/components/compartidos/porcentaje-certificado'
 import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
 
@@ -473,9 +474,17 @@ export function ObjetoDetalle({
                     Total Certificado
                   </p>
                 </div>
-                <p className="text-xl font-display font-bold text-foreground">
-                  {formatCUP(objeto.totalCertificado)}
-                </p>
+                <div className="flex items-center flex-wrap gap-2">
+                  <p className="text-xl font-display font-bold text-foreground">
+                    {formatCUP(objeto.totalCertificado)}
+                  </p>
+                  {/* v1.24.0: pequeño diálogo con el % real sobre el
+                      valor contratado (hover o foco/tap en la píldora). */}
+                  <PorcentajeCertificado
+                    totalCertificado={objeto.totalCertificado}
+                    valorContratado={objeto.valorTotalContratado}
+                  />
+                </div>
                 <p className="text-xs text-muted-foreground mt-1">
                   Certificaciones de obra registradas
                 </p>

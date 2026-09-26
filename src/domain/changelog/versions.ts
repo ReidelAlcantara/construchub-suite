@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.23.0'
+export const VERSION_ACTUAL = '1.24.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.23.0 — Actual ===
+  // === v1.24.0 — Actual ===
+  {
+    version: '1.24.0',
+    fecha: '2026-09-26',
+    titulo: 'Corrección del desbordamiento del conteo de días y % certificado del valor contratado',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'CORREGIDO EL DESBORDAMIENTO del selector de conteo de días (sábados hábiles / lunes a viernes / calendario), tanto en el cronograma de la OBRA como en el del detalle del OBJETO de obra: el disparador espejaba también la descripción larga de la opción y medía ~380 px, sobresaliendo de la grilla que lo contiene. Ahora muestra solo la etiqueta de la modalidad activa (144 px), el menú crece hacia adentro de la tarjeta y las descripciones se leen únicamente en el menú desplegado.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'La estadística TOTAL CERTIFICADO del resumen financiero — en el detalle de la obra (consolidado y por objeto) y en el detalle de cada objeto de obra — incorpora un pequeño diálogo (píldora con icono): X % DEL VALOR CONTRATADO, calculado en vivo (total certificado / valor contratado), con el detalle de los importes certificados y contratados y lo que queda por certificar. La píldora cambia de tono al 100 % exacto (cian) y en sobregiro > 100 % (rojo), y muestra «N/D» si falta el valor contratado.',
+      },
+    ],
+  },
+  // === v1.23.0 ===
   {
     version: '1.23.0',
     fecha: '2026-09-26',

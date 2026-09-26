@@ -74,6 +74,7 @@ import {
   etiquetaCompacta,
 } from '@/domain/cronograma'
 import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
+import { PorcentajeCertificado } from '@/presentation/components/compartidos/porcentaje-certificado'
 import { toast } from 'sonner'
 
 interface ObraDetalleProps {
@@ -277,9 +278,17 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
                 <p className="text-xs text-muted-foreground uppercase tracking-wider">
                   Total Certificado
                 </p>
-                <p className="font-display text-lg font-bold truncate">
-                  {formatCUP(totales.totalCertificado)}
-                </p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <p className="font-display text-lg font-bold truncate">
+                    {formatCUP(totales.totalCertificado)}
+                  </p>
+                  {/* v1.24.0: pequeño diálogo con el % real sobre el
+                      valor contratado (hover o foco/tap en la píldora). */}
+                  <PorcentajeCertificado
+                    totalCertificado={totales.totalCertificado}
+                    valorContratado={totales.totalContratado || null}
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -774,9 +783,16 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
                         Total Certificado
                       </p>
                     </div>
-                    <p className="text-base font-display font-bold text-foreground">
-                      {formatCUP(objeto.totalCertificado)}
-                    </p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <p className="text-base font-display font-bold text-foreground truncate">
+                        {formatCUP(objeto.totalCertificado)}
+                      </p>
+                      {/* v1.24.0: % real sobre el valor contratado. */}
+                      <PorcentajeCertificado
+                        totalCertificado={objeto.totalCertificado}
+                        valorContratado={objeto.valorTotalContratado}
+                      />
+                    </div>
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       Certificaciones de obra
                     </p>
