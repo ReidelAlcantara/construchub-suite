@@ -37,6 +37,11 @@ export function useObjetosObra(obraId: string | null) {
         nombre: string
         constructorContratado: string
         numeroContrato: string
+        // Identificación fiscal (v1.23.0: la usa el Informe de
+        // Ejecución de Inversiones como fuente del inversionista).
+        constructorNit: string | null
+        entidadInversionistaNombre: string | null
+        entidadInversionistaNit: string | null
         // Valores financieros (CUP) — pueden ser null.
         valorContratoInicial: number | null
         suplemento1: number | null

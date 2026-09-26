@@ -33,6 +33,7 @@ import {
   Loader2,
   Flag,
   Layers,
+  Timer,
 } from 'lucide-react'
 import {
   Card,
@@ -66,11 +67,15 @@ import { GlowBadge } from '@/presentation/components/ui-futurista'
 import {
   calcularEstadoCronograma,
   progresoCronograma,
+  estadisticasCronograma,
+  calcularFechaFinDesdeDuracion,
+  diasDuracionPlazo,
   etiquetaCompacta,
   modalidadDiasInfo,
   hoyISO,
   isoSoloFecha,
   type DatosCronograma,
+  type EstadisticasCronograma,
   type InfoCronograma,
   type ModalidadDiasPlazo,
 } from '@/domain/cronograma'
@@ -90,11 +95,13 @@ interface LineaTiempoProps {
   fechaInicio: string | null
   fechaFin: string | null
   progreso: number | null
+  /** Estadísticas del plazo (v1.23.0): totales, transcurridos, restantes. */
+  estadisticas: EstadisticasCronograma | null
   info: InfoCronograma
   terminada: boolean
 }
 
-function LineaTiempo({ fechaInicio, fechaFin, progreso, info, terminada }: LineaTiempoProps) {
+function LineaTiempo({ fechaInicio, fechaFin, progreso, estadisticas, info, terminada }: LineaTiempoProps) {
   // Color de la barra según el estado del cronograma.
   const colorBarra =
     info.estado === 'atrasada'
@@ -154,7 +161,48 @@ function LineaTiempo({ fechaInicio, fechaFin, progreso, info, terminada }: Linea
         </div>
       </div>
 
-      {/* Porcentaje del plazo transcurrido */}
+      {/* === Estadísticas del plazo (v1.23.0) ===
+          Además del porcentaje: días totales (plan 100%), días
+          transcurridos (real) y restantes o de atraso, en la unidad
+          de la modalidad activa. */}
+      {estadisticas && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <MiniEstadistica
+            etiqueta="Días de plazo"
+            valor={`${estadisticas.diasTotales}`}
+            sub="Plan: 100%"
+          />
+          <MiniEstadistica
+            etiqueta="Transcurridos"
+            valor={`${estadisticas.diasTranscurridos}`}
+            sub={`${Math.round(estadisticas.progreso * 100)}% del plazo`}
+            enfatizado
+          />
+          {info.estado === 'atrasada' ? (
+            <MiniEstadistica
+              etiqueta="Atraso"
+              valor={`${info.dias ?? 0}`}
+              sub="Días vencidos"
+              tono="destructive"
+            />
+          ) : (
+            <MiniEstadistica
+              etiqueta={terminada ? 'Adelanto' : 'Restantes'}
+              valor={terminada ? `${info.dias ?? 0}` : `${estadisticas.diasRestantes}`}
+              sub={terminada ? 'Días antes del plazo' : 'Días hasta el plazo'}
+              tono={terminada ? 'accent' : undefined}
+            />
+          )}
+          <MiniEstadistica
+            etiqueta="Avance real"
+            valor={`${Math.round((progreso ?? estadisticas.progreso) * 100)}%`}
+            sub={terminada ? 'Al terminarse' : 'A hoy'}
+            tono={info.estado === 'atrasada' ? 'destructive' : 'primary'}
+          />
+        </div>
+      )}
+
+      {/* Texto de porcentaje legible (se mantiene como cierre). */}
       {progreso !== null && (
         <p className="text-xs text-muted-foreground -mt-1">
           {terminada
@@ -163,6 +211,49 @@ function LineaTiempo({ fechaInicio, fechaFin, progreso, info, terminada }: Linea
         </p>
       )}
     </>
+  )
+}
+
+/** Celda compacta de estadística (v1.23.0): etiqueta + cifra + subtexto. */
+function MiniEstadistica({
+  etiqueta,
+  valor,
+  sub,
+  enfatizado,
+  tono,
+}: {
+  etiqueta: string
+  valor: string
+  sub: string
+  /** Cifra más grande para la métrica protagonista. */
+  enfatizado?: boolean
+  /** Tono del valor: destructive (peligro), accent (éxito), primary. */
+  tono?: 'destructive' | 'accent' | 'primary'
+}) {
+  const colorValor =
+    tono === 'destructive'
+      ? 'text-destructive'
+      : tono === 'accent'
+        ? 'text-accent'
+        : tono === 'primary'
+          ? 'text-primary'
+          : 'text-foreground'
+  return (
+    <div className="rounded-lg border border-border/60 bg-card/40 px-3 py-2 min-w-0">
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground truncate">
+        {etiqueta}
+      </p>
+      <p
+        className={cn(
+          'font-semibold tabular-nums leading-tight',
+          enfatizado ? 'text-lg' : 'text-base',
+          colorValor,
+        )}
+      >
+        {valor}
+      </p>
+      <p className="text-[10px] text-muted-foreground/80 truncate">{sub}</p>
+    </div>
   )
 }
 
@@ -230,6 +321,8 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
   // Sujeto 'objeto': textos y badges en masculino ("atrasado").
   const info = calcularEstadoCronograma(objeto, undefined, 'objeto', modalidad)
   const progreso = progresoCronograma(objeto, undefined, modalidad)
+  // v1.23.0: estadísticas — días totales, transcurridos y restantes.
+  const estadisticas = estadisticasCronograma(objeto, undefined, modalidad)
   const tienePlazo = Boolean(objeto.fechaInicio && objeto.fechaFin)
 
   /** Guardar el plazo (inicio + terminación). */
@@ -317,7 +410,7 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
               </GlowBadge>
               {/* v1.21.0: cómo se cuentan los días (sábados hábiles por
                   defecto). Preferencia persistida y compartida. */}
-              <SelectorModalidadDias compacto className="w-auto" />
+              <SelectorModalidadDias compacto className="w-full sm:w-auto" />
             </div>
           </div>
         </CardHeader>
@@ -328,6 +421,7 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
               fechaInicio={objeto.fechaInicio}
               fechaFin={objeto.fechaFin}
               progreso={progreso}
+              estadisticas={estadisticas}
               info={info}
               terminada={objeto.terminada}
             />
@@ -446,6 +540,8 @@ export function CronogramaObraSeccion({ cronograma }: CronogramaObraSeccionProps
   // Sujeto 'obra' (default): textos y badges en femenino ("atrasada").
   const info = calcularEstadoCronograma(cronograma, undefined, 'obra', modalidad)
   const progreso = progresoCronograma(cronograma, undefined, modalidad)
+  // v1.23.0: estadísticas — días totales, transcurridos y restantes.
+  const estadisticas = estadisticasCronograma(cronograma, undefined, modalidad)
   const tienePlazo = Boolean(cronograma.fechaInicio && cronograma.fechaFin)
   const total = cronograma.totalObjetos
   const terminados = cronograma.objetosTerminados
@@ -476,7 +572,7 @@ export function CronogramaObraSeccion({ cronograma }: CronogramaObraSeccionProps
               </GlowBadge>
               {/* v1.21.0: cómo se cuentan los días (sábados hábiles por
                   defecto). Preferencia persistida y compartida. */}
-              <SelectorModalidadDias compacto className="w-auto" />
+              <SelectorModalidadDias compacto className="w-full sm:w-auto" />
             </div>
           </div>
         </CardHeader>
@@ -487,6 +583,7 @@ export function CronogramaObraSeccion({ cronograma }: CronogramaObraSeccionProps
               fechaInicio={cronograma.fechaInicio}
               fechaFin={cronograma.fechaFin}
               progreso={progreso}
+              estadisticas={estadisticas}
               info={info}
               terminada={cronograma.terminada}
             />
@@ -561,6 +658,11 @@ function DialogoEditarPlazo({
   const [inicio, setInicio] = useState(fechaInicial)
   const [fin, setFin] = useState(finInicial)
   const [error, setError] = useState<string | null>(null)
+  // v1.23.0: modo de registro del plazo — fecha de terminación directa
+  // o DURACIÓN en días (el sistema calcula la fecha de terminación
+  // según la modalidad de conteo activa).
+  const [modo, setModo] = useState<'fecha' | 'duracion'>('fecha')
+  const [duracion, setDuracion] = useState('')
 
   // Reiniciar al abrir con los valores actuales del objeto.
   // (patron "ajustar durante el render", sin efecto)
@@ -570,12 +672,52 @@ function DialogoEditarPlazo({
     setInicio(fechaInicial)
     setFin(finInicial)
     setError(null)
+    // Si ya hay plazo registrado se edita por fecha; si no, la vía
+    // natural es inicio + duración (el sistema calcula la fecha).
+    setModo(finInicial ? 'fecha' : 'duracion')
+    setDuracion(
+      fechaInicial && finInicial
+        ? String(diasDuracionPlazo(fechaInicial, finInicial, modalidad))
+        : '',
+    )
   }
   if (!open && abierta) setAbierta(false)
 
+  const infoModalidad = modalidadDiasInfo(modalidad)
+
+  // === Modo duración: fecha de terminación calculada en vivo ===
+  // Solo requiere inicio + cantidad de días válida.
+  const duracionNum = Number(duracion)
+  const duracionValida =
+    duracion.trim() !== '' && Number.isFinite(duracionNum) && duracionNum >= 1
+  const finCalculado =
+    modo === 'duracion' && inicio && duracionValida
+      ? calcularFechaFinDesdeDuracion(new Date(`${inicio}T00:00:00Z`), duracionNum, modalidad)
+      : null
+  const finCalculadoISO = finCalculado ? finCalculado.toISOString().slice(0, 10) : null
+
+  // === Modo fecha: duración equivalente (informativa) ===
+  const duracionEquivalente =
+    modo === 'fecha' && inicio && fin && fin > inicio
+      ? diasDuracionPlazo(inicio, fin, modalidad)
+      : null
+
   const validar = (): string | null => {
-    if (inicio && fin && fin < inicio) {
-      return 'La fecha de terminación no puede ser anterior a la fecha de inicio.'
+    if (modo === 'fecha') {
+      if (inicio && fin && fin < inicio) {
+        return 'La fecha de terminación no puede ser anterior a la fecha de inicio.'
+      }
+      return null
+    }
+    // Modo duración: exige inicio y una duración coherente.
+    if (!inicio) {
+      return 'Para calcular la fecha de terminación registre primero la fecha de inicio.'
+    }
+    if (!duracionValida) {
+      return 'Indique la duración del plazo en días (número entero mayor o igual que 1).'
+    }
+    if (!Number.isInteger(duracionNum)) {
+      return 'La duración debe ser un número entero de días.'
     }
     return null
   }
@@ -586,7 +728,10 @@ function DialogoEditarPlazo({
       setError(err)
       return
     }
-    await onGuardar(inicio || null, fin || null)
+    // En modo duración, el sistema calcula la fecha de terminación
+    // (dominio) y se guarda como el plazo del objeto.
+    const finAGuardar = modo === 'duracion' ? finCalculadoISO : fin
+    await onGuardar(inicio || null, finAGuardar || null)
   }
 
   return (
@@ -595,14 +740,16 @@ function DialogoEditarPlazo({
         <DialogHeader>
           <DialogTitle>Cronograma de ejecución</DialogTitle>
           <DialogDescription>
-            Registre la fecha de inicio y la fecha de terminación (plazo) del objeto de
-            obra. La obra consolida automáticamente estas fechas. Los plazos se
-            cuentan en {modalidadDiasInfo(modalidad).unidadPlural} ({modalidadDiasInfo(modalidad).etiqueta.toLowerCase()}).
-            Puede dejar un campo vacío si aún no se conoce.
+            Registre la fecha de inicio del objeto de obra y defina el plazo por{' '}
+            <strong>fecha de terminación</strong> o por <strong>duración en días</strong>{' '}
+            — el sistema calcula la terminación según el conteo de días activo (
+            {infoModalidad.etiqueta.toLowerCase()}). La obra consolida automáticamente
+            estas fechas.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-4">
+          {/* === Fecha de inicio (común a ambos modos) === */}
           <div className="space-y-1.5">
             <Label htmlFor="crono-inicio">Fecha de inicio</Label>
             <div className="relative">
@@ -620,22 +767,135 @@ function DialogoEditarPlazo({
             </div>
           </div>
 
+          {/* === Conmutador de modo (v1.23.0) === */}
           <div className="space-y-1.5">
-            <Label htmlFor="crono-fin">Fecha de terminación</Label>
-            <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                id="crono-fin"
-                type="date"
-                value={fin}
-                onChange={(e) => {
-                  setFin(e.target.value)
+            <Label>¿Cómo define la terminación?</Label>
+            <div
+              className="grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-muted/30 p-1"
+              role="tablist"
+              aria-label="Modo de definición del plazo"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modo === 'fecha'}
+                onClick={() => {
+                  setModo('fecha')
                   setError(null)
                 }}
-                className="pl-9"
-              />
+                className={cn(
+                  'flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  modo === 'fecha'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                )}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                Fecha directa
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modo === 'duracion'}
+                onClick={() => {
+                  setModo('duracion')
+                  setError(null)
+                }}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  modo === 'duracion'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                )}
+              >
+                <Timer className="h-3.5 w-3.5" />
+                Duración en días
+              </button>
             </div>
           </div>
+
+          {modo === 'fecha' ? (
+            /* === Modo fecha: input directo + duración equivalente === */
+            <div className="space-y-1.5">
+              <Label htmlFor="crono-fin">Fecha de terminación</Label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  id="crono-fin"
+                  type="date"
+                  value={fin}
+                  onChange={(e) => {
+                    setFin(e.target.value)
+                    setError(null)
+                  }}
+                  className="pl-9"
+                />
+              </div>
+              {duracionEquivalente !== null && (
+                <p className="text-xs text-muted-foreground">
+                  Equivale a <span className="font-semibold text-foreground">{duracionEquivalente} {' '}
+                  {infoModalidad.unidadPlural}</span> de ejecución desde el inicio.
+                </p>
+              )}
+            </div>
+          ) : (
+            /* === Modo duración: días + terminación calculada === */
+            <div className="space-y-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="crono-duracion">
+                  Duración del plazo ({infoModalidad.unidadPlural})
+                </Label>
+                <div className="relative">
+                  <Timer className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                  <Input
+                    id="crono-duracion"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    placeholder="180"
+                    value={duracion}
+                    onChange={(e) => {
+                      setDuracion(e.target.value)
+                      setError(null)
+                    }}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              {/* Vista previa de la terminación calculada (dominio). */}
+              <div
+                className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm"
+                aria-live="polite"
+              >
+                {finCalculadoISO ? (
+                  <>
+                    <p className="flex items-center gap-2">
+                      <CalendarRange className="h-4 w-4 text-primary flex-shrink-0" />
+                      <span>
+                        Terminación calculada:{' '}
+                        <strong className="text-foreground">
+                          {formatFechaUTC(finCalculadoISO)}
+                        </strong>
+                      </span>
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {Math.floor(duracionNum)} {infoModalidad.unidadPlural} contados desde el{' '}
+                      {formatFechaUTC(inicio)} bajo «{infoModalidad.etiqueta}». El plazo se
+                      guardará con esta fecha.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {inicio
+                      ? 'Indique la duración para calcular la fecha de terminación.'
+                      : 'Registre primero la fecha de inicio para calcular la terminación.'}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (

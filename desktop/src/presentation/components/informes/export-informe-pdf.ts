@@ -6,6 +6,9 @@
 //   - Datos generales (obra, constructor, entidad inversionista, NITs)
 //   - Cronograma de ejecución: plazo, estado según la modalidad de
 //     conteo y avance (v1.20.0 · v1.21.0)
+//   - Informe de Ejecución de Inversiones: el último elaborado,
+//     con actores, cronograma (plan 100% / real %) y redacción
+//     (v1.23.0)
 //   - Resumen financiero (4 KPIs con cajas destacadas)
 //   - Tabla de certificaciones del ejercicio
 //   - Resumen de almacén vinculado
@@ -45,7 +48,7 @@ export async function exportarInformeObjetoPDF(
   informe: InformeObjetoData,
   opts: { esAdmin?: boolean } = {},
 ): Promise<void> {
-  const { objeto, cronograma, cronogramaModalidad, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
+  const { objeto, cronograma, cronogramaModalidad, ultimoInformeEjecucion, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
   const { esAdmin = false } = opts
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
@@ -186,6 +189,115 @@ export async function exportarInformeObjetoPDF(
     )
     doc.text(lineasDescripcion, margin, y)
     y += lineasDescripcion.length * 4 + 6
+  }
+
+  // ============================================================
+  // SECCIÓN 1.6: INFORME DE EJECUCIÓN DE INVERSIONES (v1.23.0)
+  // ============================================================
+  if (ultimoInformeEjecucion) {
+    const inf = ultimoInformeEjecucion
+
+    // Control de salto de página: la sección necesita ~60mm.
+    if (y > pageH - 80) {
+      doc.addPage()
+      y = margin + 4
+    }
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(12)
+    doc.setTextColor(...C.dark)
+    doc.text('Informe de Ejecución de Inversiones', margin, y)
+    y += 2
+    doc.setDrawColor(...C.accent)
+    doc.setLineWidth(0.5)
+    doc.line(margin, y, pageW - margin, y)
+    y += 6
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(...C.muted)
+    doc.text(
+      `Último informe elaborado: ${formatDate(inf.fecha)}${inf.elaboradoPor ? ` · por ${inf.elaboradoPor}` : ''}`,
+      margin,
+      y,
+    )
+    y += 6
+
+    autoTable(doc, {
+      startY: y,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      body: [
+        ['Inversionista', inf.inversionista ?? '—', 'Operador', inf.operador ?? '—'],
+        ['Objeto de obra', inf.nombreObjeto, 'Ejecutor', inf.ejecutor ?? '—'],
+      ],
+      columnStyles: {
+        0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 30 },
+        1: { textColor: C.text, cellWidth: 60 },
+        2: { fontStyle: 'bold', textColor: C.muted, cellWidth: 25 },
+        3: { textColor: C.text, cellWidth: 65 },
+      },
+      margin: { left: margin, right: margin },
+    })
+
+    // @ts-expect-error - autoTable añade lastAutoTable al doc
+    y = doc.lastAutoTable.finalY + 4
+
+    // Cronograma del informe (si procede).
+    if (inf.cronogramaInicio || inf.cronogramaFin) {
+      autoTable(doc, {
+        startY: y,
+        theme: 'plain',
+        styles: { fontSize: 9, cellPadding: 2 },
+        head: [['Inicio', 'Terminación', 'Plan (100%)', 'Real', 'Situación']],
+        headStyles: { fillColor: C.light, textColor: C.muted, fontStyle: 'bold', fontSize: 8 },
+        body: [
+          [
+            inf.cronogramaInicio ? formatDate(inf.cronogramaInicio) : '—',
+            inf.cronogramaFin ? formatDate(inf.cronogramaFin) : '—',
+            inf.cronogramaDiasTotales !== null ? `${inf.cronogramaDiasTotales} días` : '—',
+            inf.cronogramaDiasTranscurridos !== null
+              ? `${inf.cronogramaDiasTranscurridos} días (${inf.cronogramaPorcientoReal ?? '—'}%)`
+              : '—',
+            inf.cronogramaSituacion ?? '—',
+          ],
+        ],
+        columnStyles: {
+          0: { textColor: C.text, cellWidth: 32 },
+          1: { textColor: C.text, cellWidth: 32 },
+          2: { textColor: C.text, cellWidth: 30 },
+          3: { textColor: C.text, cellWidth: 38 },
+          4: { textColor: C.text, cellWidth: 48 },
+        },
+        margin: { left: margin, right: margin },
+      })
+
+      // @ts-expect-error - autoTable añade lastAutoTable al doc
+      y = doc.lastAutoTable.finalY + 4
+    }
+
+    // Redacción del informe (bloques multilínea).
+    const bloques: Array<{ titulo: string; texto: string }> = [
+      { titulo: 'Estado de la Inversión', texto: inf.estadoInversion },
+      { titulo: 'Estado de Suministros', texto: inf.estadoSuministros },
+      { titulo: 'Afectaciones', texto: inf.afectaciones || 'Sin afectaciones reportadas.' },
+    ]
+    for (const bloque of bloques) {
+      if (y > pageH - 40) {
+        doc.addPage()
+        y = margin + 4
+      }
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      doc.setTextColor(...C.muted)
+      doc.text(bloque.titulo, margin, y)
+      y += 5
+      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(...C.text)
+      const lineas = doc.splitTextToSize(bloque.texto, contentW)
+      doc.text(lineas, margin, y)
+      y += lineas.length * 4 + 4
+    }
   }
 
   // ============================================================

@@ -182,7 +182,8 @@ export async function validarPertenenciaEjercicio(
     | 'facturaServicio'
     | 'modeloPrecons3'
     | 'inventarioItem'
-    | 'configuracionItem',
+    | 'configuracionItem'
+    | 'informeEjecucionInversion',
   id: string,
   sesion: SesionUsuario,
 ): Promise<

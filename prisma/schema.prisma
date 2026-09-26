@@ -53,6 +53,7 @@ model Usuario {
   modelosPrecons3      ModeloPrecons3[]
   cartasLimites       CartaLimite[]
   areasEjecucion      AreaEjecucion[]
+  informesEjecucion   InformeEjecucionInversion[]
   notificacionesLeidas NotificacionLeida[]
 
   @@index([rol])
@@ -91,6 +92,7 @@ model EjercicioContable {
   modelosPrecons3    ModeloPrecons3[]
   cartasLimites     CartaLimite[]
   areasEjecucion    AreaEjecucion[]
+  informesEjecucion InformeEjecucionInversion[]
 
   @@index([activo])
 }
@@ -277,6 +279,7 @@ model ObjetoObra {
   modelosPrecons3 ModeloPrecons3[]
   cartasLimites   CartaLimite[]
   areasEjecucion  AreaEjecucion[]
+  informesEjecucion InformeEjecucionInversion[]
 
   @@index([obraId])
   @@index([ejercicioId])
@@ -443,6 +446,83 @@ model AreaCantidad {
   @@index([areaId])
   @@index([tipoTrabajo])
   @@index([especialidad])
+}
+
+// ===================================================================
+// MODELO: InformeEjecucionInversion (v1.23.0)
+// ===================================================================
+// Informe de Ejecución de Inversiones: registro periódico del
+// estado de la inversión de un OBJETO de obra. Cada cierto tiempo
+// (semanal/mensual, según el negocio) se elabora un informe con el
+// avance por constructor, afectaciones, estado de los suministros,
+// etc.
+//
+// Diseño: SNAPSHOT desnormalizado al momento de elaborar — el
+// informe es un REGISTRO HISTÓRICO que no cambia si después se
+// editan el objeto o su obra. Se guardan:
+//   - fecha: fecha de elaboración;
+//   - actores: inversionista (entidad configurada en el objeto),
+//     operador (cadena hotelera de la obra del objeto), nombre del
+//     objeto y ejecutor (constructor contratado);
+//   - cronograma: fechas y estadísticas del plazo al elaborar (plan
+//     100% días totales · real % días transcurridos · situación de
+//     atraso/pendientes), con la modalidad con la que se contó;
+//   - redacción: estado de la inversión, estado de los suministros
+//     y afectaciones (textos redactados al elaborar).
+//
+// El ÚLTIMO informe de cada objeto se incorpora a la Ficha de
+// Objetos del módulo Informes.
+// ===================================================================
+
+model InformeEjecucionInversion {
+  id           String   @id @default(cuid())
+  objetoObraId String
+  ejercicioId  String   // Aislamiento por año
+  usuarioId    String   // Quién elaboró el informe
+
+  // Fecha de elaboración del informe (la que indica el usuario;
+  // por defecto hoy).
+  fecha        DateTime @default(now())
+
+  // === Snapshot de actores (tal cual al momento de elaborar) ===
+  inversionista String? // Entidad inversionista configurada en el objeto
+  operador      String? // Cadena hotelera registrada para el objeto (su obra)
+  nombreObjeto  String  // Nombre del objeto de obra
+  ejecutor      String? // Constructor contratado en el objeto
+
+  // === Snapshot del cronograma de ejecución (si procede) ===
+  cronogramaInicio          DateTime?
+  cronogramaFin             DateTime?
+  // Modalidad de conteo con la que se calcularon las estadísticas.
+  cronogramaModalidad       String    @default("sabados-habiles")
+  // Plan: 100% — días totales del plazo en la modalidad.
+  cronogramaDiasTotales     Int?
+  // Real: días transcurridos a la fecha del informe.
+  cronogramaDiasTranscurridos Int?
+  // Real % (transcurridos / totales × 100).
+  cronogramaPorcientoReal   Float?
+  // Situación legible: "Atrasado 12 días", "En fecha, 30 días
+  // pendientes", "Terminado con 5 días de atraso", ...
+  cronogramaSituacion       String?
+
+  // === Redacción del informe (lo que teclea el usuario) ===
+  estadoInversion   String   // Estado de la inversión hasta la fecha
+  estadoSuministros String   // Estado actual de los suministros para la obra
+  afectaciones      String   // Afectaciones que pueda tener la obra
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  objetoObra ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([usuarioId])
+  @@index([objetoObraId, fecha])
+  @@index([ejercicioId, usuarioId])
 }
 
 // ===================================================================

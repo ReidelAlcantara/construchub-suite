@@ -68,11 +68,18 @@ export function SelectorModalidadDias({
       <Select value={modalidad} onValueChange={(v) => establecerModalidad(v as typeof modalidad)}>
         <SelectTrigger
           aria-label={etiqueta}
-          className={cn('h-8 w-full text-xs', compacto && 'w-auto min-w-36 gap-1.5')}
+          className={cn('h-8 w-full text-xs', compacto && 'w-full sm:w-auto sm:min-w-36 gap-1.5')}
         >
           <SelectValue placeholder="Conteo de días" />
         </SelectTrigger>
-        <SelectContent>
+        {/* v1.23.0 (fix): el menú ya no se desborda fuera de la tarjeta
+            que lo contiene — su anchura se ajusta a la del disparador
+            (las descripciones envuelven) y se alinea al borde derecho
+            para crecer hacia adentro en tarjetas estrechas. */}
+        <SelectContent
+          align="end"
+          className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+        >
           {MODALIDADES_DIAS_PLAZO.map((m) => (
             <SelectItem key={m.valor} value={m.valor} className="text-xs">
               <span className="flex flex-col gap-0.5 py-0.5">

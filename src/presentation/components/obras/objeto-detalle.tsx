@@ -62,6 +62,7 @@ import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CertificacionesSeccion } from './certificaciones-seccion'
 import { AreasEstructuraPanel } from './areas-estructura-panel'
 import { CronogramaObjetoSeccion } from './cronograma-seccion'
+import { InformeEjecucionPanel } from './informe-ejecucion-panel'
 import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
 
@@ -578,6 +579,32 @@ export function ObjetoDetalle({
         transition={{ duration: 0.3, delay: 0.35 }}
       >
         <AreasEstructuraPanel objetoObraId={objeto.id} />
+      </motion.div>
+
+      {/* === SECCIÓN: INFORME DE EJECUCIÓN DE INVERSIONES (v1.23.0) ===
+          Registro periódico del estado de la inversión del objeto:
+          fecha, inversionista, operador (cadena hotelera), objeto,
+          ejecutor, cronograma (plan 100% / real %), estado de la
+          inversión, suministros y afectaciones. El último informe
+          se incorpora a la Ficha de Objetos (módulo Informes). */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.4 }}
+      >
+        <InformeEjecucionPanel
+          objeto={{
+            id: objeto.id,
+            nombre: objeto.nombre,
+            constructorContratado: objeto.constructorContratado,
+            entidadInversionistaNombre: objeto.entidadInversionistaNombre,
+            fechaInicio: objeto.fechaInicio,
+            fechaFin: objeto.fechaFin,
+            terminada: objeto.terminada,
+            fechaFinReal: objeto.fechaFinReal,
+          }}
+          cadenaHotelera={obra.cadenaHotelera}
+        />
       </motion.div>
 
       {/* Botón volver al final */}

@@ -19,6 +19,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { adjuntoDocumentoRepository } from '@/data/repositories/adjuntos'
+import { informeEjecucionRepository } from '@/data/repositories/informes-ejecucion'
 import {
   calcularValoresFinancieros,
   sumarSuplementos,
@@ -272,6 +273,13 @@ export async function GET(
     )
     const progreso = progresoCronograma(datosCronograma, undefined, modalidad)
 
+    // === Último Informe de Ejecución de Inversiones (v1.23.0) ===
+    // El más reciente elaborado para el objeto (si existe): se
+    // incorpora a la Ficha de Objetos del módulo Informes.
+    const ultimoInformeEjecucion = await informeEjecucionRepository.obtenerUltimoPorObjeto(
+      objetoId,
+    )
+
     // === Alertas ===
     const alertas: Array<{ tipo: 'warning' | 'danger' | 'info'; mensaje: string }> = []
     // Alertas del cronograma de ejecución (según la modalidad).
@@ -341,6 +349,10 @@ export async function GET(
       // Modalidad de conteo usada (v1.21.0): etiqueta y explicación
       // para mostrarla en el informe (transparencia del cálculo).
       cronogramaModalidad: { ...infoModalidad, valor: modalidad },
+      // Último Informe de Ejecución de Inversiones elaborado (v1.23.0):
+      // registro histórico con actores, cronograma y redacción del
+      // estado de la inversión en su fecha. Null si nunca hubo.
+      ultimoInformeEjecucion,
       finanzas: {
         valorContratoInicial,
         suplementos: {

@@ -23,6 +23,7 @@ import {
   ArrowLeft, Download, FileText, Loader2, AlertTriangle, Info,
   Building2, HardHat, Wallet, TrendingUp, TrendingDown, Calendar,
   CalendarRange, Flag, Package, Receipt, CheckCircle2, Clock, Paperclip,
+  Briefcase,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -86,7 +87,7 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
     )
   }
 
-  const { objeto, cronograma, cronogramaModalidad, finanzas, certificaciones, almacen, adjuntos, tendenciaMensual, alertas } = informe
+  const { objeto, cronograma, cronogramaModalidad, ultimoInformeEjecucion, finanzas, certificaciones, almacen, adjuntos, tendenciaMensual, alertas } = informe
   const progresoCronograma = cronograma.progreso
   // Cómo se contaron los días del plazo (v1.21.0): puede faltar en
   // informes cacheados de una versión anterior del servidor.
@@ -311,6 +312,154 @@ export function InformeObjeto({ objetoId, onVolver }: InformeObjetoProps) {
                 <p className="text-[10px] text-muted-foreground/70">
                   Avance del plazo en {modalidadConteo ? modalidadConteo.unidadPlural : 'días del plazo'}
                   {modalidadConteo ? `: ${modalidadConteo.descripcion}` : '.'}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* === INFORME DE EJECUCIÓN DE INVERSIONES (v1.23.0) ===
+          El último informe elaborado en el detalle del objeto:
+          registro histórico con actores, cronograma (plan 100% /
+          real %) y la redacción del estado de la inversión,
+          suministros y afectaciones en su fecha. */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.19 }}>
+        <Card className="glass border-border/50">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                <Briefcase className="h-3.5 w-3.5" />
+                Informe de Ejecución de Inversiones
+              </div>
+              {ultimoInformeEjecucion && (
+                <GlowBadge variant="info" className="self-start sm:self-auto">
+                  Último · {formatDate(ultimoInformeEjecucion.fecha)}
+                </GlowBadge>
+              )}
+            </div>
+
+            {ultimoInformeEjecucion ? (
+              <>
+                {/* Actores del informe (snapshot al elaborar) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <DatoGeneral
+                    label="Inversionista"
+                    valor={ultimoInformeEjecucion.inversionista ?? '—'}
+                    icon={<Building2 className="h-3.5 w-3.5" />}
+                  />
+                  <DatoGeneral
+                    label="Operador"
+                    valor={ultimoInformeEjecucion.operador ?? '—'}
+                    sub="Cadena hotelera"
+                    icon={<Briefcase className="h-3.5 w-3.5" />}
+                  />
+                  <DatoGeneral
+                    label="Objeto de obra"
+                    valor={ultimoInformeEjecucion.nombreObjeto}
+                    icon={<FileText className="h-3.5 w-3.5" />}
+                  />
+                  <DatoGeneral
+                    label="Ejecutor"
+                    valor={ultimoInformeEjecucion.ejecutor ?? '—'}
+                    sub="Constructor contratado"
+                    icon={<HardHat className="h-3.5 w-3.5" />}
+                  />
+                </div>
+
+                {/* Cronograma del informe (si procede) */}
+                {ultimoInformeEjecucion.cronogramaInicio || ultimoInformeEjecucion.cronogramaFin ? (
+                  <div className="rounded-lg border border-border/50 bg-muted/10 p-3 space-y-3">
+                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                      Información del cronograma
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <DatoGeneral
+                        label="Inicio"
+                        valor={
+                          ultimoInformeEjecucion.cronogramaInicio
+                            ? formatDate(ultimoInformeEjecucion.cronogramaInicio)
+                            : '—'
+                        }
+                        icon={<CalendarRange className="h-3.5 w-3.5" />}
+                      />
+                      <DatoGeneral
+                        label="Terminación"
+                        valor={
+                          ultimoInformeEjecucion.cronogramaFin
+                            ? formatDate(ultimoInformeEjecucion.cronogramaFin)
+                            : '—'
+                        }
+                        icon={<Flag className="h-3.5 w-3.5" />}
+                      />
+                      <DatoGeneral
+                        label="Plan (100%)"
+                        valor={
+                          ultimoInformeEjecucion.cronogramaDiasTotales !== null
+                            ? `${ultimoInformeEjecucion.cronogramaDiasTotales} días`
+                            : '—'
+                        }
+                        sub="Días totales del plazo"
+                        icon={<Clock className="h-3.5 w-3.5" />}
+                      />
+                      <DatoGeneral
+                        label="Real"
+                        valor={
+                          ultimoInformeEjecucion.cronogramaDiasTranscurridos !== null
+                            ? `${ultimoInformeEjecucion.cronogramaDiasTranscurridos} días`
+                            : '—'
+                        }
+                        sub={
+                          ultimoInformeEjecucion.cronogramaPorcientoReal !== null
+                            ? `${ultimoInformeEjecucion.cronogramaPorcientoReal}% del plazo`
+                            : undefined
+                        }
+                        icon={<TrendingUp className="h-3.5 w-3.5" />}
+                      />
+                    </div>
+                    {ultimoInformeEjecucion.cronogramaSituacion && (
+                      <p className="text-sm">
+                        <CheckCircle2 className="inline h-4 w-4 mr-1.5 -mt-0.5 text-primary" />
+                        {ultimoInformeEjecucion.cronogramaSituacion}
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+
+                {/* Redacción del informe */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                  <BloqueInforme
+                    icon={<TrendingUp className="h-3.5 w-3.5" />}
+                    titulo="Estado de la Inversión"
+                    texto={ultimoInformeEjecucion.estadoInversion}
+                  />
+                  <BloqueInforme
+                    icon={<Package className="h-3.5 w-3.5" />}
+                    titulo="Estado de Suministros"
+                    texto={ultimoInformeEjecucion.estadoSuministros}
+                  />
+                  <BloqueInforme
+                    icon={<AlertTriangle className="h-3.5 w-3.5" />}
+                    titulo="Afectaciones"
+                    texto={ultimoInformeEjecucion.afectaciones}
+                    vacio="Sin afectaciones reportadas."
+                  />
+                </div>
+
+                {ultimoInformeEjecucion.elaboradoPor && (
+                  <p className="text-[10px] text-muted-foreground/70">
+                    Informe elaborado por {ultimoInformeEjecucion.elaboradoPor} · registrado en el
+                    detalle del objeto de obra.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="flex items-center gap-3 rounded-lg border border-dashed border-border/60 px-4 py-3">
+                <Info className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                <p className="text-sm text-muted-foreground">
+                  Este objeto aún no tiene informes de ejecución de inversiones. Elabórelo
+                  desde el detalle del objeto de obra, debajo de las Estructuras de Área de
+                  Ejecución.
                 </p>
               </div>
             )}
@@ -678,6 +827,32 @@ function DatoGeneral({ label, valor, sub, icon }: { label: string; valor: string
       </p>
       <p className="text-sm font-medium truncate" title={valor}>{valor}</p>
       {sub && <p className="text-[10px] text-muted-foreground/70 font-mono truncate">{sub}</p>}
+    </div>
+  )
+}
+
+/** Bloque de redacción del Informe de Ejecución de Inversiones (v1.23.0). */
+function BloqueInforme({
+  icon,
+  titulo,
+  texto,
+  vacio,
+}: {
+  icon: React.ReactNode
+  titulo: string
+  texto: string
+  vacio?: string
+}) {
+  const hay = texto && texto.trim() !== ''
+  return (
+    <div className="rounded-lg bg-muted/20 border border-border/40 px-3 py-2.5 min-w-0">
+      <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">
+        {icon}
+        {titulo}
+      </p>
+      <p className="text-xs whitespace-pre-wrap leading-relaxed">
+        {hay ? texto : <span className="text-muted-foreground italic">{vacio ?? '—'}</span>}
+      </p>
     </div>
   )
 }

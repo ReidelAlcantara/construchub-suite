@@ -24,10 +24,23 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.22.0'
+export const VERSION_ACTUAL = '1.23.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.22.0 — Actual ===
+  // === v1.23.0 — Actual ===
+  {
+    version: '1.23.0',
+    fecha: '2026-09-26',
+    titulo: 'Informe de Ejecución de Inversiones y estadísticas del cronograma',
+    cambios: [
+      { tipo: 'feature', descripcion: 'NUEVO INFORME DE EJECUCIÓN DE INVERSIONES en el detalle de cada objeto de obra (debajo de las Estructuras de Área de Ejecución): registro periódico del estado de la inversión que congela al elaborarlo la fecha, el inversionista configurado en el objeto, el operador (cadena hotelera de la obra), el nombre del objeto, el ejecutor (constructor contratado), la información del cronograma (inicio, terminación, plan 100% días totales, real % días transcurridos y la situación — X días atrasados o en fecha X días pendientes) y la redacción del estado de la inversión, del estado de los suministros y de las afectaciones. Los informes quedan guardados por fecha de elaboración (del más reciente al más antiguo) y pueden contraerse/expanderse o retirarse.' },
+      { tipo: 'feature', descripcion: 'El ÚLTIMO informe de ejecución de cada objeto se incorpora automáticamente a la FICHA DE OBJETOS del módulo Informes — nueva sección con actores, cronograma y redacción — y a la exportación a PDF del informe, con salto de página controlado.' },
+      { tipo: 'feature', descripcion: 'El cronograma de ejecución ahora muestra MÁS ESTADÍSTICAS además del porcentaje: días de plazo (plan 100%), días transcurridos (real), restantes o de atraso y el avance real — en la unidad de la modalidad activa — tanto en el detalle del objeto como en el consolidado de la obra.' },
+      { tipo: 'feature', descripcion: 'REGISTRO DEL PLAZO POR DURACIÓN: al dar la fecha de inicio se puede definir la terminación por DURACIÓN en días (ej. inicio X + 180 días) y el sistema CALCULA la fecha de terminación según la modalidad de conteo activa (calendario, sábados hábiles, lunes a viernes), con vista previa en vivo antes de guardar. La vía por fecha directa sigue disponible y muestra su duración equivalente.' },
+      { tipo: 'fix', descripcion: 'El menú del selector de conteo de días ya no se desborda fuera de la tarjeta que lo contiene: su anchura se ajusta al disparador, se alinea hacia adentro y el selector se adapta al ancho disponible en móviles.' },
+    ],
+  },
+  // === v1.22.0 ===
   {
     version: '1.22.0',
     fecha: '2026-09-26',

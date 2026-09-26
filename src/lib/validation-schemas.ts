@@ -217,3 +217,23 @@ export const crearConfiguracionSchema = z.object({
 })
 
 export type CrearConfiguracionInput = z.infer<typeof crearConfiguracionSchema>
+
+// === Informe de Ejecución de Inversiones (v1.23.0) ===
+
+/**
+ * Cuerpo del POST /api/informes-ejecucion: elaborar un informe del
+ * estado de la inversión de un objeto de obra. Los actores y las
+ * estadísticas del cronograma NO vienen del cliente: el servidor
+ * los toma del objeto/obra y del dominio (snapshot al elaborar).
+ */
+export const crearInformeEjecucionSchema = z.object({
+  objetoObraId: z.string().min(1, 'objetoObraId requerido'),
+  // Fecha de elaboración (YYYY-MM-DD); si falta, el servidor usa hoy.
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha en formato AAAA-MM-DD').optional(),
+  // Redacción del informe (lo que teclea el usuario).
+  estadoInversion: z.string().trim().min(3, 'Estado de la inversión: mínimo 3 caracteres').max(5000),
+  estadoSuministros: z.string().trim().min(3, 'Estado de los suministros: mínimo 3 caracteres').max(5000),
+  afectaciones: z.string().trim().max(5000).optional().default(''),
+})
+
+export type CrearInformeEjecucionInput = z.infer<typeof crearInformeEjecucionSchema>

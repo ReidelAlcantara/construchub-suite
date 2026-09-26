@@ -44,6 +44,32 @@ export interface InformeObjetoData {
   /** Cómo se contaron los días del plazo (v1.21.0) — etiqueta y
    * explicación de la modalidad usada por el servidor. */
   cronogramaModalidad: ModalidadInfo
+  /**
+   * Último Informe de Ejecución de Inversiones elaborado para el
+   * objeto (v1.23.0): registro histórico con actores, cronograma
+   * (plan 100% / real %) y la redacción del estado de la inversión,
+   * suministros y afectaciones en su fecha. Null si nunca hubo.
+   */
+  ultimoInformeEjecucion: {
+    id: string
+    fecha: string
+    elaboradoPor: string | null
+    inversionista: string | null
+    operador: string | null
+    nombreObjeto: string
+    ejecutor: string | null
+    cronogramaInicio: string | null
+    cronogramaFin: string | null
+    cronogramaModalidad: string
+    cronogramaDiasTotales: number | null
+    cronogramaDiasTranscurridos: number | null
+    cronogramaPorcientoReal: number | null
+    cronogramaSituacion: string | null
+    estadoInversion: string
+    estadoSuministros: string
+    afectaciones: string
+    createdAt: string
+  } | null
   finanzas: {
     valorContratoInicial: number
     suplementos: {

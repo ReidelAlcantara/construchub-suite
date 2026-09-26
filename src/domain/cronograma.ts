@@ -618,6 +618,106 @@ export function progresoCronograma(
 }
 
 // -------------------------------------------------------------------
+// Duración → fecha de terminación (v1.23.0)
+// -------------------------------------------------------------------
+
+/**
+ * Fecha de terminación resultante de una DURACIÓN en días contables
+ * (v1.23.0): parte de la fecha de inicio y avanza exactamente `dias`
+ * días que consumen plazo según la modalidad (en 'calendario' es un
+ * simple sumar; en las hábiles salta domingos/feriados/no contables).
+ *
+ * Semántica inversa de contarDiasHabiles():
+ *   calcularFechaFinDesdeDuracion(inicio, N, m) es la fecha F tal que
+ *   contarDiasHabiles(inicio, F, m) === N — el plazo dura N días
+ * contables EMPEZANDO A CONSUMIR el día siguiente al inicio.
+ *
+ * `dias` se acota a [1, 10000]: una duración de 0 días no es un plazo.
+ */
+export function calcularFechaFinDesdeDuracion(
+  inicio: Date,
+  dias: number,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): Date {
+  const objetivo = Math.max(1, Math.min(10000, Math.floor(dias)))
+  const d = new Date(inicio.getTime())
+  let restantes = objetivo
+  while (restantes > 0) {
+    d.setUTCDate(d.getUTCDate() + 1)
+    if (esDiaHabil(d, modalidad)) restantes--
+  }
+  return d
+}
+
+/**
+ * Duración (días contables) entre dos fechas ISO — conveniencia para
+ * la UI que trabaja con "YYYY-MM-DD". Inversa de la anterior.
+ */
+export function diasDuracionPlazo(
+  inicioISO: string,
+  finISO: string,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): number {
+  const desde = aMedianocheUTC(inicioISO)
+  const hasta = aMedianocheUTC(finISO)
+  return contarDiasHabiles(desde, hasta, modalidad)
+}
+
+// -------------------------------------------------------------------
+// Estadísticas del cronograma (v1.23.0)
+// -------------------------------------------------------------------
+
+/** Paquete de estadísticas del plazo para la UI y los informes. */
+export interface EstadisticasCronograma {
+  /** Días contables del plazo completo — el "plan: 100%". */
+  diasTotales: number
+  /** Días contables consumidos a hoy (o hasta la terminación real). */
+  diasTranscurridos: number
+  /** Días contables no consumidos del plazo (0 si venció o terminó). */
+  diasRestantes: number
+  /** Fracción del plazo transcurrido [0..1] (coincide con progresoCronograma). */
+  progreso: number
+}
+
+/**
+ * Estadísticas del cronograma de un objeto/obra (v1.23.0): días
+ * totales del plazo (plan), días transcurridos (real) y restantes,
+ * contados en la modalidad indicada. Requiere fechaInicio y fechaFin;
+ * sin plazo devuelve null.
+ *
+ *   - En curso: transcurridos = inicio → hoy (acotado al plazo).
+ *   - Terminado: transcurridos = inicio → fecha real de terminación
+ *     (acotado al plazo; el atraso lo informa calcularEstadoCronograma).
+ */
+export function estadisticasCronograma(
+  datos: DatosCronograma,
+  hoy: Date = hoyNegocio(),
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): EstadisticasCronograma | null {
+  if (!fechaValida(datos.fechaInicio) || !fechaValida(datos.fechaFin)) return null
+
+  const inicio = aMedianocheUTC(datos.fechaInicio)
+  const finEfectivo = siguienteDiaHabil(aMedianocheUTC(datos.fechaFin), modalidad)
+  const total = contarDiasHabiles(inicio, finEfectivo, modalidad)
+  if (total <= 0) {
+    return { diasTotales: 0, diasTranscurridos: 0, diasRestantes: 0, progreso: 1 }
+  }
+
+  const referencia =
+    datos.terminada && fechaValida(datos.fechaFinReal)
+      ? aMedianocheUTC(datos.fechaFinReal)
+      : hoy
+
+  const transcurridos = Math.min(total, contarDiasHabiles(inicio, referencia, modalidad))
+  return {
+    diasTotales: total,
+    diasTranscurridos: transcurridos,
+    diasRestantes: Math.max(0, total - transcurridos),
+    progreso: transcurridos / total,
+  }
+}
+
+// -------------------------------------------------------------------
 // Helpers de presentación (sin React)
 // -------------------------------------------------------------------
 
