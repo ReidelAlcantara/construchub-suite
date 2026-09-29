@@ -53,6 +53,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
+import { useCertificaciones } from '@/presentation/viewmodels/presupuestos.viewmodel'
 import {
   useObjetosObra,
   useActualizarObjeto,
@@ -109,6 +110,7 @@ export function ObjetoDetalle({
   const { sesion } = useAuthViewModel()
   const { data: obras = [] } = useObras()
   const { data: objetos = [] } = useObjetosObra(obraId)
+  const { data: certificacionesTodas = [] } = useCertificaciones()
   const actualizarObjeto = useActualizarObjeto(obraId)
   const eliminarObjeto = useEliminarObjeto(obraId)
 
@@ -139,6 +141,11 @@ export function ObjetoDetalle({
     objeto.pendientePorFacturar !== null && objeto.pendientePorFacturar >= 0
   const pendienteNegativo =
     objeto.pendientePorFacturar !== null && objeto.pendientePorFacturar < 0
+
+  // Certificaciones de ESTE objeto (para el PDF del reporte).
+  const certificacionesObjeto = certificacionesTodas.filter(
+    (c) => c.objetoObraId === objeto.id,
+  )
 
   // Calcular total de suplementos.
   const totalSuplementos =
@@ -208,6 +215,9 @@ export function ObjetoDetalle({
                     nombre: objeto.nombre,
                     constructorContratado: objeto.constructorContratado,
                     numeroContrato: objeto.numeroContrato,
+                    constructorNit: objeto.constructorNit,
+                    entidadInversionistaNombre: objeto.entidadInversionistaNombre,
+                    entidadInversionistaNit: objeto.entidadInversionistaNit,
                     valorContratoInicial: objeto.valorContratoInicial,
                     suplemento1: objeto.suplemento1,
                     suplemento2: objeto.suplemento2,
@@ -216,6 +226,13 @@ export function ObjetoDetalle({
                     valorTotalContratado: objeto.valorTotalContratado,
                     totalCertificado: objeto.totalCertificado,
                     pendientePorFacturar: objeto.pendientePorFacturar,
+                    totalPagado: certificacionesObjeto.reduce((s, c) => s + (c.pagada ? c.totalFactura : 0), 0),
+                    totalPendientePago: certificacionesObjeto.reduce((s, c) => s + (c.pagada ? 0 : c.totalFactura), 0),
+                    fechaInicio: objeto.fechaInicio,
+                    fechaFin: objeto.fechaFin,
+                    fechaFinReal: objeto.fechaFinReal,
+                    terminada: objeto.terminada,
+                    createdAt: objeto.createdAt,
                   },
                   obra: {
                     nombre: obra.nombre,
@@ -225,7 +242,16 @@ export function ObjetoDetalle({
                   },
                   ejercicioAnio: sesion.ejercicioAnio,
                   nombreResponsable: objeto.nombreResponsable,
-                  certificaciones: [], // Las certificaciones se cargan en el componente de sección
+                  certificaciones: certificacionesObjeto.map((c) => ({
+                    fecha: c.fecha,
+                    mes: c.mes,
+                    numeroFactura: c.numeroFactura,
+                    valorCertificado: c.valorCertificado,
+                    descuentoMateriales: c.descuentoMateriales,
+                    totalFactura: c.totalFactura,
+                    estado: c.estado,
+                    pagada: c.pagada,
+                  })),
                 })
                 toast.success('PDF generado correctamente')
               } catch (error) {

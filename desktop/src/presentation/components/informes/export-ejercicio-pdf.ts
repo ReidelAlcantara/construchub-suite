@@ -1,124 +1,245 @@
 // ===================================================================
-// GENERADOR DE PDF — Comparativa de Objetos del Ejercicio
+// GENERADOR DE PDF — Comparativa de Objetos del Ejercicio (apaisado)
+// ===================================================================
+// PDF ejecutivo construido sobre el kit de diseño compartido:
+//   - Cabecera de marca + KPIs globales (contratado, certificado
+//     con % global, pendiente facturar, pagado, pendiente de pago)
+//   - Distribución por estado (sobregirados / en presupuesto /
+//     sin certificar / completos) con colores semáforo
+//   - Tabla comparativa: constructor, certificaciones, % ejecución,
+//     % pagado y estado coloreado por objeto
+//   - Ranking de los 5 objetos más certificados
+//   - Top constructores por volumen contratado y certificado
+//   - Pie corporativo con paginación
 // ===================================================================
 
 import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import type { InformeEjercicioData } from '@/presentation/viewmodels/informes.viewmodel'
+import {
+  PDF_C, metricasPagina, cabeceraPDF, pieDePagina, tituloSeccion,
+  filaKPIs, asegurarEspacio, tablaPDF, finalY, bloqueVacio, nota, formatCUP2, formatImporte,
+} from '@/presentation/components/compartidos/pdf-kit'
+import { formatFechaUTC as formatDate } from '@/lib/format'
 
-type RGB = [number, number, number]
-const C = {
-  primary: [124, 58, 237] as RGB,
-  accent: [6, 182, 212] as RGB,
-  dark: [15, 23, 42] as RGB,
-  text: [51, 65, 85] as RGB,
-  muted: [100, 116, 139] as RGB,
-  light: [241, 245, 249] as RGB,
-  white: [255, 255, 255] as RGB,
-  green: [34, 197, 94] as RGB,
-  red: [239, 68, 68] as RGB,
+const ETIQUETAS_ESTADO: Record<string, string> = {
+  sobregirado: 'SOBREGIRADO',
+  en_presupuesto: 'EN PRESUPUESTO',
+  sin_certificar: 'SIN CERTIFICAR',
+  totalmente_certificado: 'COMPLETO',
 }
 
-function formatCUP(n: number): string {
-  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
+const COLORES_ESTADO: Record<string, [number, number, number]> = {
+  sobregirado: PDF_C.red,
+  en_presupuesto: PDF_C.blue,
+  sin_certificar: PDF_C.muted,
+  totalmente_certificado: PDF_C.green,
 }
 
 export function exportarInformeEjercicioPDF(informe: InformeEjercicioData): void {
-  const { ejercicio, objetos, totales } = informe
+  const { ejercicio, objetos, ranking, distribucion, topConstructores, totales } = informe
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' })
-  const pageW = doc.internal.pageSize.getWidth()
-  const margin = 15
+  const { margin, contentW } = metricasPagina(doc)
+  let y = 0
+  let seccion = 0
 
-  // === PORTADA ===
-  doc.setFillColor(...C.primary)
-  doc.rect(0, 0, pageW, 38, 'F')
-  doc.setFillColor(...C.accent)
-  doc.rect(0, 38, pageW, 2, 'F')
-  doc.setTextColor(...C.white)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(22)
-  doc.text('Comparativa de Objetos del Ejercicio', margin, 18)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(11)
-  doc.text(`Ejercicio ${ejercicio.anio} · ${totales.cantidadObjetos} objeto(s)`, margin, 26)
-  doc.setFontSize(9)
-  doc.text(`Emitido: ${new Date().toLocaleDateString('es-CU')}`, pageW - margin, 18, { align: 'right' })
-
-  let y = 50
-
-  // === KPIs ===
-  const boxW = (pageW - margin * 2 - 9) / 4
-  const kpis = [
-    { label: 'Total Contratado', value: formatCUP(totales.valorTotalContratado), color: C.primary },
-    { label: 'Total Certificado', value: formatCUP(totales.totalCertificado), color: C.accent },
-    { label: 'Pendiente Fact.', value: formatCUP(totales.pendientePorFacturar), color: totales.pendientePorFacturar < 0 ? C.red : C.muted },
-    { label: 'Total Pagado', value: formatCUP(totales.totalPagado), color: C.green },
-  ]
-  kpis.forEach((kpi, idx) => {
-    const x = margin + idx * (boxW + 3)
-    doc.setFillColor(...C.light)
-    doc.roundedRect(x, y, boxW, 18, 2, 2, 'F')
-    doc.setFillColor(...kpi.color)
-    doc.roundedRect(x, y, boxW, 1.5, 0.5, 0.5, 'F')
-    doc.setTextColor(...C.muted)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
-    doc.text(kpi.label.toUpperCase(), x + 3, y + 6)
-    doc.setTextColor(...kpi.color)
-    doc.setFontSize(9)
-    doc.text(kpi.value, x + 3, y + 12)
+  // ============================================================
+  // CABECERA DE MARCA
+  // ============================================================
+  y = cabeceraPDF(doc, {
+    titulo: 'Comparativa de Objetos del Ejercicio',
+    subtitulo: `${totales.cantidadObjetos} objeto(s) · ${objetos.reduce((s, o) => s + o.cantidadCertificaciones, 0)} certificaciones`,
+    meta: [
+      `Emitido: ${formatDate(new Date().toISOString())}`,
+      `Ejercicio: ${ejercicio.anio ?? '—'}`,
+    ],
   })
-  y += 24
 
-  // === Tabla principal ===
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.setTextColor(...C.dark)
-  doc.text('Lista de objetos', margin, y)
-  y += 4
-
-  autoTable(doc, {
-    startY: y,
-    head: [['Objeto', 'Obra', 'Contratado', 'Certificado', 'Pendiente', 'Pagado', '% Ejec.', 'Estado']],
-    body: objetos.map((o) => [
-      o.nombre.substring(0, 30),
-      o.obra.nombre.substring(0, 25),
-      formatCUP(o.valorTotalContratado),
-      formatCUP(o.totalCertificado),
-      formatCUP(o.pendientePorFacturar),
-      formatCUP(o.totalPagado),
-      `${o.porcentajeEjecucion.toFixed(0)}%`,
-      o.estado === 'sobregirado' ? 'SOBREGIRADO' :
-      o.estado === 'sin_certificar' ? 'SIN CERTIFICAR' :
-      o.estado === 'totalmente_certificado' ? 'COMPLETO' : 'EN PRESUPUESTO',
-    ]),
-    foot: [['', 'TOTALES', formatCUP(totales.valorTotalContratado), formatCUP(totales.totalCertificado), formatCUP(totales.pendientePorFacturar), formatCUP(totales.totalPagado), `${totales.porcentajeEjecucion.toFixed(0)}%`, '']],
-    theme: 'grid',
-    styles: { fontSize: 7, cellPadding: 1.5 },
-    headStyles: { fillColor: C.primary, textColor: C.white, fontSize: 7 },
-    footStyles: { fillColor: C.light, textColor: C.dark, fontStyle: 'bold' },
-    columnStyles: {
-      2: { halign: 'right' },
-      3: { halign: 'right', textColor: C.primary, fontStyle: 'bold' },
-      4: { halign: 'right' },
-      5: { halign: 'right', textColor: C.green },
-      6: { halign: 'right' },
+  // ============================================================
+  // KPIs GLOBALES
+  // ============================================================
+  y = filaKPIs(doc, y, [
+    { label: 'Total Contratado', value: formatCUP2(totales.valorTotalContratado), color: PDF_C.primary },
+    {
+      label: 'Total Certificado',
+      value: formatCUP2(totales.totalCertificado),
+      color: PDF_C.accent,
+      sub: `${totales.porcentajeEjecucion.toFixed(1)}% ejecutado`,
     },
-    margin: { left: margin, right: margin },
-  })
+    {
+      label: 'Pendiente Facturar',
+      value: formatCUP2(totales.pendientePorFacturar),
+      color: totales.pendientePorFacturar < 0 ? PDF_C.red : PDF_C.blue,
+    },
+    { label: 'Total Pagado', value: formatCUP2(totales.totalPagado), color: PDF_C.green, sub: `${totales.porcentajePagado.toFixed(1)}% pagado` },
+    { label: 'Pendiente de Pago', value: formatCUP2(totales.totalPendientePago), color: PDF_C.amber },
+  ], 20)
 
-  // === Pie ===
-  const pageCount = doc.getNumberOfPages()
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i)
-    doc.setDrawColor(...C.light)
-    doc.line(margin, 200, pageW - margin, 200)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...C.muted)
-    doc.text(`ConstrucHub · Comparativa de Objetos · Ejercicio ${ejercicio.anio}`, margin, 205)
-    doc.text(`Página ${i} de ${pageCount}`, pageW - margin, 205, { align: 'right' })
+  // ============================================================
+  // §1 DISTRIBUCIÓN POR ESTADO
+  // ============================================================
+  seccion += 1
+  y = tituloSeccion(doc, y, seccion, 'Distribución de objetos por estado')
+
+  const distItems = [
+    { label: 'Sobregirados', value: distribucion.sobregirado, color: PDF_C.red },
+    { label: 'En presupuesto', value: distribucion.en_presupuesto, color: PDF_C.blue },
+    { label: 'Sin certificar', value: distribucion.sin_certificar, color: PDF_C.muted },
+    { label: 'Totalmente certificados', value: distribucion.totalmente_certificado, color: PDF_C.green },
+  ]
+  y = filaKPIs(doc, y, distItems.map((d) => ({
+    label: d.label,
+    value: String(d.value),
+    color: d.color,
+    sub: totales.cantidadObjetos > 0 ? `${((d.value / totales.cantidadObjetos) * 100).toFixed(0)}% de los objetos` : '—',
+  })), 16)
+
+  // ============================================================
+  // §2 TABLA COMPARATIVA
+  // ============================================================
+  seccion += 1
+  y = tituloSeccion(doc, y, seccion, `Comparativa por objeto (${objetos.length})`)
+
+  if (objetos.length > 0) {
+    tablaPDF(doc, {
+      startY: y,
+      head: [['Objeto', 'Obra', 'Constructor', 'Contratado', 'Certificado', 'Pendiente', 'Pagado', '% Ejec.', '% Pag.', 'Cert.', 'Estado']],
+      body: objetos.map((o) => [
+        o.nombre,
+        o.obra.nombre,
+        o.constructorContratado,
+        formatImporte(o.valorTotalContratado),
+        formatImporte(o.totalCertificado),
+        formatImporte(o.pendientePorFacturar),
+        formatImporte(o.totalPagado),
+        `${o.porcentajeEjecucion.toFixed(0)}%`,
+        `${o.porcentajePagado.toFixed(0)}%`,
+        String(o.cantidadCertificaciones),
+        ETIQUETAS_ESTADO[o.estado] ?? o.estado,
+      ]),
+      foot: [[
+        '', 'TOTALES', '',
+        formatImporte(totales.valorTotalContratado),
+        formatImporte(totales.totalCertificado),
+        formatImporte(totales.pendientePorFacturar),
+        formatImporte(totales.totalPagado),
+        `${totales.porcentajeEjecucion.toFixed(0)}%`,
+        `${totales.porcentajePagado.toFixed(0)}%`,
+        '',
+        '',
+      ]],
+      styles: { fontSize: 7, cellPadding: 1.4, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+      columnStyles: {
+        0: { cellWidth: 42 },
+        1: { cellWidth: 38 },
+        2: { cellWidth: 34 },
+        3: { halign: 'right' },
+        4: { halign: 'right', fontStyle: 'bold', textColor: PDF_C.primary },
+        5: { halign: 'right' },
+        6: { halign: 'right', textColor: PDF_C.green },
+        7: { halign: 'right' },
+        8: { halign: 'right' },
+        9: { halign: 'right' },
+        10: { halign: 'center' },
+      },
+      margin: { left: margin, right: margin },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 10) {
+          const texto = String(data.cell.text)
+          const color = texto === 'SOBREGIRADO'
+            ? PDF_C.red
+            : texto === 'COMPLETO'
+              ? PDF_C.green
+              : texto === 'SIN CERTIFICAR'
+                ? PDF_C.muted
+                : PDF_C.blue
+          data.cell.styles.textColor = color
+          data.cell.styles.fontStyle = 'bold'
+        }
+      },
+    })
+    y = finalY(doc) + 5
+    y = nota(doc, y, 'Importes en CUP.')
+  } else {
+    y = bloqueVacio(doc, y, 'No hay objetos registrados en el ejercicio.')
   }
+
+  // ============================================================
+  // §3 RANKING — OBJETOS MÁS CERTIFICADOS (top 5)
+  // ============================================================
+  if (ranking.length > 0) {
+    seccion += 1
+    y = asegurarEspacio(doc, y, 50)
+    y = tituloSeccion(doc, y, seccion, 'Ranking — objetos con mayor certificación')
+
+    tablaPDF(doc, {
+      startY: y,
+      head: [['#', 'Objeto', 'Obra', 'Constructor', 'Certificado', '% Ejec.']],
+      body: ranking.slice(0, 5).map((o, i) => [
+        String(i + 1),
+        o.nombre,
+        o.obra.nombre,
+        o.constructorContratado,
+        formatImporte(o.totalCertificado),
+        `${o.porcentajeEjecucion.toFixed(0)}%`,
+      ]),
+      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7.5 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
+        4: { halign: 'right', fontStyle: 'bold', textColor: PDF_C.primary },
+        5: { halign: 'right' },
+      },
+      margin: { left: margin, right: margin },
+    })
+    y = finalY(doc) + 8
+  }
+
+  // ============================================================
+  // §4 TOP CONSTRUCTORES
+  // ============================================================
+  if (topConstructores.length > 0) {
+    seccion += 1
+    y = asegurarEspacio(doc, y, 50)
+    y = tituloSeccion(doc, y, seccion, 'Constructores con mayor volumen')
+
+    tablaPDF(doc, {
+      startY: y,
+      head: [['#', 'Constructor', 'Objetos', 'Contratado', 'Certificado', '% del certificado total']],
+      body: topConstructores.slice(0, 8).map((c, i) => [
+        String(i + 1),
+        c.nombre,
+        String(c.cantidadObjetos),
+        formatImporte(c.totalContratado),
+        formatImporte(c.totalCertificado),
+        totales.totalCertificado > 0 ? `${((c.totalCertificado / totales.totalCertificado) * 100).toFixed(1)}%` : '—',
+      ]),
+      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7.5 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
+        3: { halign: 'right' },
+        4: { halign: 'right', fontStyle: 'bold', textColor: PDF_C.primary },
+        5: { halign: 'right' },
+      },
+      margin: { left: margin, right: margin },
+    })
+    y = finalY(doc) + 6
+  }
+
+  // ============================================================
+  // PIE CORPORATIVO
+  // ============================================================
+  pieDePagina(doc, {
+    informe: 'Comparativa de Objetos del Ejercicio',
+    detalle: ejercicio.anio ? `Ejercicio ${ejercicio.anio}` : undefined,
+  })
 
   doc.save(`Informe_Comparativa_${ejercicio.anio}.pdf`)
 }

@@ -1,148 +1,119 @@
 // ===================================================================
 // GENERADOR DE PDF — Informe completo de Objeto de Obra
 // ===================================================================
-// Genera un PDF profesional con:
-//   - Portada con título y datos principales
-//   - Datos generales (obra, constructor, entidad inversionista, NITs)
-//   - Cronograma de ejecución: plazo, estado según la modalidad de
-//     conteo y avance (v1.20.0 · v1.21.0)
-//   - Informe de Ejecución de Inversiones: el último elaborado,
-//     con actores, cronograma (plan 100% / real %) y redacción
-//     (v1.23.0)
-//   - Resumen financiero (4 KPIs con cajas destacadas)
-//   - Tabla de certificaciones del ejercicio
-//   - Resumen de almacén vinculado
-//   - Alertas (sobregiro, pendientes de pago, cronograma)
-//   - Pie con fecha de emisión y paginación
+// PDF ejecutivo construido sobre el kit de diseño compartido
+// (compartidos/pdf-kit) con TODA la información disponible del
+// objeto de obra:
+//   §1 Datos generales (obra, constructor, inversionista, NITs,
+//      habitaciones, registro)
+//   §2 Cronograma de ejecución: fechas, estado con semáforo,
+//      modalidad de conteo y avance (v1.20.0 · v1.21.0)
+//   §3 Informe de Ejecución de Inversiones: el último elaborado,
+//      con actores, cronograma (plan 100% / real %) y redacción
+//      (v1.23.0) — ahora con su modalidad de conteo
+//   §4 Valores y suplementos: contrato inicial + 4 suplementos + total
+//   §5 Resumen financiero: 8 KPIs (contratado, certificado con %,
+//      pendiente facturar, pagado, bruto, descuentos, pendiente de
+//      pago y cantidad) + alertas
+//   §6 Evolución mensual de certificaciones (gráfico de barras)
+//   §7 Tabla de certificaciones con estado coloreado y observaciones
+//   §8 Almacén vinculado: KPIs + vales con cliente e importe
+//   §9 Adjuntos con tipo y tamaño
+//   Pie corporativo con paginación en todas las hojas
 // ===================================================================
 
 import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import type { InformeObjetoData } from '@/presentation/viewmodels/informes.viewmodel'
 import { formatFechaUTC as formatDate } from '@/lib/format'
+import {
+  PDF_C, metricasPagina, cabeceraPDF, pieDePagina, tituloSeccion,
+  filaKPIs, asegurarEspacio, tablaPDF, finalY, bloqueVacio, nota,
+  graficoBarras, leyenda, mesCorto, formatCUP2, formatImporte,
+} from '@/presentation/components/compartidos/pdf-kit'
+import type { RGB } from '@/presentation/components/compartidos/pdf-kit'
+import type { VarianteCronograma } from '@/domain/cronograma'
 
-// === Colores corporativos (RGB) ===
-type RGB = [number, number, number]
-const C = {
-  primary: [124, 58, 237] as RGB,    // violeta
-  accent: [6, 182, 212] as RGB,      // cian
-  dark: [15, 23, 42] as RGB,         // casi negro
-  text: [51, 65, 85] as RGB,         // slate-700
-  muted: [100, 116, 139] as RGB,    // slate-500
-  light: [241, 245, 249] as RGB,    // slate-100
-  white: [255, 255, 255] as RGB,
-  green: [34, 197, 94] as RGB,
-  red: [239, 68, 68] as RGB,
-  blue: [59, 130, 246] as RGB,
-  amber: [245, 158, 11] as RGB,
+// === Mapa variante cronograma → color del kit ===
+const COLOR_VARIANTE: Record<VarianteCronograma, RGB> = {
+  success: PDF_C.green,
+  warning: PDF_C.amber,
+  danger: PDF_C.red,
+  info: PDF_C.blue,
+  default: PDF_C.muted,
 }
-
-// === Helpers ===
-function formatCUP(n: number | null | undefined): string {
-  if (n === null || n === undefined) return '—'
-  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
-}
-
 
 export async function exportarInformeObjetoPDF(
   informe: InformeObjetoData,
   opts: { esAdmin?: boolean } = {},
 ): Promise<void> {
-  const { objeto, cronograma, cronogramaModalidad, ultimoInformeEjecucion, finanzas, certificaciones, almacen, adjuntos, alertas } = informe
+  const { objeto, cronograma, cronogramaModalidad, ultimoInformeEjecucion, finanzas, certificaciones, almacen, adjuntos, alertas, tendenciaMensual } = informe
   const { esAdmin = false } = opts
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  const pageW = doc.internal.pageSize.getWidth() // 210mm
-  const pageH = doc.internal.pageSize.getHeight() // 297mm
-  const margin = 15
-  const contentW = pageW - margin * 2 // 180mm
+  const { margin, contentW } = metricasPagina(doc)
   let y = 0
+  let seccion = 0
 
   // ============================================================
-  // PORTADA / HEADER
+  // CABECERA DE MARCA
   // ============================================================
-  // Banda superior con color primario
-  doc.setFillColor(...C.primary)
-  doc.rect(0, 0, pageW, 38, 'F')
-
-  // Banda accent delgada
-  doc.setFillColor(...C.accent)
-  doc.rect(0, 38, pageW, 2, 'F')
-
-  // Título principal
-  doc.setTextColor(...C.white)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(22)
-  doc.text('Informe de Objeto de Obra', margin, 18)
-
-  // Subtítulo
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(11)
-  doc.text(`Ejercicio ${objeto.ejercicio.anio} · ${objeto.ejercicio.nombre}`, margin, 26)
-
-  // Fecha de emisión (esquina derecha)
-  doc.setFontSize(9)
-  doc.text(`Emitido: ${formatDate(new Date())}`, pageW - margin, 18, { align: 'right' })
-  doc.text(`Por: ${objeto.usuario.nombre}`, pageW - margin, 26, { align: 'right' })
-
-  y = 50
+  y = cabeceraPDF(doc, {
+    titulo: 'Informe de Objeto de Obra',
+    subtitulo: `${objeto.nombre} · ${objeto.obra.nombre}`,
+    meta: [
+      `Emitido: ${formatDate(new Date().toISOString())}`,
+      `Ejercicio: ${objeto.ejercicio.anio}`,
+      `Responsable: ${objeto.usuario.nombre}`,
+    ],
+  })
 
   // ============================================================
-  // SECCIÓN 1: DATOS GENERALES
+  // §1 DATOS GENERALES
   // ============================================================
-  doc.setTextColor(...C.dark)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.text('Datos generales', margin, y)
-  y += 2
-  doc.setDrawColor(...C.primary)
-  doc.setLineWidth(0.5)
-  doc.line(margin, y, pageW - margin, y)
-  y += 6
+  seccion += 1
+  y = tituloSeccion(doc, y, seccion, 'Datos generales')
 
-  // Tabla de datos generales (2 columnas)
-  autoTable(doc, {
+  tablaPDF(doc, {
     startY: y,
     theme: 'plain',
-    styles: { fontSize: 9, cellPadding: 2 },
+    styles: { fontSize: 8.5, cellPadding: 1.9, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+    headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 8, fontStyle: 'bold', cellPadding: 2 },
+    alternateRowStyles: { fillColor: PDF_C.lighter },
+    footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
     body: [
       ['Objeto de obra', objeto.nombre, 'Obra', objeto.obra.nombre],
       ['Constructor', objeto.constructorContratado, 'NIT constructor', objeto.constructorNit ?? '—'],
       ['Entidad inversionista', objeto.entidadInversionistaNombre ?? '—', 'NIT entidad', objeto.entidadInversionistaNit ?? '—'],
       ['Número de contrato', objeto.numeroContrato, 'Responsable', objeto.usuario.nombre],
       ['Instalación hotelera', objeto.obra.instalacionHotelera, 'Cadena hotelera', objeto.obra.cadenaHotelera],
+      ['Habitaciones totales', String(objeto.obra.habitacionesTotales), 'Registro del objeto', formatDate(objeto.createdAt)],
     ],
     columnStyles: {
-      0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },
-      1: { textColor: C.text, cellWidth: 55 },
-      2: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },
-      3: { textColor: C.text, cellWidth: 55 },
+      0: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 35 },
+      1: { textColor: PDF_C.text, cellWidth: 55 },
+      2: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 35 },
+      3: { textColor: PDF_C.text, cellWidth: 55 },
     },
     margin: { left: margin, right: margin },
   })
-
-  // @ts-expect-error - autoTable añade lastAutoTable al doc
-  y = doc.lastAutoTable.finalY + 10
+  y = finalY(doc) + 8
 
   // ============================================================
-  // SECCIÓN 1.5: CRONOGRAMA DE EJECUCIÓN (v1.20.0 · v1.21.0)
+  // §2 CRONOGRAMA DE EJECUCIÓN
   // ============================================================
   if (cronograma) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(12)
-    doc.setTextColor(...C.dark)
-    doc.text('Cronograma de ejecución', margin, y)
-    y += 2
-    doc.setDrawColor(...C.primary)
-    doc.setLineWidth(0.5)
-    doc.line(margin, y, pageW - margin, y)
-    y += 6
+    seccion += 1
+    y = asegurarEspacio(doc, y, 55)
+    y = tituloSeccion(doc, y, seccion, 'Cronograma de ejecución')
 
     const progreso = cronograma.progreso
-    autoTable(doc, {
+    tablaPDF(doc, {
       startY: y,
       theme: 'plain',
-      styles: { fontSize: 9, cellPadding: 2 },
+      styles: { fontSize: 8.5, cellPadding: 1.9, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 8, fontStyle: 'bold', cellPadding: 2 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
       body: [
         [
           'Inicio',
@@ -158,8 +129,6 @@ export async function exportarInformeObjetoPDF(
             ? `${Math.round(progreso * 100)}% (${cronogramaModalidad?.unidadPlural ?? 'días del plazo'})`
             : '—',
         ],
-        ['Estado', cronograma.etiqueta, 'Sujeto', 'Objeto de obra'],
-        // v1.21.0: transparencia del cálculo — cómo se contaron los días.
         [
           'Conteo de días',
           cronogramaModalidad?.etiqueta ?? 'Sábados hábiles',
@@ -168,54 +137,50 @@ export async function exportarInformeObjetoPDF(
         ],
       ],
       columnStyles: {
-        0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },
-        1: { textColor: C.text, cellWidth: 55 },
-        2: { fontStyle: 'bold', textColor: C.muted, cellWidth: 35 },
-        3: { textColor: C.text, cellWidth: 55 },
+        0: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 35 },
+        1: { textColor: PDF_C.text, cellWidth: 55 },
+        2: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 35 },
+        3: { textColor: PDF_C.text, cellWidth: 55 },
       },
       margin: { left: margin, right: margin },
     })
+    y = finalY(doc) + 7
 
-    // @ts-expect-error - autoTable añade lastAutoTable al doc
-    y = doc.lastAutoTable.finalY + 4
-
-    // Descripción del estado (en gris, puede ocupar varias líneas)
-    doc.setFont('helvetica', 'normal')
+    // Insignia del estado con color semáforo + descripción
+    const colorEstado = COLOR_VARIANTE[cronograma.variante] ?? PDF_C.muted
+    doc.setFont('helvetica', 'bold')
     doc.setFontSize(9)
-    doc.setTextColor(...C.muted)
-    const lineasDescripcion = doc.splitTextToSize(
-      cronograma.descripcion,
-      contentW,
-    )
+    const etiquetaW = doc.getTextWidth(cronograma.etiqueta) + 8
+    doc.setFillColor(...colorEstado)
+    doc.roundedRect(margin, y - 3.4, etiquetaW, 6, 1.4, 1.4, 'F')
+    doc.setTextColor(...PDF_C.white)
+    doc.text(cronograma.etiqueta, margin + 4, y + 0.6)
+    // Sujeto a la derecha de la insignia
+    doc.setTextColor(...PDF_C.muted)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.5)
+    doc.text(`Sujeto: objeto de obra · Conteo: ${cronogramaModalidad?.etiqueta ?? '—'}`, margin + etiquetaW + 5, y + 0.6)
+    y += 7
+
+    doc.setFontSize(8)
+    doc.setTextColor(...PDF_C.muted)
+    const lineasDescripcion = doc.splitTextToSize(cronograma.descripcion, contentW)
     doc.text(lineasDescripcion, margin, y)
-    y += lineasDescripcion.length * 4 + 6
+    y += lineasDescripcion.length * 3.8 + 6
   }
 
   // ============================================================
-  // SECCIÓN 1.6: INFORME DE EJECUCIÓN DE INVERSIONES (v1.23.0)
+  // §3 INFORME DE EJECUCIÓN DE INVERSIONES (v1.23.0)
   // ============================================================
   if (ultimoInformeEjecucion) {
     const inf = ultimoInformeEjecucion
-
-    // Control de salto de página: la sección necesita ~60mm.
-    if (y > pageH - 80) {
-      doc.addPage()
-      y = margin + 4
-    }
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(12)
-    doc.setTextColor(...C.dark)
-    doc.text('Informe de Ejecución de Inversiones', margin, y)
-    y += 2
-    doc.setDrawColor(...C.accent)
-    doc.setLineWidth(0.5)
-    doc.line(margin, y, pageW - margin, y)
-    y += 6
+    seccion += 1
+    y = asegurarEspacio(doc, y, 90)
+    y = tituloSeccion(doc, y, seccion, 'Informe de Ejecución de Inversiones')
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...C.muted)
+    doc.setFontSize(7.5)
+    doc.setTextColor(...PDF_C.muted)
     doc.text(
       `Último informe elaborado: ${formatDate(inf.fecha)}${inf.elaboradoPor ? ` · por ${inf.elaboradoPor}` : ''}`,
       margin,
@@ -223,34 +188,37 @@ export async function exportarInformeObjetoPDF(
     )
     y += 6
 
-    autoTable(doc, {
+    tablaPDF(doc, {
       startY: y,
       theme: 'plain',
-      styles: { fontSize: 9, cellPadding: 2 },
+      styles: { fontSize: 8.5, cellPadding: 1.9, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 8, fontStyle: 'bold', cellPadding: 2 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
       body: [
         ['Inversionista', inf.inversionista ?? '—', 'Operador', inf.operador ?? '—'],
         ['Objeto de obra', inf.nombreObjeto, 'Ejecutor', inf.ejecutor ?? '—'],
       ],
       columnStyles: {
-        0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 30 },
-        1: { textColor: C.text, cellWidth: 60 },
-        2: { fontStyle: 'bold', textColor: C.muted, cellWidth: 25 },
-        3: { textColor: C.text, cellWidth: 65 },
+        0: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 30 },
+        1: { textColor: PDF_C.text, cellWidth: 60 },
+        2: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 25 },
+        3: { textColor: PDF_C.text, cellWidth: 65 },
       },
       margin: { left: margin, right: margin },
     })
+    y = finalY(doc) + 5
 
-    // @ts-expect-error - autoTable añade lastAutoTable al doc
-    y = doc.lastAutoTable.finalY + 4
-
-    // Cronograma del informe (si procede).
+    // Cronograma del informe (si procede) — con su modalidad propia.
     if (inf.cronogramaInicio || inf.cronogramaFin) {
-      autoTable(doc, {
+      tablaPDF(doc, {
         startY: y,
-        theme: 'plain',
-        styles: { fontSize: 9, cellPadding: 2 },
+        theme: 'grid',
+        styles: { fontSize: 8, cellPadding: 1.8, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+        headStyles: { fillColor: PDF_C.light, textColor: PDF_C.muted, fontStyle: 'bold', fontSize: 7.5 },
+        alternateRowStyles: { fillColor: PDF_C.lighter },
+        footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
         head: [['Inicio', 'Terminación', 'Plan (100%)', 'Real', 'Situación']],
-        headStyles: { fillColor: C.light, textColor: C.muted, fontStyle: 'bold', fontSize: 8 },
         body: [
           [
             inf.cronogramaInicio ? formatDate(inf.cronogramaInicio) : '—',
@@ -263,17 +231,15 @@ export async function exportarInformeObjetoPDF(
           ],
         ],
         columnStyles: {
-          0: { textColor: C.text, cellWidth: 32 },
-          1: { textColor: C.text, cellWidth: 32 },
-          2: { textColor: C.text, cellWidth: 30 },
-          3: { textColor: C.text, cellWidth: 38 },
-          4: { textColor: C.text, cellWidth: 48 },
+          0: { textColor: PDF_C.text, cellWidth: 30 },
+          1: { textColor: PDF_C.text, cellWidth: 30 },
+          2: { textColor: PDF_C.text, cellWidth: 28 },
+          3: { textColor: PDF_C.text, cellWidth: 38 },
+          4: { textColor: PDF_C.text, cellWidth: 54 },
         },
         margin: { left: margin, right: margin },
       })
-
-      // @ts-expect-error - autoTable añade lastAutoTable al doc
-      y = doc.lastAutoTable.finalY + 4
+      y = finalY(doc) + 4
     }
 
     // Redacción del informe (bloques multilínea).
@@ -283,17 +249,15 @@ export async function exportarInformeObjetoPDF(
       { titulo: 'Afectaciones', texto: inf.afectaciones || 'Sin afectaciones reportadas.' },
     ]
     for (const bloque of bloques) {
-      if (y > pageH - 40) {
-        doc.addPage()
-        y = margin + 4
-      }
+      y = asegurarEspacio(doc, y, 30)
       doc.setFont('helvetica', 'bold')
-      doc.setFontSize(9)
-      doc.setTextColor(...C.muted)
+      doc.setFontSize(8.5)
+      doc.setTextColor(...PDF_C.muted)
       doc.text(bloque.titulo, margin, y)
       y += 5
       doc.setFont('helvetica', 'normal')
-      doc.setTextColor(...C.text)
+      doc.setTextColor(...PDF_C.text)
+      doc.setFontSize(8.5)
       const lineas = doc.splitTextToSize(bloque.texto, contentW)
       doc.text(lineas, margin, y)
       y += lineas.length * 4 + 4
@@ -301,97 +265,144 @@ export async function exportarInformeObjetoPDF(
   }
 
   // ============================================================
-  // SECCIÓN 2: RESUMEN FINANCIERO (4 KPIs en cajas)
+  // §4 VALORES Y SUPLEMENTOS
   // ============================================================
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.setTextColor(...C.dark)
-  doc.text('Resumen financiero', margin, y)
-  y += 2
-  doc.setDrawColor(...C.primary)
-  doc.line(margin, y, pageW - margin, y)
-  y += 6
+  seccion += 1
+  y = asegurarEspacio(doc, y, 50)
+  y = tituloSeccion(doc, y, seccion, 'Valores y suplementos (CUP)')
 
-  // 4 cajas de KPIs
-  const boxW = (contentW - 6) / 4 // 4 cajas con 2mm de gap
-  const boxH = 22
-
-  const kpis = [
-    { label: 'Total Contratado', value: formatCUP(finanzas.valorTotalContratado), color: C.primary },
-    { label: 'Total Certificado', value: formatCUP(finanzas.totalCertificado), color: C.accent, sub: `${finanzas.porcentajeEjecucion.toFixed(1)}% ejecutado` },
-    { label: 'Pendiente Fact.', value: formatCUP(finanzas.pendientePorFacturar), color: finanzas.sobregirado ? C.red : C.blue, sub: finanzas.sobregirado ? 'SOBREGIRADO' : 'En presupuesto' },
-    { label: 'Total Pagado', value: formatCUP(finanzas.totalPagado), color: C.green, sub: `${finanzas.porcentajePagado.toFixed(1)}% pagado` },
+  const suplementos = finanzas.suplementos
+  const filasValores: Array<Array<string | { content: string; styles: Record<string, unknown> }>> = [
+    ['Contrato inicial', formatCUP2(finanzas.valorContratoInicial)],
+    ['Suplemento 1', formatCUP2(suplementos.suplemento1)],
+    ['Suplemento 2', formatCUP2(suplementos.suplemento2)],
+    ['Suplemento 3', formatCUP2(suplementos.suplemento3)],
+    ['Suplemento 4', formatCUP2(suplementos.suplemento4)],
+    [
+      { content: 'VALOR TOTAL CONTRATADO', styles: { fontStyle: 'bold', halign: 'right', fillColor: PDF_C.light } },
+      { content: formatCUP2(finanzas.valorTotalContratado), styles: { fontStyle: 'bold', textColor: PDF_C.primary, fillColor: PDF_C.light } },
+    ],
   ]
-
-  kpis.forEach((kpi, idx) => {
-    const x = margin + idx * (boxW + 2)
-    // Fondo
-    doc.setFillColor(...C.light)
-    doc.roundedRect(x, y, boxW, boxH, 2, 2, 'F')
-    // Borde superior con color
-    doc.setFillColor(...kpi.color)
-    doc.roundedRect(x, y, boxW, 1.5, 0.5, 0.5, 'F')
-
-    // Label
-    doc.setTextColor(...C.muted)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
-    doc.text(kpi.label.toUpperCase(), x + 3, y + 7)
-
-    // Value
-    doc.setTextColor(...kpi.color)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.text(kpi.value, x + 3, y + 13)
-
-    // Sub
-    if (kpi.sub) {
-      doc.setTextColor(...C.muted)
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(7)
-      doc.text(kpi.sub, x + 3, y + 18)
-    }
+  tablaPDF(doc, {
+    startY: y,
+    theme: 'plain',
+    styles: { fontSize: 8.5, cellPadding: 1.9, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+    headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 8, fontStyle: 'bold', cellPadding: 2 },
+    alternateRowStyles: { fillColor: PDF_C.lighter },
+    footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+    head: [['Concepto', 'Importe']],
+    body: filasValores,
+    columnStyles: {
+      0: { cellWidth: 120 },
+      1: { halign: 'right', cellWidth: 60 },
+    },
+    margin: { left: margin, right: margin },
   })
-
-  y += boxH + 8
+  y = finalY(doc) + 8
 
   // ============================================================
-  // ALERTAS (si hay)
+  // §5 RESUMEN FINANCIERO (8 KPIs) + ALERTAS
   // ============================================================
+  seccion += 1
+  y = asegurarEspacio(doc, y, 70)
+  y = tituloSeccion(doc, y, seccion, 'Resumen financiero')
+
+  // % certificado del valor contratado (píldora v1.24.0 en PDF)
+  const pctCertificado = finanzas.valorTotalContratado > 0
+    ? (finanzas.totalCertificado / finanzas.valorTotalContratado) * 100
+    : null
+  const colorPct = pctCertificado === null
+    ? PDF_C.muted
+    : pctCertificado > 100
+      ? PDF_C.red
+      : Math.abs(pctCertificado - 100) < 0.01
+        ? PDF_C.accent
+        : PDF_C.green
+
+  y = filaKPIs(doc, y, [
+    { label: 'Total Contratado', value: formatCUP2(finanzas.valorTotalContratado), color: PDF_C.primary },
+    {
+      label: 'Total Certificado',
+      value: formatCUP2(finanzas.totalCertificado),
+      color: colorPct,
+      sub: pctCertificado !== null ? `${pctCertificado.toFixed(1)}% del valor contratado` : 'sin valor contratado',
+    },
+    {
+      label: 'Pendiente Facturar',
+      value: formatCUP2(finanzas.pendientePorFacturar),
+      color: finanzas.sobregirado ? PDF_C.red : PDF_C.blue,
+      sub: finanzas.sobregirado ? 'SOBREGIRADO' : 'en presupuesto',
+    },
+    {
+      label: 'Total Pagado',
+      value: formatCUP2(finanzas.totalPagado),
+      color: PDF_C.green,
+      sub: `${finanzas.porcentajePagado.toFixed(1)}% pagado`,
+    },
+  ])
+  y = filaKPIs(doc, y, [
+    { label: 'Certificado Bruto', value: formatCUP2(finanzas.totalCertificadoBruto), color: PDF_C.accent, sub: 'antes de descuentos' },
+    { label: 'Descuento Materiales', value: formatCUP2(finanzas.totalDescuentoMateriales), color: PDF_C.amber, sub: 'descontado al certificar' },
+    { label: 'Pendiente de Pago', value: formatCUP2(finanzas.totalPendientePago), color: PDF_C.amber, sub: `${finanzas.cantidadPendientes} facturas por pagar` },
+    { label: 'Certificaciones', value: String(finanzas.cantidadCertificaciones), color: PDF_C.muted, sub: `${finanzas.cantidadPagadas} pagadas · ${finanzas.cantidadPendientes} pendientes` },
+  ])
+
+  // Nota de fórmula
+  y = nota(doc, y, 'Pendiente por facturar = valor total contratado − total certificado. Pendiente de pago = total certificado − total pagado.')
+
+  // Alertas (si hay)
   if (alertas.length > 0) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(11)
-    doc.setTextColor(...C.dark)
-    doc.text('Alertas', margin, y)
-    y += 5
-
+    y = asegurarEspacio(doc, y, alertas.length * 8 + 6)
     alertas.forEach((alerta) => {
-      const color = alerta.tipo === 'danger' ? C.red : alerta.tipo === 'warning' ? C.amber : C.blue
+      const color = alerta.tipo === 'danger' ? PDF_C.red : alerta.tipo === 'warning' ? PDF_C.amber : PDF_C.blue
       doc.setFillColor(...color)
-      doc.roundedRect(margin, y - 3, 2, 5, 0.5, 0.5, 'F')
+      doc.roundedRect(margin, y - 3, 2, 5.5, 0.5, 0.5, 'F')
       doc.setTextColor(...color)
       doc.setFont('helvetica', 'normal')
-      doc.setFontSize(9)
+      doc.setFontSize(8.5)
       const lines = doc.splitTextToSize(alerta.mensaje, contentW - 6)
-      doc.text(lines, margin + 4, y + 1)
-      y += lines.length * 4 + 2
+      doc.text(lines, margin + 4.5, y + 1)
+      y += lines.length * 4 + 2.5
     })
+    y += 3
+  }
 
+  // ============================================================
+  // §6 EVOLUCIÓN MENSUAL DE CERTIFICACIONES (gráfico)
+  // ============================================================
+  if (tendenciaMensual.length > 0) {
+    seccion += 1
+    y = asegurarEspacio(doc, y, 60)
+    y = tituloSeccion(doc, y, seccion, 'Evolución mensual de certificaciones')
+
+    const chartX = margin + 10
+    const chartW = contentW - 10
+    y = leyenda(doc, margin, y + 1, [
+      { etiqueta: 'Certificado', color: PDF_C.primary },
+      { etiqueta: 'Pagado', color: PDF_C.green },
+    ])
+    y = graficoBarras(
+      doc,
+      chartX,
+      y,
+      chartW - 10,
+      34,
+      tendenciaMensual.map((t) => ({ etiqueta: mesCorto(t.mes), valor: t.valor })),
+      PDF_C.primary,
+      undefined,
+      tendenciaMensual.map((t) => ({ etiqueta: mesCorto(t.mes), valor: t.pagado })),
+      PDF_C.green,
+    )
     y += 4
   }
 
   // ============================================================
-  // SECCIÓN 3: TABLA DE CERTIFICACIONES
+  // §7 CERTIFICACIONES DEL EJERCICIO
   // ============================================================
   if (certificaciones.length > 0) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(12)
-    doc.setTextColor(...C.dark)
-    doc.text(`Certificaciones del ejercicio (${certificaciones.length})`, margin, y)
-    y += 2
-    doc.setDrawColor(...C.primary)
-    doc.line(margin, y, pageW - margin, y)
-    y += 4
+    seccion += 1
+    y = asegurarEspacio(doc, y, 60)
+    y = tituloSeccion(doc, y, seccion, `Certificaciones del ejercicio (${certificaciones.length})`)
 
     const head = esAdmin
       ? [['Mes', 'Fecha', 'Factura', 'Valor cert.', 'Desc. mat.', 'Total', 'Valor calc.', 'Estado']]
@@ -402,139 +413,186 @@ export async function exportarInformeObjetoPDF(
         c.mes,
         formatDate(c.fecha),
         c.numeroFactura ?? '—',
-        formatCUP(c.valorCertificado),
-        formatCUP(c.descuentoMateriales),
-        formatCUP(c.totalFactura),
+        formatImporte(c.valorCertificado),
+        formatImporte(c.descuentoMateriales),
+        formatImporte(c.totalFactura),
       ]
       if (esAdmin) {
-        row.push(c.valorCalculado !== null ? formatCUP(c.valorCalculado) : '—')
+        row.push(c.valorCalculado !== null ? formatImporte(c.valorCalculado) : '—')
       }
       row.push(c.pagada ? 'Pagada' : 'Pendiente')
       return row
     })
 
     // Fila de totales
-    const totalRow = ['', '', 'TOTALES', formatCUP(finanzas.totalCertificadoBruto), formatCUP(finanzas.totalDescuentoMateriales), formatCUP(finanzas.totalCertificado)]
+    const totalRow: Array<string | { content: string; styles: Record<string, unknown> }> = [
+      '', '', 'TOTALES',
+      formatImporte(finanzas.totalCertificadoBruto),
+      formatImporte(finanzas.totalDescuentoMateriales),
+      formatImporte(finanzas.totalCertificado),
+    ]
     if (esAdmin) totalRow.push('')
     totalRow.push('')
 
-    autoTable(doc, {
+    tablaPDF(doc, {
       startY: y,
       head,
       body: [...body, totalRow],
-      theme: 'striped',
-      styles: { fontSize: 8, cellPadding: 1.5 },
-      headStyles: { fillColor: C.primary, textColor: C.white, fontSize: 8 },
-      footStyles: { fillColor: C.light, textColor: C.dark, fontStyle: 'bold' },
+      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7.5 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
       columnStyles: {
-        0: { cellWidth: 22 },  // Mes
-        1: { cellWidth: 20 },  // Fecha
-        3: { halign: 'right' },  // Valor cert.
-        4: { halign: 'right' },  // Desc. mat.
-        5: { halign: 'right', fontStyle: 'bold', textColor: C.primary },  // Total
+        0: { cellWidth: 24 },
+        1: { cellWidth: 20 },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+        5: { halign: 'right', fontStyle: 'bold', textColor: PDF_C.primary },
+        6: { halign: 'right' },
       },
       margin: { left: margin, right: margin },
+      // Colorear la columna Estado (verde pagada / ámbar pendiente)
+      didParseCell: (data) => {
+        const idxEstado = esAdmin ? 7 : 6
+        if (data.section === 'body' && data.column.index === idxEstado) {
+          data.cell.styles.textColor = String(data.cell.text) === 'Pagada' ? PDF_C.green : PDF_C.amber
+        }
+      },
     })
+    y = finalY(doc) + 4
+    y = nota(doc, y, 'Importes en CUP.')
 
-    // @ts-expect-error - autoTable añade lastAutoTable al doc
-    y = doc.lastAutoTable.finalY + 8
-  }
-
-  // Verificar si necesitamos nueva página para almacén
-  if (y > pageH - 60) {
-    doc.addPage()
-    y = margin + 5
-  }
-
-  // ============================================================
-  // SECCIÓN 4: ALMACÉN VINCULADO
-  // ============================================================
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.setTextColor(...C.dark)
-  doc.text('Almacén vinculado', margin, y)
-  y += 2
-  doc.setDrawColor(...C.primary)
-  doc.line(margin, y, pageW - margin, y)
-  y += 6
-
-  autoTable(doc, {
-    startY: y,
-    theme: 'plain',
-    styles: { fontSize: 9, cellPadding: 2 },
-    body: [
-      ['Vales de salida', String(almacen.cantidadVales), formatCUP(almacen.totalVales)],
-      ['Ofertas comerciales', String(almacen.cantidadOfertas), '—'],
-      ['Facturas comerciales', String(almacen.cantidadFacturasComerciales), '—'],
-    ],
-    columnStyles: {
-      0: { fontStyle: 'bold', textColor: C.muted, cellWidth: 60 },
-      1: { halign: 'right', textColor: C.text, cellWidth: 30 },
-      2: { halign: 'right', textColor: C.text, cellWidth: 50 },
-    },
-    margin: { left: margin, right: margin },
-  })
-
-  // @ts-expect-error - autoTable añade lastAutoTable al doc
-  y = doc.lastAutoTable.finalY + 8
-
-  // ============================================================
-  // SECCIÓN 5: ADJUNTOS (si hay)
-  // ============================================================
-  if (adjuntos.length > 0) {
-    if (y > pageH - 40) {
-      doc.addPage()
-      y = margin + 5
+    // Constructor de las certificaciones (nota si es uniforme)
+    const constructores = new Set(
+      certificaciones.map((c) => c.constructorItem?.nombre).filter(Boolean),
+    )
+    if (constructores.size === 1) {
+      y = nota(doc, y, `Constructor de las certificaciones: ${certificaciones[0].constructorItem?.nombre ?? '—'}.`)
+    } else if (constructores.size > 1) {
+      y = nota(doc, y, `Certificaciones de ${constructores.size} constructores distintos.`)
     }
 
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(12)
-    doc.setTextColor(...C.dark)
-    doc.text(`Adjuntos (${adjuntos.length})`, margin, y)
-    y += 2
-    doc.setDrawColor(...C.primary)
-    doc.line(margin, y, pageW - margin, y)
-    y += 6
+    // Observaciones de certificaciones (si hay)
+    const conObs = certificaciones.filter((c) => c.observaciones)
+    if (conObs.length > 0) {
+      y = asegurarEspacio(doc, y, conObs.length * 6 + 8)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(8)
+      doc.setTextColor(...PDF_C.muted)
+      doc.text('Observaciones', margin, y)
+      y += 4.5
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7.5)
+      conObs.forEach((c) => {
+        y = asegurarEspacio(doc, y, 12)
+        doc.setTextColor(...PDF_C.text)
+        const lineas = doc.splitTextToSize(
+          `• ${c.mes} (${c.numeroFactura ?? 'sin factura'}): ${c.observaciones}`,
+          contentW - 2,
+        )
+        doc.text(lineas, margin + 2, y)
+        y += lineas.length * 3.6 + 1.5
+      })
+      y += 3
+    }
+  } else {
+    seccion += 1
+    y = asegurarEspacio(doc, y, 24)
+    y = tituloSeccion(doc, y, seccion, 'Certificaciones del ejercicio')
+    y = bloqueVacio(doc, y, 'No hay certificaciones registradas para este objeto de obra en el ejercicio.')
+  }
 
-    autoTable(doc, {
+  // ============================================================
+  // §8 ALMACÉN VINCULADO
+  // ============================================================
+  seccion += 1
+  y = asegurarEspacio(doc, y, 40)
+  y = tituloSeccion(doc, y, seccion, 'Almacén vinculado')
+
+  y = filaKPIs(doc, y, [
+    { label: 'Vales de salida', value: String(almacen.cantidadVales), color: PDF_C.accent, sub: formatCUP2(almacen.totalVales) },
+    { label: 'Ofertas comerciales', value: String(almacen.cantidadOfertas), color: PDF_C.blue },
+    { label: 'Facturas comerciales', value: String(almacen.cantidadFacturasComerciales), color: PDF_C.muted },
+  ], 18)
+
+  // Detalle de vales (si hay)
+  if (almacen.vales.length > 0) {
+    y = asegurarEspacio(doc, y, 30)
+    tablaPDF(doc, {
       startY: y,
-      theme: 'plain',
-      styles: { fontSize: 8, cellPadding: 1.5 },
-      body: adjuntos.map((adj) => [
-        adj.nombre,
-        formatDate(adj.createdAt),
-        adj.mimeType === 'application/pdf' ? 'PDF' : 'Imagen',
+      head: [['Fecha', 'Cliente', 'Materiales', 'Importe', 'Estado']],
+      body: almacen.vales.slice(0, 20).map((v) => [
+        formatDate(v.fecha),
+        v.cliente?.nombre ?? '—',
+        String(v.cantidadMateriales),
+        formatCUP2(v.totalMateriales),
+        v.estado,
       ]),
+      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7.5 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
       columnStyles: {
-        0: { textColor: C.text },
-        1: { textColor: C.muted, cellWidth: 30 },
-        2: { textColor: C.muted, cellWidth: 20, halign: 'right' },
+        1: { cellWidth: 60 },
+        3: { halign: 'right' },
       },
       margin: { left: margin, right: margin },
     })
-
-    // @ts-expect-error - autoTable añade lastAutoTable al doc
-    y = doc.lastAutoTable.finalY + 8
+    y = finalY(doc) + 4
+    if (almacen.vales.length > 20) {
+      y = nota(doc, y, `Se muestran los 20 vales más recientes de ${almacen.vales.length} registrados.`)
+    }
   }
 
   // ============================================================
-  // PIE DE PÁGINA (todas las páginas)
+  // §9 ADJUNTOS
   // ============================================================
-  const pageCount = doc.getNumberOfPages()
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i)
-    doc.setDrawColor(...C.light)
-    doc.setLineWidth(0.3)
-    doc.line(margin, pageH - 12, pageW - margin, pageH - 12)
+  if (adjuntos.length > 0) {
+    seccion += 1
+    y = asegurarEspacio(doc, y, 30)
+    y = tituloSeccion(doc, y, seccion, `Adjuntos (${adjuntos.length})`)
 
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...C.muted)
-    doc.text(`ConstrucHub · Informe de Objeto de Obra · Ejercicio ${objeto.ejercicio.anio}`, margin, pageH - 7)
-    doc.text(`Página ${i} de ${pageCount}`, pageW - margin, pageH - 7, { align: 'right' })
+    tablaPDF(doc, {
+      startY: y,
+      head: [['Nombre', 'Tipo', 'Tamaño', 'Fecha']],
+      body: adjuntos.map((adj) => [
+        adj.nombre,
+        adj.mimeType === 'application/pdf' ? 'PDF' : 'Imagen',
+        formatBytesSimple(adj.tamaño),
+        formatDate(adj.createdAt),
+      ]),
+      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7.5 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+      columnStyles: {
+        1: { cellWidth: 20, halign: 'center' },
+        2: { cellWidth: 22, halign: 'right' },
+        3: { cellWidth: 26 },
+      },
+      margin: { left: margin, right: margin },
+    })
+    y = finalY(doc) + 6
   }
+
+  // ============================================================
+  // PIE CORPORATIVO (todas las páginas)
+  // ============================================================
+  pieDePagina(doc, {
+    informe: 'Informe de Objeto de Obra',
+    detalle: `Ejercicio ${objeto.ejercicio.anio}`,
+  })
 
   // Guardar
   const nombreArchivo = `Informe_${objeto.nombre.replace(/\s+/g, '_').substring(0, 40)}_${objeto.ejercicio.anio}.pdf`
   doc.save(nombreArchivo)
+}
+
+/** Bytes legibles compactos (local para no importar todo format). */
+function formatBytesSimple(bytes: number): string {
+  if (!bytes || bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1)
+  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`
 }

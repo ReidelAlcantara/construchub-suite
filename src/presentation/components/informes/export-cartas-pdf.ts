@@ -1,29 +1,25 @@
 // ===================================================================
 // GENERADOR DE PDF — Cartas Límites por Especialidad de un Objeto
 // ===================================================================
-// Genera un PDF con todas las cartas límites del objeto:
-//   - Portada con título y datos del objeto
-//   - Por cada especialidad: tabla de partidas con totales
-//   - Resumen general al final con totales por especialidad
+// PDF ejecutivo construido sobre el kit de diseño compartido:
+//   - Cabecera de marca + datos del objeto y la obra
+//   - §1 Resumen por especialidad: código, moneda, fecha de emisión,
+//     partidas, valor declarado y valor calculado, con total general
+//   - §2+ Detalle de cada carta: cabecera con norma, moneda, fecha
+//     de emisión, elaboró/aprobó, estado y observaciones + tabla de
+//     partidas con totales
+//   - Importes con la moneda de cada carta (CUP/USD)
+//   - Pie corporativo con paginación
+//   Normativa: NC 1134:2012 · Resolución 153/2025 MICONS
 // ===================================================================
 
 import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import type { CartaLimiteDTO } from '@/data/repositories/cartas-limites'
-
-// === Colores corporativos (RGB) ===
-type RGB = [number, number, number]
-const C = {
-  primary: [124, 58, 237] as RGB,
-  accent: [6, 182, 212] as RGB,
-  dark: [15, 23, 42] as RGB,
-  text: [51, 65, 85] as RGB,
-  muted: [100, 116, 139] as RGB,
-  light: [241, 245, 249] as RGB,
-  white: [255, 255, 255] as RGB,
-  amber: [245, 158, 11] as RGB,
-  green: [34, 197, 94] as RGB,
-}
+import {
+  PDF_C, metricasPagina, cabeceraPDF, pieDePagina, tituloSeccion,
+  asegurarEspacio, tablaPDF, finalY, bloqueVacio, nota, formatMoneda,
+} from '@/presentation/components/compartidos/pdf-kit'
+import { formatCantidad, formatFechaUTC as formatDate } from '@/lib/format'
 
 const ESP_LABELS: Record<string, string> = {
   ARQUITECTURA: 'Arquitectura',
@@ -38,20 +34,6 @@ const ESP_LABELS: Record<string, string> = {
   ESPECIAL: 'Especial',
 }
 
-function formatCUP(n: number): string {
-  return new Intl.NumberFormat('es-CU', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(n) + ' CUP'
-}
-
-function formatCantidad(n: number): string {
-  return new Intl.NumberFormat('es-CU', {
-    minimumFractionDigits: 3,
-    maximumFractionDigits: 3,
-  }).format(n)
-}
-
 interface ExportarCartasPDFParams {
   cartas: CartaLimiteDTO[]
   nombreObjeto: string
@@ -64,118 +46,118 @@ export async function exportarCartasLimitesPDF({
   nombreObra,
 }: ExportarCartasPDFParams): Promise<void> {
   const doc = new jsPDF('p', 'mm', 'a4')
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 14
-  let y = 20
+  const { margin, contentW } = metricasPagina(doc)
+  let y = 0
+  let seccion = 0
 
-  // === PORTADA / HEADER ===
-  doc.setFillColor(...C.primary)
-  doc.rect(0, 0, pageWidth, 30, 'F')
+  // ============================================================
+  // CABECERA DE MARCA
+  // ============================================================
+  y = cabeceraPDF(doc, {
+    titulo: 'Cartas Límites por Especialidad',
+    subtitulo: `${cartas.length} carta(s) · Normativa: NC 1134:2012 · Res. 153/2025 MICONS`,
+    meta: [
+      `Emitido: ${formatDate(new Date().toISOString())}`,
+      `Objeto: ${nombreObjeto}`,
+      `Obra: ${nombreObra}`,
+    ],
+  })
 
-  doc.setTextColor(...C.white)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(16)
-  doc.text('Cartas Límites por Especialidad', margin, 14)
-
-  doc.setFontSize(10)
-  doc.setFont('helvetica', 'normal')
-  doc.text('Normativa: NC 1134:2012 · Resolución 153/2025 MICONS', margin, 22)
-
-  y = 40
-  doc.setTextColor(...C.dark)
-  doc.setFontSize(12)
-  doc.setFont('helvetica', 'bold')
-  doc.text(nombreObjeto, margin, y)
-  y += 6
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.setTextColor(...C.muted)
-  doc.text(`Obra: ${nombreObra}`, margin, y)
-  y += 5
-  doc.text(
-    `Cartas: ${cartas.length} · Generado: ${new Date().toLocaleDateString('es-CU')}`,
-    margin,
-    y,
-  )
-  y += 8
-
-  // === RESUMEN POR ESPECIALIDAD ===
+  // ============================================================
+  // §1 RESUMEN POR ESPECIALIDAD
+  // ============================================================
   if (cartas.length > 0) {
-    doc.setTextColor(...C.dark)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(11)
-    doc.text('Resumen por especialidad', margin, y)
-    y += 4
+    seccion += 1
+    y = tituloSeccion(doc, y, seccion, 'Resumen por especialidad')
 
-    const totalGeneral = cartas.reduce(
-      (s, c) => s + c.valorTotalCalculado,
-      0,
-    )
+    const totalGeneral = cartas.reduce((s, c) => s + c.valorTotalCalculado, 0)
+    const totalDeclarado = cartas.reduce((s, c) => s + (c.valorTotal ?? 0), 0)
 
-    autoTable(doc, {
+    tablaPDF(doc, {
       startY: y,
-      head: [['Especialidad', 'Código', 'Moneda', 'Valor Total']],
+      head: [['Especialidad', 'Código', 'Moneda', 'Emisión', 'Partidas', 'Valor declarado', 'Valor calculado']],
       body: cartas.map((c) => [
         ESP_LABELS[c.especialidad] ?? c.especialidad,
         c.codigo,
         c.moneda,
-        formatCUP(c.valorTotalCalculado),
+        c.fechaEmision ? formatDate(c.fechaEmision) : '—',
+        String(c.items.length),
+        c.valorTotal !== null ? formatMoneda(c.valorTotal, c.moneda) : '—',
+        formatMoneda(c.valorTotalCalculado, c.moneda),
       ]),
-      foot: [
-        [
-          { content: 'TOTAL GENERAL', colSpan: 3, styles: { halign: 'right' } },
-          formatCUP(totalGeneral),
-        ],
-      ],
-      theme: 'striped',
-      headStyles: { fillColor: C.primary, fontSize: 9 },
-      footStyles: { fillColor: C.dark, fontSize: 9, fontStyle: 'bold' },
-      bodyStyles: { fontSize: 9 },
+      foot: [[
+        { content: 'TOTAL GENERAL', colSpan: 5, styles: { halign: 'right' } },
+        formatMoneda(totalDeclarado, cartas[0]?.moneda),
+        formatMoneda(totalGeneral, cartas[0]?.moneda),
+      ]],
+      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.15 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7.5 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+      columnStyles: {
+        0: { cellWidth: 38 },
+        1: { cellWidth: 24 },
+        2: { cellWidth: 16, halign: 'center' },
+        3: { cellWidth: 22 },
+        4: { halign: 'center' },
+        5: { halign: 'right' },
+        6: { halign: 'right', fontStyle: 'bold', textColor: PDF_C.primary },
+      },
       margin: { left: margin, right: margin },
     })
-    // @ts-expect-error - autoTable añade finalY al doc
-    y = doc.lastAutoTable.finalY + 10
+    y = finalY(doc) + 8
+
+    if (totalDeclarado > 0 && Math.abs(totalDeclarado - totalGeneral) > 0.01) {
+      y = nota(doc, y, 'El valor declarado difiere del calculado a partir de las partidas: el sistema totaliza los ítems registrados de cada carta.')
+    }
   }
 
-  // === DETALLE POR CARTA ===
+  // ============================================================
+  // §2+ DETALLE POR CARTA
+  // ============================================================
   for (const carta of cartas) {
-    if (y > pageHeight - 40) {
-      doc.addPage()
-      y = 20
-    }
+    seccion += 1
+    y = asegurarEspacio(doc, y, 70)
+    y = tituloSeccion(doc, y, seccion, `${ESP_LABELS[carta.especialidad] ?? carta.especialidad} — ${carta.codigo}`)
 
-    doc.setTextColor(...C.dark)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(11)
-    doc.text(
-      `${ESP_LABELS[carta.especialidad] ?? carta.especialidad} — ${carta.codigo}`,
-      margin,
-      y,
-    )
-    y += 5
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(9)
-    doc.setTextColor(...C.muted)
-    doc.text(carta.titulo, margin, y)
-    y += 4
-    if (carta.normaReferencia) {
-      doc.text(`Norma: ${carta.normaReferencia} · Moneda: ${carta.moneda}`, margin, y)
-      y += 4
-    }
+    // Ficha de la carta (tabla de metadatos a dos columnas)
+    const filasMeta: Array<Array<string>> = []
+    if (carta.titulo) filasMeta.push(['Título', carta.titulo])
+    filasMeta.push(['Norma de referencia', carta.normaReferencia || '—'])
+    filasMeta.push(['Moneda', carta.moneda])
+    if (carta.fechaEmision) filasMeta.push(['Fecha de emisión', formatDate(carta.fechaEmision)])
     if (carta.elaboradoPor || carta.aprobadoPor) {
-      const partes: string[] = []
-      if (carta.elaboradoPor) partes.push(`Elaboró: ${carta.elaboradoPor}`)
-      if (carta.aprobadoPor) partes.push(`Aprobó: ${carta.aprobadoPor}`)
-      doc.text(partes.join(' · '), margin, y)
-      y += 4
+      filasMeta.push([
+        'Elaboró / Aprobó',
+        `${carta.elaboradoPor ?? '—'} / ${carta.aprobadoPor ?? '—'}`,
+      ])
     }
-    y += 2
+    if (carta.estado) filasMeta.push(['Estado', carta.estado])
+
+    tablaPDF(doc, {
+      startY: y,
+      theme: 'plain',
+      styles: { fontSize: 8, cellPadding: 1.7, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.12 },
+      headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 8, fontStyle: 'bold', cellPadding: 2 },
+      alternateRowStyles: { fillColor: PDF_C.lighter },
+      footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
+      body: filasMeta.map(([k, v]) => [k, v]),
+      columnStyles: {
+        0: { fontStyle: 'bold', textColor: PDF_C.muted, cellWidth: 45 },
+        1: { textColor: PDF_C.text, cellWidth: 135 },
+      },
+      margin: { left: margin, right: margin },
+    })
+    y = finalY(doc) + 4
+
+    if (carta.observaciones) {
+      y = nota(doc, y, `Observaciones: ${carta.observaciones}`)
+    }
 
     // Tabla de partidas
     if (carta.items.length > 0) {
-      autoTable(doc, {
+      y = asegurarEspacio(doc, y, 40)
+      tablaPDF(doc, {
         startY: y,
         head: [['Código', 'Descripción', 'Und.', 'Cant.', 'Precio', 'Total']],
         body: carta.items.map((it) => [
@@ -183,54 +165,43 @@ export async function exportarCartasLimitesPDF({
           it.descripcion,
           it.unidad,
           formatCantidad(it.cantidad),
-          formatCUP(it.precioUnit),
-          formatCUP(it.valorTotal),
+          formatMoneda(it.precioUnit, carta.moneda),
+          formatMoneda(it.valorTotal, carta.moneda),
         ]),
-        foot: [
-          [
-            { content: 'TOTAL', colSpan: 5, styles: { halign: 'right' } },
-            formatCUP(carta.valorTotalCalculado),
-          ],
-        ],
-        theme: 'striped',
-        headStyles: { fillColor: C.amber, fontSize: 8 },
-        footStyles: { fillColor: C.dark, fontSize: 8, fontStyle: 'bold' },
-        bodyStyles: { fontSize: 8 },
+        foot: [[
+          { content: 'TOTAL DE LA CARTA', colSpan: 5, styles: { halign: 'right' } },
+          formatMoneda(carta.valorTotalCalculado, carta.moneda),
+        ]],
+        styles: { fontSize: 7, cellPadding: 1.4, textColor: PDF_C.text, lineColor: PDF_C.line, lineWidth: 0.12 },
+        headStyles: { fillColor: PDF_C.primary, textColor: PDF_C.white, fontSize: 7 },
+        alternateRowStyles: { fillColor: PDF_C.lighter },
+        footStyles: { fillColor: PDF_C.light, textColor: PDF_C.dark, fontStyle: 'bold', cellPadding: 2 },
         columnStyles: {
-          0: { cellWidth: 18 },
-          3: { halign: 'right', cellWidth: 20 },
+          0: { cellWidth: 20 },
+          3: { halign: 'right', cellWidth: 18 },
           4: { halign: 'right', cellWidth: 24 },
-          5: { halign: 'right', cellWidth: 26 },
+          5: { halign: 'right', cellWidth: 26, fontStyle: 'bold', textColor: PDF_C.primary },
         },
         margin: { left: margin, right: margin },
       })
-      // @ts-expect-error - autoTable añade finalY al doc
-      y = doc.lastAutoTable.finalY + 10
+      y = finalY(doc) + 8
     } else {
-      doc.setTextColor(...C.muted)
-      doc.setFontSize(9)
-      doc.text('(Esta carta no tiene partidas registradas)', margin, y)
-      y += 8
+      y = bloqueVacio(doc, y, '(Esta carta no tiene partidas registradas)')
     }
   }
 
-  // === PIE DE PÁGINA en cada página ===
-  const pageCount = doc.getNumberOfPages()
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i)
-    doc.setFontSize(8)
-    doc.setTextColor(...C.muted)
-    doc.text(
-      `ConstrucHub · Generado el ${new Date().toLocaleString('es-CU')}`,
-      margin,
-      pageHeight - 8,
-    )
-    doc.text(
-      `Página ${i} de ${pageCount}`,
-      pageWidth - margin - 20,
-      pageHeight - 8,
-    )
+  if (cartas.length === 0) {
+    seccion += 1
+    y = tituloSeccion(doc, y, seccion, 'Resumen por especialidad')
+    y = bloqueVacio(doc, y, 'No hay cartas límites registradas para este objeto de obra.')
   }
+
+  // ============================================================
+  // PIE CORPORATIVO
+  // ============================================================
+  pieDePagina(doc, {
+    informe: 'Cartas Límites por Especialidad',
+  })
 
   // Descargar
   const fecha = new Date().toISOString().slice(0, 10)

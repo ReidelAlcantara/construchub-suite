@@ -24,10 +24,58 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.24.0'
+export const VERSION_ACTUAL = '1.25.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.24.0 — Actual ===
+  // === v1.25.0 — Actual ===
+  {
+    version: '1.25.0',
+    fecha: '2026-09-29',
+    titulo: 'Exportaciones PDF ultraprofesionales: nueva identidad visual y datos completos',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'NUEVO KIT DE DISEÑO PDF COMPARTIDO (compartidos/pdf-kit) que unifica la identidad visual de TODAS las exportaciones: cabecera de marca con monograma CH, franjas de acento, título y subtítulo dentro de la banda oscura, metadatos de emisión, secciones numeradas con barra de color, tarjetas KPI con auto-ajuste de texto, gráfico de barras vectorial con doble serie y leyenda, tablas homologadas, estados vacíos elegantes y pie de página con paginación «Página X de Y» en todas las hojas.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El INFORME DE OBJETO DE OBRA incorpora los datos que faltaban: habitaciones totales y fecha de registro en datos generales, tabla de VALORES Y SUPLEMENTOS (contrato inicial + 4 suplementos + total), 8 KPIs financieros (bruto, descuento de materiales, pendiente de pago y cantidad de certificaciones), el % CERTIFICADO DEL VALOR CONTRATADO con semáforo, la EVOLUCIÓN MENSUAL en gráfico de barras certificado/pagado, observaciones y constructor de cada certificación, el detalle de VALES DE SALIDA del almacén con cliente e importe, la modalidad de conteo del informe de ejecución y el tamaño de los adjuntos.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El REPORTE DE OBJETO del módulo Obras ahora imprime las CERTIFICACIONES reales del objeto (antes llegaban vacías y la sección nunca se imprimía) con totales y estado coloreado, además del CRONOGRAMA (inicio, plazo, terminación real y estado), los NIT del constructor y la entidad inversionista, el total pagado y pendiente de pago, el % certificado del valor contratado, la fecha de registro y la ALERTA DE SOBREGIRO destacada en rojo.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'La COMPARATIVA DE OBJETOS DEL EJERCICIO añade la DISTRIBUCIÓN POR ESTADO (sobregirados, en presupuesto, sin certificar y completos) con porcentajes y colores semáforo, el RANKING de los 5 objetos más certificados, el TOP DE CONSTRUCTORES por volumen con % del certificado total, y en la tabla por objeto: constructor, cantidad de certificaciones, % pagado y estado coloreado.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El ESTADO DE CERTIFICACIONES usa los datos que estaban sin consumir: desglose PAGADAS/PENDIENTES en KPIs, MEDIA MENSUAL certificada, y en la tabla pivote el constructor y la cantidad de certificaciones por objeto y el % del total; la fila TOTALES se reorganiza y las columnas de importes se redimensionan para que nada se desborde.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El INFORME DE FACTOR CALCULADO añade por certificación el VALOR CERTIFICADO y el DESCUENTO DE MATERIALES con subtotales por constructor, sello CONFIDENCIAL como insignia ámbar en cabecera y pie, y las tarjetas de factores (global y personalizados) con barra de color.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'Las CARTAS LÍMITES POR ESPECIALIDAD incorporan la FECHA DE EMISIÓN, el ESTADO, las observaciones, el valor DECLARADO frente al calculado (con nota cuando difieren), la cantidad de partidas por carta en el resumen, y los importes respetan la MONEDA de cada carta (CUP/USD) en partidas y totales.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'En las tablas densas (comparativa, pivote, factor, certificaciones) los importes se muestran sin el sufijo «CUP» — la moneda se declara en una nota al pie de la tabla — eliminando los desbordes y ajustes de texto en columnas estrechas; las etiquetas del gráfico se dibujan dentro de la barra cuando no hay espacio encima; y la columna Constructor de la pivote absorbe la holgura de la página apaisada.',
+      },
+    ],
+  },
+  // === v1.24.0 ===
   {
     version: '1.24.0',
     fecha: '2026-09-26',
