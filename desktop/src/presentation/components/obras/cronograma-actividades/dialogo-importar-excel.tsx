@@ -17,13 +17,15 @@
 // ===================================================================
 
 import { useMemo, useRef, useState } from 'react'
-import { FileSpreadsheet, Loader2, Upload, TriangleAlert } from 'lucide-react'
+import { FileSpreadsheet, Loader2, Upload, TriangleAlert, CalendarRange } from 'lucide-react'
 import {
   mapearColumnasExcel,
   filaDesdeExcel,
   parsearFilasTexto,
+  validarActividadEnPlazo,
   type FilaImportada,
   type MapaColumnas,
+  type PlazoObjeto,
 } from '@/domain/cronograma-actividades'
 import {
   Dialog,
@@ -48,6 +50,10 @@ interface DialogoImportarExcelProps {
   abierto: boolean
   onCerrar: () => void
   ocupado?: boolean
+  /** Plazo del objeto (cronograma de ejecución): las filas con
+   *  fechas fuera de él se marcan y el servidor las descarta
+   *  (vínculo al 100 %, v1.28.2). */
+  plazoObjeto?: PlazoObjeto
   /** Devuelve las filas validadas para el PUT masivo. */
   onImportar: (
     filas: FilaImportada[],
@@ -71,6 +77,7 @@ export function DialogoImportarExcel({
   abierto,
   onCerrar,
   ocupado = false,
+  plazoObjeto,
   onImportar,
 }: DialogoImportarExcelProps) {
   const [nombreArchivo, setNombreArchivo] = useState<string | null>(null)
@@ -85,6 +92,25 @@ export function DialogoImportarExcel({
     if (!mapa || hoja.length < 2) return []
     return hoja.slice(1).map((fila) => filaDesdeExcel(fila, mapa))
   }, [hoja, mapa])
+
+  // Filas con fechas FUERA del plazo del objeto (vínculo al 100 %
+  // con el cronograma de ejecución — v1.28.2): se marcan aquí y el
+  // servidor las descarta con su advertencia.
+  const fueraPlazo = useMemo(() => {
+    if (!plazoObjeto) return new Set<number>()
+    const ids = new Set<number>()
+    filas.forEach((f, i) => {
+      if (!f.fechaInicio && !f.fechaFin) return
+      const v = validarActividadEnPlazo(f, plazoObjeto)
+      if (!v.ok) ids.add(i)
+    })
+    return ids
+  }, [filas, plazoObjeto])
+  const textoPlazo = useMemo(() => {
+    if (!plazoObjeto) return null
+    const v = validarActividadEnPlazo({}, plazoObjeto)
+    return v.rangoTexto
+  }, [plazoObjeto])
 
   const validas = filas.filter((f) => f.nombre.trim() !== '')
   const conAdvertencia = filas.filter((f) => f.advertencia)
@@ -240,6 +266,18 @@ export function DialogoImportarExcel({
                     {conAdvertencia.length} con avisos
                   </span>
                 ) : null}
+                {fueraPlazo.size > 0 && textoPlazo ? (
+                  <span className="inline-flex items-center gap-1 text-destructive">
+                    <TriangleAlert className="size-3.5" />
+                    {fueraPlazo.size} fuera del plazo del objeto
+                  </span>
+                ) : null}
+                {textoPlazo ? (
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <CalendarRange className="size-3.5" aria-hidden />
+                    plazo: {textoPlazo}
+                  </span>
+                ) : null}
               </div>
               <div className="max-h-56 overflow-auto rounded-md border">
                 <div className="min-w-max text-[0.6875rem]">
@@ -258,8 +296,13 @@ export function DialogoImportarExcel({
                       className={cn(
                         'grid grid-cols-[5rem_1fr_5.5rem_5.5rem_4rem_5.5rem_3.5rem] gap-1 border-b border-border/40 px-2 py-1',
                         !f.nombre.trim() && 'opacity-50',
+                        fueraPlazo.has(i) && 'bg-destructive/10',
                       )}
-                      title={f.advertencia}
+                      title={
+                        fueraPlazo.has(i)
+                          ? `Fuera del plazo del objeto (${textoPlazo}): no se importará`
+                          : f.advertencia
+                      }
                     >
                       <span className="truncate font-mono">{f.codigo ?? '—'}</span>
                       <span className="truncate">{f.nombre || '(sin nombre)'}</span>
@@ -275,6 +318,9 @@ export function DialogoImportarExcel({
               <p className="text-[0.625rem] leading-snug text-muted-foreground">
                 Las fechas aceptan DD/MM/AAAA, AAAA-MM-DD y seriales de Excel. Los números aceptan
                 formato cubano (1.234,56) y americano. Filas sin nombre se descartan.
+                {textoPlazo
+                  ? ` Las fechas deben caer dentro del plazo del objeto (${textoPlazo}): las filas fuera de él se marcan en rojo y no se importan.`
+                  : ''}
               </p>
             </div>
           ) : null}

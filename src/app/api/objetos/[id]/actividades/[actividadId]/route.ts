@@ -13,6 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actividadCronogramaRepository, parsearFechaISO } from '@/data/repositories/actividades-cronograma'
+import { validarActividadEnPlazo } from '@/domain/cronograma-actividades'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -61,6 +62,30 @@ export async function PATCH(
     const body = (await request.json()) as CambiosEntrada
     if (body.nombre !== undefined && !body.nombre.trim()) {
       return NextResponse.json({ error: 'El nombre no puede quedar vacío' }, { status: 400 })
+    }
+
+    // VÍNCULO TOTAL con el cronograma de ejecución del objeto
+    // (v1.28.2): se valida el resultado FINAL (lo que cambia + lo que
+    // ya tenía la actividad), para que ninguna fecha quede fuera del
+    // plazo [inicio, fin] del objeto.
+    const plazoBD = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
+    const validacion = validarActividadEnPlazo(
+      {
+        fechaInicio: body.fechaInicio !== undefined ? body.fechaInicio : actividad.fechaInicio,
+        fechaFin: body.fechaFin !== undefined ? body.fechaFin : actividad.fechaFin,
+        fechaInicioReal:
+          body.fechaInicioReal !== undefined ? body.fechaInicioReal : actividad.fechaInicioReal,
+        fechaFinReal: body.fechaFinReal !== undefined ? body.fechaFinReal : actividad.fechaFinReal,
+      },
+      { inicio: plazoBD.fechaInicio, fin: plazoBD.fechaFin },
+    )
+    if (!validacion.ok) {
+      return NextResponse.json(
+        {
+          error: `Fuera del plazo del objeto (${validacion.rangoTexto}): ${validacion.errores.join(' ')}`,
+        },
+        { status: 400 },
+      )
     }
 
     const actualizada = await actividadCronogramaRepository.actualizar(actividadId, {

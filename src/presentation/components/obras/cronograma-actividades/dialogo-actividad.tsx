@@ -16,11 +16,13 @@
 // ===================================================================
 
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Plus, Trash2, Milestone } from 'lucide-react'
+import { Loader2, Plus, Trash2, Milestone, CalendarRange } from 'lucide-react'
 import {
   TIPOS_RELACION,
+  validarActividadEnPlazo,
   type DatosActividad,
   type DatosDependencia,
+  type PlazoObjeto,
   type TipoRelacion,
 } from '@/domain/cronograma-actividades'
 import { isoSoloFecha, hoyISO } from '@/domain/cronograma'
@@ -54,6 +56,9 @@ interface DialogoActividadProps {
   /** Las demás actividades del objeto (para el selector de predecesoras). */
   actividades: readonly DatosActividad[]
   dependencias: readonly DatosDependencia[]
+  /** Plazo del objeto (cronograma de ejecución): límite de TODAS las
+   *  fechas de la actividad — vínculo al 100 % (v1.28.2). */
+  plazo?: PlazoObjeto
   ocupado?: boolean
   onGuardar: (datos: {
     id: string | null
@@ -92,10 +97,20 @@ export function DialogoActividad({
   actividad,
   actividades,
   dependencias,
+  plazo,
   ocupado = false,
   onGuardar,
 }: DialogoActividadProps) {
   const esNueva = actividad === null
+
+  // Plazo del objeto en ISO «YYYY-MM-DD» (para min/max de los inputs
+  // y para la validación al guardar).
+  const plazoISO = useMemo(() => {
+    if (!plazo) return null
+    const inicio = plazo.inicio ? isoSoloFecha(plazo.inicio) : null
+    const fin = plazo.fin ? isoSoloFecha(plazo.fin) : null
+    return inicio && fin ? { inicio, fin } : null
+  }, [plazo])
 
   // --- Estado del formulario ---
   const [codigo, setCodigo] = useState('')
@@ -195,6 +210,18 @@ export function DialogoActividad({
     if (terminada && !fechaFinReal) {
       setError('Al marcar terminada, indique la fecha real de terminación.')
       return
+    }
+    // VÍNCULO TOTAL con el cronograma de ejecución del objeto
+    // (v1.28.2): ninguna fecha puede salirse del plazo.
+    if (plazoISO) {
+      const v = validarActividadEnPlazo(
+        { fechaInicio: fechaInicio || null, fechaFin: fechaFin || null, fechaFinReal: fechaFinReal || null },
+        plazoISO,
+      )
+      if (!v.ok) {
+        setError(`Fuera del plazo del objeto (${v.rangoTexto}): ${v.errores.join(' ')}`)
+        return
+      }
     }
     const dur = duracion.trim() === '' ? null : Math.max(0, Math.round(Number(duracion)))
     if (dur !== null && Number.isNaN(dur)) {
@@ -296,8 +323,14 @@ export function DialogoActividad({
 
           {/* === Plan === */}
           <div>
-            <p className="mb-1.5 text-[0.6875rem] font-medium text-muted-foreground uppercase">
+            <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[0.6875rem] font-medium text-muted-foreground uppercase">
               Plan {esHito ? '(hito: solo la fecha)' : ''}
+              {plazoISO ? (
+                <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[0.625rem] tracking-normal normal-case">
+                  <CalendarRange className="size-3" aria-hidden />
+                  {plazoISO.inicio} → {plazoISO.fin}
+                </span>
+              ) : null}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
@@ -309,6 +342,8 @@ export function DialogoActividad({
                   type="date"
                   value={fechaInicio}
                   onChange={(e) => setFechaInicio(e.target.value)}
+                  min={plazoISO?.inicio}
+                  max={plazoISO?.fin}
                   className="h-8 text-xs"
                 />
               </div>
@@ -323,6 +358,8 @@ export function DialogoActividad({
                       type="date"
                       value={fechaFin}
                       onChange={(e) => setFechaFin(e.target.value)}
+                      min={plazoISO?.inicio}
+                      max={plazoISO?.fin}
                       className="h-8 text-xs"
                     />
                   </div>
@@ -350,9 +387,9 @@ export function DialogoActividad({
               </p>
             ) : (
               <p className="mt-1 text-[0.625rem] leading-snug text-muted-foreground">
-                Con inicio y fin, la duración se cuenta en días contables de la modalidad vigente
-                (sábados hábiles por defecto). Sin fechas, la duración la programa la red de
-                dependencias.
+                {plazoISO
+                  ? `Las fechas deben caer DENTRO del plazo del objeto (${plazoISO.inicio} → ${plazoISO.fin}): es el vínculo al 100 % con su cronograma de ejecución.`
+                  : 'El objeto aún no tiene plazo definido: fije las fechas de su cronograma de ejecución para acotar las actividades. Con inicio y fin, la duración se cuenta en días contables de la modalidad vigente.'}
               </p>
             )}
           </div>
@@ -415,6 +452,8 @@ export function DialogoActividad({
                     type="date"
                     value={fechaFinReal}
                     onChange={(e) => setFechaFinReal(e.target.value)}
+                    min={plazoISO?.inicio}
+                    max={plazoISO?.fin}
                     className="h-8 text-xs"
                   />
                 </div>

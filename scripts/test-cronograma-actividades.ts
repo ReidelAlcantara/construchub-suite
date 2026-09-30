@@ -22,6 +22,7 @@ import {
   sumarDiasContables,
   restarDiasContables,
   duracionPlan,
+  validarActividadEnPlazo,
   type DatosActividad,
   type DatosDependencia,
 } from '../src/domain/cronograma-actividades'
@@ -268,6 +269,37 @@ igual(filaEx.progreso, 25, 'excel fila %')
 console.log('\n=== 17. Duración del plan desde fechas (modalidad) ===')
 ok(duracionPlan(act({ id: 'x', nombre: 'x', fechaInicio: '2026-01-05', fechaFin: '2026-01-19' }), MODALIDAD) === 15, '15 días calendario inclusivos')
 ok(duracionPlan(act({ id: 'x', nombre: 'x', fechaInicio: '2026-01-05', fechaFin: '2026-01-19' }), SAB) === 13, '13 días con domingo no contable')
+
+console.log('\n=== 18. Vínculo con el plazo del objeto (validarActividadEnPlazo) ===')
+const PLAZO = { inicio: '2026-01-05', fin: '2026-12-20' }
+const vDentro = validarActividadEnPlazo(
+  { fechaInicio: '2026-02-01', fechaFin: '2026-03-15', fechaInicioReal: '2026-02-03', fechaFinReal: '2026-03-10' },
+  PLAZO,
+)
+ok(vDentro.ok, 'fechas dentro del plazo: ok')
+ok(vDentro.rangoTexto === '5/1/2026 → 20/12/2026', `rango legible (obtuvo "${vDentro.rangoTexto}")`)
+
+const vAntes = validarActividadEnPlazo({ fechaInicio: '2025-12-30' }, PLAZO)
+ok(!vAntes.ok && vAntes.errores.length === 1, 'inicio anterior al plazo: rechazado')
+ok(vAntes.errores[0]?.includes('ANTERIOR'), `mensaje ANTERIOR (obtuvo "${vAntes.errores[0]}")`)
+
+const vDespues = validarActividadEnPlazo({ fechaFin: '2027-01-15' }, PLAZO)
+ok(!vDespues.ok && vDespues.errores[0]?.includes('POSTERIOR'), 'fin posterior al plazo: rechazado')
+
+const vReal = validarActividadEnPlazo({ fechaFinReal: '2027-02-01' }, PLAZO)
+ok(!vReal.ok && vReal.errores[0]?.includes('fin real'), 'fin real fuera del plazo: rechazado')
+
+const vBordes = validarActividadEnPlazo({ fechaInicio: '2026-01-05', fechaFin: '2026-12-20' }, PLAZO)
+ok(vBordes.ok, 'los bordes del plazo cuentan como dentro (inclusivo)')
+
+const vSinPlazo = validarActividadEnPlazo({ fechaInicio: '1999-01-01' }, { inicio: null, fin: null })
+ok(vSinPlazo.ok && vSinPlazo.rangoTexto === null, 'objeto sin plazo: sin restricción')
+
+const vVarias = validarActividadEnPlazo(
+  { fechaInicio: '2025-12-01', fechaFin: '2027-05-05' },
+  PLAZO,
+)
+ok(!vVarias.ok && vVarias.errores.length === 2, `dos errores cuando inicio y fin salen (obtuvo ${vVarias.errores.length})`)
 
 console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)
 process.exit(fallos === 0 ? 0 : 1)

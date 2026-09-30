@@ -122,164 +122,175 @@ export function TablaActividades({
       </div>
 
       {/* Filas */}
-      <div className="flex flex-col">
-        {/* Encabezados de columna */}
-        <div className="grid grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_4.25rem] items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-[0.6875rem] font-medium text-muted-foreground">
-          <span className="sr-only">Marcar</span>
-          <span>Actividad</span>
-          <span>Plan</span>
-          <span className="text-right">Duración</span>
-          <span className="text-right">Avance</span>
-          <span className="text-center">Estado</span>
-          <span className="text-right">Acc.</span>
-        </div>
+      <div className="overflow-x-auto">
+        <div className="flex min-w-[40rem] flex-col">
+          {/* Encabezados de columna.
+              ⚠️ Cada encabezado lleva col-start EXPLÍCITO: el primero
+              era <span className="sr-only">, y sr-only usa position:absolute,
+              que NO ocupa pista de la grid — los demás encabezados se
+              corrían una columna a la izquierda y «Actividad» quedaba
+              superpuesto sobre «Plan» (fix v1.28.2). */}
+          <div className="grid grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_4.25rem] items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-[0.6875rem] font-medium text-muted-foreground">
+            <span className="col-start-1" aria-hidden />
+            <span className="sr-only">Marcar</span>
+            <span className="col-start-2 min-w-0 truncate">Actividad</span>
+            <span className="col-start-3">Plan</span>
+            <span className="col-start-4 text-right">Duración</span>
+            <span className="col-start-5 text-right">Avance</span>
+            <span className="col-start-6 text-center">Estado</span>
+            <span className="col-start-7 text-right">Acc.</span>
+          </div>
 
-        {actividades.map((a) => {
-          const info = infos[a.id]
-          const nodo = nodos[a.id]
-          const marcada = marcadas.has(a.id)
-          const inicioISO = a.fechaInicio ? isoSoloFecha(a.fechaInicio) : null
-          const finISO = a.fechaFin ? isoSoloFecha(a.fechaFin) : null
-          const dur =
-            a.esHito
-              ? 0
-              : nodo?.duracion ??
-                (a.duracionDias ?? (inicioISO && finISO ? null : null))
-          return (
-            <div
-              key={a.id}
-              className={cn(
-                'grid grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_4.25rem] items-center gap-2 border-b border-border/40 px-3 py-1.5 text-xs',
-                marcada && 'bg-primary/5',
-                info?.atrasada && !marcada && 'bg-destructive/5',
-              )}
-            >
-              {/* Casilla de marcado */}
-              <button
-                type="button"
-                onClick={() => onAlternarMarca(a.id)}
+          {actividades.map((a) => {
+            const info = infos[a.id]
+            const nodo = nodos[a.id]
+            const marcada = marcadas.has(a.id)
+            const inicioISO = a.fechaInicio ? isoSoloFecha(a.fechaInicio) : null
+            const finISO = a.fechaFin ? isoSoloFecha(a.fechaFin) : null
+            const dur =
+              a.esHito
+                ? 0
+                : nodo?.duracion ??
+                  (a.duracionDias ?? (inicioISO && finISO ? null : null))
+            return (
+              <div
+                key={a.id}
                 className={cn(
-                  'flex size-5 items-center justify-center rounded border transition-colors',
-                  marcada
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border hover:border-primary/60',
+                  'grid grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_4.25rem] items-center gap-2 border-b border-border/40 px-3 py-1.5 text-xs',
+                  marcada && 'bg-primary/5',
+                  info?.atrasada && !marcada && 'bg-destructive/5',
                 )}
-                aria-label={`${marcada ? 'Quitar' : 'Marcar'} ${a.nombre} del informe de atrasos`}
-                aria-pressed={marcada}
               >
-                {marcada ? <CheckSquare className="size-3.5" /> : <Square className="size-3.5 opacity-40" />}
-              </button>
+                {/* Casilla de marcado */}
+                <button
+                  type="button"
+                  onClick={() => onAlternarMarca(a.id)}
+                  className={cn(
+                    'flex size-5 items-center justify-center rounded border transition-colors',
+                    marcada
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border hover:border-primary/60',
+                  )}
+                  aria-label={`${marcada ? 'Quitar' : 'Marcar'} ${a.nombre} del informe de atrasos`}
+                  aria-pressed={marcada}
+                >
+                  {marcada ? <CheckSquare className="size-3.5" /> : <Square className="size-3.5 opacity-40" />}
+                </button>
 
-              {/* Nombre */}
-              <button
-                type="button"
-                onClick={() => onEditar(a)}
-                className="flex min-w-0 items-center gap-1.5 text-left hover:text-primary"
-                title={info?.descripcion ?? a.nombre}
-              >
-                {a.codigo ? (
-                  <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
-                    {a.codigo}
+                {/* Nombre */}
+                <button
+                  type="button"
+                  onClick={() => onEditar(a)}
+                  className="flex min-w-0 items-center gap-1.5 text-left hover:text-primary"
+                  title={info?.descripcion ?? a.nombre}
+                >
+                  {a.codigo ? (
+                    <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
+                      {a.codigo}
+                    </span>
+                  ) : null}
+                  <span className="truncate">{a.nombre}</span>
+                  {a.esHito ? (
+                    <span className="shrink-0 text-[0.5625rem] text-yellow-500" aria-label="hito">
+                      ◆
+                    </span>
+                  ) : null}
+                  {nodo?.critica ? (
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-destructive"
+                      title="Ruta crítica"
+                      aria-label="ruta crítica"
+                    />
+                  ) : null}
+                </button>
+
+                {/* Plan */}
+                <span className="truncate text-[0.6875rem] tabular-nums text-muted-foreground">
+                  {a.esHito
+                    ? (inicioISO ?? 'sin fecha')
+                    : inicioISO && finISO
+                      ? `${inicioISO.slice(5)} → ${finISO.slice(5)}`
+                      : inicioISO
+                        ? `desde ${inicioISO.slice(5)}`
+                        : a.duracionDias
+                          ? `solo duración (${a.duracionDias}d)`
+                          : 'sin plan'}
+                </span>
+
+                {/* Duración */}
+                <span className="text-right text-[0.6875rem] tabular-nums text-muted-foreground">
+                  {a.esHito ? '—' : dur !== null && dur !== undefined ? `${dur}d` : '—'}
+                </span>
+
+                {/* Avance */}
+                <div className="flex items-center justify-end gap-1.5">
+                  <div className="h-1.5 w-9 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn(
+                        'h-full rounded-full',
+                        info?.atrasada ? 'bg-destructive/70' : 'bg-accent/70',
+                      )}
+                      style={{ width: `${Math.max(0, Math.min(100, a.progreso))}%` }}
+                    />
+                  </div>
+                  <span className="w-7 text-right text-[0.6875rem] tabular-nums">
+                    {a.terminada ? '100' : Math.round(a.progreso)}%
                   </span>
-                ) : null}
-                <span className="truncate">{a.nombre}</span>
-                {a.esHito ? (
-                  <span className="shrink-0 text-[0.5625rem] text-yellow-500" aria-label="hito">
-                    ◆
-                  </span>
-                ) : null}
-                {nodo?.critica ? (
-                  <span
-                    className="size-1.5 shrink-0 rounded-full bg-destructive"
-                    title="Ruta crítica"
-                    aria-label="ruta crítica"
-                  />
-                ) : null}
-              </button>
-
-              {/* Plan */}
-              <span className="truncate text-[0.6875rem] tabular-nums text-muted-foreground">
-                {a.esHito
-                  ? (inicioISO ?? 'sin fecha')
-                  : inicioISO && finISO
-                    ? `${inicioISO.slice(5)} → ${finISO.slice(5)}`
-                    : inicioISO
-                      ? `desde ${inicioISO.slice(5)}`
-                      : a.duracionDias
-                        ? `solo duración (${a.duracionDias}d)`
-                        : 'sin plan'}
-              </span>
-
-              {/* Duración */}
-              <span className="text-right text-[0.6875rem] tabular-nums text-muted-foreground">
-                {a.esHito ? '—' : dur !== null && dur !== undefined ? `${dur}d` : '—'}
-              </span>
-
-              {/* Avance */}
-              <div className="flex items-center justify-end gap-1.5">
-                <div className="h-1.5 w-9 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cn(
-                      'h-full rounded-full',
-                      info?.atrasada ? 'bg-destructive/70' : 'bg-accent/70',
-                    )}
-                    style={{ width: `${Math.max(0, Math.min(100, a.progreso))}%` }}
-                  />
                 </div>
-                <span className="w-7 text-right text-[0.6875rem] tabular-nums">
-                  {a.terminada ? '100' : Math.round(a.progreso)}%
+
+                {/* Estado */}
+                <span className="flex min-w-0 justify-center">
+                  <span title={info?.descripcion} className="min-w-0">
+                    <GlowBadge
+                      className="max-w-full"
+                      variant={
+                        info?.variante === 'danger'
+                          ? 'danger'
+                          : info?.variante === 'success'
+                            ? 'success'
+                            : info?.variante === 'warning'
+                              ? 'warning'
+                              : info?.variante === 'info'
+                                ? 'info'
+                                : 'default'
+                      }
+                    >
+                      <span className="truncate">
+                        {info ? etiquetaEstado(info) : '—'}
+                      </span>
+                    </GlowBadge>
+                  </span>
+                </span>
+
+                {/* Acciones */}
+                <span className="flex items-center justify-end gap-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="size-6 p-0"
+                    onClick={() => onEditar(a)}
+                    aria-label={`Editar ${a.nombre}`}
+                    disabled={ocupado}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="size-6 p-0 text-destructive hover:text-destructive"
+                    onClick={() => setPorEliminar(a)}
+                    aria-label={`Eliminar ${a.nombre}`}
+                    disabled={ocupado}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
                 </span>
               </div>
-
-              {/* Estado */}
-              <span className="flex justify-center">
-                <span title={info?.descripcion}>
-                  <GlowBadge
-                    variant={
-                      info?.variante === 'danger'
-                        ? 'danger'
-                        : info?.variante === 'success'
-                          ? 'success'
-                          : info?.variante === 'warning'
-                            ? 'warning'
-                            : info?.variante === 'info'
-                              ? 'info'
-                              : 'default'
-                    }
-                  >
-                    {info ? etiquetaEstado(info) : '—'}
-                  </GlowBadge>
-                </span>
-              </span>
-
-              {/* Acciones */}
-              <span className="flex items-center justify-end gap-0.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="size-6 p-0"
-                  onClick={() => onEditar(a)}
-                  aria-label={`Editar ${a.nombre}`}
-                  disabled={ocupado}
-                >
-                  <Pencil className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="size-6 p-0 text-destructive hover:text-destructive"
-                  onClick={() => setPorEliminar(a)}
-                  aria-label={`Eliminar ${a.nombre}`}
-                  disabled={ocupado}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </span>
-            </div>
-          )
+            )
         })}
+        </div>
       </div>
 
       {/* Confirmación de borrado */}

@@ -379,6 +379,81 @@ export function tienePlan(a: DatosActividad): boolean {
 }
 
 // -------------------------------------------------------------------
+// VÍNCULO TOTAL CON EL CRONOGRAMA DE EJECUCIÓN DEL OBJETO (v1.28.2)
+// -------------------------------------------------------------------
+
+/**
+ * Plazo del objeto según su cronograma de ejecución (v1.19.0):
+ * fechaInicio / fechaFin registradas en el detalle del objeto.
+ */
+export interface PlazoObjeto {
+  inicio: string | Date | null
+  fin: string | Date | null
+}
+
+/** Resultado de validar las fechas de una actividad contra el plazo. */
+export interface ValidacionPlazo {
+  ok: boolean
+  /** Mensajes legibles (vacío si ok). */
+  errores: string[]
+  /** "05/01/2026 → 20/12/2026" (null si el objeto no tiene plazo). */
+  rangoTexto: string | null
+}
+
+/** "5/1/2026" desde Date/ISO/null (para mensajes). */
+function diaTexto(f: Date): string {
+  return `${f.getUTCDate()}/${f.getUTCMonth() + 1}/${f.getUTCFullYear()}`
+}
+
+/**
+ * VÍNCULO AL 100 % con el cronograma de ejecución del objeto:
+ * TODA fecha de la actividad —plan (inicio/fin) y real (inicio/fin)—
+ * debe caer DENTRO del plazo [inicio, fin] del objeto. No puede
+ * existir una fecha de actividad distinta a esa ventana: una
+ * actividad fuera del plazo se rechaza con el motivo exacto.
+ *
+ *   - Objeto sin plazo definido → sin restricción (ok) y rangoTexto
+ *     null, para que la UI invite a fijar el cronograma de ejecución.
+ *   - La comparación es por día de calendario (medianoche UTC).
+ */
+export function validarActividadEnPlazo(
+  fechas: {
+    fechaInicio?: string | Date | null
+    fechaFin?: string | Date | null
+    fechaInicioReal?: string | Date | null
+    fechaFinReal?: string | Date | null
+  },
+  plazo: PlazoObjeto,
+): ValidacionPlazo {
+  const desde = aFechaDia(plazo.inicio)
+  const hasta = aFechaDia(plazo.fin)
+  if (!desde || !hasta) return { ok: true, errores: [], rangoTexto: null }
+  const rangoTexto = `${diaTexto(desde)} → ${diaTexto(hasta)}`
+
+  const errores: string[] = []
+  const campos: [string, Date | null][] = [
+    ['inicio planificado', aFechaDia(fechas.fechaInicio)],
+    ['fin planificado', aFechaDia(fechas.fechaFin)],
+    ['inicio real', aFechaDia(fechas.fechaInicioReal)],
+    ['fin real', aFechaDia(fechas.fechaFinReal)],
+  ]
+  for (const [etiqueta, fecha] of campos) {
+    if (!fecha) continue
+    if (fecha.getTime() < desde.getTime()) {
+      errores.push(
+        `La fecha de ${etiqueta} (${diaTexto(fecha)}) es ANTERIOR al inicio del plazo del objeto (${diaTexto(desde)}).`,
+      )
+    }
+    if (fecha.getTime() > hasta.getTime()) {
+      errores.push(
+        `La fecha de ${etiqueta} (${diaTexto(fecha)}) es POSTERIOR al fin del plazo del objeto (${diaTexto(hasta)}).`,
+      )
+    }
+  }
+  return { ok: errores.length === 0, errores, rangoTexto }
+}
+
+// -------------------------------------------------------------------
 // RED CPM (forward + backward pass)
 // -------------------------------------------------------------------
 

@@ -43,8 +43,9 @@ import {
   type GranularidadFiltro,
   type InformeAtrasos,
   type InfoAtrasoActividad,
+  type PlazoObjeto,
 } from '@/domain/cronograma-actividades'
-import { hoyNegocio, type ModalidadDiasPlazo } from '@/domain/cronograma'
+import { hoyNegocio, isoSoloFecha, type ModalidadDiasPlazo } from '@/domain/cronograma'
 import {
   Card,
   CardContent,
@@ -80,11 +81,16 @@ interface PanelCronogramaActividadesProps {
   objetoId: string
   /** Certificaciones del objeto (para el vínculo financiero). */
   certificaciones?: readonly CertificacionPeriodo[]
+  /** Plazo del objeto según su cronograma de ejecución (v1.19.0):
+   *  TODAS las fechas de las actividades quedan dentro de él —
+   *  vínculo al 100 % (v1.28.2). */
+  plazoObjeto?: PlazoObjeto
 }
 
 export function PanelCronogramaActividades({
   objetoId,
   certificaciones = [],
+  plazoObjeto,
 }: PanelCronogramaActividadesProps) {
   const { modalidad } = useModalidadDias()
   const { vista } = useVistaCronograma()
@@ -112,6 +118,14 @@ export function PanelCronogramaActividades({
   const [dlgImagen, setDlgImagen] = useState(false)
 
   const hoy = useMemo(() => hoyNegocio(), [])
+
+  // Rango del plazo del objeto para textos/diálogos (ISO corto).
+  const plazoRangoTexto = useMemo(() => {
+    if (!plazoObjeto) return null
+    const inicio = plazoObjeto.inicio ? isoSoloFecha(plazoObjeto.inicio) : null
+    const fin = plazoObjeto.fin ? isoSoloFecha(plazoObjeto.fin) : null
+    return inicio && fin ? `${inicio} → ${fin}` : null
+  }, [plazoObjeto])
 
   // === Cálculo central (dominio puro, en runtime) ===
   const red = useMemo(
@@ -251,6 +265,9 @@ export function PanelCronogramaActividades({
               <CardDescription className="mt-1 max-w-xl text-xs leading-snug">
                 El plazo del objeto desglosado en actividades constructivas: plan, avance real,
                 dependencias y financiamiento. Los atrasos y la ruta crítica se calculan solos.
+                {plazoRangoTexto
+                  ? ` Las fechas de las actividades quedan dentro del plazo del objeto (${plazoRangoTexto}) — vínculo al 100 % con su cronograma de ejecución.`
+                  : ' El objeto no tiene plazo definido: fije las fechas de su cronograma de ejecución para acotar las actividades.'}
               </CardDescription>
             </div>
             <div className="flex flex-col items-stretch gap-2 sm:items-end">
@@ -405,6 +422,7 @@ export function PanelCronogramaActividades({
                   infos={infos}
                   modalidad={modalidad}
                   granularidad={granularidad}
+                  plazoObjeto={plazoObjeto}
                   onEditar={(a) => setDialogoAct({ abierto: true, actividad: a })}
                 />
               ) : vista === 'fisico-financiero' ? (
@@ -464,6 +482,7 @@ export function PanelCronogramaActividades({
         actividad={dialogoAct.actividad}
         actividades={actividades}
         dependencias={dependencias}
+        plazo={plazoObjeto}
         ocupado={mutando}
         onCerrar={() => setDialogoAct({ abierto: false, actividad: null })}
         onGuardar={(datos) => {
@@ -473,6 +492,7 @@ export function PanelCronogramaActividades({
       <DialogoImportarExcel
         abierto={dlgExcel}
         ocupado={mutando}
+        plazoObjeto={plazoObjeto}
         onCerrar={() => setDlgExcel(false)}
         onImportar={(filas, origen, nombre) => importarFilas(filas, origen, nombre)}
       />
@@ -480,6 +500,7 @@ export function PanelCronogramaActividades({
         abierto={dlgImagen}
         ocupado={mutando}
         modalidad={modalidad}
+        plazoObjeto={plazoObjeto}
         onCerrar={() => setDlgImagen(false)}
         onImportar={(filas, origen, nombre) => importarFilas(filas, origen, nombre)}
       />

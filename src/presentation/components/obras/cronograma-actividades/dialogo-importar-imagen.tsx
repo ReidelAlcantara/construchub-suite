@@ -20,10 +20,12 @@
 // ===================================================================
 
 import { useMemo, useRef, useState } from 'react'
-import { ImagePlus, Loader2, ZoomIn, ZoomOut, TriangleAlert, Eraser } from 'lucide-react'
+import { ImagePlus, Loader2, ZoomIn, ZoomOut, TriangleAlert, Eraser, CalendarRange } from 'lucide-react'
 import {
   parsearFilasTexto,
+  validarActividadEnPlazo,
   type FilaImportada,
+  type PlazoObjeto,
 } from '@/domain/cronograma-actividades'
 import type { ModalidadDiasPlazo } from '@/domain/cronograma'
 import {
@@ -43,6 +45,10 @@ interface DialogoImportarImagenProps {
   onCerrar: () => void
   ocupado?: boolean
   modalidad: ModalidadDiasPlazo
+  /** Plazo del objeto (cronograma de ejecución): las filas con
+   *  fechas fuera de él se marcan y el servidor las descarta
+   *  (vínculo al 100 %, v1.28.2). */
+  plazoObjeto?: PlazoObjeto
   onImportar: (
     filas: FilaImportada[],
     origen: 'IMAGEN',
@@ -60,6 +66,7 @@ export function DialogoImportarImagen({
   onCerrar,
   ocupado = false,
   modalidad,
+  plazoObjeto,
   onImportar,
 }: DialogoImportarImagenProps) {
   const [urlImagen, setUrlImagen] = useState<string | null>(null)
@@ -72,6 +79,23 @@ export function DialogoImportarImagen({
   const filas = useMemo(() => (texto.trim() ? parsearFilasTexto(texto, modalidad) : []), [texto, modalidad])
   const validas = filas.filter((f) => f.nombre.trim() !== '')
   const conAviso = filas.filter((f) => f.advertencia)
+
+  // Filas con fechas FUERA del plazo del objeto (vínculo al 100 %
+  // con el cronograma de ejecución — v1.28.2).
+  const fueraPlazo = useMemo(() => {
+    if (!plazoObjeto) return new Set<number>()
+    const ids = new Set<number>()
+    filas.forEach((f, i) => {
+      if (!f.fechaInicio && !f.fechaFin) return
+      const v = validarActividadEnPlazo(f, plazoObjeto)
+      if (!v.ok) ids.add(i)
+    })
+    return ids
+  }, [filas, plazoObjeto])
+  const textoPlazo = useMemo(
+    () => (plazoObjeto ? validarActividadEnPlazo({}, plazoObjeto).rangoTexto : null),
+    [plazoObjeto],
+  )
 
   const reiniciar = () => {
     if (urlImagen) URL.revokeObjectURL(urlImagen)
@@ -217,6 +241,9 @@ export function DialogoImportarImagen({
             <p className="text-[0.625rem] leading-snug text-muted-foreground">
               El orden de las columnas da igual: fechas, «45d», «2 semanas», costos y «30%» se
               detectan solos. Las líneas que empiezan por «hito» se importan como hitos (rombo).
+              {textoPlazo
+                ? ` Las fechas deben caer dentro del plazo del objeto (${textoPlazo}): las filas fuera de él se marcan en rojo y no se importan.`
+                : ''}
             </p>
 
             {error ? (
@@ -238,6 +265,18 @@ export function DialogoImportarImagen({
                       {conAviso.length} con avisos
                     </span>
                   ) : null}
+                  {fueraPlazo.size > 0 && textoPlazo ? (
+                    <span className="inline-flex items-center gap-1 text-destructive">
+                      <TriangleAlert className="size-3.5" />
+                      {fueraPlazo.size} fuera del plazo
+                    </span>
+                  ) : null}
+                  {textoPlazo ? (
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      <CalendarRange className="size-3.5" aria-hidden />
+                      plazo: {textoPlazo}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="max-h-40 overflow-auto rounded-md border">
                   <div className="min-w-max text-[0.6875rem]">
@@ -257,8 +296,13 @@ export function DialogoImportarImagen({
                         className={cn(
                           'grid grid-cols-[5rem_1fr_5.5rem_5.5rem_4rem_5.5rem_3.5rem_2.5rem] gap-1 border-b border-border/40 px-2 py-1',
                           !f.nombre.trim() && 'opacity-50',
+                          fueraPlazo.has(i) && 'bg-destructive/10',
                         )}
-                        title={f.advertencia}
+                        title={
+                          fueraPlazo.has(i)
+                            ? `Fuera del plazo del objeto (${textoPlazo}): no se importará`
+                            : f.advertencia
+                        }
                       >
                         <span className="truncate font-mono">{f.codigo ?? '—'}</span>
                         <span className="truncate">{f.nombre || '(sin nombre)'}</span>

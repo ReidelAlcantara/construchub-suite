@@ -16,6 +16,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actividadCronogramaRepository, parsearFechaISO } from '@/data/repositories/actividades-cronograma'
+import { validarActividadEnPlazo } from '@/domain/cronograma-actividades'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -35,12 +36,26 @@ interface FilaEntrada {
   responsable?: string | null
 }
 
+/** Plazo del objeto para el vínculo total (nulls si no tiene fechas). */
+type PlazoBD = { fechaInicio: Date | null; fechaFin: Date | null }
+
+/** Convierte el plazo de la BD al PlazoObjeto del dominio. */
+function aPlazoObjeto(p: PlazoBD): { inicio: Date | null; fin: Date | null } {
+  return { inicio: p.fechaInicio, fin: p.fechaFin }
+}
+
 /** Valida una fila: devuelve el problema o null si es válida. */
-function validarFila(f: FilaEntrada): string | null {
+function validarFila(f: FilaEntrada, plazo: PlazoBD | null): string | null {
   if (!f.nombre || !f.nombre.trim()) return 'sin nombre'
   if (f.fechaFin && f.fechaInicio && f.fechaFin < f.fechaInicio) return 'fechas invertidas'
   if (f.duracionDias !== null && f.duracionDias !== undefined && f.duracionDias < 0) {
     return 'duración negativa'
+  }
+  // VÍNCULO TOTAL con el cronograma de ejecución (v1.28.2): ninguna
+  // fecha de actividad puede salirse del plazo del objeto.
+  if (plazo && plazo.fechaInicio && plazo.fechaFin) {
+    const v = validarActividadEnPlazo(f, aPlazoObjeto(plazo))
+    if (!v.ok) return v.errores[0] ?? 'fuera del plazo del objeto'
   }
   return null
 }
@@ -88,6 +103,19 @@ export async function POST(
     if (body.fechaFin && body.fechaInicio && body.fechaFin < body.fechaInicio) {
       return NextResponse.json(
         { error: 'La fecha de fin no puede ser anterior a la de inicio' },
+        { status: 400 },
+      )
+    }
+
+    // VÍNCULO TOTAL con el cronograma de ejecución del objeto
+    // (v1.28.2): toda fecha de la actividad dentro del plazo.
+    const plazoBD = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
+    const validacion = validarActividadEnPlazo(body, aPlazoObjeto(plazoBD))
+    if (!validacion.ok) {
+      return NextResponse.json(
+        {
+          error: `Fuera del plazo del objeto (${validacion.rangoTexto}): ${validacion.errores.join(' ')}`,
+        },
         { status: 400 },
       )
     }
@@ -142,11 +170,16 @@ export async function PUT(
     }
     const origen = body.origen === 'IMAGEN' ? 'IMAGEN' : body.origen === 'MANUAL' ? 'MANUAL' : 'EXCEL'
 
+    // VÍNCULO TOTAL con el cronograma de ejecución (v1.28.2): las
+    // filas con fechas fuera del plazo del objeto se descartan con
+    // su advertencia (la importación es transaccional y auditada).
+    const plazo = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
+
     // Separar válidas de inválidas (las inválidas se informan).
     const validas: FilaEntrada[] = []
     const problemas: string[] = []
     filas.forEach((f, i) => {
-      const problema = validarFila(f)
+      const problema = validarFila(f, plazo)
       if (problema) problemas.push(`Fila ${i + 2}: ${problema}`)
       else validas.push(f)
     })

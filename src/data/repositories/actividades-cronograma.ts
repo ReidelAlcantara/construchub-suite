@@ -249,6 +249,22 @@ export const actividadCronogramaRepository = {
     return a ? mapActividad(a) : null
   },
 
+  /**
+   * Plazo del objeto según su cronograma de ejecución (fechaInicio /
+   * fechaFin del ObjetoObra) — para el VÍNCULO TOTAL de las
+   * actividades con ese plazo (v1.28.2). Null si no hay plazo.
+   */
+  async obtenerPlazoObjeto(objetoObraId: string): Promise<{
+    fechaInicio: Date | null
+    fechaFin: Date | null
+  }> {
+    const o = await db.objetoObra.findUnique({
+      where: { id: objetoObraId },
+      select: { fechaInicio: true, fechaFin: true },
+    })
+    return { fechaInicio: o?.fechaInicio ?? null, fechaFin: o?.fechaFin ?? null }
+  },
+
   async crear(datos: CrearActividadDatos): Promise<ActividadCronogramaDTO> {
     const orden = datos.orden ?? (await this.siguienteOrden(datos.objetoObraId))
     const a = await db.actividadCronograma.create({

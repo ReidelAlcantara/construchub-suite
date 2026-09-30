@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.28.1'
+export const VERSION_ACTUAL = '1.28.2'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.28.1 — Actual ===
+  // === v1.28.2 — Actual ===
+  {
+    version: '1.28.2',
+    fecha: '2026-10-01',
+    titulo: 'Vínculo al 100 % con el cronograma de ejecución del objeto y fin del texto superpuesto',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'VÍNCULO TOTAL CON EL PLANO DE EJECUCIÓN: TODAS las fechas de una actividad —inicio y fin planificados, inicio y fin reales— deben caer DENTRO del plazo del objeto definido en su cronograma de ejecución (fechaInicio → fechaFin). Ya no puede existir una fecha de actividad distinta a esa ventana: el formulario de la actividad limita el calendario al plazo y lo muestra siempre; el servidor (crear, editar e importar) rechaza o descarta con aviso claro cualquier fecha fuera de rango, indicando qué fecha y contra qué límite choca; las importaciones desde Excel e imagen marcan en rojo las filas fuera del plazo; y el Gantt dibuja los límites del plazo con la zona exterior sombreada, para ver de un vistazo que las actividades viven dentro.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'En la tabla de actividades, la cabecera de columnas usaba una etiqueta invisible (sr-only) como primer elemento de la grid; al no ocupar pista, «Actividad» caía en la columna de la casilla y quedaba SUPERPUESTO sobre «Plan» (y el resto de encabezados corría una columna). Ahora cada encabezado ocupa su pista exacta, el estado largo (p. ej. «Terminada 45d tarde») se recorta con puntos suspensivos en vez de invadir columnas vecinas, y la tabla desliza en horizontal en pantallas estrechas.',
+      },
+    ],
+  },
+  // === v1.28.1 ===
   {
     version: '1.28.1',
     fecha: '2026-10-01',

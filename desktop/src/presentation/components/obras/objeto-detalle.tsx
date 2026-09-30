@@ -379,13 +379,16 @@ export function ObjetoDetalle({
           Desglose del plazo en actividades: Gantt, físico-financiero
           (con las certificaciones del objeto), curva S y red CPM;
           importación Excel/imagen e informe de atrasos por
-          días/semanas/meses. */}
+          días/semanas/meses. El plazo del objeto (cronograma de
+          ejecución v1.19.0) viaja con el panel: TODAS las fechas de
+          las actividades quedan dentro de él (v1.28.2). */}
       <PanelCronogramaActividades
         objetoId={objeto.id}
         certificaciones={certificacionesObjeto.map((c) => ({
           fecha: c.fecha,
           valor: c.valorCertificado,
         }))}
+        plazoObjeto={{ inicio: objeto.fechaInicio, fin: objeto.fechaFin }}
       />
 
       {/* === Card: Valores y Suplementos === */}

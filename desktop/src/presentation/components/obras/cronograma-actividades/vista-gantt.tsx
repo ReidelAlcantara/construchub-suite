@@ -24,6 +24,7 @@ import {
   type RedCPM,
   type InfoAtrasoActividad,
   type GranularidadFiltro,
+  type PlazoObjeto,
 } from '@/domain/cronograma-actividades'
 import { esDiaHabil, hoyNegocio, type ModalidadDiasPlazo } from '@/domain/cronograma'
 import { cn } from '@/lib/utils'
@@ -68,6 +69,9 @@ interface VistaGanttProps {
   infos: Record<string, InfoAtrasoActividad>
   modalidad: ModalidadDiasPlazo
   granularidad: GranularidadFiltro
+  /** Plazo del objeto (cronograma de ejecución): se dibuja como
+   *  límites y la zona fuera de él queda sombreada (v1.28.2). */
+  plazoObjeto?: PlazoObjeto
   onEditar: (actividad: DatosActividad) => void
 }
 
@@ -78,9 +82,19 @@ export function VistaGantt({
   infos,
   modalidad,
   granularidad,
+  plazoObjeto,
   onEditar,
 }: VistaGanttProps) {
   const hoy = useMemo(() => hoyNegocio(), [])
+
+  /** Plazo del objeto normalizado a medianoche UTC. */
+  const plazo = useMemo(
+    () => ({
+      inicio: aFechaDia(plazoObjeto?.inicio ?? null),
+      fin: aFechaDia(plazoObjeto?.fin ?? null),
+    }),
+    [plazoObjeto],
+  )
 
   /** Filas: plan efectivo (fechas explícitas o las de la red). */
   const filas = useMemo(() => {
@@ -100,7 +114,7 @@ export function VistaGantt({
       })
   }, [actividades, red])
 
-  /** Rango visible del timeline. */
+  /** Rango visible del timeline (incluye el plazo del objeto). */
   const rango = useMemo(() => {
     let minMs = Number.POSITIVE_INFINITY
     let maxMs = Number.NEGATIVE_INFINITY
@@ -110,6 +124,10 @@ export function VistaGantt({
       const lf = f.nodo?.lf
       if (lf) maxMs = Math.max(maxMs, lf.getTime())
     }
+    // VÍNCULO con el cronograma de ejecución: el plazo del objeto
+    // siempre queda visible (sus límites se dibujan).
+    if (plazo.inicio) minMs = Math.min(minMs, plazo.inicio.getTime())
+    if (plazo.fin) maxMs = Math.max(maxMs, plazo.fin.getTime())
     if (minMs === Number.POSITIVE_INFINITY || maxMs === Number.NEGATIVE_INFINITY) {
       return { desde: addDias(hoy, -3), hasta: addDias(hoy, 3) }
     }
@@ -117,7 +135,7 @@ export function VistaGantt({
       desde: addDias(new Date(minMs), -2),
       hasta: addDias(new Date(maxMs), 2),
     }
-  }, [filas, hoy])
+  }, [filas, hoy, plazo])
 
   const pxPorDia = granularidad === 'dia' ? 26 : granularidad === 'semana' ? 11 : 3.6
   const totalDias = Math.max(7, diaDiff(rango.desde, rango.hasta) + 1)
@@ -327,6 +345,44 @@ export function VistaGantt({
                 strokeDasharray="4 3"
               />
             ) : null}
+            {/* Límites del PLAZO del objeto (vínculo con el cronograma
+                de ejecución): sombreado fuera del plazo + líneas. */}
+            {plazo.inicio && plazo.fin &&
+            x(plazo.inicio) >= 0 &&
+            x(plazo.fin) <= anchoTotal ? (
+              <>
+                {x(plazo.inicio) > 0 ? (
+                  <rect x={0} y={0} width={x(plazo.inicio)} height={altoCuerpo} className="fill-muted-foreground/10" />
+                ) : null}
+                {x(plazo.fin) < anchoTotal ? (
+                  <rect
+                    x={x(plazo.fin)}
+                    y={0}
+                    width={anchoTotal - x(plazo.fin)}
+                    height={altoCuerpo}
+                    className="fill-muted-foreground/10"
+                  />
+                ) : null}
+                <line
+                  x1={x(plazo.inicio)}
+                  y1={0}
+                  x2={x(plazo.inicio)}
+                  y2={altoCuerpo}
+                  className="stroke-emerald-400/80"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                />
+                <line
+                  x1={x(plazo.fin)}
+                  y1={0}
+                  x2={x(plazo.fin)}
+                  y2={altoCuerpo}
+                  className="stroke-emerald-400/80"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                />
+              </>
+            ) : null}
           </svg>
 
           {/* Filas */}
@@ -434,6 +490,13 @@ export function VistaGantt({
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-0.5 bg-amber-400" /> hoy
         </span>
+        {plazo.inicio && plazo.fin ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-0.5 bg-emerald-400" /> plazo del objeto (
+            {plazo.inicio.toISOString().slice(0, 10)} → {plazo.fin.toISOString().slice(0, 10)}
+            ): las actividades viven dentro
+          </span>
+        ) : null}
         <span className="ml-auto hidden sm:inline">clic en una fila para editar</span>
       </div>
     </div>
