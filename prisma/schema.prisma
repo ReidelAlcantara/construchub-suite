@@ -55,6 +55,8 @@ model Usuario {
   areasEjecucion      AreaEjecucion[]
   informesEjecucion   InformeEjecucionInversion[]
   notificacionesLeidas NotificacionLeida[]
+  actividadesCronograma  ActividadCronograma[]
+  importacionesCronograma ImportacionCronograma[]
 
   @@index([rol])
   @@index([activo])
@@ -93,6 +95,8 @@ model EjercicioContable {
   cartasLimites     CartaLimite[]
   areasEjecucion    AreaEjecucion[]
   informesEjecucion InformeEjecucionInversion[]
+  actividadesCronograma    ActividadCronograma[]
+  importacionesCronograma  ImportacionCronograma[]
 
   @@index([activo])
 }
@@ -286,6 +290,159 @@ model ObjetoObra {
   @@index([usuarioId])
   @@index([obraId, ejercicioId])
   @@index([ejercicioId, usuarioId])
+
+  // v1.28.0: cronograma de actividades constructivas del objeto
+  actividadesCronograma   ActividadCronograma[]
+  importacionesCronograma ImportacionCronograma[]
+}
+
+// ===================================================================
+// MÓDULO: Cronograma de Actividades Constructivas (v1.28.0)
+// ===================================================================
+// El cronograma de EJECUCIÓN por OBJETO (plazo de todo el objeto:
+// fechaInicio/fechaFin/terminada, v1.19.0) NO se toca: sigue intacto
+// y la obra lo consolida igual que siempre.
+//
+// Este módulo DESPLIEGA ese plazo en ACTIVIDADES CONSTRUCTIVAS:
+// cada actividad es una tarea del objeto (excavación, cimentación,
+// estructura, cubierta...) con su plan (inicio/fin/duración en días
+// contables), su avance real (% y fechas reales) y su peso
+// financiero (costo planificado/ejecutado) — para las cuatro vistas
+// del panel: Gantt, físico-financiero mensual, curva S y red CPM.
+//
+// Las dependencias entre actividades (red CPM) usan la gramática
+// estándar de proyectos: FS (fin→comienzo), SS (inicio→inicio),
+// FF (fin→fin), SF (comienzo→fin), con LAG en días contables.
+// La ruta crítica, holguras y atrasos los CALCULA el dominio en
+// runtime (domain/cronograma-actividades.ts): aquí solo se guarda
+// el plan y el real — nunca resultados calculados.
+// ===================================================================
+
+/** Tipo de vínculo entre predecesora y sucesora (gramática CPM). */
+enum TipoRelacionActividad {
+  FIN_COMIENZO // FS: la sucesora empieza N días tras FIN de la predecesora
+  INICIO_INICIO // SS: la sucesora empieza N días tras el INICIO de la predecesora
+  FIN_FIN // FF: la sucesora termina N días tras el FIN de la predecesora
+  COMIENZO_FIN // SF: la sucesora termina N días tras el INICIO de la predecesora
+}
+
+/** De dónde vino una importación masiva de actividades. */
+enum OrigenImportacionCronograma {
+  EXCEL
+  IMAGEN
+  MANUAL
+}
+
+model ActividadCronograma {
+  id           String    @id @default(cuid())
+  objetoObraId String
+  orden        Int       @default(0) // Posición de fila (importación y orden manual)
+  codigo       String? // Código de partida (ej. "A-1.2", "III-04")
+  nombre       String
+  descripcion  String?
+
+  // === Plan (lo que DEBÍA suceder) ===
+  // fechaInicio: inicio planificado. Si viene null, la red CPM la
+  // programa según sus dependencias (ES calculado).
+  fechaInicio  DateTime?
+  // fechaFin: fin planificado. Si viene, DEFINE la duración del
+  // plan (días contables inicio→fin); si no, se usa duracionDias.
+  fechaFin     DateTime?
+  duracionDias Int? // Duración en días CONTABLES de la modalidad del negocio
+  esHito       Boolean   @default(false) // Hito: duración 0, rombo en el Gantt
+
+  // === Avance real (lo que HA sucedido) ===
+  progreso        Float     @default(0) // Avance físico ejecutado, 0–100 %
+  fechaInicioReal DateTime?
+  fechaFinReal    DateTime?
+  terminada       Boolean   @default(false)
+
+  // === Peso financiero (CUP, opcional — para curva S y físico-financiero) ===
+  costoPlanificado Decimal? @db.Decimal(14, 2)
+  costoEjecutado   Decimal? @db.Decimal(14, 2)
+
+  // Responsable/ejecutor de la actividad (texto libre)
+  responsable String?
+
+  ejercicioId String
+  usuarioId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  objetoObra ObjetoObra  @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  // Dependencias DONDE YO SOY PREDECESORA (yo → sucesora)
+  dependenciasSalientes DependenciaActividad[] @relation("DependenciaSaliente")
+  // Dependencias DONDE YO SOY SUCESORA (predecesora → yo)
+  dependenciasEntrantes DependenciaActividad[] @relation("DependenciaEntrante")
+
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([usuarioId])
+  @@index([objetoObraId, orden])
+  @@index([fechaInicio])
+  @@index([fechaFin])
+  @@index([ejercicioId, deletedAt])
+}
+
+// -------------------------------------------------------------------
+// MODELO: DependenciaActividad
+// -------------------------------------------------------------------
+// Vínculo de precedencia entre dos actividades (arista de la red
+// CPM). Una sola dependencia por par predecesora→sucesora: el TIPO
+// (FS/SS/FF/SF) y el LAG se editan, no se duplican. Eliminar una
+// actividad elimina en cascada sus dependencias.
+// -------------------------------------------------------------------
+model DependenciaActividad {
+  id            String   @id @default(cuid())
+  predecesoraId String
+  sucesoraId    String
+  tipo          TipoRelacionActividad @default(FIN_COMIENZO)
+  // LAG en días contables: la sucesora espera N días; negativo =
+  // adelanto (solape). 0 = enlace directo.
+  lagDias       Int      @default(0)
+
+  createdAt DateTime @default(now())
+
+  predecesora ActividadCronograma @relation("DependenciaSaliente", fields: [predecesoraId], references: [id], onDelete: Cascade)
+  sucesora   ActividadCronograma @relation("DependenciaEntrante", fields: [sucesoraId], references: [id], onDelete: Cascade)
+
+  @@unique([predecesoraId, sucesoraId])
+  @@index([predecesoraId])
+  @@index([sucesoraId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: ImportacionCronograma
+// -------------------------------------------------------------------
+// Auditoría de cada importación masiva de actividades (Excel o
+// imagen asistida): cuántas filas traía, cuántas se importaron y
+// las advertencias de las ignoradas — para poder rastrear qué pasó
+// con cada importación desde el detalle del objeto.
+// -------------------------------------------------------------------
+model ImportacionCronograma {
+  id            String  @id @default(cuid())
+  objetoObraId  String
+  origen        OrigenImportacionCronograma
+  nombreArchivo String?
+  totalFilas    Int     @default(0)
+  filasImportadas Int   @default(0)
+  advertencias  String?
+
+  ejercicioId String
+  usuarioId   String
+  createdAt   DateTime @default(now())
+
+  objetoObra ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([createdAt])
 }
 
 // ===================================================================

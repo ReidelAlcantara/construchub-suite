@@ -1,0 +1,273 @@
+// ===================================================================
+// TEST DEL DOMINIO: cronograma-actividades.ts (v1.28.0)
+// ===================================================================
+// Pruebas unitarias del motor: CPM, atrasos (días/semanas/meses),
+// curva S, físico-financiero y parsers de importación.
+// Ejecutar: npx tsx scripts/test-cronograma-actividades.ts
+// (no requiere BD — dominio puro).
+// ===================================================================
+
+import {
+  calcularRedCPM,
+  calcularAtrasoActividad,
+  construirInformeAtrasos,
+  calcularCurvaS,
+  calcularFisicoFinanciero,
+  parsearFilasTexto,
+  parsearFechaFlex,
+  parsearNumeroFlex,
+  parsearDuracionFlex,
+  mapearColumnasExcel,
+  filaDesdeExcel,
+  sumarDiasContables,
+  restarDiasContables,
+  duracionPlan,
+  type DatosActividad,
+  type DatosDependencia,
+} from '../src/domain/cronograma-actividades'
+
+const MODALIDAD = 'calendario' as const // pruebas deterministas
+
+let fallos = 0
+function ok(cond: boolean, mensaje: string) {
+  if (!cond) {
+    fallos++
+    console.error(`  ✗ FALLO: ${mensaje}`)
+  } else {
+    console.log(`  ✓ ${mensaje}`)
+  }
+}
+function igual<T>(a: T, b: T, mensaje: string) {
+  ok(JSON.stringify(a) === JSON.stringify(b), `${mensaje} (esperado ${JSON.stringify(b)}, obtuvo ${JSON.stringify(a)})`)
+}
+
+const H = (iso: string) => new Date(`${iso}T00:00:00Z`)
+const act = (parcial: Partial<DatosActividad> & { id: string; nombre: string }): DatosActividad => ({
+  orden: 0,
+  codigo: null,
+  descripcion: null,
+  fechaInicio: null,
+  fechaFin: null,
+  duracionDias: null,
+  esHito: false,
+  progreso: 0,
+  fechaInicioReal: null,
+  fechaFinReal: null,
+  terminada: false,
+  costoPlanificado: null,
+  costoEjecutado: null,
+  responsable: null,
+  ...parcial,
+})
+
+console.log('\n=== 1. Aritmética de días contables (calendario) ===')
+ok(sumarDiasContables(H('2026-01-05'), 10, MODALIDAD).toISOString().slice(0, 10) === '2026-01-15', 'sumar 10 días calendario')
+ok(restarDiasContables(H('2026-01-15'), 10, MODALIDAD).toISOString().slice(0, 10) === '2026-01-05', 'restar 10 días calendario')
+ok(sumarDiasContables(H('2026-01-05'), -3, MODALIDAD).toISOString().slice(0, 10) === '2026-01-02', 'sumar -3 días')
+
+console.log('\n=== 2. Aritmética en sábados-habiles (saltar domingos) ===')
+const SAB = 'sabados-habiles' as const
+// 2026-01-03 es sábado; +1 contable → lunes 05 (domingo 04 no cuenta)
+ok(sumarDiasContables(H('2026-01-03'), 1, SAB).toISOString().slice(0, 10) === '2026-01-05', 'sáb +1 salta el domingo')
+// viernes 2026-01-02 + 2 → sábado 03 cuenta, domingo 04 no → lunes 05
+ok(sumarDiasContables(H('2026-01-02'), 2, SAB).toISOString().slice(0, 10) === '2026-01-05', 'vie +2 = lun (sáb hábil, dom no)')
+
+console.log('\n=== 3. Red CPM básica (A→B→C, calendario) ===')
+const acts = [
+  act({ id: 'A', nombre: 'Excavación', fechaInicio: '2026-01-05', fechaFin: '2026-01-09', costoPlanificado: 1000 }),
+  act({ id: 'B', nombre: 'Cimentación', duracionDias: 10, costoPlanificado: 2000 }),
+  act({ id: 'C', nombre: 'Estructura', duracionDias: 20, costoPlanificado: 7000 }),
+  act({ id: 'M', nombre: 'Hito: estructura arriba', esHito: true, fechaInicio: '2026-02-05' }),
+]
+const deps: DatosDependencia[] = [
+  { id: 'd1', predecesoraId: 'A', sucesoraId: 'B', tipo: 'FS', lagDias: 0 },
+  { id: 'd2', predecesoraId: 'B', sucesoraId: 'C', tipo: 'FS', lagDias: 0 },
+]
+const red = calcularRedCPM(acts, deps, MODALIDAD, H('2026-01-05'))
+igual(red.hayCiclos, false, 'sin ciclos')
+ok(red.nodos['A']?.es?.toISOString().slice(0, 10) === '2026-01-05', 'A: ES = su fechaInicio')
+ok(red.nodos['A']?.ef?.toISOString().slice(0, 10) === '2026-01-09', 'A: EF = 2026-01-09 (barra [05..09] = 5 días)')
+ok(red.nodos['B']?.es?.toISOString().slice(0, 10) === '2026-01-10', 'B: ES = día contable siguiente a EF(A)')
+ok(red.nodos['B']?.ef?.toISOString().slice(0, 10) === '2026-01-19', 'B: EF = ES+10d−1 = 2026-01-19')
+ok(red.nodos['C']?.es?.toISOString().slice(0, 10) === '2026-01-20', 'C: ES = 2026-01-20')
+ok(red.nodos['C']?.ef?.toISOString().slice(0, 10) === '2026-02-08', 'C: EF = 2026-02-08')
+ok(red.finProyecto?.toISOString().slice(0, 10) === '2026-02-08', 'fin del proyecto = EF(C)')
+ok((red.nodos['A']?.holguraTotal ?? -1) === 0, 'A crítica (holgura 0)')
+ok((red.nodos['C']?.holguraTotal ?? -1) === 0, 'C crítica')
+ok(red.nodos['A']?.critica === true, 'A marcada crítica')
+ok(red.rutaCritica.includes('A') && red.rutaCritica.includes('B') && red.rutaCritica.includes('C'), 'ruta crítica A-B-C')
+ok(red.nodos['M']?.duracion === 0, 'hito duración 0')
+
+console.log('\n=== 4. CPM con holgura (rama paralela) ===')
+const acts2 = [
+  act({ id: 'A', nombre: 'Crítica', fechaInicio: '2026-01-05', duracionDias: 30 }),
+  act({ id: 'X', nombre: 'Paralela corta', fechaInicio: '2026-01-05', duracionDias: 10 }),
+  act({ id: 'F', nombre: 'Final', duracionDias: 5 }),
+]
+const deps2: DatosDependencia[] = [
+  { id: 'd1', predecesoraId: 'A', sucesoraId: 'F', tipo: 'FS', lagDias: 0 },
+  { id: 'd2', predecesoraId: 'X', sucesoraId: 'F', tipo: 'FS', lagDias: 0 },
+]
+const red2 = calcularRedCPM(acts2, deps2, MODALIDAD, H('2026-01-05'))
+ok((red2.nodos['X']?.holguraTotal ?? -1) === 20, `X tiene holgura 20 (obtuvo ${red2.nodos['X']?.holguraTotal})`)
+ok(red2.nodos['X']?.critica === false, 'X no crítica')
+ok(red2.nodos['A']?.critica === true, 'A crítica')
+ok(red2.nodos['F']?.critica === true, 'F crítica')
+
+console.log('\n=== 5. CPM con lag y SS ===')
+const acts3 = [
+  act({ id: 'A', nombre: 'Larga', fechaInicio: '2026-01-05', duracionDias: 30 }),
+  act({ id: 'B', nombre: 'Solape SS', duracionDias: 10 }),
+]
+const deps3: DatosDependencia[] = [
+  { id: 'd1', predecesoraId: 'A', sucesoraId: 'B', tipo: 'SS', lagDias: 5 },
+]
+const red3 = calcularRedCPM(acts3, deps3, MODALIDAD, H('2026-01-05'))
+ok(red3.nodos['B']?.es?.toISOString().slice(0, 10) === '2026-01-10', `SS+5: ES(B)=2026-01-10 (obtuvo ${red3.nodos['B']?.es?.toISOString().slice(0, 10)})`)
+
+const deps3b: DatosDependencia[] = [
+  { id: 'd1', predecesoraId: 'A', sucesoraId: 'B', tipo: 'FS', lagDias: 3 },
+]
+const red3b = calcularRedCPM(acts3, deps3b, MODALIDAD, H('2026-01-05'))
+ok(red3b.nodos['B']?.es?.toISOString().slice(0, 10) === '2026-02-07', `FS+3: ES(B)=EF(A)+3=2026-02-07 (obtuvo ${red3b.nodos['B']?.es?.toISOString().slice(0, 10)})`)
+
+console.log('\n=== 6. Detección de ciclos ===')
+const depsCiclo: DatosDependencia[] = [
+  { id: 'd1', predecesoraId: 'A', sucesoraId: 'B', tipo: 'FS', lagDias: 0 },
+  { id: 'd2', predecesoraId: 'B', sucesoraId: 'C', tipo: 'FS', lagDias: 0 },
+  { id: 'd3', predecesoraId: 'C', sucesoraId: 'A', tipo: 'FS', lagDias: 0 },
+]
+const redCiclo = calcularRedCPM(acts, depsCiclo, MODALIDAD, H('2026-01-05'))
+ok(redCiclo.hayCiclos === true, 'ciclo detectado')
+ok(redCiclo.ordenTopologico.length < acts2.length, 'orden topológico incompleto con ciclo')
+
+console.log('\n=== 7. Atraso: vencida por días/semanas/meses ===')
+const hoy = H('2026-03-31') // 31 mar 2026
+const vencida = act({
+  id: 'V', nombre: 'Muros', fechaInicio: '2026-01-05', fechaFin: '2026-02-10', progreso: 40,
+})
+const infoV = calcularAtrasoActividad(vencida, hoy, MODALIDAD)
+ok(infoV.atrasada === true, 'vencida detectada')
+ok(infoV.estado === 'vencida', 'estado vencida')
+igual(infoV.desglose.dias, 49, 'atraso 49 días calendario')
+ok(infoV.desglose.semanas !== null && infoV.desglose.semanas === 7, `semanas=7 (obtuvo ${infoV.desglose.semanas})`)
+ok(infoV.desglose.meses === 1, `meses=1 (obtuvo ${infoV.desglose.meses})`)
+ok(infoV.descripcion.includes('49'), 'descripción menciona 49 días')
+
+console.log('\n=== 8. Atraso en sábados-hábiles (no cuenta domingos) ===')
+// venció 2026-02-10 (mar), hoy 2026-02-16 (lun): días hábiles 11,12,13,14,16 = 5
+const infoS = calcularAtrasoActividad(vencida, H('2026-02-16'), SAB)
+igual(infoS.desglose.dias, 5, `atraso 5 días hábiles (obtuvo ${infoS.desglose.dias})`)
+
+console.log('\n=== 9. Terminada con atraso / en plazo / adelanto ===')
+const tAtraso = act({ id: 'T1', nombre: 'T', fechaInicio: '2026-01-05', fechaFin: '2026-01-20', terminada: true, fechaFinReal: '2026-01-25' })
+const iT = calcularAtrasoActividad(tAtraso, hoy, MODALIDAD)
+ok(iT.estado === 'terminada-atraso' && iT.desglose.dias === 5, `terminada con 5 días de atraso (obtuvo ${iT.estado}/${iT.desglose.dias})`)
+const tOk = act({ id: 'T2', nombre: 'T', fechaInicio: '2026-01-05', fechaFin: '2026-01-20', terminada: true, fechaFinReal: '2026-01-20' })
+ok(calcularAtrasoActividad(tOk, hoy, MODALIDAD).estado === 'terminada-en-plazo', 'terminada en plazo')
+const tAdel = act({ id: 'T3', nombre: 'T', fechaInicio: '2026-01-05', fechaFin: '2026-01-20', terminada: true, fechaFinReal: '2026-01-15' })
+const iA = calcularAtrasoActividad(tAdel, hoy, MODALIDAD)
+ok(iA.estado === 'terminada-adelanto' && iA.adelantoDias === 5, 'terminada con 5 días de adelanto')
+
+console.log('\n=== 10. En curso con avance atrasado (desviación %) ===')
+// Inicio 2026-01-05, fin 2026-02-04 (31 días inclusivos), hoy 2026-01-20 (16 días inclusivos): 51.6% esperado, 20% real
+const curso = act({ id: 'C1', nombre: 'Techos', fechaInicio: '2026-01-05', fechaFin: '2026-02-04', progreso: 20 })
+const iC = calcularAtrasoActividad(curso, H('2026-01-20'), MODALIDAD)
+ok(iC.estado === 'en-curso', 'estado en curso')
+ok(iC.progresoEsperado !== null && Math.round(iC.progresoEsperado) === 52, `esperado ~52% (obtuvo ${Math.round(iC.progresoEsperado ?? -1)})`)
+ok(iC.atrasada === true, 'atraso físico detectado (>10pp)')
+ok((iC.diasAtrasoFisico ?? 0) >= 9 && (iC.diasAtrasoFisico ?? 0) <= 11, `≈10 días de atraso físico (obtuvo ${iC.diasAtrasoFisico})`)
+
+console.log('\n=== 11. Informe de atrasos (marcadas) ===')
+const informe = construirInformeAtrasos([
+  { actividad: vencida, info: infoV },
+  { actividad: tAtraso, info: iT },
+  { actividad: tAdel, info: iA },
+])
+ok(informe.totalMarcadas === 3, 'total marcadas 3')
+ok(informe.atrasadas === 2, 'atrasadas 2')
+ok(informe.peorAtrasoDias === 49, 'peor atraso 49')
+ok(informe.filas[0]?.actividad.id === 'V', 'ordenadas peor primero')
+ok(informe.resumen.includes('2 están atrasadas'), 'resumen correcto')
+
+console.log('\n=== 12. Curva S ===')
+const actsCurva = [
+  act({ id: 'A', nombre: 'A', fechaInicio: '2026-01-05', fechaFin: '2026-01-19', costoPlanificado: 1000, progreso: 100 }),
+  act({ id: 'B', nombre: 'B', fechaInicio: '2026-01-20', fechaFin: '2026-02-03', costoPlanificado: 3000, progreso: 50 }),
+]
+const certs = [
+  { fecha: '2026-01-31', valor: 800 },
+  { fecha: '2026-02-15', valor: 1200 },
+]
+const curva = calcularCurvaS(actsCurva, H('2026-02-03'), MODALIDAD, 'mes', certs)
+ok(curva.conCostos === true, 'con costos')
+ok(curva.pvTotal === 4000, `PV total 4000 (obtuvo ${curva.pvTotal})`)
+ok(curva.evHoy === 2500, `EV a hoy 2500 (obtuvo ${curva.evHoy})`)
+ok(curva.spi !== null && Math.abs(curva.spi - 0.625) < 0.01, `SPI=0.625 (obtuvo ${curva.spi})`)
+ok(curva.certificadoHoy === 2000, `certificado acumulado 2000 (obtuvo ${curva.certificadoHoy})`)
+ok(curva.puntos.length >= 2, 'puntos por mes')
+const curvaSem = calcularCurvaS(actsCurva, H('2026-02-03'), MODALIDAD, 'semana', certs)
+ok(curvaSem.puntos.length > curva.puntos.length, 'más puntos en semanas que meses')
+
+console.log('\n=== 13. Físico-financiero ===')
+const ff = calcularFisicoFinanciero(actsCurva, certs, H('2026-02-03'), MODALIDAD)
+ok(ff.filas.length >= 2, `filas por mes (obtuvo ${ff.filas.length})`)
+ok(ff.presupuestoTotal === 4000, 'presupuesto 4000')
+ok(ff.certificadoTotal === 2000, 'certificado 2000')
+ok(ff.fisicoEjecutadoPct === 62.5, `% físico 62.5 (obtuvo ${ff.fisicoEjecutadoPct})`)
+ok(ff.financieroEjecutadoPct === 50, `% financiero 50 (obtuvo ${ff.financieroEjecutadoPct})`)
+const enero = ff.filas.find((f) => f.clave === '2026-01')
+ok(enero !== undefined && enero.planFisicoPct === 85, `enero plan 85% (obtuvo ${enero?.planFisicoPct})`)
+ok(enero !== undefined && enero.certificado === 800, `enero certificado 800 (obtuvo ${enero?.certificado})`)
+
+console.log('\n=== 14. Parser de fechas/números ===')
+igual(parsearFechaFlex('2026-01-15'), '2026-01-15', 'ISO')
+igual(parsearFechaFlex('15/01/2026'), '2026-01-15', 'DD/MM/YYYY')
+igual(parsearFechaFlex('15-01-26'), '2026-01-15', 'DD-MM-YY')
+igual(parsearFechaFlex('15.1.2026'), '2026-01-15', 'DD.M.YYYY')
+igual(parsearFechaFlex(45658), '2025-01-01', 'serial Excel 45658 = 2025-01-01')
+igual(parsearFechaFlex(45699), '2025-02-11', 'serial Excel 45699 = 2025-02-11')
+igual(parsearFechaFlex('Enero 2026'), '2026-01-01', 'mes nombre')
+igual(parsearFechaFlex('no fecha'), null, 'basura → null')
+igual(parsearNumeroFlex('1.234,56'), 1234.56, 'número cubano')
+igual(parsearNumeroFlex('$1,234.56'), 1234.56, 'número americano con $')
+igual(parsearDuracionFlex('15 días'), 15, 'duración días')
+igual(parsearDuracionFlex('3 semanas', 'sabados-habiles'), 18, '3 semanas = 18 días sáb-háb')
+
+console.log('\n=== 15. Parser de texto (imagen asistida) ===')
+const texto = [
+  'A-1 | Excavación y movimiento de tierra | 05/01/2026 | 20/01/2026 |  |  | 50%',
+  'A-2 Cimentación y zapatas 21/01/2026 45d 120000',
+  'M-1 Hito: fundación terminada 05/03/2026',
+].join('\n')
+const filas = parsearFilasTexto(texto, MODALIDAD)
+ok(filas.length === 3, `3 filas (obtuvo ${filas.length})`)
+ok(filas[0]?.nombre === 'Excavación y movimiento de tierra', `fila 1 nombre (obtuvo "${filas[0]?.nombre}")`)
+igual(filas[0]?.fechaInicio, '2026-01-05', 'fila 1 inicio')
+igual(filas[0]?.fechaFin, '2026-01-20', 'fila 1 fin')
+ok(filas[0]?.codigo === 'A-1', 'fila 1 código')
+igual(filas[0]?.progreso, 50, 'fila 1 %')
+ok(filas[1]?.nombre === 'Cimentación y zapatas', `fila 2 nombre (obtuvo "${filas[1]?.nombre}")`)
+igual(filas[1]?.duracionDias, 45, 'fila 2 duración')
+igual(filas[1]?.costoPlanificado, 120000, 'fila 2 costo')
+igual(filas[2]?.fechaInicio, '2026-03-05', 'fila 3 hito fecha')
+
+console.log('\n=== 16. Mapeo de columnas Excel ===')
+const mapa = mapearColumnasExcel(['No.', 'Descripción de la actividad', 'Inicio', 'Fin', 'Duración (días)', 'Costo CUP', 'Ejecutor', 'Avance %'])
+ok(mapa.valido, 'mapa válido')
+ok(mapa.nombre === 1, `nombre col 1 (obtuvo ${mapa.nombre})`)
+ok(mapa.codigo === 0, `código col 0 (obtuvo ${mapa.codigo})`)
+ok(mapa.inicio === 2 && mapa.fin === 3 && mapa.duracion === 4 && mapa.costo === 5 && mapa.responsable === 6 && mapa.progreso === 7, 'todas las columnas detectadas')
+const filaEx = filaDesdeExcel(['A-1', 'Zanjas', '05/01/2026', '20/01/2026', 15, '1.234,56', 'Brigada 3', '25%'], mapa, MODALIDAD)
+ok(filaEx.nombre === 'Zanjas', 'excel fila nombre')
+igual(filaEx.fechaInicio, '2026-01-05', 'excel fila inicio')
+igual(filaEx.costoPlanificado, 1234.56, 'excel fila costo')
+igual(filaEx.duracionDias, 15, 'excel fila duración')
+igual(filaEx.progreso, 25, 'excel fila %')
+
+console.log('\n=== 17. Duración del plan desde fechas (modalidad) ===')
+ok(duracionPlan(act({ id: 'x', nombre: 'x', fechaInicio: '2026-01-05', fechaFin: '2026-01-19' }), MODALIDAD) === 15, '15 días calendario inclusivos')
+ok(duracionPlan(act({ id: 'x', nombre: 'x', fechaInicio: '2026-01-05', fechaFin: '2026-01-19' }), SAB) === 13, '13 días con domingo no contable')
+
+console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)
+process.exit(fallos === 0 ? 0 : 1)

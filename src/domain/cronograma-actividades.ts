@@ -1,0 +1,1766 @@
+// ===================================================================
+// DOMINIO: Cronograma de Actividades Constructivas (v1.28.0)
+// ===================================================================
+// Lógica pura del cronograma desglosado en ACTIVIDADES por objeto de
+// obra. Compartida por web y desktop (sin React ni BD). Extiende —
+// sin tocar — el dominio del plazo por objeto (cronograma.ts).
+//
+// CUATRO VISTAS SOBRE LOS MISMOS DATOS:
+//   1. Gantt — barras, hitos (rombos), dependencias, línea de hoy.
+//   2. Físico-financiero mensual — plan/real físico (%) contra plan
+//      financiero (CUP) y certificaciones del período.
+//   3. Curva S — PV/EV/AC acumulados + SPI/CPI (EVM).
+//   4. Red CPM — forward/backward pass, holguras y ruta crítica.
+//
+// PRINCIPIOS:
+//   - Aquí SOLO se calcula: la BD guarda el plan y el real, nunca
+//     resultados derivados (holguras, atrasos, SPI…).
+//   - Todas las duraciones/lags son DÍAS CONTABLES de la modalidad
+//     del negocio (sábados hábiles por defecto) — igual que el
+//     plazo por objeto. Feriados cubanos incluidos.
+//   - Las fechas se normalizan a medianoche UTC (misma convención
+//     que cronograma.ts) y "hoy" vive en America/Havana.
+//
+// GRAMÁTICA DE DEPENDENCIAS (estándar CPM):
+//   FS fin→comienzo: la sucesora empieza lag días tras el FIN de
+//      la predecesora (la más común: "cuando acabe X empiezo Y").
+//   SS inicio→inicio: la sucesora empieza lag días tras el INICIO
+//      de la predecesora (solape de tareas largas).
+//   FF fin→fin: la sucesora TERMINA lag días tras el FIN de la
+//      predecesora ("ambas terminan juntas con desfase").
+//   SF comienzo→fin: la sucesora termina lag días tras el INICIO
+//      de la predecesora (rara; se incluye por completitud).
+//   lag negativo = adelanto (solape). 0 = enlace directo.
+//
+// RESTRICCIONES DE FECHA: si una actividad tiene fechaInicio
+// explícita, su ES (inicio más temprano) no puede ser anterior; si
+// tiene fechaFin explícita, su LF (fin más tardío) no puede ser
+// posterior. Si la red viola una restricción, la holgura sale
+// NEGATIVA y la actividad es crítica — el plan "no cabe" y hay que
+// reorganizar.
+// ===================================================================
+
+import {
+  type ModalidadDiasPlazo,
+  MODALIDAD_DIAS_POR_DEFECTO,
+  contarDiasHabiles,
+  calcularFechaFinDesdeDuracion,
+  esDiaHabil,
+  hoyNegocio,
+} from './cronograma'
+
+// -------------------------------------------------------------------
+// TIPOS DE VISTA (el "modo de cronograma a mostrar")
+// -------------------------------------------------------------------
+
+/** Las cuatro vistas del panel de cronograma de actividades. */
+export type TipoVistaCronograma =
+  | 'gantt'
+  | 'fisico-financiero'
+  | 'curva-s'
+  | 'red-cpm'
+
+/** Catálogo de una vista: etiquetas y textos para la UI. */
+export interface VistaCronogramaInfo {
+  valor: TipoVistaCronograma
+  /** Nombre corto para el selector: "Gantt". */
+  etiqueta: string
+  /** Una línea que explica qué muestra la vista. */
+  descripcion: string
+}
+
+/** Vistas disponibles, en el orden en que se ofrecen en la UI. */
+export const VISTAS_CRONOGRAMA: readonly VistaCronogramaInfo[] = [
+  {
+    valor: 'gantt',
+    etiqueta: 'Gantt',
+    descripcion:
+      'Barras de tiempo por actividad con hitos, dependencias, avance y línea de hoy.',
+  },
+  {
+    valor: 'fisico-financiero',
+    etiqueta: 'Físico-financiero',
+    descripcion:
+      'Por mes: plan/real físico (%) contra plan financiero y certificaciones (CUP).',
+  },
+  {
+    valor: 'curva-s',
+    etiqueta: 'Curva S',
+    descripcion:
+      'Acumulado planificado vs ejecutado, con SPI/CPI y certificado acumulado.',
+  },
+  {
+    valor: 'red-cpm',
+    etiqueta: 'Red CPM',
+    descripcion:
+      'Cálculo de la ruta crítica: inicios/fin más temprano y más tardío, holguras.',
+  },
+]
+
+/** Vista preferida por defecto del negocio. */
+export const VISTA_CRONOGRAMA_POR_DEFECTO: TipoVistaCronograma = 'gantt'
+
+/** true si el valor es una vista válida (validar localStorage/queries). */
+export function esVistaCronograma(valor: unknown): valor is TipoVistaCronograma {
+  return (
+    valor === 'gantt' ||
+    valor === 'fisico-financiero' ||
+    valor === 'curva-s' ||
+    valor === 'red-cpm'
+  )
+}
+
+/** Info del catálogo de una vista (fallback: la por defecto). */
+export function vistaCronogramaInfo(valor: TipoVistaCronograma): VistaCronogramaInfo {
+  return (
+    VISTAS_CRONOGRAMA.find((v) => v.valor === valor) ??
+    VISTAS_CRONOGRAMA.find((v) => v.valor === VISTA_CRONOGRAMA_POR_DEFECTO)!  
+  )
+}
+
+// -------------------------------------------------------------------
+// GRANULARIDAD DEL FILTRO TEMPORAL (días / semanas / meses)
+// -------------------------------------------------------------------
+
+/** Unidad de agregación de los filtros del panel. */
+export type GranularidadFiltro = 'dia' | 'semana' | 'mes'
+
+export const GRANULARIDADES_FILTRO: readonly {
+  valor: GranularidadFiltro
+  etiqueta: string
+}[] = [
+  { valor: 'dia', etiqueta: 'Días' },
+  { valor: 'semana', etiqueta: 'Semanas' },
+  { valor: 'mes', etiqueta: 'Meses' },
+]
+
+export function esGranularidadFiltro(valor: unknown): valor is GranularidadFiltro {
+  return valor === 'dia' || valor === 'semana' || valor === 'mes'
+}
+
+/** Días contables que aproximan una semana bajo la modalidad. */
+export function diasPorSemana(modalidad: ModalidadDiasPlazo): number {
+  switch (modalidad) {
+    case 'calendario':
+      return 7
+    case 'lunes-a-viernes':
+      return 5
+    default:
+      return 6 // sábados-habiles: lunes a sábado
+  }
+}
+
+// -------------------------------------------------------------------
+// DATOS PLANOS DE ACTIVIDADES Y DEPENDENCIAS
+// -------------------------------------------------------------------
+
+/** Gramática de vínculos (espejo del enum Prisma, en corto). */
+export type TipoRelacion = 'FS' | 'SS' | 'FF' | 'SF'
+
+/** Etiqueta legible de cada tipo de vínculo. */
+export const TIPOS_RELACION: readonly {
+  valor: TipoRelacion
+  etiqueta: string
+  descripcion: string
+}[] = [
+  { valor: 'FS', etiqueta: 'Fin → Comienzo', descripcion: 'Empieza cuando termine la anterior' },
+  { valor: 'SS', etiqueta: 'Inicio → Inicio', descripcion: 'Empieza junto a la anterior' },
+  { valor: 'FF', etiqueta: 'Fin → Fin', descripcion: 'Termina cuando termine la anterior' },
+  { valor: 'SF', etiqueta: 'Comienzo → Fin', descripcion: 'Termina cuando empiece la anterior' },
+]
+
+export function esTipoRelacion(valor: unknown): valor is TipoRelacion {
+  return valor === 'FS' || valor === 'SS' || valor === 'FF' || valor === 'SF'
+}
+
+/** Mapa Prisma → corto (FIN_COMIENZO → FS). */
+export const RELACION_DESDE_PRISMA: Readonly<Record<string, TipoRelacion>> = {
+  FIN_COMIENZO: 'FS',
+  INICIO_INICIO: 'SS',
+  FIN_FIN: 'FF',
+  COMIENZO_FIN: 'SF',
+}
+
+/** Mapa corto → Prisma (FS → FIN_COMIENZO). */
+export const RELACION_HACIA_PRISMA: Readonly<Record<TipoRelacion, string>> = {
+  FS: 'FIN_COMIENZO',
+  SS: 'INICIO_INICIO',
+  FF: 'FIN_FIN',
+  SF: 'COMIENZO_FIN',
+}
+
+/** Actividad constructiva tal como llega de la API / formularios. */
+export interface DatosActividad {
+  id: string
+  orden: number
+  codigo?: string | null
+  nombre: string
+  descripcion?: string | null
+  /** Inicio planificado; null = lo programa la red. */
+  fechaInicio: string | Date | null
+  /** Fin planificado; si viene, define la duración del plan. */
+  fechaFin: string | Date | null
+  /** Duración en días contables (usada si no hay fechaFin). */
+  duracionDias: number | null
+  esHito: boolean
+  /** Avance físico real 0–100 %. */
+  progreso: number
+  fechaInicioReal: string | Date | null
+  fechaFinReal: string | Date | null
+  terminada: boolean
+  costoPlanificado: number | null
+  costoEjecutado: number | null
+  responsable?: string | null
+}
+
+/** Dependencia tal como llega de la API / formularios. */
+export interface DatosDependencia {
+  id: string
+  predecesoraId: string
+  sucesoraId: string
+  tipo: TipoRelacion
+  lagDias: number
+}
+
+/** Certificación del período (para el vínculo financiero). */
+export interface CertificacionPeriodo {
+  fecha: string | Date
+  valor: number
+}
+
+// -------------------------------------------------------------------
+// Utilidades de fechas (medianoche UTC, igual que cronograma.ts)
+// -------------------------------------------------------------------
+
+/** ISO o Date → medianoche UTC de su fecha de calendario. */
+export function aFechaDia(fecha: string | Date | null | undefined): Date | null {
+  if (fecha === null || fecha === undefined) return null
+  const d = typeof fecha === 'string' ? new Date(fecha) : fecha
+  if (Number.isNaN(d.getTime())) return null
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
+}
+
+function maxFecha(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b
+  if (!b) return a
+  return a.getTime() >= b.getTime() ? a : b
+}
+
+function minFecha(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b
+  if (!b) return a
+  return a.getTime() <= b.getTime() ? a : b
+}
+
+/**
+ * Avanza/retrocede N días CONTABLES desde una fecha (lag y desfases).
+ * N=0 devuelve la propia fecha; N>0 cuenta días que consumen plazo;
+ * N<0 retrocede sobre días contables (los no contables se saltan).
+ */
+export function sumarDiasContables(
+  fecha: Date,
+  n: number,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): Date {
+  if (n === 0) return new Date(fecha.getTime())
+  if (n > 0) return calcularFechaFinDesdeDuracion(fecha, n, modalidad)
+  const d = new Date(fecha.getTime())
+  let restantes = -n
+  while (restantes > 0) {
+    d.setUTCDate(d.getUTCDate() - 1)
+    if (esDiaHabil(d, modalidad)) restantes--
+  }
+  return d
+}
+
+/**
+ * Retrocede N días contables: LS = fin − (duración − 1). N=0 → la
+ * propia fecha; N<0 delega en sumar (avanza). El resultado es la
+ * fecha F tal que avanzar N contables desde F llega a `fin`.
+ */
+export function restarDiasContables(
+  fin: Date,
+  n: number,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): Date {
+  if (n === 0) return new Date(fin.getTime())
+  if (n < 0) return sumarDiasContables(fin, -n, modalidad)
+  const d = new Date(fin.getTime())
+  let restantes = n
+  while (restantes > 0) {
+    d.setUTCDate(d.getUTCDate() - 1)
+    if (esDiaHabil(d, modalidad)) restantes--
+  }
+  return d
+}
+
+/** Días contables entre dos fechas (0 si fin ≤ inicio). */
+export function diasContablesEntre(
+  inicio: Date,
+  fin: Date,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): number {
+  return contarDiasHabiles(inicio, fin, modalidad)
+}
+
+// -------------------------------------------------------------------
+// SEMÁNTICA INCLUSIVA DE LAS BARRAS (distinta del plazo por objeto)
+// -------------------------------------------------------------------
+
+/**
+ * Itera los días CONTABLES del intervalo [inicio, fin] INCLUSIVO
+ * (ambos extremos). Los días no contables se saltan. Uso interno de
+ * la distribución de pesos de la curva S y el físico-financiero.
+ */
+function* iterarDiasContables(
+  inicio: Date,
+  fin: Date,
+  modalidad: ModalidadDiasPlazo,
+): Generator<Date> {
+  const c = new Date(inicio.getTime())
+  while (c.getTime() <= fin.getTime()) {
+    if (esDiaHabil(c, modalidad)) yield new Date(c.getTime())
+    c.setUTCDate(c.getUTCDate() + 1)
+  }
+}
+
+/**
+ * Número de días contables del intervalo [inicio, fin] INCLUSIVO.
+ * La barra de una actividad OCUPA esos días: si inicio=5 y fin=9
+ * (todos contables) la duración son 5 días, no 4.
+ */
+export function diasContablesInclusivos(
+  inicio: Date,
+  fin: Date,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): number {
+  if (fin.getTime() < inicio.getTime()) return 0
+  let n = 0
+  for (const _ of iterarDiasContables(inicio, fin, modalidad)) n++
+  return n
+}
+
+// -------------------------------------------------------------------
+// PLAN EFECTIVO DE UNA ACTIVIDAD
+// -------------------------------------------------------------------
+
+/**
+ * Duración contable del PLAN de una actividad (INCLUSIVA):
+ *   - Hito: 0 (es un punto en el tiempo).
+ *   - Con fechaInicio y fechaFin: días contables de [inicio, fin].
+ *   - Sin fechas: duracionDias (mínimo 1).
+ *   - Sin nada: 1 (actividad sin plan concreto).
+ */
+export function duracionPlan(
+  a: DatosActividad,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): number {
+  if (a.esHito) return 0
+  const inicio = aFechaDia(a.fechaInicio)
+  const fin = aFechaDia(a.fechaFin)
+  if (inicio && fin && fin.getTime() >= inicio.getTime()) {
+    return Math.max(1, diasContablesInclusivos(inicio, fin, modalidad))
+  }
+  if (a.duracionDias && a.duracionDias > 0) return Math.round(a.duracionDias)
+  return 1
+}
+
+/**
+ * true si la actividad tiene ALGÚN dato de plan (fecha, duración o
+ * hito) — las que no, quedan fuera de la red y del Gantt.
+ */
+export function tienePlan(a: DatosActividad): boolean {
+  return (
+    a.esHito ||
+    a.fechaInicio !== null ||
+    a.fechaFin !== null ||
+    (a.duracionDias !== null && a.duracionDias > 0)
+  )
+}
+
+// -------------------------------------------------------------------
+// RED CPM (forward + backward pass)
+// -------------------------------------------------------------------
+
+/** Resultado del cálculo CPM para una actividad. */
+export interface NodoCPM {
+  actividadId: string
+  /** Inicio más temprano (Early Start). Null si no tiene plan. */
+  es: Date | null
+  /** Fin más temprano (Early Finish) = ES + duración contable. */
+  ef: Date | null
+  /** Inicio más tardío (Late Start) sin retrasar el proyecto. */
+  ls: Date | null
+  /** Fin más tardío (Late Finish). */
+  lf: Date | null
+  /** Holgura total en días contables (LF − EF); negativa = conflicto. */
+  holguraTotal: number | null
+  /** true si holgura ≤ 0 (la ruta crítica). */
+  critica: boolean
+  /** Duración contable del plan. */
+  duracion: number
+}
+
+/** Red completa del objeto de obra. */
+export interface RedCPM {
+  /** Nodos por id de actividad. */
+  nodos: Record<string, NodoCPM>
+  /** Ids en orden topológico (para pintar la red sin ciclos). */
+  ordenTopologico: string[]
+  /** Ids de la ruta crítica, en orden topológico. */
+  rutaCritica: string[]
+  inicioProyecto: Date | null
+  finProyecto: Date | null
+  /** Duración total del proyecto en días contables. */
+  duracionProyecto: number
+  /** true si las dependencias forman un ciclo (datos corruptos). */
+  hayCiclos: boolean
+  /** Ids implicadas en el ciclo detectado (si hay). */
+  idsCiclo: string[]
+}
+
+/**
+ * Forward + backward pass de la red CPM con duraciones en días
+ * CONTABLES de la modalidad. Restricciones de fecha explícitas:
+ *   ES ≥ fechaInicio del plan · LF ≤ fechaFin del plan.
+ * Raíces sin fechaInicio arrancan en el inicio del proyecto (la
+ * fecha de inicio explícita más antigua; si ninguna la tiene, hoy).
+ *
+ * Ciclos: se detectan (Kahn) y la red se calcula IGNORANDO las
+ * dependencias que cierran el ciclo, marcando hayCiclos para que la
+ * UI lo advierta en lugar de colgarse.
+ */
+export function calcularRedCPM(
+  actividades: readonly DatosActividad[],
+  dependencias: readonly DatosDependencia[],
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  hoy: Date = hoyNegocio(),
+): RedCPM {
+  const planificables = actividades.filter(tienePlan)
+  const ids = new Set(planificables.map((a) => a.id))
+  const porId = new Map(planificables.map((a) => [a.id, a]))
+
+  // Dependencias válidas (entre planificables, sin autorreferencias).
+  const aristas = dependencias.filter(
+    (d) => ids.has(d.predecesoraId) && ids.has(d.sucesoraId) && d.predecesoraId !== d.sucesoraId,
+  )
+
+  // --- Orden topológico (Kahn); lo que quede son ciclos ---
+  const entrantes = new Map<string, number>()
+  const salientes = new Map<string, string[]>()
+  for (const id of ids) {
+    entrantes.set(id, 0)
+    salientes.set(id, [])
+  }
+  const idsCiclo: string[] = []
+  for (const d of aristas) {
+    entrantes.set(d.sucesoraId, (entrantes.get(d.sucesoraId) ?? 0) + 1)
+    salientes.get(d.predecesoraId)?.push(d.sucesoraId)
+  }
+  const cola: string[] = []
+  for (const [id, n] of entrantes) if (n === 0) cola.push(id)
+  const ordenTopologico: string[] = []
+  while (cola.length > 0) {
+    const id = cola.shift() as string
+    ordenTopologico.push(id)
+    for (const sig of salientes.get(id) ?? []) {
+      const n = (entrantes.get(sig) ?? 0) - 1
+      entrantes.set(sig, n)
+      if (n === 0) cola.push(sig)
+    }
+  }
+  const hayCiclos = ordenTopologico.length < ids.size
+  for (const [id, n] of entrantes) if (n > 0) idsCiclo.push(id)
+
+  // Con ciclos: recalcular solo con las aristas cuyos extremos
+  // quedaron en el orden válido (las del ciclo se descartan para no
+  // colgar el cálculo; la UI lo advierte con hayCiclos).
+  const aristasValidas = hayCiclos
+    ? aristas.filter((d) => ordenTopologico.includes(d.sucesoraId) && ordenTopologico.includes(d.predecesoraId))
+    : aristas
+
+  // Inicio base del proyecto: la fecha de inicio explícita más
+  // antigua; si nadie trae fecha, hoy (la red parte de "ahora").
+  let base: Date | null = null
+  for (const a of planificables) {
+    const fi = aFechaDia(a.fechaInicio)
+    if (fi) base = minFecha(base, fi)
+  }
+  const inicioBase = base ?? new Date(hoy.getTime())
+
+  // Entrantes por nodo (predecesoras) para el forward.
+  const predDe = new Map<string, DatosDependencia[]>()
+  for (const d of aristasValidas) {
+    const lista = predDe.get(d.sucesoraId) ?? []
+    lista.push(d)
+    predDe.set(d.sucesoraId, lista)
+  }
+  const sucDe = new Map<string, DatosDependencia[]>()
+  for (const d of aristasValidas) {
+    const lista = sucDe.get(d.predecesoraId) ?? []
+    lista.push(d)
+    sucDe.set(d.predecesoraId, lista)
+  }
+
+  // --- FORWARD PASS: ES/EF ---
+  const nodos: Record<string, NodoCPM> = {}
+  const duraciones = new Map<string, number>()
+  for (const a of planificables) duraciones.set(a.id, duracionPlan(a, modalidad))
+
+  for (const id of ordenTopologico) {
+    const a = porId.get(id) as DatosActividad
+    const dur = duraciones.get(id) as number
+    let es: Date | null = null
+
+    // Restricción de fecha explícita de inicio.
+    const fi = aFechaDia(a.fechaInicio)
+    if (fi) es = fi
+
+    // Restricciones de la red según el tipo de vínculo. Convención
+    // INCLUSIVA de barras: el trabajo ocupa [ES, EF] y EF = ES +
+    // dur − 1 días contables; FS con lag 0 → la sucesora empieza el
+    // día contable SIGUIENTE al fin de la predecesora.
+    for (const d of predDe.get(id) ?? []) {
+      const pred = nodos[d.predecesoraId]
+      if (!pred || !pred.es || !pred.ef) continue
+      let requerido: Date | null = null
+      switch (d.tipo) {
+        case 'FS':
+          requerido = sumarDiasContables(pred.ef, 1 + d.lagDias, modalidad)
+          break
+        case 'SS':
+          requerido = sumarDiasContables(pred.es, d.lagDias, modalidad)
+          break
+        case 'FF':
+          // EF(suc) ≥ EF(pred) + lag → ES ≥ ese fin − (dur − 1).
+          requerido = restarDiasContables(
+            sumarDiasContables(pred.ef, d.lagDias, modalidad),
+            dur - 1,
+            modalidad,
+          )
+          break
+        case 'SF':
+          // EF(suc) ≥ ES(pred) + lag → ES ≥ ese fin − (dur − 1).
+          requerido = restarDiasContables(
+            sumarDiasContables(pred.es, d.lagDias, modalidad),
+            dur - 1,
+            modalidad,
+          )
+          break
+      }
+      es = maxFecha(es, requerido)
+    }
+
+    if (!es) es = inicioBase // raíz sin fecha: parte del inicio base
+    const ef = dur === 0 ? new Date(es.getTime()) : sumarDiasContables(es, dur - 1, modalidad)
+    nodos[id] = { actividadId: id, es, ef, ls: null, lf: null, holguraTotal: null, critica: false, duracion: dur }
+  }
+
+  // --- Fin del proyecto: el EF más lejano (o el fin explícito más
+  // lejano si es mayor — la promesa contractual manda). ---
+  let finProyecto: Date | null = null
+  for (const a of planificables) {
+    const n = nodos[a.id]
+    if (n?.ef) finProyecto = maxFecha(finProyecto, n.ef)
+    const ff = aFechaDia(a.fechaFin)
+    if (ff) finProyecto = maxFecha(finProyecto, ff)
+  }
+
+  // --- BACKWARD PASS: LF/LS ---
+  for (let i = ordenTopologico.length - 1; i >= 0; i--) {
+    const id = ordenTopologico[i] as string
+    const n = nodos[id]
+    if (!n) continue
+    let lf: Date | null = finProyecto
+
+    // Restricción de fecha explícita de fin (no puede prometerse
+    // más allá del plazo pactado).
+    const ff = aFechaDia(porId.get(id)?.fechaFin)
+    if (ff) lf = minFecha(lf, ff)
+
+    for (const d of sucDe.get(id) ?? []) {
+      const suc = nodos[d.sucesoraId]
+      if (!suc || !suc.ls || !suc.lf) continue
+      let limite: Date | null = null
+      switch (d.tipo) {
+        case 'FS':
+          // ES(suc) ≥ EF(pred) + 1 + lag → LF(pred) = LS(suc) − 1 − lag.
+          limite = restarDiasContables(suc.ls, 1 + d.lagDias, modalidad)
+          break
+        case 'SS':
+          // LS(pred) ≤ LS(suc) − lag → LF = LS + (dur − 1).
+          limite = sumarDiasContables(
+            restarDiasContables(suc.ls, d.lagDias, modalidad),
+            n.duracion - 1,
+            modalidad,
+          )
+          break
+        case 'FF':
+          limite = restarDiasContables(suc.lf, d.lagDias, modalidad)
+          break
+        case 'SF':
+          // LS(pred) ≤ LF(suc) − lag → LF = LS + (dur − 1).
+          limite = sumarDiasContables(
+            restarDiasContables(suc.lf, d.lagDias, modalidad),
+            n.duracion - 1,
+            modalidad,
+          )
+          break
+      }
+      lf = minFecha(lf, limite)
+    }
+    const lfCalculado = lf ?? finProyecto
+    n.lf = lfCalculado
+    if (lfCalculado) {
+      n.ls = restarDiasContables(lfCalculado, n.duracion - 1, modalidad)
+      n.holguraTotal = n.ef ? contarDiasHabiles(n.ef, lfCalculado, modalidad) : null
+      n.critica = (n.holguraTotal ?? 0) <= 0
+    }
+  }
+
+  const rutaCritica = ordenTopologico.filter((id) => nodos[id]?.critica)
+  const inicioProyecto = ordenTopologico.reduce<Date | null>(
+    (acc, id) => minFecha(acc, nodos[id]?.es ?? null),
+    null,
+  )
+  const duracionProyecto =
+    inicioProyecto && finProyecto ? contarDiasHabiles(inicioProyecto, finProyecto, modalidad) : 0
+
+  return {
+    nodos,
+    ordenTopologico,
+    rutaCritica,
+    inicioProyecto,
+    finProyecto,
+    duracionProyecto,
+    hayCiclos,
+    idsCiclo,
+  }
+}
+
+// -------------------------------------------------------------------
+// ATRASO DE UNA ACTIVIDAD (días · semanas · meses)
+// -------------------------------------------------------------------
+
+export type EstadoActividad =
+  | 'sin-plan' // no tiene fechas ni duración
+  | 'pendiente' // aún no empieza y está en término
+  | 'en-curso' // empezó (o debería) y no ha terminado
+  | 'vencida' // plazo vencido y sin terminar → ATRASADA
+  | 'terminada-en-plazo'
+  | 'terminada-adelanto'
+  | 'terminada-atraso'
+
+export type VarianteActividad = 'success' | 'warning' | 'danger' | 'info' | 'default'
+
+/**
+ * Atraso desglosado en las tres unidades que pide el negocio:
+ *   - dias: días CONTABLES de la modalidad (la medida exacta).
+ *   - semanas: dias ÷ días-por-semana de la modalidad (1 decimal).
+ *   - meses + restoDias: meses CALENDARIO completos entre el fin
+ *     plan y la referencia, con los días sobrantes.
+ *diasAtraso es null cuando no aplica (en término, sin plan…).
+ */
+export interface DesgloseAtraso {
+  dias: number | null
+  semanas: number | null
+  meses: number | null
+  restoDias: number | null
+  /** "1 mes y 8 días" / "2 semanas" — frase lista para mostrar. */
+  textoMeses: string
+}
+
+export interface InfoAtrasoActividad {
+  estado: EstadoActividad
+  atrasada: boolean
+  desglose: DesgloseAtraso
+  /** Días restantes (en término, sin terminar). */
+  diasRestantes: number | null
+  /** Adelanto si terminó antes del plazo (días contables). */
+  adelantoDias: number | null
+  /** % de avance esperado a hoy según el tiempo consumido. */
+  progresoEsperado: number | null
+  /** Desviación real − esperado en puntos porcentuales. */
+  desviacionProgreso: number | null
+  /** Atraso físico equivalente en días contables (por %). */
+  diasAtrasoFisico: number | null
+  /** true si la actividad está en la ruta crítica. */
+  critica: boolean
+  /** Frase completa para el informe. */
+  descripcion: string
+  variante: VarianteActividad
+}
+
+/** Diferencia en meses calendario completos (fin plan → referencia). */
+function mesesCalendarioEntre(desde: Date, hasta: Date): { meses: number; restoDias: number } {
+  let meses =
+    (hasta.getUTCFullYear() - desde.getUTCFullYear()) * 12 +
+    (hasta.getUTCMonth() - desde.getUTCMonth())
+  const ancla = new Date(desde.getTime())
+  ancla.setUTCMonth(ancla.getUTCMonth() + meses)
+  if (ancla.getTime() > hasta.getTime()) {
+    meses--
+    ancla.setUTCMonth(ancla.getUTCMonth() - 1)
+  }
+  const restoDias = Math.round((hasta.getTime() - ancla.getTime()) / 86400000)
+  return { meses: Math.max(0, meses), restoDias: Math.max(0, restoDias) }
+}
+
+function desglosarAtraso(
+  diasContables: number,
+  finPlan: Date,
+  referencia: Date,
+  modalidad: ModalidadDiasPlazo,
+): DesgloseAtraso {
+  const semanas = diasContables / diasPorSemana(modalidad)
+  const { meses, restoDias } = mesesCalendarioEntre(finPlan, referencia)
+  const textoMeses =
+    meses <= 0
+      ? restoDias > 0
+        ? `${restoDias} ${restoDias === 1 ? 'día' : 'días'}`
+        : '0 días'
+      : `${meses} ${meses === 1 ? 'mes' : 'meses'}${restoDias > 0 ? ` y ${restoDias} ${restoDias === 1 ? 'día' : 'días'}` : ''}`
+  return {
+    dias: diasContables,
+    semanas: Math.round(semanas * 10) / 10,
+    meses,
+    restoDias,
+    textoMeses,
+  }
+}
+
+/**
+ * Calcula el estado y el ATRASO de una actividad contra su plan,
+ * con desglose en días, semanas y meses. `nodo` (opcional) aporta
+ * ES/EF/LS/LF/critica de la red CPM para actividades sin fechaFin
+ * explícito (su plan es el que la red programa).
+ */
+export function calcularAtrasoActividad(
+  a: DatosActividad,
+  hoy: Date = hoyNegocio(),
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  nodo?: NodoCPM | null,
+): InfoAtrasoActividad {
+  const sinDesglose: DesgloseAtraso = {
+    dias: null,
+    semanas: null,
+    meses: null,
+    restoDias: null,
+    textoMeses: '',
+  }
+  const base = {
+    desglose: sinDesglose,
+    diasRestantes: null,
+    adelantoDias: null,
+    progresoEsperado: null,
+    desviacionProgreso: null,
+    diasAtrasoFisico: null,
+    critica: nodo?.critica ?? false,
+  }
+
+  // --- Sin plan: solo estado informativo ---
+  if (!tienePlan(a)) {
+    return {
+      ...base,
+      estado: 'sin-plan',
+      atrasada: false,
+      descripcion: 'Sin fechas ni duración registradas en el plan.',
+      variante: 'default',
+    }
+  }
+
+  // Plan efectivo: las fechas explícitas o las que programa la red.
+  const inicio = aFechaDia(a.fechaInicio) ?? nodo?.es ?? null
+  const finPlan = aFechaDia(a.fechaFin) ?? nodo?.ef ?? null
+  const dur = duracionPlan(a, modalidad)
+
+  if (!inicio || !finPlan) {
+    return {
+      ...base,
+      estado: 'sin-plan',
+      atrasada: false,
+      descripcion: 'El plan está incompleto: faltan fechas o duración.',
+      variante: 'default',
+    }
+  }
+
+  const total = Math.max(dur, 1)
+  const progreso = Math.max(0, Math.min(100, a.progreso))
+
+  // --- Terminada: comparar fecha real contra el plan ---
+  if (a.terminada && a.fechaFinReal) {
+    const real = aFechaDia(a.fechaFinReal) as Date
+    const atraso = contarDiasHabiles(finPlan, real, modalidad)
+    if (atraso > 0) {
+      return {
+        ...base,
+        estado: 'terminada-atraso',
+        atrasada: true,
+        desglose: desglosarAtraso(atraso, finPlan, real, modalidad),
+        descripcion: `Terminada con ${atraso} ${atraso === 1 ? 'día' : 'días'} de atraso (terminó el ${real.getUTCDate()}/${real.getUTCMonth() + 1} y vencía el ${finPlan.getUTCDate()}/${finPlan.getUTCMonth() + 1}).`,
+        variante: nodo?.critica ? 'danger' : 'warning',
+      }
+    }
+    const adelanto = contarDiasHabiles(real, finPlan, modalidad)
+    if (adelanto > 0) {
+      return {
+        ...base,
+        estado: 'terminada-adelanto',
+        atrasada: false,
+        adelantoDias: adelanto,
+        descripcion: `Cumplió: terminó ${adelanto} ${adelanto === 1 ? 'día' : 'días'} antes del plazo.`,
+        variante: 'success',
+      }
+    }
+    return {
+      ...base,
+      estado: 'terminada-en-plazo',
+      atrasada: false,
+      descripcion: 'Cumplió el plan: terminó en su fecha.',
+      variante: 'success',
+    }
+  }
+
+  // --- Sin terminar: ¿venció el plazo? ---
+  const vencido = contarDiasHabiles(finPlan, hoy, modalidad)
+  if (vencido > 0) {
+    const desglose = desglosarAtraso(vencido, finPlan, hoy, modalidad)
+    return {
+      ...base,
+      estado: 'vencida',
+      atrasada: true,
+      desglose,
+      progresoEsperado: 100,
+      desviacionProgreso: progreso - 100,
+      diasAtrasoFisico: Math.round(((100 - progreso) / 100) * total),
+      descripcion: `VENCIDA: lleva ${vencido} ${vencido === 1 ? 'día' : 'días'} de atraso (${desglose.semanas} semanas / ${desglose.textoMeses}) con ${Math.round(progreso)}% de avance.`,
+      variante: 'danger',
+    }
+  }
+
+  // --- En término: avance esperado contra avance real ---
+  // Días trabajados del plan a hoy (INCLUSIVO: hoy cuenta si es
+  // contable y está dentro del plan).
+  const transcurridos = Math.min(
+    total,
+    diasContablesInclusivos(inicio, hoy, modalidad),
+  )
+  const restantes = Math.max(
+    0,
+    diasContablesInclusivos(hoy, finPlan, modalidad) - (esDiaHabil(hoy, modalidad) ? 1 : 0),
+  )
+  const esperado = Math.min(100, (transcurridos / total) * 100)
+  const desviacion = progreso - esperado
+  const empezada = transcurridos > 0
+  const estado: EstadoActividad = empezada ? 'en-curso' : 'pendiente'
+
+  if (empezada && desviacion < -10) {
+    // Más de 10 puntos por debajo del ritmo: atraso físico.
+    const diasFisico = Math.round((-desviacion / 100) * total)
+    return {
+      ...base,
+      estado,
+      atrasada: true,
+      diasRestantes: restantes,
+      progresoEsperado: esperado,
+      desviacionProgreso: desviacion,
+      diasAtrasoFisico: diasFisico,
+      desglose: desglosarAtraso(diasFisico, finPlan, hoy, modalidad),
+      descripcion: `En término pero con avance atrasado: ${Math.round(progreso)}% real contra ${Math.round(esperado)}% esperado (≈ ${diasFisico} ${diasFisico === 1 ? 'día' : 'días'} de trabajo detrás del plan).`,
+      variante: 'warning',
+    }
+  }
+
+  return {
+    ...base,
+    estado,
+    atrasada: false,
+    diasRestantes: restantes,
+    progresoEsperado: esperado,
+    desviacionProgreso: desviacion,
+    descripcion: empezada
+      ? `En curso: ${Math.round(progreso)}% de avance, ${Math.round(esperado)}% esperado a hoy.`
+      : `Pendiente: comienza el ${inicio.getUTCDate()}/${inicio.getUTCMonth() + 1} (${restantes} ${restantes === 1 ? 'día' : 'días'} para comenzar/vencer).`,
+    variante: empezada ? 'info' : 'default',
+  }
+}
+
+// -------------------------------------------------------------------
+// INFORME DE ACTIVIDADES MARCADAS (la función del dueño)
+// -------------------------------------------------------------------
+
+/** Una actividad marcada, con su atraso calculado. */
+export interface ActividadMarcada {
+  actividad: DatosActividad
+  info: InfoAtrasoActividad
+}
+
+/** Resumen del informe de atrasos de las actividades marcadas. */
+export interface InformeAtrasos {
+  /** Cuántas marcó el usuario. */
+  totalMarcadas: number
+  /** Cuántas de las marcadas están atrasadas (vencidas o atraso físico). */
+  atrasadas: number
+  /** Atrasadas que además están en la ruta crítica. */
+  atrasadasCriticas: number
+  /** Terminadas con atraso. */
+  terminadasConAtraso: number
+  /** El peor atraso de las marcadas (días contables). */
+  peorAtrasoDias: number | null
+  /** Atraso promedio de las atrasadas (días contables). */
+  atrasoPromedioDias: number | null
+  /** Solo las marcadas atrasadas, ordenadas de peor a mejor. */
+  filas: ActividadMarcada[]
+  /** Frases-resumen para la cabecera del informe. */
+  resumen: string
+}
+
+/**
+ * El INFORME que pide el dueño: se marcan actividades (checkbox) y
+ * el sistema detecta cuáles están atrasadas y explica cada atraso
+ * en DÍAS, SEMANAS y MESES. Ordenadas de mayor a menor atraso.
+ */
+export function construirInformeAtrasos(
+  marcadas: readonly ActividadMarcada[],
+): InformeAtrasos {
+  const atrasadas = marcadas
+    .filter((m) => m.info.atrasada)
+    .sort(
+      (x, y) =>
+        (y.info.desglose.dias ?? y.info.diasAtrasoFisico ?? 0) -
+        (x.info.desglose.dias ?? x.info.diasAtrasoFisico ?? 0),
+    )
+  const dias = atrasadas.map((m) => m.info.desglose.dias ?? m.info.diasAtrasoFisico ?? 0)
+  const peor = dias.length > 0 ? Math.max(...dias) : null
+  const promedio = dias.length > 0 ? Math.round(dias.reduce((s, d) => s + d, 0) / dias.length) : null
+  const criticas = atrasadas.filter((m) => m.info.critica).length
+  const terminadasAtraso = atrasadas.filter((m) => m.info.estado === 'terminada-atraso').length
+
+  let resumen: string
+  if (marcadas.length === 0) {
+    resumen = 'No hay actividades marcadas. Use las casillas de la lista para señalar actividades y generar el informe.'
+  } else if (atrasadas.length === 0) {
+    resumen = `De ${marcadas.length} marcadas, ninguna está atrasada. Buen ritmo.`
+  } else {
+    const peorTexto = peor !== null ? ` El mayor atraso es de ${peor} días.` : ''
+    resumen = `De ${marcadas.length} marcadas, ${atrasadas.length} ${atrasadas.length === 1 ? 'está atrasada' : 'están atrasadas'}${criticas > 0 ? `, ${criticas} en la RUTA CRÍTICA (comprometen el plazo del objeto)` : ''}.${peorTexto}`
+  }
+
+  return {
+    totalMarcadas: marcadas.length,
+    atrasadas: atrasadas.length,
+    atrasadasCriticas: criticas,
+    terminadasConAtraso: terminadasAtraso,
+    peorAtrasoDias: peor,
+    atrasoPromedioDias: promedio,
+    filas: atrasadas,
+    resumen,
+  }
+}
+
+// -------------------------------------------------------------------
+// CURVA S (EVM: PV / EV / AC + SPI / CPI)
+// -------------------------------------------------------------------
+
+/**
+ * Peso financiero de una actividad: el costo planificado si existe;
+ * si el objeto no lleva costos, se pondera por duración (días), de
+ * modo que la curva S funcione también en modo puramente físico.
+ */
+export function pesoActividad(a: DatosActividad, modalidad: ModalidadDiasPlazo): number {
+  if (a.costoPlanificado !== null && a.costoPlanificado > 0) return a.costoPlanificado
+  if (a.esHito) return 0
+  return Math.max(1, duracionPlan(a, modalidad))
+}
+
+/** Un punto de la curva S (por día, semana o mes según el filtro). */
+export interface PuntoCurvaS {
+  /** Clave del período: 'YYYY-MM-DD' | 'YYYY-Www' | 'YYYY-MM'. */
+  clave: string
+  /** Etiqueta corta para el eje: '12 ene' | 'Sem 3' | 'Ene 26'. */
+  etiqueta: string
+  /** Fecha representativa del período. */
+  fecha: Date
+  /** Valor Planificado acumulado (PV) a ese período. */
+  pv: number
+  /** Valor Ganado acumulado (EV) estimado a ese período. */
+  ev: number
+  /** Costo Real acumulado (AC) a ese período. */
+  ac: number
+  /** Certificaciones acumuladas (CUP) a ese período. */
+  certificado: number
+}
+
+export interface InfoCurvaS {
+  puntos: PuntoCurvaS[]
+  /** PV total = presupuesto planificado completo. */
+  pvTotal: number
+  /** PV a hoy. */
+  pvHoy: number
+  /** EV a hoy (Σ peso × % avance). */
+  evHoy: number
+  /** AC a hoy (Σ costo ejecutado). */
+  acHoy: number
+  /** Certificado acumulado a hoy. */
+  certificadoHoy: number
+  /** SPI = EV/PV (1 = en plan; < 1 = atrasado). Null si PV=0. */
+  spi: number | null
+  /** CPI = EV/AC. Null si AC=0. */
+  cpi: number | null
+  /** true si la curva se basa en costos; false si es física. */
+  conCostos: boolean
+  /** Diagnóstico legible. */
+  diagnostico: string
+}
+
+const MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+
+/** Clave y etiqueta de una fecha según la granularidad. */
+function clavePeriodo(
+  fecha: Date,
+  granularidad: GranularidadFiltro,
+): { clave: string; etiqueta: string; fecha: Date } {
+  const y = fecha.getUTCFullYear()
+  const m = fecha.getUTCMonth()
+  const d = fecha.getUTCDate()
+  if (granularidad === 'mes') {
+    return {
+      clave: `${y}-${String(m + 1).padStart(2, '0')}`,
+      etiqueta: `${MESES_CORTOS[m]} ${String(y).slice(2)}`,
+      fecha: new Date(Date.UTC(y, m, 1)),
+    }
+  }
+  if (granularidad === 'semana') {
+    // Semana ISO 8601 (lunes a domingo), calculada sobre el jueves.
+    const { anio, semana } = isoSemana(fecha)
+    const lunes = new Date(Date.UTC(y, m, d))
+    lunes.setUTCDate(lunes.getUTCDate() - ((lunes.getUTCDay() + 6) % 7))
+    return {
+      clave: `${anio}-W${String(semana).padStart(2, '0')}`,
+      etiqueta: `Sem ${semana}`,
+      fecha: new Date(lunes.getTime()),
+    }
+  }
+  return {
+    clave: dia2iso(new Date(Date.UTC(y, m, d))),
+    etiqueta: `${d} ${MESES_CORTOS[m]}`,
+    fecha: new Date(Date.UTC(y, m, d)),
+  }
+}
+
+/** Semana ISO 8601 de una fecha (anio, semana). */
+function isoSemana(fecha: Date): { anio: number; semana: number } {
+  const d = new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate()))
+  const dow = (d.getUTCDay() + 6) % 7 // lunes = 0
+  d.setUTCDate(d.getUTCDate() - dow + 3) // jueves de esta semana
+  const primerJueves = new Date(Date.UTC(d.getUTCFullYear(), 0, 4))
+  const dowP = (primerJueves.getUTCDay() + 6) % 7
+  primerJueves.setUTCDate(primerJueves.getUTCDate() - dowP + 3)
+  const semana = 1 + Math.round((d.getTime() - primerJueves.getTime()) / (7 * 86400000))
+  return { anio: d.getUTCFullYear(), semana }
+}
+
+function dia2iso(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Calcula la CURVA S del objeto: acumulados PV (plan), EV (ganado)
+ * y AC (costo real) por período, más el certificado acumulado si se
+ * aportan las certificaciones del objeto.
+ *
+ * Distribución del plan: el peso de cada actividad se reparte
+ * UNIFORMEMENTE entre sus días contables del plan (inicio→fin).
+ * EV se estima repartiendo el valor ganado (peso × % avance) entre
+ * la fechaInicioReal (o plan) y la fechaFinReal (u hoy): así la
+ * curva real avanza en el tiempo, no salta de golpe.
+ */
+export function calcularCurvaS(
+  actividades: readonly DatosActividad[],
+  hoy: Date = hoyNegocio(),
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  granularidad: GranularidadFiltro = 'mes',
+  certificaciones: readonly CertificacionPeriodo[] = [],
+  red?: RedCPM,
+): InfoCurvaS {
+  const conCostos = actividades.some((a) => (a.costoPlanificado ?? 0) > 0)
+  const conReales = actividades.some((a) => (a.costoEjecutado ?? 0) > 0)
+
+  // Plan (PV): [inicio, fin] de cada actividad → peso por período.
+  const bucketsPlan = new Map<string, { fecha: Date; etiqueta: string; valor: number }>()
+  const acumula = (fecha: Date, valor: number) => {
+    if (valor <= 0) return
+    const { clave, etiqueta, fecha: f } = clavePeriodo(fecha, granularidad)
+    const b = bucketsPlan.get(clave) ?? { fecha: f, etiqueta, valor: 0 }
+    b.valor += valor
+    bucketsPlan.set(clave, b)
+  }
+
+  let pvTotal = 0
+  let evHoy = 0
+  let acHoy = 0
+
+  for (const a of actividades) {
+    if (!tienePlan(a) || a.esHito) continue
+    const peso = pesoActividad(a, modalidad)
+    pvTotal += peso
+
+    const inicio = aFechaDia(a.fechaInicio) ?? red?.nodos[a.id]?.es ?? null
+    const fin = aFechaDia(a.fechaFin) ?? red?.nodos[a.id]?.ef ?? null
+    if (!inicio || !fin) continue
+    const dur = Math.max(1, diasContablesInclusivos(inicio, fin, modalidad))
+    const porDia = peso / dur
+
+    // Distribución uniforme en los días contables [inicio, fin].
+    for (const dia of iterarDiasContables(inicio, fin, modalidad)) {
+      acumula(dia, porDia)
+    }
+
+    // EV y AC: snapshot "a hoy".
+    evHoy += (peso * Math.max(0, Math.min(100, a.progreso))) / 100
+    acHoy += a.costoEjecutado ?? 0
+  }
+
+  // EV en el tiempo: distribuir el valor ganado de cada actividad
+  // entre su inicio real (o plan) y su fin real (u hoy).
+  const bucketsReal = new Map<string, { fecha: Date; etiqueta: string; valor: number }>()
+  const acumulaReal = (fecha: Date, valor: number) => {
+    if (valor <= 0) return
+    const { clave, etiqueta, fecha: f } = clavePeriodo(fecha, granularidad)
+    const b = bucketsReal.get(clave) ?? { fecha: f, etiqueta, valor: 0 }
+    b.valor += valor
+    bucketsReal.set(clave, b)
+  }
+  for (const a of actividades) {
+    if (!tienePlan(a) || a.esHito) continue
+    const peso = pesoActividad(a, modalidad)
+    const ganado = (peso * Math.max(0, Math.min(100, a.progreso))) / 100
+    if (ganado <= 0) continue
+    const desde = aFechaDia(a.fechaInicioReal) ?? aFechaDia(a.fechaInicio) ?? red?.nodos[a.id]?.es
+    const hasta = a.terminada && a.fechaFinReal
+      ? aFechaDia(a.fechaFinReal)
+      : minFecha(hoy, aFechaDia(a.fechaFin) ?? red?.nodos[a.id]?.ef ?? null)
+    if (!desde || !hasta || hasta.getTime() <= desde.getTime()) {
+      acumulaReal(hoy, ganado) // sin rango: todo a hoy
+      continue
+    }
+    const dur = Math.max(1, diasContablesInclusivos(desde, hasta, modalidad))
+    const porDia = ganado / dur
+    for (const dia of iterarDiasContables(desde, hasta, modalidad)) {
+      acumulaReal(dia, porDia)
+    }
+  }
+
+  // AC en el tiempo: usar la misma distribución que EV si hay costos
+  // reales (proporcional), para que la curva AC avance parecida.
+  const bucketsAC = new Map<string, { fecha: Date; etiqueta: string; valor: number }>()
+  if (conReales) {
+    const factor = evHoy > 0 ? acHoy / evHoy : 0
+    for (const [clave, b] of bucketsReal) {
+      bucketsAC.set(clave, { ...b, valor: b.valor * factor })
+    }
+  }
+
+  // Certificaciones acumuladas por período.
+  const bucketsCert = new Map<string, { fecha: Date; etiqueta: string; valor: number }>()
+  for (const c of certificaciones) {
+    const f = aFechaDia(c.fecha)
+    if (!f || c.valor <= 0) continue
+    const { clave, etiqueta, fecha } = clavePeriodo(f, granularidad)
+    const b = bucketsCert.get(clave) ?? { fecha, etiqueta, valor: 0 }
+    b.valor += c.valor
+    bucketsCert.set(clave, b)
+  }
+
+  // Unión de períodos: del primero al último (plan + hoy), en orden.
+  const claves = new Set<string>([
+    ...bucketsPlan.keys(),
+    ...bucketsReal.keys(),
+    ...bucketsCert.keys(),
+    clavePeriodo(hoy, granularidad).clave,
+  ])
+  const ordenadas = [...claves].sort()
+
+  let pv = 0
+  let ev = 0
+  let ac = 0
+  let cert = 0
+  const puntos: PuntoCurvaS[] = []
+  for (const clave of ordenadas) {
+    const plan = bucketsPlan.get(clave)
+    const real = bucketsReal.get(clave)
+    const costo = bucketsAC.get(clave)
+    const certB = bucketsCert.get(clave)
+    pv += plan?.valor ?? 0
+    ev += real?.valor ?? 0
+    ac += costo?.valor ?? 0
+    cert += certB?.valor ?? 0
+    const fecha = plan?.fecha ?? real?.fecha ?? certB?.fecha ?? new Date()
+    puntos.push({
+      clave,
+      etiqueta: plan?.etiqueta ?? real?.etiqueta ?? certB?.etiqueta ?? clave,
+      fecha,
+      pv: Math.round(pv * 100) / 100,
+      ev: Math.round(ev * 100) / 100,
+      ac: Math.round(ac * 100) / 100,
+      certificado: Math.round(cert * 100) / 100,
+    })
+  }
+
+  // Métricas a HOY (recortar acumulados al período de hoy).
+  let pvHoy = 0
+  const claveHoy = clavePeriodo(hoy, granularidad).clave
+  for (const p of puntos) {
+    if (p.clave > claveHoy) break
+    pvHoy = p.pv
+  }
+  const puntoHoy = puntos.find((p) => p.clave === claveHoy)
+  evHoy = puntoHoy?.ev ?? evHoy
+  acHoy = conReales ? (puntoHoy?.ac ?? 0) : acHoy
+
+  const spi = pvHoy > 0 ? evHoy / pvHoy : null
+  const cpi = acHoy > 0 ? evHoy / acHoy : null
+  const unidad = conCostos ? 'CUP' : '% físico'
+  let diagnostico: string
+  if (puntos.length === 0 || pvTotal === 0) {
+    diagnostico = 'Sin actividades con plan: registre actividades para trazar la curva.'
+  } else if (spi === null) {
+    diagnostico = `Plan acumulado a hoy: 0 ${unidad}. Aún no hay plan consumido a la fecha.`
+  } else if (spi >= 1) {
+    diagnostico = `En plan o adelantada: SPI ${spi.toFixed(2)} (ejecutado ≥ planificado).`
+  } else {
+    const deficit = Math.round((1 - spi) * 100)
+    diagnostico = `ATRASADA: SPI ${spi.toFixed(2)} — el ejecutado (${unidad}) va ${deficit}% por debajo del plan a hoy.`
+  }
+
+  return {
+    puntos,
+    pvTotal: Math.round(pvTotal * 100) / 100,
+    pvHoy: Math.round(pvHoy * 100) / 100,
+    evHoy: Math.round(evHoy * 100) / 100,
+    acHoy: Math.round(acHoy * 100) / 100,
+    certificadoHoy: Math.round(cert * 100) / 100,
+    spi,
+    cpi,
+    conCostos,
+    diagnostico,
+  }
+}
+
+// -------------------------------------------------------------------
+// FÍSICO-FINANCIERO MENSUAL (plan/real físico vs financiero)
+// -------------------------------------------------------------------
+
+export interface FilaFisicoFinanciero {
+  clave: string // 'YYYY-MM'
+  etiqueta: string // 'Enero 2026'
+  /** Peso planificado del mes, en % del total del plan. */
+  planFisicoPct: number
+  /** Peso ejecutado estimado del mes, en % del total. */
+  realFisicoPct: number
+  /** CUP planificados del mes (Σ costo planificado repartido). */
+  planFinanciero: number
+  /** Certificaciones del mes (CUP realmente certificadas). */
+  certificado: number
+  /** % plan acumulado al cierre del mes. */
+  planAcumuladoPct: number
+  /** % real acumulado al cierre del mes. */
+  realAcumuladoPct: number
+}
+
+export interface InfoFisicoFinanciero {
+  filas: FilaFisicoFinanciero[]
+  presupuestoTotal: number
+  certificadoTotal: number
+  /** % ejecución física global (Σ pesos ejecutados / total). */
+  fisicoEjecutadoPct: number
+  /** % certificado contra presupuesto total. */
+  financieroEjecutadoPct: number | null
+  conCostos: boolean
+  resumen: string
+}
+
+/**
+ * Físico-financiero MENSUAL: para cada mes, cuánto avance físico se
+ * planificó y se ejecutó (en % del total del cronograma) y cuántos
+ CUP se planificaron y se CERTIFICARON (vinculación con el módulo
+ * de certificaciones del objeto). El "real físico" se estima desde
+ * las fechas reales y el % de avance (mismo criterio que la curva).
+ */
+export function calcularFisicoFinanciero(
+  actividades: readonly DatosActividad[],
+  certificaciones: readonly CertificacionPeriodo[] = [],
+  hoy: Date = hoyNegocio(),
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  red?: RedCPM,
+): InfoFisicoFinanciero {
+  const conCostos = actividades.some((a) => (a.costoPlanificado ?? 0) > 0)
+
+  const planMes = new Map<string, number>() // peso plan por mes
+  const realMes = new Map<string, number>() // peso ejecutado por mes
+  let totalPeso = 0
+  let totalEjecutado = 0
+
+  for (const a of actividades) {
+    if (!tienePlan(a) || a.esHito) continue
+    const peso = pesoActividad(a, modalidad)
+    totalPeso += peso
+    const progreso = Math.max(0, Math.min(100, a.progreso))
+    totalEjecutado += (peso * progreso) / 100
+
+    const inicio = aFechaDia(a.fechaInicio) ?? red?.nodos[a.id]?.es ?? null
+    const fin = aFechaDia(a.fechaFin) ?? red?.nodos[a.id]?.ef ?? null
+    if (!inicio || !fin) continue
+    const dur = Math.max(1, diasContablesInclusivos(inicio, fin, modalidad))
+    const porDia = peso / dur
+
+    for (const dia of iterarDiasContables(inicio, fin, modalidad)) {
+      const k = `${dia.getUTCFullYear()}-${String(dia.getUTCMonth() + 1).padStart(2, '0')}`
+      planMes.set(k, (planMes.get(k) ?? 0) + porDia)
+    }
+
+    // Real: repartir el % ejecutado entre inicio real (o plan) y
+    // fin real (u hoy).
+    const ganado = (peso * progreso) / 100
+    if (ganado > 0) {
+      const desde = aFechaDia(a.fechaInicioReal) ?? inicio
+      const hasta = a.terminada && a.fechaFinReal ? aFechaDia(a.fechaFinReal) : minFecha(hoy, fin)
+      const finReal = hasta ?? hoy
+      const desdeReal = desde ?? finReal
+      if (finReal.getTime() <= desdeReal.getTime()) {
+        const k = `${hoy.getUTCFullYear()}-${String(hoy.getUTCMonth() + 1).padStart(2, '0')}`
+        realMes.set(k, (realMes.get(k) ?? 0) + ganado)
+      } else {
+        const durReal = Math.max(1, diasContablesInclusivos(desdeReal, finReal, modalidad))
+        const porDiaR = ganado / durReal
+        for (const dia of iterarDiasContables(desdeReal, finReal, modalidad)) {
+          const k = `${dia.getUTCFullYear()}-${String(dia.getUTCMonth() + 1).padStart(2, '0')}`
+          realMes.set(k, (realMes.get(k) ?? 0) + porDiaR)
+        }
+      }
+    }
+  }
+
+  // Certificaciones por mes (por la fecha de la certificación).
+  const certMes = new Map<string, number>()
+  let certificadoTotal = 0
+  for (const c of certificaciones) {
+    const f = aFechaDia(c.fecha)
+    if (!f || c.valor <= 0) continue
+    const k = `${f.getUTCFullYear()}-${String(f.getUTCMonth() + 1).padStart(2, '0')}`
+    certMes.set(k, (certMes.get(k) ?? 0) + c.valor)
+    certificadoTotal += c.valor
+  }
+
+  // Meses: unión plan + cert + mes actual, en orden.
+  const claves = new Set<string>([...planMes.keys(), ...certMes.keys()])
+  claves.add(`${hoy.getUTCFullYear()}-${String(hoy.getUTCMonth() + 1).padStart(2, '0')}`)
+  const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+  let planAcum = 0
+  let realAcum = 0
+  const presupuestoTotal = totalPeso
+  const filas: FilaFisicoFinanciero[] = []
+  for (const clave of [...claves].sort()) {
+    const [yStr, mStr] = clave.split('-')
+    const y = Number(yStr)
+    const m = Number(mStr) - 1
+    const planMesValor = planMes.get(clave) ?? 0
+    const realMesValor = realMes.get(clave) ?? 0
+    planAcum += planMesValor
+    realAcum += realMesValor
+    filas.push({
+      clave,
+      etiqueta: `${MESES_LARGOS[m]} ${y}`,
+      planFisicoPct: totalPeso > 0 ? Math.round((planMesValor / totalPeso) * 1000) / 10 : 0,
+      realFisicoPct: totalPeso > 0 ? Math.round((realMesValor / totalPeso) * 1000) / 10 : 0,
+      planFinanciero: conCostos ? Math.round(planMesValor * 100) / 100 : 0,
+      certificado: Math.round((certMes.get(clave) ?? 0) * 100) / 100,
+      planAcumuladoPct: totalPeso > 0 ? Math.round((planAcum / totalPeso) * 1000) / 10 : 0,
+      realAcumuladoPct: totalPeso > 0 ? Math.round((realAcum / totalPeso) * 1000) / 10 : 0,
+    })
+  }
+
+  const fisicoEjecutadoPct = totalPeso > 0 ? Math.round((totalEjecutado / totalPeso) * 1000) / 10 : 0
+  const financieroEjecutadoPct =
+    conCostos && presupuestoTotal > 0
+      ? Math.round((certificadoTotal / presupuestoTotal) * 1000) / 10
+      : null
+
+  let resumen: string
+  if (totalPeso === 0) {
+    resumen = 'Sin actividades planificadas: no hay plan físico que comparar.'
+  } else if (!conCostos) {
+    resumen = `Avance físico ${fisicoEjecutadoPct}% del plan. Sin costos planificados: asigne costos a las actividades para el análisis financiero.`
+  } else {
+    resumen = `Físico ${fisicoEjecutadoPct}% · Certificado ${certificadoTotal.toLocaleString('es-CU')} CUP de ${presupuestoTotal.toLocaleString('es-CU')} CUP planificados${financieroEjecutadoPct !== null ? ` (${financieroEjecutadoPct}%)` : ''}.`
+  }
+
+  return {
+    filas,
+    presupuestoTotal: Math.round(presupuestoTotal * 100) / 100,
+    certificadoTotal: Math.round(certificadoTotal * 100) / 100,
+    fisicoEjecutadoPct,
+    financieroEjecutadoPct,
+    conCostos,
+    resumen,
+  }
+}
+
+// -------------------------------------------------------------------
+// PARSER DE IMPORTACIÓN (texto flexible y filas de Excel)
+// -------------------------------------------------------------------
+
+/** Una fila de cronograma importada (aún sin validar del todo). */
+export interface FilaImportada {
+  codigo?: string | null
+  nombre: string
+  fechaInicio: string | null // ISO 'YYYY-MM-DD' o null
+  fechaFin: string | null
+  duracionDias: number | null
+  costoPlanificado: number | null
+  responsable?: string | null
+  progreso: number | null
+  esHito?: boolean
+  /** Advertencia de por qué la fila quedó incompleta. */
+  advertencia?: string
+}
+
+/**
+ * Parsea una fecha en los formatos habituales de Cuba y Excel:
+ * 'YYYY-MM-DD', 'DD/MM/YYYY', 'DD-MM-YYYY', 'DD.MM.YYYY',
+ * 'YYYY/MM/DD', 'DD/MM/YY', serial de Excel (número ≥ 40000),
+ * 'Ene 2026'/'Enero 2026' (solo mes: día 1).
+ */
+export function parsearFechaFlex(valor: unknown): string | null {
+  if (valor === null || valor === undefined || valor === '') return null
+  if (valor instanceof Date && !Number.isNaN(valor.getTime())) {
+    return dia2iso(new Date(Date.UTC(valor.getUTCFullYear(), valor.getUTCMonth(), valor.getUTCDate())))
+  }
+  if (typeof valor === 'number' && Number.isFinite(valor)) {
+    // Serial de Excel: días desde 1899-12-30.
+    if (valor > 20000 && valor < 80000) {
+      const ms = Math.round((valor - 25569) * 86400000) // 25569 = días hasta epoch
+      return dia2iso(new Date(ms))
+    }
+    return null
+  }
+  const s = String(valor).trim()
+  if (!s) return null
+
+  // ISO puro.
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s)
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(s)
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+
+  // DD/MM/YYYY · DD-MM-YYYY · DD.MM.YYYY · DD/MM/YY.
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(s)
+  if (m) {
+    const d = Number(m[1])
+    const mes = Number(m[2])
+    let y = Number(m[3])
+    if (y < 100) y += y > 50 ? 1900 : 2000
+    if (mes >= 1 && mes <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    // Quizá es YYYY-DD-MM invertido: intentarlo.
+    if (m[3].length === 4 && d >= 1 && d <= 12 && mes >= 1 && mes <= 31) {
+      return `${Number(m[3])}-${String(d).padStart(2, '0')}-${String(mes).padStart(2, '0')}`
+    }
+    return null
+  }
+
+  // 'Ene 2026', 'Enero 26', 'ene-2026'.
+  const lower = s.toLowerCase()
+  const mMes = /^([a-záéíóú]{3,10})[\s-]*(\d{2,4})$/i.exec(lower)
+  if (mMes) {
+    const nombre = mMes[1]
+    const mes = MESES_CORTOS.findIndex((x) => nombre.startsWith(x.toLowerCase().slice(0, 3)))
+    let y = Number(mMes[2])
+    if (y < 100) y += 2000
+    if (mes >= 0) return `${y}-${String(mes + 1).padStart(2, '0')}-01`
+  }
+
+  // Fecha completa con hora: quedarnos con la parte fecha.
+  if (/^\d{4}-\d{1,2}-\d{1,2}[T ]/.test(s)) return parsearFechaFlex(s.slice(0, 10))
+  return null
+}
+
+/** Parsea un número con formato cubano/español: '1.234,56', '1234.56', '$ 1200'. */
+export function parsearNumeroFlex(valor: unknown): number | null {
+  if (valor === null || valor === undefined || valor === '') return null
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null
+  let s = String(valor).trim().replace(/[^\d.,-]/g, '')
+  if (!s || s === '-') return null
+  const tieneComa = s.includes(',')
+  const tienePunto = s.includes('.')
+  if (tieneComa && tienePunto) {
+    // El último separador es el decimal.
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.')
+    else s = s.replace(/,/g, '')
+  } else if (tieneComa) {
+    s = s.replace(',', '.') // coma decimal única
+  }
+  const n = Number(s)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Parsea una duración: '15', '15d', '15 días', '3 semanas' (→ 18 háb.). */
+export function parsearDuracionFlex(valor: unknown, modalidad?: ModalidadDiasPlazo): number | null {
+  if (valor === null || valor === undefined || valor === '') return null
+  if (typeof valor === 'number' && Number.isFinite(valor)) return Math.round(valor)
+  const s = String(valor).trim().toLowerCase()
+  const m = /^(\d+(?:[.,]\d+)?)\s*(d|días?|dias?|día|c|cal|calendar(?:io)?s?)?$/.exec(s)
+  if (m) return Math.round(Number(m[1].replace(',', '.')))
+  const mS = /^(\d+(?:[.,]\d+)?)\s*(sem|semanas?)$/.exec(s)
+  if (mS) {
+    const factor = modalidad ? diasPorSemana(modalidad) : 6
+    return Math.round(Number(mS[1].replace(',', '.')) * factor)
+  }
+  const n = parsearNumeroFlex(s)
+  return n !== null ? Math.round(n) : null
+}
+
+/** Parsea un porcentaje: '50%', '0.5' (fracción), '50'. */
+export function parsearPorcentajeFlex(valor: unknown): number | null {
+  if (valor === null || valor === undefined || valor === '') return null
+  if (typeof valor === 'number') {
+    if (valor <= 1) return valor * 100 // fracción
+    return Math.min(100, valor)
+  }
+  const s = String(valor).trim().replace('%', '').trim()
+  const n = parsearNumeroFlex(s)
+  if (n === null) return null
+  if (n <= 1 && /\d/.test(s) && s.startsWith('0')) return n * 100
+  return Math.min(100, Math.max(0, n))
+}
+
+/**
+ * Divide una línea de texto en campos, tolerando separadores:
+ * '|', tabulación, 2+ espacios o (último recurso) espacio simple.
+ * Los campos vacíos se descartan: no aportan información al
+ * clasificador por tipo.
+ */
+function partirLinea(linea: string): string[] {
+  const limpia = linea.trim()
+  let partes: string[]
+  if (limpia.includes('|')) partes = limpia.split('|')
+  else if (limpia.includes('\t')) partes = limpia.split('\t')
+  else {
+    const porEspacios = limpia.split(/\s{2,}/)
+    partes = porEspacios.length > 1 ? porEspacios : limpia.split(/\s+/)
+  }
+  return partes.map((c) => c.trim()).filter((c) => c !== '')
+}
+
+/**
+ * Parser de texto pegado (imagen asistida o digitación rápida):
+ * cada línea es una actividad. Solo el nombre es obligatorio; las
+ * magnitudes se detectan por TIPO, de derecha a izquierda:
+ *   [código?] nombre... [fecha] [fecha] [N d | N sem] [costo] [N%]
+ * Ejemplos que pega y entiende:
+ *   A-1 | Excavación | 05/01/2026 | 20/01/2026 | | | 50%
+ *   A-2 Cimentación y zapatas 21/01/2026 45d 120000
+ *   M-1 Hito: fundación terminada 05/03/2026
+ *   Limpieza final 15
+ * Los números "pelados" solo cuentan como plan si están AL FINAL de
+ * la línea (derecha): así "Piso 2 losa" se importa como nombre
+ * completo y no rompe el importador.
+ */
+export function parsearFilasTexto(
+  texto: string,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): FilaImportada[] {
+  const filas: FilaImportada[] = []
+  for (const linea of texto.split(/\r?\n/)) {
+    const limpia = linea.trim()
+    if (!limpia || /^[-=_]{3,}$/.test(limpia)) continue
+    const partes = partirLinea(limpia)
+    if (partes.length === 0) continue
+
+    const esPorcentaje = (s: string) => /^(\d{1,3}|100)\s*%$/.test(s) || /^%\s*(\d{1,3}|100)$/.test(s)
+    const esDuracion = (s: string) => /^\d+(?:[.,]\d+)?\s*(d|d[ií]as?|dias?|c|cal|calendarios?|sem|semanas?)$/i.test(s)
+    const esNumero = (s: string) => parsearNumeroFlex(s) !== null && /\d/.test(s) && !esPorcentaje(s) && !esDuracion(s)
+    const esFecha = (s: string) => parsearFechaFlex(s) !== null
+
+    // 1) Código: primer campo corto tipo A-1 / III-04 / 1.2.
+    let resto = [...partes]
+    const primer = resto[0] ?? ''
+    let codigo: string | null = null
+    if (
+      resto.length > 1 &&
+      primer.length <= 8 &&
+      /^[A-Za-z]?\d{0,3}[-.]\d{1,3}[a-zA-Z]?$|^\d{1,3}[a-zA-Z]?$|^[IVXLC]+[-.]?\d{0,3}$/.test(primer) &&
+      !esFecha(primer) &&
+      !esPorcentaje(primer)
+    ) {
+      // Solo es código si el SEGUNDO campo no es numérico (si no,
+      // probablemente es una duración o el nombre en sí).
+      const segundo = resto[1] ?? ''
+      if (!esNumero(segundo)) {
+        codigo = primer
+        resto = resto.slice(1)
+      }
+    }
+
+    // 2) Plan tokens: escanear de DERECHA a IZQUIERDA mientras el
+    // campo sea fecha, número, % o duración con sufijo.
+    const planTokens: string[] = []
+    for (let i = resto.length - 1; i >= 0; i--) {
+      const t = resto[i] as string
+      if (esFecha(t) || esPorcentaje(t) || esDuracion(t) || esNumero(t)) {
+        planTokens.unshift(t)
+      } else {
+        break
+      }
+    }
+    const nombreTokens = resto.slice(0, resto.length - planTokens.length)
+
+    const fila: FilaImportada = {
+      codigo,
+      nombre: nombreTokens.join(' ').trim(),
+      fechaInicio: null,
+      fechaFin: null,
+      duracionDias: null,
+      costoPlanificado: null,
+      responsable: null,
+      progreso: null,
+    }
+
+    // 3) Clasificar los plan tokens en orden.
+    const fechas: string[] = []
+    const numeros: number[] = []
+    for (const t of planTokens) {
+      const f = parsearFechaFlex(t)
+      if (f) {
+        fechas.push(f)
+        continue
+      }
+      if (esPorcentaje(t)) {
+        fila.progreso = parsearPorcentajeFlex(t)
+        continue
+      }
+      if (esDuracion(t)) {
+        fila.duracionDias = parsearDuracionFlex(t, modalidad)
+        continue
+      }
+      const n = parsearNumeroFlex(t)
+      if (n !== null) numeros.push(n)
+    }
+    if (fechas.length >= 1) fila.fechaInicio = fechas[0]
+    if (fechas.length >= 2) fila.fechaFin = fechas[1]
+
+    // Números pelados: sin fechas → [dur, costo]; con fechas → costo.
+    if (numeros.length > 0) {
+      if (fechas.length === 0 && fila.duracionDias === null) {
+        fila.duracionDias = Math.round(numeros[0] as number)
+        if (numeros.length > 1) fila.costoPlanificado = numeros[numeros.length - 1]
+      } else {
+        fila.costoPlanificado = numeros[numeros.length - 1] ?? null
+      }
+    }
+
+    // 4) Hito: el nombre lo delata.
+    if (/^hito\b|hito[:\s]|\bhito\b/i.test(fila.nombre)) {
+      fila.esHito = true
+      fila.duracionDias = null
+      // Un hito con par de fechas usa la primera como fecha del hito.
+      if (fila.fechaFin) {
+        fila.fechaInicio = fila.fechaFin
+        fila.fechaFin = null
+      }
+    }
+
+    if (!fila.nombre) {
+      fila.advertencia = 'No se detectó el nombre de la actividad.'
+    } else if (!fila.fechaInicio && !fila.fechaFin && !fila.duracionDias) {
+      fila.advertencia = 'Sin fechas ni duración: se importará como actividad pendiente de planificar.'
+    }
+    if (fila.fechaInicio && fila.fechaFin && fila.fechaFin < fila.fechaInicio) {
+      const tmp = fila.fechaFin
+      fila.fechaFin = fila.fechaInicio
+      fila.fechaInicio = tmp
+      fila.advertencia = 'Las fechas venían invertidas y se reordenaron.'
+    }
+    filas.push(fila)
+  }
+  return filas
+}
+
+/**
+ * Mapeo de columnas de un Excel: detecta por el ENCABEZADO qué
+ * columna es nombre, código, fechas, duración, costo, avance y
+ * responsable. Devuelve índices (null = no encontrada).
+ */
+export interface MapaColumnas {
+  nombre: number
+  codigo: number | null
+  inicio: number | null
+  fin: number | null
+  duracion: number | null
+  costo: number | null
+  responsable: number | null
+  progreso: number | null
+  /** true si detectó al menos la columna de nombre. */
+  valido: boolean
+}
+
+export function mapearColumnasExcel(encabezados: readonly string[]): MapaColumnas {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+  const busca = (patrones: RegExp[]): number | null => {
+    for (let i = 0; i < encabezados.length; i++) {
+      const h = norm(encabezados[i] ?? '')
+      if (patrones.some((p) => p.test(h))) return i
+    }
+    return null
+  }
+  const nombre =
+    busca([/actividad|tarea|concepto|descripcion|partida|elemento|obra/]) ??
+    busca([/^nombre/]) ?? 0
+  const mapa: MapaColumnas = {
+    nombre,
+    codigo: busca([/^cod|^no\.?$|codigo|c[oó]digo/]),
+    inicio: busca([/inicio|comienza|empieza|start/i]),
+    fin: busca([/fin|termina|culmina|vence|entrega|end/i]),
+    duracion: busca([/durac|duracion|dias|d[ií]as|plazo/]),
+    costo: busca([/costo|importe|valor|monto|presupuesto|precio|cup|financiero/]),
+    responsable: busca([/responsable|ejecutor|brigada|cuadrilla/]),
+    progreso: busca([/avance|progreso|porciento|%|ejecutado/]),
+    valido: nombre >= 0,
+  }
+  return mapa
+}
+
+/** Normaliza una fila de Excel (array de celdas) a FilaImportada. */
+export function filaDesdeExcel(
+  celdas: readonly unknown[],
+  mapa: MapaColumnas,
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+): FilaImportada {
+  const val = (i: number | null): unknown => (i === null ? null : celdas[i])
+  const fila: FilaImportada = {
+    codigo: val(mapa.codigo) != null && String(val(mapa.codigo)).trim() !== '' ? String(val(mapa.codigo)).trim() : null,
+    nombre: String(val(mapa.nombre) ?? '').trim(),
+    fechaInicio: parsearFechaFlex(val(mapa.inicio)),
+    fechaFin: parsearFechaFlex(val(mapa.fin)),
+    duracionDias: parsearDuracionFlex(val(mapa.duracion), modalidad),
+    costoPlanificado: parsearNumeroFlex(val(mapa.costo)),
+    responsable: val(mapa.responsable) != null ? String(val(mapa.responsable)).trim() || null : null,
+    progreso: parsearPorcentajeFlex(val(mapa.progreso)),
+  }
+  if (!fila.nombre) fila.advertencia = 'Fila sin nombre: se descartará.'
+  if (fila.fechaInicio && fila.fechaFin && fila.fechaFin < fila.fechaInicio) {
+    const tmp = fila.fechaFin
+    fila.fechaFin = fila.fechaInicio
+    fila.fechaInicio = tmp
+    fila.advertencia = 'Fechas invertidas: se reordenaron.'
+  }
+  return fila
+}
+

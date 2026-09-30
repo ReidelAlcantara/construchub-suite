@@ -63,6 +63,7 @@ import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CertificacionesSeccion } from './certificaciones-seccion'
 import { AreasEstructuraPanel } from './areas-estructura-panel'
 import { CronogramaObjetoSeccion } from './cronograma-seccion'
+import { PanelCronogramaActividades } from './cronograma-actividades/panel-cronograma-actividades'
 import { InformeEjecucionPanel } from './informe-ejecucion-panel'
 import { PorcentajeCertificado } from '@/presentation/components/compartidos/porcentaje-certificado'
 import { exportarObjetoPDF } from './export-pdf'
@@ -373,6 +374,19 @@ export function ObjetoDetalle({
           consolida automáticamente estas fechas con las de sus demás
           objetos. */}
       <CronogramaObjetoSeccion objeto={objeto} />
+
+      {/* === Cronograma de actividades constructivas (v1.28.0) ===
+          Desglose del plazo en actividades: Gantt, físico-financiero
+          (con las certificaciones del objeto), curva S y red CPM;
+          importación Excel/imagen e informe de atrasos por
+          días/semanas/meses. */}
+      <PanelCronogramaActividades
+        objetoId={objeto.id}
+        certificaciones={certificacionesObjeto.map((c) => ({
+          fecha: c.fecha,
+          valor: c.valorCertificado,
+        }))}
+      />
 
       {/* === Card: Valores y Suplementos === */}
       <motion.div

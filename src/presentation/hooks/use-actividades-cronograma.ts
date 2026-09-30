@@ -1,0 +1,241 @@
+'use client'
+
+// ===================================================================
+// HOOK: Actividades del cronograma de un objeto (v1.28.0)
+// ===================================================================
+// Carga y mutaciones del cronograma de ACTIVIDADES del objeto:
+//   - GET    /api/objetos/:id/actividades
+//   - POST   /api/objetos/:id/actividades            (crear)
+//   - PUT    /api/objetos/:id/actividades            (importar lote)
+//   - PATCH  /api/objetos/:id/actividades/:aid       (editar)
+//   - DELETE /api/objetos/:id/actividades/:aid       (soft-delete)
+//   - POST   /api/objetos/:id/actividades/dependencias
+//   - DELETE /api/objetos/:id/actividades/dependencias
+//
+// Mantiene el estado local optimista-simple: tras cada mutación se
+// recarga la lista completa (el volumen por objeto es de decenas de
+// filas; la simplicidad gana). Compatible web + desktop (apiFetch
+// enruta al backend correspondiente).
+// ===================================================================
+
+import { useCallback, useEffect, useState } from 'react'
+import { apiFetch } from '@/lib/api-fetch'
+import type { DatosActividad, DatosDependencia, TipoRelacion } from '@/domain/cronograma-actividades'
+
+/** Respuesta del GET (DTOs ya con fechas ISO y números planos). */
+export interface RespuestaActividades {
+  actividades: DatosActividad[]
+  dependencias: DatosDependencia[]
+  importaciones: {
+    id: string
+    origen: 'EXCEL' | 'IMAGEN' | 'MANUAL'
+    nombreArchivo: string | null
+    totalFilas: number
+    filasImportadas: number
+    advertencias: string | null
+    createdAt: string
+  }[]
+}
+
+/** Entrada para crear/editar una actividad (fechas "YYYY-MM-DD"). */
+export interface EntradaActividad {
+  codigo?: string | null
+  nombre: string
+  descripcion?: string | null
+  fechaInicio?: string | null
+  fechaFin?: string | null
+  duracionDias?: number | null
+  esHito?: boolean
+  progreso?: number
+  fechaInicioReal?: string | null
+  fechaFinReal?: string | null
+  terminada?: boolean
+  costoPlanificado?: number | null
+  costoEjecutado?: number | null
+  responsable?: string | null
+}
+
+/** Entrada del importador masivo (filas ya normalizadas). */
+export interface FilaImportar {
+  codigo?: string | null
+  nombre: string
+  fechaInicio?: string | null
+  fechaFin?: string | null
+  duracionDias?: number | null
+  esHito?: boolean
+  progreso?: number | null
+  costoPlanificado?: number | null
+  responsable?: string | null
+}
+
+export function useActividadesCronograma(objetoObraId: string) {
+  const [datos, setDatos] = useState<RespuestaActividades>({
+    actividades: [],
+    dependencias: [],
+    importaciones: [],
+  })
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [mutando, setMutando] = useState(false)
+
+  const recargar = useCallback(async () => {
+    try {
+      const data = await apiFetch<RespuestaActividades>(
+        `/api/objetos/${objetoObraId}/actividades`,
+      )
+      setError(null)
+      setDatos(data)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Error al cargar las actividades')
+    } finally {
+      setCargando(false)
+    }
+  }, [objetoObraId])
+
+  useEffect(() => {
+    // Carga inicial / recarga al cambiar de objeto: la petición es
+    // asíncrona y los setState ocurren tras el await (patrón estándar
+    // de carga de datos; el linter lo señala de forma conservadora).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void recargar()
+  }, [recargar])
+
+  /** POST: crear una actividad; devuelve el id creado. */
+  const crear = useCallback(
+    async (entrada: EntradaActividad): Promise<string | null> => {
+      setMutando(true)
+      try {
+        const res = await apiFetch<{ actividad: { id: string } }>(
+          `/api/objetos/${objetoObraId}/actividades`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(entrada),
+          },
+        )
+        await recargar()
+        return res.actividad?.id ?? null
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
+  /** PATCH: actualizar una actividad. */
+  const actualizar = useCallback(
+    async (actividadId: string, cambios: Partial<EntradaActividad>): Promise<void> => {
+      setMutando(true)
+      try {
+        await apiFetch(`/api/objetos/${objetoObraId}/actividades/${actividadId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cambios),
+        })
+        await recargar()
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
+  /** DELETE: soft-delete (corta sus dependencias). */
+  const eliminar = useCallback(
+    async (actividadId: string): Promise<void> => {
+      setMutando(true)
+      try {
+        await apiFetch(`/api/objetos/${objetoObraId}/actividades/${actividadId}`, {
+          method: 'DELETE',
+        })
+        await recargar()
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
+  /** PUT: importación masiva (Excel / imagen / manual). */
+  const importar = useCallback(
+    async (
+      filas: FilaImportar[],
+      origen: 'EXCEL' | 'IMAGEN' | 'MANUAL',
+      nombreArchivo?: string | null,
+    ): Promise<number> => {
+      setMutando(true)
+      try {
+        const res = await apiFetch<{ importadas: number }>(
+          `/api/objetos/${objetoObraId}/actividades`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filas, origen, nombreArchivo }),
+          },
+        )
+        await recargar()
+        return res.importadas
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
+  /** POST dependencias: crear/actualizar vínculo (valida ciclos). */
+  const crearDependencia = useCallback(
+    async (entrada: {
+      predecesoraId: string
+      sucesoraId: string
+      tipo: TipoRelacion
+      lagDias: number
+    }): Promise<void> => {
+      setMutando(true)
+      try {
+        await apiFetch(`/api/objetos/${objetoObraId}/actividades/dependencias`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entrada),
+        })
+        await recargar()
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
+  /** DELETE dependencia (por par de actividades). */
+  const eliminarDependencia = useCallback(
+    async (predecesoraId: string, sucesoraId: string): Promise<void> => {
+      setMutando(true)
+      try {
+        await apiFetch(`/api/objetos/${objetoObraId}/actividades/dependencias`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ predecesoraId, sucesoraId }),
+        })
+        await recargar()
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
+  return {
+    actividades: datos.actividades,
+    dependencias: datos.dependencias,
+    importaciones: datos.importaciones,
+    cargando,
+    error,
+    mutando,
+    recargar,
+    crear,
+    actualizar,
+    eliminar,
+    importar,
+    crearDependencia,
+    eliminarDependencia,
+  }
+}

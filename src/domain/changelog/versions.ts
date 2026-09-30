@@ -24,10 +24,54 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.27.0'
+export const VERSION_ACTUAL = '1.28.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.27.0 — Actual ===
+  // === v1.28.0 — Actual ===
+  {
+    version: '1.28.0',
+    fecha: '2026-09-30',
+    titulo:
+      'Cronograma de actividades constructivas: Gantt, físico-financiero, curva S y red CPM con importación e informe de atrasos',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'NUEVO MÓDULO en el detalle de cada objeto de obra: el plazo del objeto se despliega en ACTIVIDADES CONSTRUCTIVAS (excavación, cimentación, estructura…) con su plan (fechas o duración en días contables de la modalidad vigente), su avance real (% y fechas reales) y su peso financiero. El plazo por objeto de v1.19.0 NO se toca: sigue intacto y consolidándose igual que siempre.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELECTOR DE TIPO DE CRONOGRAMA (mismo patrón del selector de modalidad de días, persistido por usuario): GANTT con barras de % de avance, hitos en rombo, flechas de dependencias, línea de hoy, ruta crítica resaltada, zoom día/semana/mes y fondo rayado de días no contables; FÍSICO-FINANCIERO mensual con plan/real físico (%) contra plan financiero y CERTIFICACIONES del objeto por mes; CURVA S con PV/EV/AC acumulados, línea de certificado acumulado y métricas EVM (SPI/CPI); y RED CPM con forward/backward pass, holguras totales, cadena crítica clicable y advertencia de ciclos.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'IMPORTACIÓN DE CRONOGRAMAS YA ELABORADOS: desde EXCEL/CSV (detección automática de columnas por encabezado con reasignación manual, parseo de fechas DD/MM/AAAA y seriales de Excel, números cubanos y americanos, vista previa editable) y desde IMAGEN (foto o captura del cronograma visible junto a un panel de transcripción con parser inteligente que detecta fechas, duraciones «45d»/«2 semanas», costos y porcentajes por tipo). Todo transaccional, con auditoría de cada importación (filas totales/importadas/advertencias).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'INFORME DE ACTIVIDADES ATRASADAS: al marcar actividades (casillas, o el botón «Marcar atrasadas»), el sistema detecta las que están atrasadas —vencidas, terminadas con atraso o con avance por detrás del plan— y explica cada atraso en DÍAS CONTABLES, SEMANAS y MESES CALENDARIO («213 días · 35.5 semanas · 8 meses y 10 días»), señala cuáles comprometen la RUTA CRÍTICA, y permite copiar el informe completo al portapapeles para pegarlo donde haga falta.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'DEPENDENCIAS ENTRE ACTIVIDADES con la gramática estándar de proyectos: Fin→Comienzo, Inicio→Inicio, Fin→Fin y Comienzo→Fin, con LAG en días contables (negativo = solape). El servidor RECHAZA vínculos que cierren ciclos (A→B→…→A) avisando con un mensaje claro; las fechas explícitas actúan como restricciones y las holguras negativas delatan planes que «no caben».',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'VINCULACIÓN FINANCIERA AUTOMÁTICA: las certificaciones del objeto (módulo existente) cruzan solas al físico-financiero por mes y a la curva S como línea de certificado acumulado — sin duplicar ningún dato. Filtros temporales de días/semanas/meses para la granularidad de Gantt y curva.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'Motor de cálculo 100% en el dominio puro (domain/cronograma-actividades.ts, compartido web + desktop, con 92 pruebas unitarias pasando): CPM con semántica inclusiva de barras, atrasos respetando la modalidad de conteo y feriados cubanos, curva S/EVM y parsers de importación. La BD solo guarda plan y real — jamás resultados calculados. Espejo desktop sincronizado.',
+      },
+    ],
+  },
+  // === v1.27.0 ===
   {
     version: '1.27.0',
     fecha: '2026-09-30',
