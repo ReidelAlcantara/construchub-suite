@@ -18,6 +18,7 @@ import {
   HardHat,
   Link2,
   ChevronRight,
+  Paperclip,
 } from 'lucide-react'
 import {
   Card,
@@ -41,6 +42,7 @@ import {
   type OfertaListaItem,
 } from '@/presentation/viewmodels/almacen-ofertas.viewmodel'
 import { OfertaFormDialog } from './oferta-form-dialog'
+import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import type { EstadoDocumento } from '@/domain/types'
@@ -61,6 +63,7 @@ export function OfertasList() {
   const [modalCrear, setModalCrear] = useState(false)
   const [ofertaEditar, setOfertaEditar] = useState<OfertaListaItem | null>(null)
   const [ofertaEliminar, setOfertaEliminar] = useState<OfertaListaItem | null>(null)
+  const [ofertaAdjuntos, setOfertaAdjuntos] = useState<OfertaListaItem | null>(null)
 
   const ofertasFiltradas = ofertas.filter((o) => {
     const q = busqueda.toLowerCase()
@@ -188,6 +191,15 @@ export function OfertasList() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          title="Adjuntar / ver escáner"
+                          onClick={() => setOfertaAdjuntos(oferta)}
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setOfertaEditar(oferta)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -243,6 +255,15 @@ export function OfertasList() {
           toast.success('Oferta creada correctamente')
           setModalCrear(false)
         }}
+      />
+
+      {/* Diálogo de adjuntos (escáner PDF/imagen + visor in-app) */}
+      <DialogoAdjuntos
+        open={!!ofertaAdjuntos}
+        onOpenChange={(open) => !open && setOfertaAdjuntos(null)}
+        refTipo="OFERTA_COMERCIAL"
+        refId={ofertaAdjuntos?.id ?? ''}
+        titulo={`Oferta del ${ofertaAdjuntos ? formatDate(ofertaAdjuntos.fecha) : ''}`}
       />
 
       {/* Confirmar eliminación */}

@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import {
   ClipboardList, FileText, Loader2, Save, X, FileCheck2,
-  ExternalLink, Building2,
+  ExternalLink, Building2, Eye,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,6 +25,7 @@ import {
   type ExpedienteItem,
 } from '@/presentation/viewmodels/expedientes.viewmodel'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
+import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
 import { toast } from 'sonner'
 import { formatFechaLargaUTC, formatFechaUTC } from '@/lib/format'
 
@@ -42,6 +43,8 @@ export function SolicitudServicioSeccion({ expediente }: { expediente: Expedient
   const { offline } = usePuedeEscribir()
   const guardar = useGuardarSolicitud()
   const [editando, setEditando] = useState(false)
+  // Visor in-app del documento de la solicitud
+  const [verDoc, setVerDoc] = useState(false)
 
   const [fechaSolicitud, setFechaSolicitud] = useState(
     expediente.solFechaSolicitud ? expediente.solFechaSolicitud.split('T')[0] : '',
@@ -86,12 +89,23 @@ export function SolicitudServicioSeccion({ expediente }: { expediente: Expedient
             <div>
               <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Documento</p>
               {expediente.solDocUrl ? (
-                <a href={expediente.solDocUrl} target="_blank" rel="noopener noreferrer"
-                  className="text-sm text-blue-500 hover:underline flex items-center gap-1">
-                  <FileCheck2 className="h-3.5 w-3.5" />
-                  {expediente.solDocNombre ?? 'Ver documento'}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                <div className="flex items-center gap-1">
+                  <a href={expediente.solDocUrl} target="_blank" rel="noopener noreferrer"
+                    className="text-sm text-blue-500 hover:underline flex items-center gap-1">
+                    <FileCheck2 className="h-3.5 w-3.5" />
+                    {expediente.solDocNombre ?? 'Ver documento'}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => setVerDoc(true)}
+                    title="Ver en la aplicación"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground">Sin documento</p>
               )}
@@ -112,6 +126,20 @@ export function SolicitudServicioSeccion({ expediente }: { expediente: Expedient
             Editar solicitud
           </Button>
         )}
+
+        {/* Visor in-app del documento (PDF o imagen) */}
+        <VisorAdjuntos
+          adjuntos={[
+            {
+              id: expediente.id + '-sol',
+              url: expediente.solDocUrl!,
+              nombre: expediente.solDocNombre ?? 'Solicitud de servicio',
+              mimeType: adivinarMimeType(expediente.solDocNombre ?? expediente.solDocUrl!),
+            },
+          ]}
+          indice={verDoc ? 0 : null}
+          onIndiceChange={(i) => setVerDoc(i !== null)}
+        />
       </div>
     )
   }
@@ -173,8 +201,17 @@ export function SolicitudServicioSeccion({ expediente }: { expediente: Expedient
             </p>
           )}
           {expediente.solDocUrl && !archivo && (
-            <p className="text-[10px] text-muted-foreground">
-              Documento actual: <a href={expediente.solDocUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">{expediente.solDocNombre ?? 'Ver'}</a>
+            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+              Documento actual:
+              <a href={expediente.solDocUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">{expediente.solDocNombre ?? 'Ver'}</a>
+              <button
+                type="button"
+                className="inline-flex text-blue-500 hover:text-blue-400"
+                onClick={() => setVerDoc(true)}
+                title="Ver en la aplicación"
+              >
+                <Eye className="h-3 w-3" />
+              </button>
             </p>
           )}
         </div>
@@ -199,6 +236,20 @@ export function SolicitudServicioSeccion({ expediente }: { expediente: Expedient
           </Button>
         )}
       </div>
+
+      {/* Visor in-app del documento (PDF o imagen) */}
+      <VisorAdjuntos
+        adjuntos={[
+          {
+            id: expediente.id + '-sol',
+            url: expediente.solDocUrl!,
+            nombre: expediente.solDocNombre ?? 'Solicitud de servicio',
+            mimeType: adivinarMimeType(expediente.solDocNombre ?? expediente.solDocUrl!),
+          },
+        ]}
+        indice={verDoc ? 0 : null}
+        onIndiceChange={(i) => setVerDoc(i !== null)}
+      />
     </div>
   )
 }
@@ -219,6 +270,8 @@ export function ContratoEjecucionSeccion({
   const { offline } = usePuedeEscribir()
   const guardar = useGuardarContrato()
   const [editando, setEditando] = useState(false)
+  // Visor in-app del contrato firmado
+  const [verDoc, setVerDoc] = useState(false)
 
   const [fechaFirma, setFechaFirma] = useState(
     expediente.conFechaFirma ? expediente.conFechaFirma.split('T')[0] : '',
@@ -308,12 +361,23 @@ export function ContratoEjecucionSeccion({
             <div>
               <p className="text-[10px] uppercase text-muted-foreground font-semibold mb-1">Documento</p>
               {expediente.conDocUrl ? (
-                <a href={expediente.conDocUrl} target="_blank" rel="noopener noreferrer"
-                  className="text-sm text-violet-500 hover:underline flex items-center gap-1">
-                  <FileCheck2 className="h-3.5 w-3.5" />
-                  {expediente.conDocNombre ?? 'Ver contrato'}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                <div className="flex items-center gap-1">
+                  <a href={expediente.conDocUrl} target="_blank" rel="noopener noreferrer"
+                    className="text-sm text-violet-500 hover:underline flex items-center gap-1">
+                    <FileCheck2 className="h-3.5 w-3.5" />
+                    {expediente.conDocNombre ?? 'Ver contrato'}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => setVerDoc(true)}
+                    title="Ver en la aplicación"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground">Sin documento</p>
               )}
@@ -326,6 +390,20 @@ export function ContratoEjecucionSeccion({
             Editar contrato
           </Button>
         )}
+
+        {/* Visor in-app del contrato (PDF o imagen) */}
+        <VisorAdjuntos
+          adjuntos={[
+            {
+              id: expediente.id + '-con',
+              url: expediente.conDocUrl!,
+              nombre: expediente.conDocNombre ?? 'Contrato de ejecución',
+              mimeType: adivinarMimeType(expediente.conDocNombre ?? expediente.conDocUrl!),
+            },
+          ]}
+          indice={verDoc ? 0 : null}
+          onIndiceChange={(i) => setVerDoc(i !== null)}
+        />
       </div>
     )
   }
@@ -402,8 +480,17 @@ export function ContratoEjecucionSeccion({
             </p>
           )}
           {expediente.conDocUrl && !archivo && (
-            <p className="text-[10px] text-muted-foreground">
-              Documento actual: <a href={expediente.conDocUrl} target="_blank" rel="noopener noreferrer" className="text-violet-500 hover:underline">{expediente.conDocNombre ?? 'Ver'}</a>
+            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+              Documento actual:
+              <a href={expediente.conDocUrl} target="_blank" rel="noopener noreferrer" className="text-violet-500 hover:underline">{expediente.conDocNombre ?? 'Ver'}</a>
+              <button
+                type="button"
+                className="inline-flex text-violet-500 hover:text-violet-400"
+                onClick={() => setVerDoc(true)}
+                title="Ver en la aplicación"
+              >
+                <Eye className="h-3 w-3" />
+              </button>
             </p>
           )}
         </div>
@@ -428,6 +515,20 @@ export function ContratoEjecucionSeccion({
           </Button>
         )}
       </div>
+
+      {/* Visor in-app del contrato (PDF o imagen) */}
+      <VisorAdjuntos
+        adjuntos={[
+          {
+            id: expediente.id + '-con',
+            url: expediente.conDocUrl!,
+            nombre: expediente.conDocNombre ?? 'Contrato de ejecución',
+            mimeType: adivinarMimeType(expediente.conDocNombre ?? expediente.conDocUrl!),
+          },
+        ]}
+        indice={verDoc ? 0 : null}
+        onIndiceChange={(i) => setVerDoc(i !== null)}
+      />
     </div>
   )
 }

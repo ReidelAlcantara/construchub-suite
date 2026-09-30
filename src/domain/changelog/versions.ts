@@ -24,10 +24,42 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.26.1'
+export const VERSION_ACTUAL = '1.27.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.26.1 — Actual ===
+  // === v1.27.0 — Actual ===
+  {
+    version: '1.27.0',
+    fecha: '2026-09-30',
+    titulo: 'Visor de archivos integrado en TODOS los módulos que manejan PDF o imágenes',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'El visor de adjuntos (PDF con visor nativo + imágenes con zoom/rotación) ahora cubre TODOS los módulos donde se adjuntan archivos. NUEVOS MÓDULOS CUBIERTOS: el modo CREACIÓN de los formularios (facturas comerciales, facturas de servicio y certificaciones) ahora permite previsualizar los archivos recién subidos antes de guardar el documento (botón «Ver» o clic en la fila, con navegación entre varios archivos).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'EXPEDIENTES: la solicitud de servicio, el contrato de ejecución y cada documento del expediente (actas, planos, licencias…) incorporan el botón «Ver en la aplicación» junto al enlace externo existente; en los documentos, el visor permite navegar con ←/→ entre todos los archivos archivados del expediente.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'FOTOS DE OBRAS: el lightbox de la galería fotográfica ahora admite ZOOM (100–600%), ROTACIÓN de 90° y modo «ajustar a pantalla» con desplazamiento, igual que el visor — imprescindible para revisar detalles de avance de obra en fotos grandes.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'VALES, OFERTAS y PRESUPUESTOS/CERTIFICACIONES incorporan el botón de adjuntos (clip) en cada fila/tarjeta — el backend ya los soportaba pero la interfaz no ofrecía la función — con el gestor completo (subir PDF/imágenes, ver en el visor in-app y eliminar).',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'El componente del visor se generaliza: acepta cualquier archivo con URL + nombre (no requiere los metadatos completos del gestor de adjuntos), lo que permite reutilizarlo en expedientes, fotos y adjuntos pendientes. Se extrae el componente IMAGEN AMPLIABLE (zoom + rotación) reutilizable, y la lógica de carga del PDF vía blob local (v1.26.1) se conserva en todos los casos.',
+      },
+    ],
+  },
   {
     version: '1.26.1',
     fecha: '2026-09-30',

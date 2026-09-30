@@ -29,7 +29,7 @@ import { motion } from 'framer-motion'
 import {
   FolderOpen, Loader2, ArrowLeft, Check, ChevronRight, Plus, Trash2,
   FileText, ClipboardList, ScrollText, HardHat, Camera, Warehouse,
-  FileCheck2, ExternalLink, Settings2, Building2, Calendar,
+  FileCheck2, ExternalLink, Settings2, Building2, Calendar, Eye,
   type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -54,6 +54,7 @@ import {
   type ExpedienteDetalladoData,
 } from '@/presentation/viewmodels/expedientes.viewmodel'
 import { SolicitudServicioSeccion, ContratoEjecucionSeccion, formatCUP } from './expediente-secciones'
+import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
 import { CartasLimitesPanel } from '@/presentation/components/obras/cartas-limites-panel'
 import { GradientText } from '@/presentation/components/ui-futurista'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
@@ -534,6 +535,8 @@ function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem | null |
   const agregar = useAgregarDocumento()
   const eliminar = useEliminarDocumento()
   const [dialogOpen, setDialogOpen] = useState(false)
+  // Visor in-app: índice del documento visible (null = cerrado)
+  const [visorIdx, setVisorIdx] = useState<number | null>(null)
 
   const [tipo, setTipo] = useState<TipoDocumentoExpediente>('ACTA_INICIO')
   const [titulo, setTitulo] = useState('')
@@ -544,6 +547,10 @@ function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem | null |
   const documentos = (expediente?.documentos ?? [])
     .slice()
     .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
+
+  // Documentos con archivo adjunto, para el visor in-app (con
+  // navegación ←/→ entre todos los archivos del expediente).
+  const docsConArchivo = documentos.filter((d) => d.url)
 
   const limpiarFormulario = () => {
     setTipo('ACTA_INICIO')
@@ -637,15 +644,26 @@ function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem | null |
                       {formatFechaUTC(doc.fecha)}
                     </span>
                     {doc.url && (
-                      <a
-                        href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] text-primary hover:underline flex items-center gap-1"
-                      >
-                        {doc.nombreArchivo ?? 'Ver archivo'}
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
+                      <>
+                        <a
+                          href={doc.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] text-primary hover:underline flex items-center gap-1"
+                        >
+                          {doc.nombreArchivo ?? 'Ver archivo'}
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                        <button
+                          type="button"
+                          className="text-[10px] text-primary hover:text-primary/70 flex items-center gap-0.5"
+                          onClick={() => setVisorIdx(docsConArchivo.findIndex((d) => d.id === doc.id))}
+                          title="Ver en la aplicación"
+                        >
+                          <Eye className="h-3 w-3" />
+                          Ver
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -666,6 +684,19 @@ function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem | null |
           })}
         </div>
       )}
+
+      {/* Visor in-app de los archivos del expediente (PDF/imagen) */}
+      <VisorAdjuntos
+        adjuntos={docsConArchivo.map((d) => ({
+          id: d.id,
+          url: d.url!,
+          nombre: d.nombreArchivo ?? d.titulo,
+          mimeType: adivinarMimeType(d.nombreArchivo ?? d.url!),
+          createdAt: d.fecha,
+        }))}
+        indice={visorIdx}
+        onIndiceChange={setVisorIdx}
+      />
 
       {/* Diálogo: añadir documento */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

@@ -21,6 +21,7 @@ import {
   Package,
   Link2,
   Download,
+  Paperclip,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +33,7 @@ import {
   type ValeListaItem,
 } from '@/presentation/viewmodels/almacen-vales.viewmodel'
 import { ValeFormDialog } from './vale-form-dialog'
+import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
 import { DataTable, type ColumnaTabla } from '@/presentation/components/compartidos/data-table'
@@ -51,6 +53,7 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
   const [modalCrear, setModalCrear] = useState(false)
   const [valeEditar, setValeEditar] = useState<ValeListaItem | null>(null)
   const [valeEliminar, setValeEliminar] = useState<ValeListaItem | null>(null)
+  const [valeAdjuntos, setValeAdjuntos] = useState<ValeListaItem | null>(null)
 
   const valesFiltrados = vales.filter((v) => {
     const q = busqueda.toLowerCase()
@@ -245,6 +248,15 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
               variant="ghost"
               size="icon"
               className="h-8 w-8"
+              title="Adjuntar / ver escáner"
+              onClick={() => setValeAdjuntos(v)}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
               title="Editar vale"
               onClick={() => setValeEditar(v)}
             >
@@ -292,6 +304,15 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
             toast.error(error instanceof Error ? error.message : 'Error al crear vale')
           }
         }}
+      />
+
+      {/* Diálogo de adjuntos (escáner PDF/imagen + visor in-app) */}
+      <DialogoAdjuntos
+        open={!!valeAdjuntos}
+        onOpenChange={(open) => !open && setValeAdjuntos(null)}
+        refTipo="VALE_SALIDA"
+        refId={valeAdjuntos?.id ?? ''}
+        titulo={`Vale del ${valeAdjuntos ? formatFechaUTC(valeAdjuntos.fecha) : ''}`}
       />
 
       {/* Confirmar eliminación (añadido en Sprint 2: existía el estado

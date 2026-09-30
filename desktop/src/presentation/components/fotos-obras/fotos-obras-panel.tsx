@@ -36,6 +36,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
+import { ImagenAmpliable } from '@/presentation/components/compartidos/visor-adjunto'
 import { useFotosObra, useSubirFotoObra, useEliminarFotoObra, useActualizarFotoObra, type FotoObraItem, type PeriodoFoto } from '@/presentation/viewmodels/fotos-obra.viewmodel'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
@@ -451,17 +452,15 @@ export function FotosObrasPanel() {
         </DialogContent>
       </Dialog>
 
-      {/* === Lightbox === */}
+      {/* === Lightbox (con zoom y rotación vía ImagenAmpliable) === */}
       <Dialog open={lightboxIdx !== null} onOpenChange={(open) => !open && setLightboxIdx(null)}>
         <DialogContent className="sm:max-w-4xl p-0 overflow-hidden">
           {lightboxFoto && (
             <div className="relative">
-              <img
-                src={lightboxFoto.url}
+              <ImagenAmpliable
+                url={lightboxFoto.url}
                 alt={lightboxFoto.nombre}
-                width={1200}
-                height={800}
-                className="w-full max-h-[70vh] object-contain bg-black/50"
+                className="h-[70vh] w-full"
               />
 
               {/* Navegación */}

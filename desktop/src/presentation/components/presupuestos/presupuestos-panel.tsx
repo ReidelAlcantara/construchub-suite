@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock, TableProperties } from 'lucide-react'
+import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock, TableProperties, Paperclip } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,6 +39,7 @@ import { PresupuestoFormDialog } from './presupuesto-form-dialog'
 import { CertificacionFormDialog } from './certificacion-form-dialog'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
+import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { ModeloPrecons3Panel } from '@/presentation/components/precons3/modelo-precons3-panel'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
@@ -140,6 +141,7 @@ function PresupuestosList() {
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<PresupuestoItem | null>(null)
+  const [adjuntosTarget, setAdjuntosTarget] = useState<PresupuestoItem | null>(null)
 
   const filtrados = presupuestos.filter((p) => {
     const q = busqueda.toLowerCase()
@@ -247,6 +249,15 @@ function PresupuestosList() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        title="Adjuntar / ver escáner"
+                        onClick={() => setAdjuntosTarget(p)}
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8">
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -293,6 +304,15 @@ function PresupuestosList() {
           })}
         </div>
       )}
+
+      {/* Diálogo de adjuntos (escáner PDF/imagen + visor in-app) */}
+      <DialogoAdjuntos
+        open={!!adjuntosTarget}
+        onOpenChange={(open) => !open && setAdjuntosTarget(null)}
+        refTipo="PRESUPUESTO_OBRA"
+        refId={adjuntosTarget?.id ?? ''}
+        titulo={`Presupuesto ${adjuntosTarget?.numeroContrato ?? ''}`.trim() || 'Presupuesto'}
+      />
 
       <AlertDialog open={!!eliminarTarget} onOpenChange={(open) => !open && setEliminarTarget(null)}>
         <AlertDialogContent>
@@ -363,6 +383,7 @@ function CertificacionesList() {
   const [modalCrear, setModalCrear] = useState(false)
   const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
   const [eliminarTarget, setEliminarTarget] = useState<CertificacionItem | null>(null)
+  const [certAdjuntos, setCertAdjuntos] = useState<CertificacionItem | null>(null)
   const [tabMes, setTabMes] = useState<TabMes>('TODAS')
 
   // Filtrar por mes (basado en la fecha de la certificación)
@@ -625,6 +646,15 @@ function CertificacionesList() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8"
+                        title="Adjuntar / ver escáner"
+                        onClick={() => setCertAdjuntos(c)}
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
                         onClick={() => setCertEditar(c)}
                         title="Editar certificación"
                       >
@@ -668,6 +698,15 @@ function CertificacionesList() {
           })}
         </div>
       )}
+
+      {/* Diálogo de adjuntos (escáner PDF/imagen + visor in-app) */}
+      <DialogoAdjuntos
+        open={!!certAdjuntos}
+        onOpenChange={(open) => !open && setCertAdjuntos(null)}
+        refTipo="CERTIFICACION_OBRA"
+        refId={certAdjuntos?.id ?? ''}
+        titulo={`Certificación ${certAdjuntos?.mes ?? ''}`.trim() || 'Certificación'}
+      />
 
       <AlertDialog open={!!eliminarTarget} onOpenChange={(open) => !open && setEliminarTarget(null)}>
         <AlertDialogContent>

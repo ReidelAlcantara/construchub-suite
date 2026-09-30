@@ -1,21 +1,27 @@
 // ===================================================================
-// COMPONENTE: VisorAdjuntos
+// COMPONENTE: VisorAdjuntos (+ ImagenAmpliable)
 // ===================================================================
-// Visor in-app de archivos adjuntos (PDF o imágenes) en un diálogo a
-// pantalla casi completa. Se usa desde el gestor de adjuntos (fila de
-// cada archivo) y funciona para cualquier refTipo.
+// Visor in-app de archivos (PDF o imágenes) en un diálogo a pantalla
+// casi completa. Se usa desde el gestor de adjuntos (fila de cada
+// archivo), en el modo "pendiente" de los formularios de creación,
+// en los expedientes (solicitud, contrato y documentos) y donde
+// cualquier módulo necesite previsualizar un archivo.
 //
-// - Imágenes: zoom (botones + doble clic), rotación 90° y modo
-//   "ajustar"; desplazamiento con barras cuando se amplía.
+// - Imágenes: <ImagenAmpliable> (exportado, reutilizable) con zoom
+//   1–6× (botones + doble clic + indicador %), rotación de 90°,
+//   modo "ajustar" y desplazamiento bidireccional al ampliar.
 // - PDF: el archivo se descarga en segundo plano (fetch → Blob → URL
 //   local blob:) y se muestra con el visor nativo del navegador dentro
 //   de un iframe. Al usar una URL local el embebido queda inmune a
 //   cualquier cabecera restrictiva del CDN (X-Frame-Options, etc.). Si
 //   la descarga falla, se recurre a la URL remota directa (requiere
-//   frame-src https://res.cloudinary.com en la CSP). Indicador de
-//   carga y acciones de respaldo incluidas.
-// - Navegación entre varios adjuntos del mismo documento (flechas).
+//   frame-src https://res.cloudinary.com en la CSP).
+// - Navegación entre varios archivos del mismo documento (flechas).
 // - Acciones: abrir en pestaña nueva y descargar.
+//
+// El tipo de entrada (VisorAdjuntoData) es mínimo y genérico:
+// AdjuntoItem del viewmodel lo cumple, y los módulos que solo tienen
+// una URL + nombre (expedientes, fotos) también pueden usarlo.
 //
 // Uso:
 //   const [visorIdx, setVisorIdx] = useState<number | null>(null)
@@ -46,14 +52,195 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import {
-  formatBytes,
-  type AdjuntoItem,
-} from '@/presentation/viewmodels/adjuntos.viewmodel'
+import { formatBytes } from '@/presentation/viewmodels/adjuntos.viewmodel'
+
+// ===================================================================
+// TIPOS Y HELPERS COMPARTIDOS
+// ===================================================================
+
+/**
+ * Datos mínimos que el visor necesita para mostrar un archivo.
+ * `AdjuntoItem` (adjuntos.viewmodel) cumple este contrato, y los
+ * módulos que solo disponen de URL + nombre (expedientes, fotos de
+ * obra, adjuntos pendientes) también pueden construirlo fácilmente.
+ */
+export interface VisorAdjuntoData {
+  /** Identificador opcional (para React key y navegación) */
+  id?: string
+  url: string
+  nombre: string
+  /** Tamaño en bytes (opcional: si falta no se muestra) */
+  tamaño?: number
+  mimeType: string
+  /** Fecha ISO opcional (si falta no se muestra) */
+  createdAt?: string
+}
+
+/**
+ * Deduce el tipo MIME a partir del nombre o la URL de un archivo.
+ * Útil para módulos que solo guardan la URL (expedientes), donde no
+ * hay un mimeType persistido.
+ */
+export function adivinarMimeType(nombreOUrl: string): string {
+  const s = (nombreOUrl || '').toLowerCase().split('?')[0]
+  if (s.endsWith('.pdf')) return 'application/pdf'
+  if (s.endsWith('.png')) return 'image/png'
+  if (s.endsWith('.webp')) return 'image/webp'
+  if (s.endsWith('.gif')) return 'image/gif'
+  if (s.endsWith('.bmp')) return 'image/bmp'
+  // jpg y el resto de extensiones de imagen
+  return 'image/jpeg'
+}
+
+// ===================================================================
+// IMAGEN AMPLIABLE (reutilizable)
+// ===================================================================
+
+/**
+ * Visor de imagen con controles propios de zoom (1–6×), rotación de
+ * 90°, modo "ajustar a pantalla" y desplazamiento al ampliar.
+ * Reutilizable fuera del visor completo: p. ej. el lightbox de fotos
+ * de obra la usa para ganar zoom y rotación.
+ *
+ * El contenedor debe fijar la altura (className: "h-full w-full" en
+ * el visor, "h-[70vh] w-full" en lightboxes, etc.).
+ */
+export function ImagenAmpliable({
+  url,
+  alt,
+  className,
+}: {
+  url: string
+  alt: string
+  className?: string
+}) {
+  const [zoom, setZoom] = useState(1)
+  const [rotacion, setRotacion] = useState(0)
+  const [cargando, setCargando] = useState(true)
+
+  const ampliar = () => setZoom((z) => Math.min(6, +(z + 0.5).toFixed(1)))
+  const reducir = () => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))
+  const rotar = () => {
+    setRotacion((r) => (r + 90) % 360)
+    // Al rotar fuera del eje, el modo "ajustar" recorta visualmente:
+    // pasar a modo ampliado con desplazamiento.
+    setZoom((z) => (z === 1 ? 2 : z))
+  }
+  const reiniciar = () => {
+    setZoom(1)
+    setRotacion(0)
+  }
+
+  return (
+    <div className={cn('flex min-h-0 flex-col', className)}>
+      {/* === Controles de imagen === */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-border/40 bg-card/50 px-3 py-1.5">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-7 w-7"
+          onClick={reducir}
+          disabled={zoom <= 1}
+          aria-label="Reducir zoom"
+          title="Reducir zoom"
+        >
+          <ZoomOut className="h-3.5 w-3.5" />
+        </Button>
+        <span className="w-12 text-center text-[11px] font-mono font-medium text-muted-foreground">
+          {Math.round(zoom * 100)}%
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-7 w-7"
+          onClick={ampliar}
+          disabled={zoom >= 6}
+          aria-label="Ampliar zoom"
+          title="Ampliar zoom"
+        >
+          <ZoomIn className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-7 w-7"
+          onClick={rotar}
+          aria-label="Rotar 90 grados"
+          title="Rotar 90°"
+        >
+          <RotateCw className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-7 w-7"
+          onClick={reiniciar}
+          disabled={zoom === 1 && rotacion === 0}
+          aria-label="Ajustar a la pantalla"
+          title="Ajustar a la pantalla"
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+
+      {/* === Área de visualización === */}
+      <div className="relative min-h-0 flex-1 bg-muted/30">
+        {cargando && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/80 backdrop-blur-sm">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            <p className="text-xs font-medium text-muted-foreground">Cargando archivo...</p>
+          </div>
+        )}
+
+        {zoom === 1 ? (
+          // Modo "ajustar": la imagen completa centrada
+          <div className="flex h-full w-full items-center justify-center overflow-auto p-2">
+            <img
+              src={url}
+              alt={alt}
+              className={cn(
+                'max-h-full max-w-full select-none object-contain transition-transform',
+                rotacion !== 0 && 'scale-95',
+              )}
+              style={rotacion !== 0 ? { transform: `rotate(${rotacion}deg) scale(0.95)` } : undefined}
+              onLoad={() => setCargando(false)}
+              onError={() => setCargando(false)}
+              onDoubleClick={() => setZoom(2.5)}
+              draggable={false}
+            />
+          </div>
+        ) : (
+          // Modo ampliado: scroll en ambos ejes, ancho relativo al contenedor
+          <div className="h-full w-full overflow-auto p-2">
+            <div className="w-full">
+              <img
+                src={url}
+                alt={alt}
+                className="max-w-none select-none"
+                style={{
+                  width: `${zoom * 100}%`,
+                  transform: rotacion !== 0 ? `rotate(${rotacion}deg)` : undefined,
+                }}
+                onLoad={() => setCargando(false)}
+                onError={() => setCargando(false)}
+                onDoubleClick={() => setZoom(1)}
+                draggable={false}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ===================================================================
+// VISOR COMPLETO (diálogo)
+// ===================================================================
 
 interface VisorAdjuntosProps {
-  adjuntos: AdjuntoItem[]
-  /** Índice del adjunto visible · null = visor cerrado */
+  adjuntos: VisorAdjuntoData[]
+  /** Índice del archivo visible · null = visor cerrado */
   indice: number | null
   onIndiceChange: (indice: number | null) => void
 }
@@ -86,7 +273,7 @@ export function VisorAdjuntos({ adjuntos, indice, onIndiceChange }: VisorAdjunto
       >
         {actual && (
           <VisorContenido
-            key={actual.id}
+            key={actual.id ?? actual.url}
             adjunto={actual}
             posicion={(indice as number) + 1}
             total={adjuntos.length}
@@ -108,7 +295,7 @@ function VisorContenido({
   onSiguiente,
   onCerrar,
 }: {
-  adjunto: AdjuntoItem
+  adjunto: VisorAdjuntoData
   posicion: number
   total: number
   onAnterior: (() => void) | undefined
@@ -116,12 +303,6 @@ function VisorContenido({
   onCerrar: () => void
 }) {
   const esPdf = adjunto.mimeType === 'application/pdf'
-
-  // === Imagen: zoom (1 = ajustar) y rotación ===
-  const [zoom, setZoom] = useState(1)
-  const [rotacion, setRotacion] = useState(0)
-  // === Carga (imagen o PDF) ===
-  const [cargando, setCargando] = useState(true)
 
   // === PDF: descarga local vía Blob ===
   // Cloudinary entrega los archivos con CORS abierto (access-control-
@@ -132,7 +313,8 @@ function VisorContenido({
   //      octet-stream, lo que provoca descarga en vez de visualización).
   //   3) El botón «Descargar» puede forzar la descarga real (mismo origen).
   // Si la descarga falla (sin conexión, CORS, etc.) se recurre a la URL
-  // remota directa dentro del iframe (comportamiento anterior).
+  // remota directa dentro del iframe (comportamiento de respaldo).
+  const [cargando, setCargando] = useState(true)
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const [falloBlob, setFalloBlob] = useState(false)
   const blobUrlRef = useRef<string | null>(null)
@@ -188,19 +370,6 @@ function VisorContenido({
     return () => clearTimeout(t)
   }, [adjunto.id, esPdf, blobUrl, falloBlob])
 
-  const ampliar = () => setZoom((z) => Math.min(6, +(z + 0.5).toFixed(1)))
-  const reducir = () => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))
-  const rotar = () => {
-    setRotacion((r) => (r + 90) % 360)
-    // Al rotar fuera del eje, el modo "ajustar" recorta visualmente:
-    // pasar a modo ampliado con desplazamiento.
-    setZoom((z) => (z === 1 ? 2 : z))
-  }
-  const reiniciar = () => {
-    setZoom(1)
-    setRotacion(0)
-  }
-
   const abrirExterno = () => {
     window.open(adjunto.url, '_blank', 'noopener,noreferrer')
   }
@@ -227,10 +396,18 @@ function VisorContenido({
             </DialogTitle>
             <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
               <span>{esPdf ? 'PDF' : 'Imagen'}</span>
-              <span>·</span>
-              <span>{formatBytes(adjunto.tamaño)}</span>
-              <span>·</span>
-              <span>{new Date(adjunto.createdAt).toLocaleDateString('es-CU')}</span>
+              {adjunto.tamaño !== undefined && (
+                <>
+                  <span>·</span>
+                  <span>{formatBytes(adjunto.tamaño)}</span>
+                </>
+              )}
+              {adjunto.createdAt && (
+                <>
+                  <span>·</span>
+                  <span>{new Date(adjunto.createdAt).toLocaleDateString('es-CU')}</span>
+                </>
+              )}
               {total > 1 && (
                 <>
                   <span>·</span>
@@ -242,7 +419,7 @@ function VisorContenido({
             </p>
           </div>
 
-          {/* Navegación entre adjuntos */}
+          {/* Navegación entre archivos */}
           {total > 1 && (
             <div className="flex items-center gap-1">
               <Button
@@ -284,59 +461,7 @@ function VisorContenido({
         </div>
 
         {/* Controles secundarios */}
-        <div className="flex items-center gap-1 flex-wrap">
-          {/* Zoom: solo imágenes */}
-          {!esPdf && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7"
-                onClick={reducir}
-                disabled={zoom <= 1}
-                aria-label="Reducir zoom"
-                title="Reducir zoom"
-              >
-                <ZoomOut className="h-3.5 w-3.5" />
-              </Button>
-              <span className="w-12 text-center text-[11px] font-mono font-medium text-muted-foreground">
-                {Math.round(zoom * 100)}%
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7"
-                onClick={ampliar}
-                disabled={zoom >= 6}
-                aria-label="Ampliar zoom"
-                title="Ampliar zoom"
-              >
-                <ZoomIn className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7"
-                onClick={rotar}
-                aria-label="Rotar 90 grados"
-                title="Rotar 90°"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7"
-                onClick={reiniciar}
-                disabled={zoom === 1 && rotacion === 0}
-                aria-label="Ajustar a la pantalla"
-                title="Ajustar a la pantalla"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
-
+        <div className="flex items-center gap-1">
           <div className="ml-auto flex items-center gap-1">
             <Button
               variant="outline"
@@ -365,16 +490,16 @@ function VisorContenido({
       </div>
 
       {/* === Área de visualización === */}
-      <div className="relative min-h-0 flex-1 bg-muted/40">
-        {cargando && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/80 backdrop-blur-sm">
-            <Loader2 className="h-7 w-7 animate-spin text-primary" />
-            <p className="text-xs font-medium text-muted-foreground">Cargando archivo...</p>
-          </div>
-        )}
+      {esPdf ? (
+        <div className="relative min-h-0 flex-1 bg-muted/40">
+          {cargando && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/80 backdrop-blur-sm">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" />
+              <p className="text-xs font-medium text-muted-foreground">Cargando archivo...</p>
+            </div>
+          )}
 
-        {esPdf ? (
-          falloBlob ? (
+          {falloBlob ? (
             // Respaldo: la descarga local falló — iframe directo a la URL
             // remota (requiere frame-src https://res.cloudinary.com en CSP).
             <iframe
@@ -394,43 +519,15 @@ function VisorContenido({
           ) : (
             // Aún descargando el archivo: overlay de carga visible.
             <div />
-          )
-        ) : zoom === 1 ? (
-          // Modo "ajustar": la imagen completa centrada
-          <div className="flex h-full w-full items-center justify-center overflow-auto p-2">
-            <img
-              src={adjunto.url}
-              alt={adjunto.nombre}
-              className={cn(
-                'max-h-full max-w-full select-none object-contain transition-transform',
-                rotacion !== 0 && 'scale-95',
-              )}
-              style={rotacion !== 0 ? { transform: `rotate(${rotacion}deg) scale(0.95)` } : undefined}
-              onLoad={() => setCargando(false)}
-              onDoubleClick={() => setZoom(2.5)}
-              draggable={false}
-            />
-          </div>
-        ) : (
-          // Modo ampliado: scroll en ambos ejes, ancho relativo al contenedor
-          <div className="h-full w-full overflow-auto p-2">
-            <div className="w-full">
-              <img
-                src={adjunto.url}
-                alt={adjunto.nombre}
-                className="max-w-none select-none"
-                style={{
-                  width: `${zoom * 100}%`,
-                  transform: rotacion !== 0 ? `rotate(${rotacion}deg)` : undefined,
-                }}
-                onLoad={() => setCargando(false)}
-                onDoubleClick={() => setZoom(1)}
-                draggable={false}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      ) : (
+        <ImagenAmpliable
+          url={adjunto.url}
+          alt={adjunto.nombre}
+          className="min-h-0 w-full flex-1"
+        />
+      )}
     </div>
   )
 }

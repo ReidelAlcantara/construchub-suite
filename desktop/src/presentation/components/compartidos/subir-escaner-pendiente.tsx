@@ -29,6 +29,7 @@ import {
   Loader2,
   Download,
   Paperclip,
+  Eye,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -40,6 +41,7 @@ import {
   type AdjuntoPendiente,
 } from '@/presentation/viewmodels/adjuntos.viewmodel'
 import type { RefAdjunto } from '@/domain/types'
+import { VisorAdjuntos } from './visor-adjunto'
 import { toast } from 'sonner'
 
 export interface SubirEscanerPendienteRef {
@@ -83,6 +85,8 @@ export const SubirEscanerFacturaPendiente = forwardRef<
   const [progreso, setProgreso] = useState(0)
   const [subiendo, setSubiendo] = useState(false)
   const [pendientes, setPendientes] = useState<AdjuntoPendiente[]>([])
+  // Visor in-app: índice del archivo pendiente visible (null = cerrado)
+  const [visorIdx, setVisorIdx] = useState<number | null>(null)
 
   const subirTemp = useSubirAdjuntoTemp()
   const eliminarTemp = useEliminarAdjuntoTemp()
@@ -276,7 +280,12 @@ export const SubirEscanerFacturaPendiente = forwardRef<
                   )}>
                     <Icono className="h-4 w-4" />
                   </div>
-                  <div className="flex-1 min-w-0">
+                  {/* Zona de información: clic = abrir el visor in-app */}
+                  <div
+                    className="flex-1 min-w-0 cursor-pointer"
+                    onClick={() => setVisorIdx(idx)}
+                    title="Ver archivo"
+                  >
                     <p className="text-xs font-medium truncate" title={adj.nombre}>
                       {adj.nombre}
                     </p>
@@ -285,14 +294,24 @@ export const SubirEscanerFacturaPendiente = forwardRef<
                       <span className="ml-1 text-amber-500 font-medium">(pendiente de guardar)</span>
                     </p>
                   </div>
-                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => setVisorIdx(idx)}
+                      title="Ver archivo"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
                       onClick={() => handleDescargar(adj)}
-                      title="Ver / descargar"
+                      title="Descargar / abrir en pestaña"
                     >
                       <Download className="h-3.5 w-3.5" />
                     </Button>
@@ -313,6 +332,19 @@ export const SubirEscanerFacturaPendiente = forwardRef<
           </AnimatePresence>
         </div>
       )}
+
+      {/* Visor in-app de PDF / imágenes (modo pendiente) */}
+      <VisorAdjuntos
+        adjuntos={pendientes.map((p) => ({
+          id: p.publicId ?? undefined,
+          url: p.url,
+          nombre: p.nombre,
+          tamaño: p.tamaño,
+          mimeType: p.mimeType,
+        }))}
+        indice={visorIdx}
+        onIndiceChange={setVisorIdx}
+      />
     </div>
   )
 })

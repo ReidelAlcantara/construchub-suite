@@ -11,6 +11,7 @@ import {
   Search,
   Pencil,
   Trash2,
+  Paperclip,
   Loader2,
   FileText,
   Calendar,
@@ -45,6 +46,7 @@ import {
   type ValeListaItem,
 } from '@/presentation/viewmodels/almacen-vales.viewmodel'
 import { ValeFormDialog } from './vale-form-dialog'
+import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-adjuntos'
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import type { EstadoDocumento } from '@/domain/types'
@@ -70,6 +72,7 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
   const [modalCrear, setModalCrear] = useState(false)
   const [valeEditar, setValeEditar] = useState<ValeListaItem | null>(null)
   const [valeEliminar, setValeEliminar] = useState<ValeListaItem | null>(null)
+  const [valeAdjuntos, setValeAdjuntos] = useState<ValeListaItem | null>(null)
 
   const valesFiltrados = vales.filter((v) => {
     const q = busqueda.toLowerCase()
@@ -238,6 +241,7 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
                 formatDate={formatDate}
                 onEditar={() => setValeEditar(vale)}
                 onEliminar={() => setValeEliminar(vale)}
+                onAdjuntos={() => setValeAdjuntos(vale)}
                 onAbrirDetalle={() => onSeleccionarVale(vale.id)}
               />
             ))}
@@ -260,6 +264,15 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
           }
         }}
       />
+
+      {/* Diálogo de adjuntos (escáner PDF/imagen + visor in-app) */}
+      <DialogoAdjuntos
+        open={!!valeAdjuntos}
+        onOpenChange={(open) => !open && setValeAdjuntos(null)}
+        refTipo="VALE_SALIDA"
+        refId={valeAdjuntos?.id ?? ''}
+        titulo={`Vale del ${valeAdjuntos ? formatFechaUTC(valeAdjuntos.fecha) : ''}`}
+      />
     </div>
   )
 }
@@ -274,6 +287,7 @@ function ValeCard({
   formatDate,
   onEditar,
   onEliminar,
+  onAdjuntos,
   onAbrirDetalle,
 }: {
   vale: ValeListaItem
@@ -281,6 +295,7 @@ function ValeCard({
   formatDate: (iso: string) => string
   onEditar: () => void
   onEliminar: () => void
+  onAdjuntos: () => void
   onAbrirDetalle: () => void
 }) {
   const estadoCfg = ESTADO_CONFIG[vale.estado]
@@ -332,6 +347,15 @@ function ValeCard({
             className="flex items-center gap-1 flex-shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              title="Adjuntar / ver escáner"
+              onClick={onAdjuntos}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
