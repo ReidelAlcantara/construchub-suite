@@ -24,10 +24,23 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.28.0'
+export const VERSION_ACTUAL = '1.28.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.28.0 — Actual ===
+  // === v1.28.1 — Actual ===
+  {
+    version: '1.28.1',
+    fecha: '2026-10-01',
+    titulo: 'Alineación del selector de tipo de cronograma con el filtro temporal',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'En la cabecera del cronograma de actividades, el selector de TIPO DE CRONOGRAMA y el FILTRO TEMPORAL (días/semanas/meses) quedaban a distinta altura: el filtro temporal salía desplazado hacia abajo porque la fila se alineaba por el borde inferior y la columna del selector de tipo es más alta (trae su pie de descripción de la vista). Ahora la fila se alinea por arriba y ambos controles quedan parejos, uno al lado del otro, con sus etiquetas a la misma altura. Corregido también en el espejo de escritorio.',
+      },
+    ],
+  },
+  // === v1.28.0 ===
   {
     version: '1.28.0',
     fecha: '2026-09-30',

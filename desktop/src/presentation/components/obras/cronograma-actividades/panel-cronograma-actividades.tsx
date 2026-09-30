@@ -254,7 +254,11 @@ export function PanelCronogramaActividades({
               </CardDescription>
             </div>
             <div className="flex flex-col items-stretch gap-2 sm:items-end">
-              <div className="flex flex-wrap items-end gap-2">
+              {/* items-start: la columna del selector de tipo lleva un pie de
+                  descripción que la hace más alta; alineando por ARRIBA las
+                  etiquetas y ambos selects quedan parejos, uno al lado del
+                  otro (fix v1.28.1). */}
+              <div className="flex flex-wrap items-start gap-2">
                 <SelectorVistaCronograma className="w-44" />
                 <div className="flex flex-col gap-1.5">
                   <label
