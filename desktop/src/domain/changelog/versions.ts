@@ -24,10 +24,38 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.26.0'
+export const VERSION_ACTUAL = '1.26.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.26.0 — Actual ===
+  // === v1.26.1 — Actual ===
+  {
+    version: '1.26.1',
+    fecha: '2026-09-30',
+    titulo: 'Corrección: los PDF del visor de adjuntos ya se visualizan en la web',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'CORREGIDO el error «Este contenido está bloqueado. Contacte con el dueño del sitio para arreglar el problema» al abrir un PDF en el visor de adjuntos desde la WEB: la política de seguridad del sitio (CSP) no incluía la directiva frame-src, de modo que default-src «self» bloqueaba el iframe hacia res.cloudinary.com. En la app de escritorio ya se había corregido en v1.26.0, pero el CSP web quedó pendiente. Ahora la CSP web permite frame-src con blob: y https://res.cloudinary.com.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'El visor ahora DESCARGA EL PDF EN SEGUNDO PLANO (fetch → Blob → URL local blob:) y lo muestra desde esa URL local, inmune a cabeceras restrictivas del CDN; además normaliza el tipo MIME a application/pdf (evita descargas accidentales cuando el CDN entrega octet-stream). Si la descarga falla —sin conexión, error de red o CORS—, el visor recurre automáticamente a la URL remota directa.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'El botón «Descargar» del visor aprovecha la copia local (blob) para forzar la DESCARGA REAL del archivo con su nombre original (antes, al ser un enlace cruzado, el navegador simplemente abría el PDF en una pestaña).',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'La CSP de la app de ESCRITORIO (Tauri) se refuerza: frame-src admite también blob: y connect-src incorpora https://res.cloudinary.com, de modo que la descarga local del PDF funcione igual que en la web.',
+      },
+    ],
+  },
+  // === v1.26.0 ===
   {
     version: '1.26.0',
     fecha: '2026-09-30',

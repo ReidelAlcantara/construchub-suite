@@ -7,8 +7,13 @@
 //
 // - Imágenes: zoom (botones + doble clic), rotación 90° y modo
 //   "ajustar"; desplazamiento con barras cuando se amplía.
-// - PDF: visor nativo del navegador/webview dentro de un iframe,
-//   con indicador de carga y acciones de respaldo.
+// - PDF: el archivo se descarga en segundo plano (fetch → Blob → URL
+//   local blob:) y se muestra con el visor nativo del navegador dentro
+//   de un iframe. Al usar una URL local el embebido queda inmune a
+//   cualquier cabecera restrictiva del CDN (X-Frame-Options, etc.). Si
+//   la descarga falla, se recurre a la URL remota directa (requiere
+//   frame-src https://res.cloudinary.com en la CSP). Indicador de
+//   carga y acciones de respaldo incluidas.
 // - Navegación entre varios adjuntos del mismo documento (flechas).
 // - Acciones: abrir en pestaña nueva y descargar.
 //
@@ -23,7 +28,7 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   FileText,
   Image as ImageIcon,
@@ -118,12 +123,70 @@ function VisorContenido({
   // === Carga (imagen o PDF) ===
   const [cargando, setCargando] = useState(true)
 
-  // Red de seguridad: si el onLoad del iframe no dispara (visores de
-  // PDF del webview), ocultar el indicador tras 4 s.
+  // === PDF: descarga local vía Blob ===
+  // Cloudinary entrega los archivos con CORS abierto (access-control-
+  // allow-origin: *), por lo que fetch() puede descargarlos y crear una
+  // URL local (blob:) del documento. Ventajas frente al iframe directo:
+  //   1) No depende de que el CDN permita el embebido (X-Frame-Options).
+  //   2) Normaliza el MIME a application/pdf (algunos CDNs entregan
+  //      octet-stream, lo que provoca descarga en vez de visualización).
+  //   3) El botón «Descargar» puede forzar la descarga real (mismo origen).
+  // Si la descarga falla (sin conexión, CORS, etc.) se recurre a la URL
+  // remota directa dentro del iframe (comportamiento anterior).
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [falloBlob, setFalloBlob] = useState(false)
+  const blobUrlRef = useRef<string | null>(null)
+
   useEffect(() => {
+    if (!esPdf) return
+    let cancelado = false
+    setBlobUrl(null)
+    setFalloBlob(false)
+    setCargando(true)
+
+    // Límite de 30 s para la descarga: si la red es muy lenta o se
+    // estanca, pasamos al respaldo (iframe con URL remota).
+    const controller = new AbortController()
+    const agotarDescarga = setTimeout(() => controller.abort(), 30_000)
+
+    fetch(adjunto.url, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.blob()
+      })
+      .then((b) => {
+        if (cancelado) return
+        const blob =
+          b.type === 'application/pdf' ? b : b.slice(0, b.size, 'application/pdf')
+        const url = URL.createObjectURL(blob)
+        blobUrlRef.current = url
+        setBlobUrl(url)
+      })
+      .catch(() => {
+        if (!cancelado) setFalloBlob(true)
+      })
+      .finally(() => clearTimeout(agotarDescarga))
+
+    return () => {
+      cancelado = true
+      controller.abort()
+      clearTimeout(agotarDescarga)
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current)
+        blobUrlRef.current = null
+      }
+    }
+  }, [adjunto.id, adjunto.url, esPdf])
+
+  // Red de seguridad: si el onLoad del iframe no dispara (visores de
+  // PDF del webview), ocultar el indicador tras 4 s. Para PDF solo se
+  // arma cuando hay algo montado en el iframe (blob listo o respaldo),
+  // nunca durante la descarga del archivo.
+  useEffect(() => {
+    if (esPdf && !blobUrl && !falloBlob) return
     const t = setTimeout(() => setCargando(false), 4000)
     return () => clearTimeout(t)
-  }, [adjunto.id])
+  }, [adjunto.id, esPdf, blobUrl, falloBlob])
 
   const ampliar = () => setZoom((z) => Math.min(6, +(z + 0.5).toFixed(1)))
   const reducir = () => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))
@@ -287,7 +350,7 @@ function VisorContenido({
             </Button>
             <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2.5 text-xs" asChild>
               <a
-                href={adjunto.url}
+                href={blobUrl ?? adjunto.url}
                 download={adjunto.nombre}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -311,12 +374,27 @@ function VisorContenido({
         )}
 
         {esPdf ? (
-          <iframe
-            src={adjunto.url}
-            title={adjunto.nombre}
-            className="h-full w-full border-0"
-            onLoad={() => setCargando(false)}
-          />
+          falloBlob ? (
+            // Respaldo: la descarga local falló — iframe directo a la URL
+            // remota (requiere frame-src https://res.cloudinary.com en CSP).
+            <iframe
+              src={adjunto.url}
+              title={adjunto.nombre}
+              className="h-full w-full border-0"
+              onLoad={() => setCargando(false)}
+            />
+          ) : blobUrl ? (
+            // Ruta principal: PDF descargado y servido desde URL local.
+            <iframe
+              src={blobUrl}
+              title={adjunto.nombre}
+              className="h-full w-full border-0"
+              onLoad={() => setCargando(false)}
+            />
+          ) : (
+            // Aún descargando el archivo: overlay de carga visible.
+            <div />
+          )
         ) : zoom === 1 ? (
           // Modo "ajustar": la imagen completa centrada
           <div className="flex h-full w-full items-center justify-center overflow-auto p-2">

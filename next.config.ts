@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob: https://res.cloudinary.com; " +
               "font-src 'self' data:; " +
               "connect-src 'self' https://res.cloudinary.com; " +
+              // SEC-24 (v1.26.1): frame-src es obligatorio para el visor de
+              // adjuntos — sin él, default-src 'self' bloqueaba el iframe de
+              // Cloudinary («Este contenido está bloqueado…»). blob: permite
+              // cargar el PDF descargado localmente (fetch → objectURL).
+              "frame-src 'self' blob: https://res.cloudinary.com; " +
               "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
           },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },

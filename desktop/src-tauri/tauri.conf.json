@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https: data: blob:; connect-src 'self' https://construc-hub-nine.vercel.app ipc: http://ipc.localhost; frame-src https://res.cloudinary.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https: data: blob:; connect-src 'self' https://construc-hub-nine.vercel.app https://res.cloudinary.com ipc: http://ipc.localhost; frame-src 'self' blob: https://res.cloudinary.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
     }
   },
   "plugins": {
