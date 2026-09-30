@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Receipt, Plus, Search, Trash2, Calendar, Wallet,
+  Receipt, Plus, Search, Trash2, Pencil, Calendar, Wallet,
   Utensils, BedDouble, Car, Truck, Box, Hammer, Mountain,
   Paperclip,
 } from 'lucide-react'
@@ -26,6 +26,7 @@ import {
 import {
   useFacturasServicio,
   useCrearFacturaServicio,
+  useEditarFacturaServicio,
   useEliminarFacturaServicio,
   type FacturaServicioItem,
 } from '@/presentation/viewmodels/facturas-servicio.viewmodel'
@@ -59,10 +60,12 @@ export function FacturasServicioPanel() {
     categoriaActiva === 'TODAS' ? undefined : categoriaActiva,
   )
   const crear = useCrearFacturaServicio()
+  const editar = useEditarFacturaServicio()
   const { offline } = usePuedeEscribir()
   const eliminar = useEliminarFacturaServicio()
   const [busqueda, setBusqueda] = useState('')
   const [modalCrear, setModalCrear] = useState(false)
+  const [editarTarget, setEditarTarget] = useState<FacturaServicioItem | null>(null)
   const [eliminarTarget, setEliminarTarget] = useState<FacturaServicioItem | null>(null)
   const [facturaAdjuntos, setFacturaAdjuntos] = useState<FacturaServicioItem | null>(null)
 
@@ -215,6 +218,15 @@ export function FacturasServicioPanel() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          className="h-7 w-7"
+                          onClick={() => setEditarTarget(f)}
+                          title="Editar factura"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-7 w-7 text-destructive hover:text-destructive"
                           onClick={() => setEliminarTarget(f)}
                         >
@@ -288,15 +300,34 @@ export function FacturasServicioPanel() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Modal crear factura de servicio */}
+      {/* Modal crear / editar factura de servicio */}
       <FacturaServicioFormDialog
-        open={modalCrear}
-        onOpenChange={setModalCrear}
-        cargando={crear.isPending}
+        open={modalCrear || !!editarTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setModalCrear(false)
+            setEditarTarget(null)
+          }
+        }}
+        cargando={crear.isPending || editar.isPending}
         categoriaPredefinida={
-          categoriaActiva !== 'TODAS' ? categoriaActiva : null
+          categoriaActiva !== 'TODAS' && !editarTarget ? categoriaActiva : null
         }
+        facturaInicial={editarTarget}
         onGuardar={async (input) => {
+          // Modo edición: PATCH sobre la factura existente
+          if (editarTarget) {
+            try {
+              await editar.mutateAsync({ id: editarTarget.id, ...input })
+              toast.success('Factura actualizada correctamente')
+              setEditarTarget(null)
+              return { id: editarTarget.id }
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Error al actualizar factura')
+            }
+            return
+          }
+          // Modo creación
           try {
             const factura = await crear.mutateAsync(input) as { id?: string } | null
             toast.success('Factura creada correctamente')

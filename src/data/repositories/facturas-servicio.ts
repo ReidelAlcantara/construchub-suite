@@ -98,6 +98,7 @@ export const facturaServicioRepository = {
   async actualizar(
     id: string,
     input: Partial<{
+      categoria: CategoriaFacturaServicio
       numeroFactura: string
       fecha: Date
       monto: number

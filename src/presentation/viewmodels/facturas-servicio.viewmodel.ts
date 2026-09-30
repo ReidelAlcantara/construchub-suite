@@ -63,6 +63,32 @@ export function useCrearFacturaServicio() {
   })
 }
 
+export function useEditarFacturaServicio() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      id: string
+      categoria: CategoriaFacturaServicio
+      numeroFactura: string
+      fecha: string
+      monto: number
+      observaciones?: string
+      servicioId?: string
+    }) => {
+      const { id, ...datos } = input
+      const result = await ejecutarOEncolar({
+        url: `/api/facturas-servicio/${id}`,
+        method: 'PATCH',
+        body: datos,
+        descripcion: `Editar factura ${datos.numeroFactura}`,
+        modulo: 'facturas-servicio',
+      })
+      return result.encolada ? null : (result.data as { factura: unknown }).factura
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  })
+}
+
 export function useEliminarFacturaServicio() {
   const qc = useQueryClient()
   return useMutation({

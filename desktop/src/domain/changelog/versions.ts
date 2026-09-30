@@ -24,10 +24,43 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.25.0'
+export const VERSION_ACTUAL = '1.26.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.25.0 — Actual ===
+  // === v1.26.0 — Actual ===
+  {
+    version: '1.26.0',
+    fecha: '2026-09-30',
+    titulo: 'Edición de facturas de servicio y visor de adjuntos integrado',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'EDICIÓN DE FACTURAS DE SERVICIO: cada tarjeta incorpora un botón «Editar» que abre el formulario precargado con todos los datos de la factura (categoría, número, fecha, monto, servicio y observaciones) y guarda los cambios vía PATCH; la API y el repositorio ahora aceptan también el CAMBIO DE CATEGORÍA, y la edición funciona sin conexión (la operación queda encolada como al crear o eliminar).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'NUEVO VISOR DE ADJUNTOS IN-APP (compartidos/visor-adjunto): los PDF y las imágenes adjuntas se visualizan dentro de la aplicación en un diálogo a pantalla casi completa — los PDF se muestran con el visor nativo del navegador en un iframe, y las imágenes admiten ZOOM (botones, doble clic y porcentaje), ROTACIÓN de 90°, modo «ajustar a pantalla» y desplazamiento al ampliar.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El visor añade NAVEGACIÓN entre los varios archivos de un mismo documento (flechas en pantalla o teclado ←/→), metadatos visibles (tipo, tamaño, fecha y posición «n / total») y acciones de respaldo para ABRIR EN PESTAÑA NUEVA o DESCARGAR el archivo. En el gestor de adjuntos, la fila de cada archivo y el nuevo botón «Ver» (ojo) abren el visor, y las acciones ahora son visibles siempre en móvil (antes solo aparecían al pasar el cursor).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El visor beneficia a TODOS los módulos que usan adjuntos (facturas de servicio, facturas comerciales, vales, ofertas, presupuestos, certificaciones y el modo edición de los formularios), ya que vive en el componente compartido del gestor de adjuntos.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'El CSP de la app de escritorio (Tauri) incorpora frame-src https://res.cloudinary.com para que los PDF alojados en Cloudinary puedan previsualizarse dentro del iframe del visor.',
+      },
+    ],
+  },
+  // === v1.25.0 ===
   {
     version: '1.25.0',
     fecha: '2026-09-29',

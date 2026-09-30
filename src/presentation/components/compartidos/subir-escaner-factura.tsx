@@ -30,6 +30,7 @@ import {
   Paperclip,
   CheckCircle2,
   AlertCircle,
+  Eye,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -41,6 +42,7 @@ import {
   type AdjuntoItem,
 } from '@/presentation/viewmodels/adjuntos.viewmodel'
 import type { RefAdjunto } from '@/domain/types'
+import { VisorAdjuntos } from './visor-adjunto'
 import { toast } from 'sonner'
 
 interface SubirEscanerFacturaProps {
@@ -68,6 +70,8 @@ export function SubirEscanerFactura({
   const [dragOver, setDragOver] = useState(false)
   const [progreso, setProgreso] = useState(0)
   const [subiendo, setSubiendo] = useState(false)
+  // Visor in-app: índice del adjunto visible (null = cerrado)
+  const [visorIdx, setVisorIdx] = useState<number | null>(null)
 
   const { data: adjuntos = [], isLoading } = useAdjuntos(
     refId ? refTipo : null,
@@ -230,10 +234,11 @@ export function SubirEscanerFactura({
       ) : adjuntos.length > 0 ? (
         <div className="space-y-2">
           <AnimatePresence mode="popLayout">
-            {adjuntos.map((adj) => (
+            {adjuntos.map((adj, idx) => (
               <AdjuntoRow
                 key={adj.id}
                 adjunto={adj}
+                onVer={() => setVisorIdx(idx)}
                 onDescargar={() => handleDescargar(adj)}
                 onEliminar={() => handleEliminar(adj)}
                 eliminando={eliminar.isPending}
@@ -247,17 +252,26 @@ export function SubirEscanerFactura({
           <span>No hay archivos adjuntos</span>
         </div>
       ) : null}
+
+      {/* Visor in-app de PDF / imágenes */}
+      <VisorAdjuntos
+        adjuntos={adjuntos}
+        indice={visorIdx}
+        onIndiceChange={setVisorIdx}
+      />
     </div>
   )
 }
 
 function AdjuntoRow({
   adjunto,
+  onVer,
   onDescargar,
   onEliminar,
   eliminando,
 }: {
   adjunto: AdjuntoItem
+  onVer: () => void
   onDescargar: () => void
   onEliminar: () => void
   eliminando: boolean
@@ -279,7 +293,12 @@ function AdjuntoRow({
       )}>
         <Icono className="h-4 w-4" />
       </div>
-      <div className="flex-1 min-w-0">
+      {/* Zona de información: clic = abrir el visor in-app */}
+      <div
+        className="flex-1 min-w-0 cursor-pointer"
+        onClick={onVer}
+        title="Ver archivo"
+      >
         <p className="text-xs font-medium truncate" title={adjunto.nombre}>
           {adjunto.nombre}
         </p>
@@ -289,14 +308,24 @@ function AdjuntoRow({
           <span>{new Date(adjunto.createdAt).toLocaleDateString('es-CU')}</span>
         </p>
       </div>
-      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={onVer}
+          title="Ver archivo"
+        >
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="h-7 w-7"
           onClick={onDescargar}
-          title="Ver / descargar"
+          title="Descargar / abrir en pestaña"
         >
           <Download className="h-3.5 w-3.5" />
         </Button>

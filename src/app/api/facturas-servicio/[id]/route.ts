@@ -11,7 +11,7 @@ import {
   validarPertenenciaAdjunto,
   requerirEjercicioAbierto,
 } from '@/infrastructure/auth/authorization'
-import type { EstadoDocumento } from '@/domain/types'
+import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
 
 export async function PATCH(
   request: NextRequest,
@@ -29,6 +29,7 @@ export async function PATCH(
     if (bloqueo) return bloqueo
     const body = await request.json()
     const input: Record<string, unknown> = {}
+    if (body.categoria !== undefined) input.categoria = body.categoria as CategoriaFacturaServicio
     if (body.numeroFactura !== undefined) input.numeroFactura = body.numeroFactura
     if (body.fecha !== undefined) input.fecha = new Date(body.fecha)
     if (body.monto !== undefined) input.monto = Number(body.monto)
