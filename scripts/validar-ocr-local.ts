@@ -1,14 +1,17 @@
 // ===================================================================
 // VALIDACIÓN MANUAL del OCR real (NO forma parte de la suite:
 // descarga los modelos de idioma la primera vez, ~15 MB).
-// Ejecutar: npx tsx scripts/validar-ocr-local.ts
+// Ejecutar: npx tsx scripts/validar-ocr-local.ts [ruta-de-imagen.png]
+// (por defecto usa tool-results/cronograma-prueba.png si existe).
 // ===================================================================
 import { createWorker } from 'tesseract.js'
 import { mejorarTextoOCR } from '../src/domain/importacion-inteligente'
 import { parsearFilasTexto } from '../src/domain/cronograma-actividades'
 
+const RUTA = process.argv[2] ?? '/home/z/my-project/ConstrucHub/tool-results/cronograma-prueba.png'
+
 async function main() {
-  console.log('— Creando worker (spa+eng)…')
+  console.log(`— Creando worker (spa+eng) para «${RUTA}»…`)
   const worker = await createWorker('spa+eng', 1, {
     logger: (m: { status: string; progress: number }) => {
       if (m.status === 'recognizing text') {
@@ -16,7 +19,7 @@ async function main() {
       }
     },
   })
-  const { data } = await worker.recognize('/home/z/my-project/ConstrucHub/tool-results/cronograma-prueba.png')
+  const { data } = await worker.recognize(RUTA)
   await worker.terminate()
   console.log('\n— TEXTO OCR CRUDO —')
   console.log(data.text)
