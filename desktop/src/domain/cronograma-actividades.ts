@@ -1598,8 +1598,14 @@ export interface FilaImportada {
  * 'YYYY-MM-DD', 'DD/MM/YYYY', 'DD-MM-YYYY', 'DD.MM.YYYY',
  * 'YYYY/MM/DD', 'DD/MM/YY', serial de Excel (número ≥ 40000),
  * 'Ene 2026'/'Enero 2026' (solo mes: día 1).
+ *
+ * `diaPrimero` (v1.30.0): cómo interpretar '03/04/2026' cuando día
+ * y mes son ambos ≤ 12. Por defecto (Cuba) día-primero → 3 de
+ * abril. Con false (formato americano) mes-primero → 4 de marzo.
+ * Cuando uno de los dos supera 12 se autocorrige sin importar la
+ * bandera: 25/01 siempre es 25 de enero.
  */
-export function parsearFechaFlex(valor: unknown): string | null {
+export function parsearFechaFlex(valor: unknown, diaPrimero = true): string | null {
   if (valor === null || valor === undefined || valor === '') return null
   if (valor instanceof Date && !Number.isNaN(valor.getTime())) {
     return dia2iso(new Date(Date.UTC(valor.getUTCFullYear(), valor.getUTCMonth(), valor.getUTCDate())))
@@ -1624,10 +1630,24 @@ export function parsearFechaFlex(valor: unknown): string | null {
   // DD/MM/YYYY · DD-MM-YYYY · DD.MM.YYYY · DD/MM/YY.
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(s)
   if (m) {
-    const d = Number(m[1])
-    const mes = Number(m[2])
+    let d = Number(m[1])
+    let mes = Number(m[2])
     let y = Number(m[3])
     if (y < 100) y += y > 50 ? 1900 : 2000
+    // v1.30.0: si uno de los dos supera 12, se autocorrige (25/01
+    // es 25 de enero venga de donde venga). Ambos ≤ 12: decide la
+    // bandera diaPrimero (Cuba: día-primero; EEUU: mes-primero).
+    if (mes > 12 && d <= 12) {
+      const tmp = d
+      d = mes
+      mes = tmp
+    } else if (d > 12 && mes <= 12) {
+      // ya está bien (d es el día grande)
+    } else if (!diaPrimero && d <= 12 && mes <= 12) {
+      const tmp = d
+      d = mes
+      mes = tmp
+    }
     if (mes >= 1 && mes <= 12 && d >= 1 && d <= 31) {
       return `${y}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`
     }
@@ -1650,7 +1670,7 @@ export function parsearFechaFlex(valor: unknown): string | null {
   }
 
   // Fecha completa con hora: quedarnos con la parte fecha.
-  if (/^\d{4}-\d{1,2}-\d{1,2}[T ]/.test(s)) return parsearFechaFlex(s.slice(0, 10))
+  if (/^\d{4}-\d{1,2}-\d{1,2}[T ]/.test(s)) return parsearFechaFlex(s.slice(0, 10), diaPrimero)
   return null
 }
 

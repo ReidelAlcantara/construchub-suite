@@ -86,3 +86,9 @@ desktop/.vite/
 # excepción para el lockfile del desktop (build reproducible).
 !desktop/package-lock.json
 .env*
+
+# Modelos de idioma descargados por tesseract.js (validación local)
+*.traineddata
+
+# Artefactos de validación local
+tool-results/

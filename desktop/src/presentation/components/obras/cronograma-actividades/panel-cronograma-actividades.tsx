@@ -581,6 +581,7 @@ export function PanelCronogramaActividades({
       <DialogoImportarExcel
         abierto={dlgExcel}
         ocupado={mutando}
+        modalidad={modalidad}
         plazoObjeto={plazoObjeto}
         onCerrar={() => setDlgExcel(false)}
         onImportar={(filas, origen, nombre, extenderPlazo) =>

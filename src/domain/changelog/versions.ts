@@ -24,10 +24,48 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.29.0'
+export const VERSION_ACTUAL = '1.30.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.29.0 — Actual ===
+  // === v1.30.0 — Actual ===
+  {
+    version: '1.30.0',
+    fecha: '2026-10-01',
+    titulo: 'Importadores de cronogramas mucho más inteligentes (Excel e imagen con OCR)',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'MOTOR DE IMPORTACIÓN INTELIGENTE (dominio nuevo, compartido web/desktop): al subir un Excel se leen TODAS las hojas del libro y se puntúa cuál parece un cronograma (cabeceras reconocidas, cantidad de fechas, filas con datos, nombre de la hoja), eligiéndose la mejor automáticamente — con selector para cambiarla. La fila de cabecera se BUSCA aunque el archivo traiga filas de título encima («CRONOGRAMA DE EJECUCIÓN — OBRA X», que se detecta y muestra como título del documento) e incluso cabeceras partidas en DOS filas («Fecha» arriba / «inicio»-«fin» abajo), que se fusionan.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'DETECCIÓN DE COLUMNAS POR TEXTO Y POR CONTENIDO: las columnas se reconocen combinando el encabezado (diccionario ampliado de sinónimos en español e inglés, con tolerancia a errores de tipeo por distancia de Levenshtein) con el CONTENIDO de las celdas (fechas, porcentajes, duraciones, importes, códigos tipo «1.2»/«A-1», nombres largos). Si la cabecera miente o no ayuda, el contenido decide; si ambas señales coinciden la confianza es alta y así se muestra. El usuario sigue pudiendo reasignar cualquier columna a mano y el análisis completo se recalcula al instante.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'FORMATO FÍSICO-FINANCIERO POR MESES (transpuesto): si la hoja trae actividades en filas y meses en columnas (Ene-26, Feb-26, 2026-01, «enero»…), se detecta la zona de meses, se resuelven años implícitos por secuencia (Dic→Ene suma un año) y se derivan la fecha de inicio (primer mes con valor), la fecha de fin (último mes) y el costo (suma de importes o columna Total). Los porcientos mensuales (≤100 con decimales o «%») NO se inventan como importes.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'FECHAS Y FILAS MÁS INTELIGENTES: el orden día/mes se infiere de TODO el archivo (si hay más evidencias de formato americano MM/DD/AAAA se cambia la interpretación, autocorrigiéndose cuando un componente supera 12); las filas de TOTALES («TOTAL», «SUBTOTAL», «GRAN TOTAL») y los encabezados de grupo sin plan («1. CIMENTACIÓN» en mayúsculas, sin fechas ni importe) se omiten con su motivo visible (casilla para conservarlas); y lo que falta se COMPLETA: inicio + duración → fin · fin − inicio → duración · fin + duración → inicio (con días contables de la modalidad del negocio). Los hitos se detectan por nombre o duración 0.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'OCR REAL EN EL IMPORTADOR DE IMAGEN: botón «Reconocer el texto automáticamente» — la imagen se preprocesa en el navegador (reescalado a ~2000 px, escala de grises y estiramiento de contraste) y se reconoce con tesseract.js en español+inglés, con barra de progreso por etapa. La primera vez se descarga el modelo de idioma (~15 MB, queda en caché). El texto crudo pasa por un LIMPIADOR específico: junta fechas partidas («05/01 / 2026»), corrige confusiones del OCR solo en tokens numéricos (O→0, I/l→1, Q→0), une «50 %», y elimina líneas de marco, títulos en mayúsculas y la fila de cabecera de la tabla. El resultado cae en el área de transcripción para revisarlo y corregirlo antes de importar — el OCR prepara el texto, no lo impone.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'El asistente de Excel muestra un panel de «qué se detectó»: nivel de confianza (alta/media/baja), título del documento encontrado, fila de cabecera, cómo se asignó cada columna (por cabecera/contenido/manual), formato por meses, interpretación de fechas, filas completadas y filas omitidas con su motivo. El pegado rápido de texto se mantiene como alternativa (origen MANUAL).',
+      },
+    ],
+  },
+  // === v1.29.0 ===
   {
     version: '1.29.0',
     fecha: '2026-10-01',

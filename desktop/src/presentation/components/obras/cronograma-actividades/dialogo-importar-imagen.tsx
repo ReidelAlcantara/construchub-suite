@@ -1,26 +1,40 @@
 'use client'
 
 // ===================================================================
-// DIÁLOGO: Importar cronograma desde IMAGEN (v1.28.0)
+// DIÁLOGO: Importar cronograma desde IMAGEN (v1.28.0 · v1.30.0)
 // ===================================================================
 // Asistente para cronogramas ya elaborados que están en FOTO o PDF
 // impreso (foto del Gantt, captura del cronograma del contratista…):
 //   1. El usuario sube la imagen y queda visible (con zoom) junto al
 //      área de transcripción.
-//   2. Lee la imagen y teclea/pega las filas — el parser inteligente
-//      detecta fechas, duraciones, costos y % por TIPO, no por
-//      posición (parsearFilasTexto), con la sintaxis flexible:
+//   2. v1.30.0 — RECONOCIMIENTO AUTOMÁTICO (OCR en el navegador,
+//      español+inglés, sin subir nada a ningún servidor): la imagen
+//      se preprocesa (escala + contraste), se reconoce y el texto se
+//      LIMPIA (fechas partidas, O↔0, I/l↔1, líneas de marco y
+//      cabeceras de tabla) antes de caer en el área de texto.
+//   3. El texto pasa por el parser inteligente que detecta fechas,
+//      duraciones, costos y % por TIPO, no por posición:
 //        A-1 | Excavación | 05/01/2026 | 20/01/2026 | 50%
 //        A-2 Cimentación y zapatas 21/01/2026 45d 120000
 //        M-1 Hito: fundación terminada 05/03/2026
-//   3. Vista previa editable → importación masiva (origen IMAGEN).
+//   4. Vista previa editable → importación masiva (origen IMAGEN).
 //
-// La imagen se muestra GRANDE y con zoom para transcribir cómodo
-// sin salir del flujo. Todo ocurre en el cliente; nada se sube.
+// El usuario SIEMPRE puede corregir la transcripción a mano: el OCR
+// prepara el texto, no lo impone.
 // ===================================================================
 
 import { useMemo, useRef, useState } from 'react'
-import { ImagePlus, Loader2, ZoomIn, ZoomOut, TriangleAlert, Eraser, CalendarRange, UnfoldVertical } from 'lucide-react'
+import {
+  ImagePlus,
+  Loader2,
+  ZoomIn,
+  ZoomOut,
+  TriangleAlert,
+  Eraser,
+  CalendarRange,
+  UnfoldVertical,
+  ScanText,
+} from 'lucide-react'
 import {
   parsearFilasTexto,
   calcularExtensionPlazo,
@@ -28,6 +42,7 @@ import {
   type FilaImportada,
   type PlazoObjeto,
 } from '@/domain/cronograma-actividades'
+import { mejorarTextoOCR } from '@/domain/importacion-inteligente'
 import type { ModalidadDiasPlazo } from '@/domain/cronograma'
 import {
   Dialog,
@@ -40,6 +55,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { prepararImagenParaOCR, reconocerTextoImagen } from './ocr-imagen'
 
 interface DialogoImportarImagenProps {
   abierto: boolean
@@ -75,10 +91,14 @@ export function DialogoImportarImagen({
   onImportar,
 }: DialogoImportarImagenProps) {
   const [urlImagen, setUrlImagen] = useState<string | null>(null)
+  const [archivo, setArchivo] = useState<File | null>(null)
   const [nombreArchivo, setNombreArchivo] = useState<string | null>(null)
   const [zoom, setZoom] = useState(1)
   const [texto, setTexto] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // v1.30.0: OCR en el navegador con progreso legible.
+  const [ocr, setOcr] = useState<{ etapa: string; pct: number } | null>(null)
+  const [ocrAviso, setOcrAviso] = useState<string | null>(null)
   // v1.29.0: extender el plazo del objeto al rango transcrito (en
   // vez de descartar las filas fuera de él).
   const [extender, setExtender] = useState(false)
@@ -115,12 +135,48 @@ export function DialogoImportarImagen({
   const reiniciar = () => {
     if (urlImagen) URL.revokeObjectURL(urlImagen)
     setUrlImagen(null)
+    setArchivo(null)
     setNombreArchivo(null)
     setZoom(1)
     setTexto('')
     setError(null)
+    setOcr(null)
+    setOcrAviso(null)
     setExtender(false)
     if (inputRef.current) inputRef.current.value = ''
+  }
+
+  // v1.30.0: OCR — preprocesar la imagen, reconocer y LIMPIAR el
+  // texto antes de soltarlo en el área de transcripción.
+  const reconocerAutomaticamente = async () => {
+    if (!archivo) return
+    setError(null)
+    setOcrAviso(null)
+    setOcr({ etapa: 'Preparando la imagen…', pct: 0.05 })
+    try {
+      const dataUrl = await prepararImagenParaOCR(archivo)
+      setOcr({ etapa: 'Cargando el motor de reconocimiento…', pct: 0.1 })
+      const crudo = await reconocerTextoImagen(dataUrl, (etapa, proporcion) => {
+        setOcr({ etapa, pct: Math.max(0.05, Math.min(0.99, proporcion)) })
+      })
+      const limpio = mejorarTextoOCR(crudo)
+      setTexto(limpio)
+      if (!limpio.trim()) {
+        setOcrAviso(
+          'El reconocimiento no encontró texto legible. Pruebe con una foto más nítida o transcriba a mano.',
+        )
+      } else {
+        setOcrAviso('Texto reconocido y limpio: revíselo y corrija lo que haga falta antes de importar.')
+      }
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? `No se pudo reconocer el texto (${e.message}). Puede transcribir a mano.`
+          : 'No se pudo reconocer el texto. Puede transcribir a mano.',
+      )
+    } finally {
+      setOcr(null)
+    }
   }
 
   return (
@@ -140,9 +196,9 @@ export function DialogoImportarImagen({
             Importar cronograma desde imagen
           </DialogTitle>
           <DialogDescription>
-            Suba la foto/captura del cronograma y transcriba las filas mirándola aquí mismo: el
-            parser detecta fechas, duraciones y costos automáticamente. La imagen no se sube a
-            ningún servidor.
+            Suba la foto/captura del cronograma y deje que el asistente reconozca el texto solo
+            (OCR en su navegador, la imagen no se sube a ningún servidor) o transcríbalo a mano:
+            el parser detecta fechas, duraciones y costos automáticamente.
           </DialogDescription>
         </DialogHeader>
 
@@ -163,7 +219,9 @@ export function DialogoImportarImagen({
               return
             }
             setError(null)
+            setOcrAviso(null)
             if (urlImagen) URL.revokeObjectURL(urlImagen)
+            setArchivo(f)
             setUrlImagen(URL.createObjectURL(f))
             setNombreArchivo(f.name)
             setZoom(1)
@@ -174,7 +232,7 @@ export function DialogoImportarImagen({
           {/* === Panel de imagen === */}
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" onClick={() => inputRef.current?.click()} disabled={ocupado}>
+              <Button type="button" size="sm" onClick={() => inputRef.current?.click()} disabled={ocupado || ocr !== null}>
                 <ImagePlus className="mr-1.5 size-3.5" />
                 {urlImagen ? 'Cambiar imagen' : 'Subir imagen'}
               </Button>
@@ -206,9 +264,45 @@ export function DialogoImportarImagen({
                 </>
               ) : null}
             </div>
+
+            {/* v1.30.0: reconocimiento automático */}
+            {urlImagen && !ocr ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void reconocerAutomaticamente()}
+                disabled={ocupado}
+                className="w-fit"
+              >
+                <ScanText className="mr-1.5 size-3.5" />
+                Reconocer el texto automáticamente
+              </Button>
+            ) : null}
+            {ocr ? (
+              <div className="flex flex-col gap-1 rounded-md border border-primary/40 bg-primary/5 p-2">
+                <span className="flex items-center gap-1.5 text-xs text-primary">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  {ocr.etapa}
+                </span>
+                <div className="h-1.5 overflow-hidden rounded-full bg-primary/15">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${Math.round(ocr.pct * 100)}%` }}
+                  />
+                </div>
+                <span className="text-[0.625rem] text-muted-foreground">
+                  La primera vez se descarga el modelo de idioma (~15 MB) y queda en caché.
+                </span>
+              </div>
+            ) : null}
+            {ocrAviso ? (
+              <p className="rounded-md border border-primary/25 bg-primary/10 p-2 text-[0.6875rem] leading-snug text-primary">
+                {ocrAviso}
+              </p>
+            ) : null}
+
             {urlImagen ? (
               <div className="max-h-72 overflow-auto rounded-md border bg-muted/30 p-2">
-                { }
                 <img
                   src={urlImagen}
                   alt="Cronograma importado (imagen subida por el usuario)"
