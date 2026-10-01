@@ -22,6 +22,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '@/lib/api-fetch'
 import type { DatosActividad, DatosDependencia, TipoRelacion } from '@/domain/cronograma-actividades'
 
+/** Nuevo plazo del objeto cuando el servidor lo ENSANCHÓ para
+ *  cubrir las fechas de las actividades (v1.29.0). ISO "YYYY-MM-DD". */
+export interface PlazoExtendidoInfo {
+  fechaInicio: string
+  fechaFin: string
+}
+
 /** Respuesta del GET (DTOs ya con fechas ISO y números planos). */
 export interface RespuestaActividades {
   actividades: DatosActividad[]
@@ -53,6 +60,9 @@ export interface EntradaActividad {
   costoPlanificado?: number | null
   costoEjecutado?: number | null
   responsable?: string | null
+  /** v1.29.0: ensanchar el plazo del objeto (solo hacia afuera)
+   *  para cubrir las fechas de esta actividad antes de validar. */
+  extenderPlazo?: boolean
 }
 
 /** Entrada del importador masivo (filas ya normalizadas). */
@@ -100,21 +110,24 @@ export function useActividadesCronograma(objetoObraId: string) {
     void recargar()
   }, [recargar])
 
-  /** POST: crear una actividad; devuelve el id creado. */
+  /** POST: crear una actividad; devuelve el id creado y el plazo
+   *  del objeto si el servidor lo ensanchó (v1.29.0). */
   const crear = useCallback(
-    async (entrada: EntradaActividad): Promise<string | null> => {
+    async (
+      entrada: EntradaActividad,
+    ): Promise<{ id: string | null; plazoExtendido: PlazoExtendidoInfo | null }> => {
       setMutando(true)
       try {
-        const res = await apiFetch<{ actividad: { id: string } }>(
-          `/api/objetos/${objetoObraId}/actividades`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(entrada),
-          },
-        )
+        const res = await apiFetch<{
+          actividad: { id: string }
+          plazoExtendido?: PlazoExtendidoInfo | null
+        }>(`/api/objetos/${objetoObraId}/actividades`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entrada),
+        })
         await recargar()
-        return res.actividad?.id ?? null
+        return { id: res.actividad?.id ?? null, plazoExtendido: res.plazoExtendido ?? null }
       } finally {
         setMutando(false)
       }
@@ -122,17 +135,25 @@ export function useActividadesCronograma(objetoObraId: string) {
     [objetoObraId, recargar],
   )
 
-  /** PATCH: actualizar una actividad. */
+  /** PATCH: actualizar una actividad; devuelve el plazo del objeto
+   *  si el servidor lo ensanchó (v1.29.0). */
   const actualizar = useCallback(
-    async (actividadId: string, cambios: Partial<EntradaActividad>): Promise<void> => {
+    async (
+      actividadId: string,
+      cambios: Partial<EntradaActividad>,
+    ): Promise<PlazoExtendidoInfo | null> => {
       setMutando(true)
       try {
-        await apiFetch(`/api/objetos/${objetoObraId}/actividades/${actividadId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(cambios),
-        })
+        const res = await apiFetch<{ plazoExtendido?: PlazoExtendidoInfo | null }>(
+          `/api/objetos/${objetoObraId}/actividades/${actividadId}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cambios),
+          },
+        )
         await recargar()
+        return res.plazoExtendido ?? null
       } finally {
         setMutando(false)
       }
@@ -156,25 +177,28 @@ export function useActividadesCronograma(objetoObraId: string) {
     [objetoObraId, recargar],
   )
 
-  /** PUT: importación masiva (Excel / imagen / manual). */
+  /** PUT: importación masiva (Excel / imagen / manual). Con
+   *  extenderPlazo=true el servidor ensancha el plazo del objeto
+   *  al rango del cronograma importado (v1.29.0). */
   const importar = useCallback(
     async (
       filas: FilaImportar[],
       origen: 'EXCEL' | 'IMAGEN' | 'MANUAL',
       nombreArchivo?: string | null,
-    ): Promise<number> => {
+      extenderPlazo?: boolean,
+    ): Promise<{ importadas: number; plazoExtendido: PlazoExtendidoInfo | null }> => {
       setMutando(true)
       try {
-        const res = await apiFetch<{ importadas: number }>(
-          `/api/objetos/${objetoObraId}/actividades`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ filas, origen, nombreArchivo }),
-          },
-        )
+        const res = await apiFetch<{
+          importadas: number
+          plazoExtendido?: PlazoExtendidoInfo | null
+        }>(`/api/objetos/${objetoObraId}/actividades`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filas, origen, nombreArchivo, extenderPlazo: extenderPlazo === true }),
+        })
         await recargar()
-        return res.importadas
+        return { importadas: res.importadas, plazoExtendido: res.plazoExtendido ?? null }
       } finally {
         setMutando(false)
       }

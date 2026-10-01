@@ -54,9 +54,11 @@ import {
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useCertificaciones } from '@/presentation/viewmodels/presupuestos.viewmodel'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   useObjetosObra,
   useActualizarObjeto,
+  useActualizarCronogramaObjeto,
   useEliminarObjeto,
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
@@ -114,6 +116,11 @@ export function ObjetoDetalle({
   const { data: certificacionesTodas = [] } = useCertificaciones()
   const actualizarObjeto = useActualizarObjeto(obraId)
   const eliminarObjeto = useEliminarObjeto(obraId)
+  // v1.29.0: el cronograma de ACTIVIDADES puede ENSANCHAR el plazo
+  // del objeto (sus fechas de ejecución) — misma vía que usa la
+  // sección del cronograma de ejecución (PATCH /api/objetos/:id/cronograma).
+  const actualizarCronogramaObjeto = useActualizarCronogramaObjeto(obraId)
+  const queryClient = useQueryClient()
 
   // Estado local para modales de editar y eliminar.
   const [modalEditar, setModalEditar] = useState(false)
@@ -381,7 +388,10 @@ export function ObjetoDetalle({
           importación Excel/imagen e informe de atrasos por
           días/semanas/meses. El plazo del objeto (cronograma de
           ejecución v1.19.0) viaja con el panel: TODAS las fechas de
-          las actividades quedan dentro de él (v1.28.2). */}
+          las actividades quedan dentro de él (v1.28.2)… y cuando un
+          cronograma más largo lo necesita, el plazo se ENSANCHA
+          desde aquí (v1.29.0), con el nuevo rango viajando de
+          vuelta a esta vista. */}
       <PanelCronogramaActividades
         objetoId={objeto.id}
         certificaciones={certificacionesObjeto.map((c) => ({
@@ -389,6 +399,20 @@ export function ObjetoDetalle({
           valor: c.valorCertificado,
         }))}
         plazoObjeto={{ inicio: objeto.fechaInicio, fin: objeto.fechaFin }}
+        onActualizarPlazo={async (inicio, fin) => {
+          await actualizarCronogramaObjeto.mutateAsync({
+            id: objeto.id,
+            fechaInicio: inicio,
+            fechaFin: fin,
+          })
+        }}
+        onPlazoCambiado={() => {
+          // El servidor ensanchó el plazo dentro de una operación del
+          // cronograma de actividades: refrescar objeto/obra/dashboard.
+          void queryClient.invalidateQueries({ queryKey: ['objetos', obraId], refetchType: 'active' })
+          void queryClient.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
+          void queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+        }}
       />
 
       {/* === Card: Valores y Suplementos === */}

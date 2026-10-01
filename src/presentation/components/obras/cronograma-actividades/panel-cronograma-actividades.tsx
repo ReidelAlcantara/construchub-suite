@@ -32,10 +32,12 @@ import {
   Loader2,
   CalendarRange,
   RefreshCcw,
+  TriangleAlert,
 } from 'lucide-react'
 import {
   calcularRedCPM,
   calcularAtrasoActividad,
+  calcularExtensionPlazo,
   construirInformeAtrasos,
   esGranularidadFiltro,
   type DatosActividad,
@@ -64,7 +66,7 @@ import {
 import { GlowBadge } from '@/presentation/components/ui-futurista'
 import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
 import { useVistaCronograma } from '@/presentation/hooks/use-tipo-vista-cronograma'
-import { useActividadesCronograma } from '@/presentation/hooks/use-actividades-cronograma'
+import { useActividadesCronograma, type PlazoExtendidoInfo } from '@/presentation/hooks/use-actividades-cronograma'
 import { toast } from 'sonner'
 import { SelectorVistaCronograma } from './selector-vista-cronograma'
 import { VistaGantt } from './vista-gantt'
@@ -85,12 +87,23 @@ interface PanelCronogramaActividadesProps {
    *  TODAS las fechas de las actividades quedan dentro de él —
    *  vínculo al 100 % (v1.28.2). */
   plazoObjeto?: PlazoObjeto
+  /** v1.29.0: el padre (detalle del objeto) actualiza el plazo del
+   *  objeto en el cronograma de ejecución y refresca sus datos. Se
+   *  usa para extender el plazo a las actividades YA guardadas que
+   *  quedaron fuera (p. ej. si el plazo se editó y se estrechó). */
+  onActualizarPlazo?: (inicio: string, fin: string) => Promise<void>
+  /** v1.29.0: el servidor ensanchó el plazo del objeto dentro de una
+   *  creación/edición/importación de actividades; el padre refresca
+   *  los datos del objeto para que el nuevo plazo viaje de vuelta. */
+  onPlazoCambiado?: () => void
 }
 
 export function PanelCronogramaActividades({
   objetoId,
   certificaciones = [],
   plazoObjeto,
+  onActualizarPlazo,
+  onPlazoCambiado,
 }: PanelCronogramaActividadesProps) {
   const { modalidad } = useModalidadDias()
   const { vista } = useVistaCronograma()
@@ -177,10 +190,13 @@ export function PanelCronogramaActividades({
     }) => {
       try {
         let actividadId = datos.id
+        let plazoExtendido: PlazoExtendidoInfo | null = null
         if (actividadId === null) {
-          actividadId = await crear(datos.entrada)
+          const r = await crear(datos.entrada)
+          actividadId = r.id
+          plazoExtendido = r.plazoExtendido
         } else {
-          await actualizar(actividadId, datos.entrada)
+          plazoExtendido = await actualizar(actividadId, datos.entrada)
         }
         // Depender de la actividad recién creada/actualizada.
         for (const dep of datos.dependenciasNuevas) {
@@ -203,11 +219,19 @@ export function PanelCronogramaActividades({
         toast.success(
           datos.id === null ? 'Actividad creada' : 'Actividad actualizada',
         )
+        // v1.29.0: el servidor ensanchó el plazo del objeto para
+        // cubrir las fechas de esta actividad: avisar y refrescar.
+        if (plazoExtendido) {
+          toast.success('Plazo del objeto extendido', {
+            description: `Nuevo plazo de ejecución: ${plazoExtendido.fechaInicio} → ${plazoExtendido.fechaFin}`,
+          })
+          onPlazoCambiado?.()
+        }
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'Error al guardar la actividad')
       }
     },
-    [crear, actualizar, crearDependencia, eliminarDependencia],
+    [crear, actualizar, crearDependencia, eliminarDependencia, onPlazoCambiado],
   )
 
   const eliminarActividad = useCallback(
@@ -232,15 +256,50 @@ export function PanelCronogramaActividades({
       filas: Parameters<typeof importar>[0],
       origen: 'EXCEL' | 'IMAGEN' | 'MANUAL',
       nombreArchivo: string | null,
+      extenderPlazo?: boolean,
     ) => {
       try {
-        const n = await importar(filas, origen, nombreArchivo)
-        toast.success(`${n} actividades importadas al cronograma`)
+        const r = await importar(filas, origen, nombreArchivo, extenderPlazo)
+        toast.success(`${r.importadas} actividades importadas al cronograma`)
+        // v1.29.0: el plazo del objeto se ensanchó al rango del
+        // cronograma importado: avisar y refrescar.
+        if (r.plazoExtendido) {
+          toast.success('Plazo del objeto extendido', {
+            description: `Nuevo plazo de ejecución: ${r.plazoExtendido.fechaInicio} → ${r.plazoExtendido.fechaFin}`,
+          })
+          onPlazoCambiado?.()
+        }
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'Error al importar')
       }
     },
-    [importar],
+    [importar, onPlazoCambiado],
+  )
+
+  // v1.29.0: actividades YA guardadas cuyas fechas quedaron fuera
+  // del plazo actual (p. ej. el plazo se editó y se estrechó): el
+  // vínculo al 100 % se restaura extendiendo el plazo desde aquí.
+  const extensionPendiente = useMemo(
+    () =>
+      actividades.length > 0 && plazoObjeto
+        ? calcularExtensionPlazo(actividades, plazoObjeto)
+        : null,
+    [actividades, plazoObjeto],
+  )
+
+  const aplicarExtension = useCallback(
+    async (inicio: string, fin: string) => {
+      if (!onActualizarPlazo) return
+      try {
+        await onActualizarPlazo(inicio, fin)
+        toast.success('Plazo del objeto extendido', {
+          description: `Nuevo plazo de ejecución: ${inicio} → ${fin}`,
+        })
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Error al extender el plazo')
+      }
+    },
+    [onActualizarPlazo],
   )
 
   const progresoPromedio = useMemo(() => {
@@ -266,7 +325,7 @@ export function PanelCronogramaActividades({
                 El plazo del objeto desglosado en actividades constructivas: plan, avance real,
                 dependencias y financiamiento. Los atrasos y la ruta crítica se calculan solos.
                 {plazoRangoTexto
-                  ? ` Las fechas de las actividades quedan dentro del plazo del objeto (${plazoRangoTexto}) — vínculo al 100 % con su cronograma de ejecución.`
+                  ? ` Las fechas de las actividades quedan dentro del plazo del objeto (${plazoRangoTexto}) — vínculo al 100 % con su cronograma de ejecución; si un cronograma más largo lo necesita, el plazo se extiende desde aquí.`
                   : ' El objeto no tiene plazo definido: fije las fechas de su cronograma de ejecución para acotar las actividades.'}
               </CardDescription>
             </div>
@@ -385,6 +444,36 @@ export function PanelCronogramaActividades({
             </div>
           ) : null}
 
+          {/* v1.29.0: actividades guardadas fuera del plazo actual
+              (el plazo se editó y quedó más corto): ofrecer la
+              extensión desde aquí para restaurar el vínculo. */}
+          {extensionPendiente && onActualizarPlazo && actividades.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 p-2 text-xs text-yellow-600 dark:text-yellow-400">
+              <span className="inline-flex items-start gap-1.5">
+                <TriangleAlert className="mt-0.5 size-3.5 flex-shrink-0" aria-hidden />
+                <span>
+                  Hay actividades con fechas fuera del plazo actual ({extensionPendiente.rangoActual}).
+                  Extienda el plazo del objeto para restaurar el vínculo al 100&nbsp;%.
+                </span>
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                disabled={mutando}
+                onClick={() =>
+                  void aplicarExtension(
+                    isoSoloFecha(extensionPendiente.nuevoInicio),
+                    isoSoloFecha(extensionPendiente.nuevoFin),
+                  )
+                }
+              >
+                <CalendarRange className="size-3.5" aria-hidden />
+                Extender el plazo ({extensionPendiente.rangoPropuesto})
+              </Button>
+            </div>
+          ) : null}
+
           {/* === VISTA ACTIVA === */}
           {cargando ? (
             <div className="flex h-48 items-center justify-center rounded-lg border border-dashed">
@@ -494,7 +583,9 @@ export function PanelCronogramaActividades({
         ocupado={mutando}
         plazoObjeto={plazoObjeto}
         onCerrar={() => setDlgExcel(false)}
-        onImportar={(filas, origen, nombre) => importarFilas(filas, origen, nombre)}
+        onImportar={(filas, origen, nombre, extenderPlazo) =>
+          importarFilas(filas, origen, nombre, extenderPlazo)
+        }
       />
       <DialogoImportarImagen
         abierto={dlgImagen}
@@ -502,7 +593,9 @@ export function PanelCronogramaActividades({
         modalidad={modalidad}
         plazoObjeto={plazoObjeto}
         onCerrar={() => setDlgImagen(false)}
-        onImportar={(filas, origen, nombre) => importarFilas(filas, origen, nombre)}
+        onImportar={(filas, origen, nombre, extenderPlazo) =>
+          importarFilas(filas, origen, nombre, extenderPlazo)
+        }
       />
     </motion.div>
   )

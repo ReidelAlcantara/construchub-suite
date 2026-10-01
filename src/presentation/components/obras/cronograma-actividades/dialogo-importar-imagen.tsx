@@ -20,9 +20,10 @@
 // ===================================================================
 
 import { useMemo, useRef, useState } from 'react'
-import { ImagePlus, Loader2, ZoomIn, ZoomOut, TriangleAlert, Eraser, CalendarRange } from 'lucide-react'
+import { ImagePlus, Loader2, ZoomIn, ZoomOut, TriangleAlert, Eraser, CalendarRange, UnfoldVertical } from 'lucide-react'
 import {
   parsearFilasTexto,
+  calcularExtensionPlazo,
   validarActividadEnPlazo,
   type FilaImportada,
   type PlazoObjeto,
@@ -47,12 +48,16 @@ interface DialogoImportarImagenProps {
   modalidad: ModalidadDiasPlazo
   /** Plazo del objeto (cronograma de ejecución): las filas con
    *  fechas fuera de él se marcan y el servidor las descarta
-   *  (vínculo al 100 %, v1.28.2). */
+   *  (vínculo al 100 %, v1.28.2) — o se extiende el plazo del
+   *  objeto al rango importado si el usuario lo pide (v1.29.0). */
   plazoObjeto?: PlazoObjeto
   onImportar: (
     filas: FilaImportada[],
     origen: 'IMAGEN',
     nombreArchivo: string | null,
+    /** v1.29.0: ENSANCHAR el plazo del objeto al rango de las
+     *  filas, en vez de descartar las que caen fuera. */
+    extenderPlazo: boolean,
   ) => Promise<void>
 }
 
@@ -74,6 +79,9 @@ export function DialogoImportarImagen({
   const [zoom, setZoom] = useState(1)
   const [texto, setTexto] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // v1.29.0: extender el plazo del objeto al rango transcrito (en
+  // vez de descartar las filas fuera de él).
+  const [extender, setExtender] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const filas = useMemo(() => (texto.trim() ? parsearFilasTexto(texto, modalidad) : []), [texto, modalidad])
@@ -97,6 +105,13 @@ export function DialogoImportarImagen({
     [plazoObjeto],
   )
 
+  // v1.29.0: propuesta de ENSANCHAR el plazo del objeto para cubrir
+  // las fechas de las filas válidas (null si todas caen dentro).
+  const extension = useMemo(
+    () => (plazoObjeto ? calcularExtensionPlazo(validas, plazoObjeto) : null),
+    [validas, plazoObjeto],
+  )
+
   const reiniciar = () => {
     if (urlImagen) URL.revokeObjectURL(urlImagen)
     setUrlImagen(null)
@@ -104,6 +119,7 @@ export function DialogoImportarImagen({
     setZoom(1)
     setTexto('')
     setError(null)
+    setExtender(false)
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -242,7 +258,9 @@ export function DialogoImportarImagen({
               El orden de las columnas da igual: fechas, «45d», «2 semanas», costos y «30%» se
               detectan solos. Las líneas que empiezan por «hito» se importan como hitos (rombo).
               {textoPlazo
-                ? ` Las fechas deben caer dentro del plazo del objeto (${textoPlazo}): las filas fuera de él se marcan en rojo y no se importan.`
+                ? extender && extension
+                  ? ` El plazo del objeto se EXTENDERÁ a ${extension.rangoPropuesto}: todas las filas entran y ninguna fecha queda fuera (vínculo al 100 %).`
+                  : ` Las fechas deben caer dentro del plazo del objeto (${textoPlazo}): las filas fuera de él se marcan en rojo, se descartan… o extienda el plazo con la casilla de abajo.`
                 : ''}
             </p>
 
@@ -265,10 +283,16 @@ export function DialogoImportarImagen({
                       {conAviso.length} con avisos
                     </span>
                   ) : null}
-                  {fueraPlazo.size > 0 && textoPlazo ? (
+                  {fueraPlazo.size > 0 && textoPlazo && !extender ? (
                     <span className="inline-flex items-center gap-1 text-destructive">
                       <TriangleAlert className="size-3.5" />
                       {fueraPlazo.size} fuera del plazo
+                    </span>
+                  ) : null}
+                  {extender && extension ? (
+                    <span className="inline-flex items-center gap-1 text-primary">
+                      <UnfoldVertical className="size-3.5" aria-hidden />
+                      el plazo del objeto se extiende
                     </span>
                   ) : null}
                   {textoPlazo ? (
@@ -278,6 +302,48 @@ export function DialogoImportarImagen({
                     </span>
                   ) : null}
                 </div>
+
+                {/* v1.29.0: la transcripción se sale del plazo del
+                    objeto — ofrecer ENSANCHARLO para conservar todas
+                    las filas (o desmarcar y descartar las que sobran). */}
+                {extension ? (
+                  <label
+                    className={cn(
+                      'flex cursor-pointer items-start gap-2 rounded-md border p-2 text-xs',
+                      extender
+                        ? 'border-primary/40 bg-primary/10'
+                        : 'border-yellow-500/40 bg-yellow-500/10',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={extender}
+                      onChange={(e) => setExtender(e.target.checked)}
+                      className="mt-0.5 size-3.5 accent-primary"
+                      aria-label="Extender el plazo del objeto al rango transcrito"
+                    />
+                    <span className="min-w-0">
+                      <span
+                        className={cn(
+                          'font-medium',
+                          extender ? 'text-primary' : 'text-yellow-600 dark:text-yellow-400',
+                        )}
+                      >
+                        Extender el plazo del objeto a {extension.rangoPropuesto}
+                      </span>
+                      <span className="block text-[0.625rem] leading-snug text-muted-foreground">
+                        {fueraPlazo.size}{' '}
+                        {fueraPlazo.size === 1
+                          ? 'fila transcrita cae fuera'
+                          : 'filas transcritas caen fuera'}{' '}
+                        del plazo vigente ({extension.rangoActual}). Marcada: se importan TODAS las
+                        filas y el plazo de ejecución del objeto se actualiza en la misma operación.
+                        Desmarcada: esas filas se descartan.
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
+
                 <div className="max-h-40 overflow-auto rounded-md border">
                   <div className="min-w-max text-[0.6875rem]">
                     <div className="grid grid-cols-[5rem_1fr_5.5rem_5.5rem_4rem_5.5rem_3.5rem_2.5rem] gap-1 border-b bg-muted/40 px-2 py-1 font-medium text-muted-foreground">
@@ -296,11 +362,13 @@ export function DialogoImportarImagen({
                         className={cn(
                           'grid grid-cols-[5rem_1fr_5.5rem_5.5rem_4rem_5.5rem_3.5rem_2.5rem] gap-1 border-b border-border/40 px-2 py-1',
                           !f.nombre.trim() && 'opacity-50',
-                          fueraPlazo.has(i) && 'bg-destructive/10',
+                          fueraPlazo.has(i) && !extender && 'bg-destructive/10',
                         )}
                         title={
-                          fueraPlazo.has(i)
-                            ? `Fuera del plazo del objeto (${textoPlazo}): no se importará`
+                          fueraPlazo.has(i) && !extender
+                            ? `Fuera del plazo del objeto (${textoPlazo}): no se importará${
+                                extension ? ' — o extienda el plazo para conservarla' : ''
+                              }`
                             : f.advertencia
                         }
                       >
@@ -329,13 +397,15 @@ export function DialogoImportarImagen({
             size="sm"
             disabled={ocupado || validas.length === 0}
             onClick={async () => {
-              await onImportar(validas, 'IMAGEN', nombreArchivo)
+              await onImportar(validas, 'IMAGEN', nombreArchivo, extender && Boolean(extension))
               reiniciar()
               onCerrar()
             }}
           >
             {ocupado ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-            Importar {validas.length} {validas.length === 1 ? 'actividad' : 'actividades'}
+            {extender && extension
+              ? `Importar ${validas.length} ${validas.length === 1 ? 'actividad' : 'actividades'} y extender el plazo`
+              : `Importar ${validas.length} ${validas.length === 1 ? 'actividad' : 'actividades'}`}
           </Button>
         </DialogFooter>
       </DialogContent>

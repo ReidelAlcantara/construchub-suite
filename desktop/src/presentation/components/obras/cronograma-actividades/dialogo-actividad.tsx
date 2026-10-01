@@ -16,9 +16,10 @@
 // ===================================================================
 
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Plus, Trash2, Milestone, CalendarRange } from 'lucide-react'
+import { Loader2, Plus, Trash2, Milestone, CalendarRange, UnfoldVertical } from 'lucide-react'
 import {
   TIPOS_RELACION,
+  calcularExtensionPlazo,
   validarActividadEnPlazo,
   type DatosActividad,
   type DatosDependencia,
@@ -75,6 +76,9 @@ interface DialogoActividadProps {
       costoPlanificado: number | null
       costoEjecutado: number | null
       responsable: string | null
+      /** v1.29.0: ensanchar el plazo del objeto (solo hacia afuera)
+       *  para cubrir estas fechas antes de validar en el servidor. */
+      extenderPlazo?: boolean
     }
     /** Dependencias nuevas/editadas a aplicar tras guardar. */
     dependenciasNuevas: { predecesoraId: string; tipo: TipoRelacion; lagDias: number }[]
@@ -127,12 +131,16 @@ export function DialogoActividad({
   const [responsable, setResponsable] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [deps, setDeps] = useState<FilaDep[]>([])
+  // v1.29.0: el usuario pidió ENSANCHAR el plazo del objeto para
+  // cubrir las fechas de esta actividad (solo hacia afuera).
+  const [extender, setExtender] = useState(false)
 
   // Cargar valores al abrir.
   useEffect(() => {
     if (!abierto) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- inicializa el formulario desde la actividad (patrón de los diálogos de edición)
     setError(null)
+    setExtender(false)
     if (actividad) {
       setCodigo(actividad.codigo ?? '')
       setNombre(actividad.nombre)
@@ -180,6 +188,39 @@ export function DialogoActividad({
     [actividades, actividad?.id],
   )
 
+  // v1.29.0: propuesta para ENSANCHAR el plazo del objeto según las
+  // fechas actuales del formulario (null si ya caen dentro).
+  const propuestaExt = useMemo(
+    () =>
+      plazoISO
+        ? calcularExtensionPlazo(
+            [
+              {
+                fechaInicio: fechaInicio || null,
+                fechaFin: fechaFin || null,
+                fechaFinReal: fechaFinReal || null,
+              },
+            ],
+            plazoISO,
+          )
+        : null,
+    [plazoISO, fechaInicio, fechaFin, fechaFinReal],
+  )
+
+  // Límites del calendario: el plazo vigente… o el AMPLIADO cuando
+  // el usuario decidió extender (así el selector puede llegar a las
+  // fechas nuevas, v1.29.0).
+  const limites = useMemo(() => {
+    if (!plazoISO) return null
+    if (extender && propuestaExt) {
+      return {
+        inicio: isoSoloFecha(propuestaExt.nuevoInicio),
+        fin: isoSoloFecha(propuestaExt.nuevoFin),
+      }
+    }
+    return plazoISO
+  }, [plazoISO, extender, propuestaExt])
+
   const nombreDe = (id: string) => {
     const a = actividades.find((x) => x.id === id)
     return a ? `${a.codigo ? `${a.codigo} — ` : ''}${a.nombre}` : '?'
@@ -213,7 +254,10 @@ export function DialogoActividad({
     }
     // VÍNCULO TOTAL con el cronograma de ejecución del objeto
     // (v1.28.2): ninguna fecha puede salirse del plazo.
-    if (plazoISO) {
+    // v1.29.0: si el usuario pidió EXTENDER el plazo y hay una
+    // propuesta, la validación local cede — el servidor ensancha el
+    // plazo (solo hacia afuera) y valida contra él.
+    if (plazoISO && !(extender && propuestaExt)) {
       const v = validarActividadEnPlazo(
         { fechaInicio: fechaInicio || null, fechaFin: fechaFin || null, fechaFinReal: fechaFinReal || null },
         plazoISO,
@@ -244,6 +288,7 @@ export function DialogoActividad({
         costoPlanificado: costoPlan.trim() === '' ? null : Number(costoPlan),
         costoEjecutado: costoEjec.trim() === '' ? null : Number(costoEjec),
         responsable: responsable.trim() || null,
+        extenderPlazo: extender && propuestaExt ? true : undefined,
       },
       dependenciasNuevas: deps.map((d) => ({
         predecesoraId: d.predecesoraId,
@@ -342,8 +387,8 @@ export function DialogoActividad({
                   type="date"
                   value={fechaInicio}
                   onChange={(e) => setFechaInicio(e.target.value)}
-                  min={plazoISO?.inicio}
-                  max={plazoISO?.fin}
+                  min={limites?.inicio}
+                  max={limites?.fin}
                   className="h-8 text-xs"
                 />
               </div>
@@ -358,8 +403,8 @@ export function DialogoActividad({
                       type="date"
                       value={fechaFin}
                       onChange={(e) => setFechaFin(e.target.value)}
-                      min={plazoISO?.inicio}
-                      max={plazoISO?.fin}
+                      min={limites?.inicio}
+                      max={limites?.fin}
                       className="h-8 text-xs"
                     />
                   </div>
@@ -388,10 +433,28 @@ export function DialogoActividad({
             ) : (
               <p className="mt-1 text-[0.625rem] leading-snug text-muted-foreground">
                 {plazoISO
-                  ? `Las fechas deben caer DENTRO del plazo del objeto (${plazoISO.inicio} → ${plazoISO.fin}): es el vínculo al 100 % con su cronograma de ejecución.`
+                  ? `Las fechas deben caer DENTRO del plazo del objeto (${plazoISO.inicio} → ${plazoISO.fin}): es el vínculo al 100 % con su cronograma de ejecución. Si la actividad necesita ir más lejos, puede extender ese plazo aquí mismo.`
                   : 'El objeto aún no tiene plazo definido: fije las fechas de su cronograma de ejecución para acotar las actividades. Con inicio y fin, la duración se cuenta en días contables de la modalidad vigente.'}
               </p>
             )}
+
+            {/* v1.29.0: confirmación de la extensión del plazo. */}
+            {extender && propuestaExt ? (
+              <p className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 p-2 text-[0.6875rem] text-primary">
+                <UnfoldVertical className="size-3.5" aria-hidden />
+                <span>
+                  El plazo del objeto se EXTENDERÁ a {propuestaExt.rangoPropuesto} al guardar —
+                  cubriendo las fechas de esta actividad.{' '}
+                  <button
+                    type="button"
+                    className="underline underline-offset-2 hover:opacity-80"
+                    onClick={() => setExtender(false)}
+                  >
+                    No extender
+                  </button>
+                </span>
+              </p>
+            ) : null}
           </div>
 
           {/* === Avance real === */}
@@ -452,8 +515,8 @@ export function DialogoActividad({
                     type="date"
                     value={fechaFinReal}
                     onChange={(e) => setFechaFinReal(e.target.value)}
-                    min={plazoISO?.inicio}
-                    max={plazoISO?.fin}
+                    min={limites?.inicio}
+                    max={limites?.fin}
                     className="h-8 text-xs"
                   />
                 </div>
@@ -625,9 +688,26 @@ export function DialogoActividad({
           </div>
 
           {error ? (
-            <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-              {error}
-            </p>
+            <div className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+              <span>{error}</span>
+              {/* v1.29.0: la validación chocó con el plazo — ofrecer
+                  ENSANCHARLO en un clic (solo hacia afuera). */}
+              {propuestaExt ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1.5 self-start text-xs text-primary"
+                  onClick={() => {
+                    setExtender(true)
+                    setError(null)
+                  }}
+                >
+                  <UnfoldVertical className="size-3.5" aria-hidden />
+                  Extender el plazo del objeto a {propuestaExt.rangoPropuesto}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
 

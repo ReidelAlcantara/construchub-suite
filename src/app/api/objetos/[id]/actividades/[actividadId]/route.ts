@@ -13,7 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actividadCronogramaRepository, parsearFechaISO } from '@/data/repositories/actividades-cronograma'
-import { validarActividadEnPlazo } from '@/domain/cronograma-actividades'
+import { calcularExtensionPlazo, validarActividadEnPlazo } from '@/domain/cronograma-actividades'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -36,6 +36,10 @@ interface CambiosEntrada {
   costoPlanificado?: number | null
   costoEjecutado?: number | null
   responsable?: string | null
+  /** v1.29.0: pedir al servidor que ENSANCHE el plazo del objeto
+   *  para cubrir las fechas finales de la actividad antes de
+   *  validar. */
+  extenderPlazo?: boolean
 }
 
 export async function PATCH(
@@ -68,17 +72,35 @@ export async function PATCH(
     // (v1.28.2): se valida el resultado FINAL (lo que cambia + lo que
     // ya tenía la actividad), para que ninguna fecha quede fuera del
     // plazo [inicio, fin] del objeto.
+    // v1.29.0: con extenderPlazo=true el plazo del objeto se
+    // ENSANCHA primero (solo hacia afuera) para cubrir las fechas
+    // finales de la actividad, y luego se valida.
     const plazoBD = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
-    const validacion = validarActividadEnPlazo(
-      {
-        fechaInicio: body.fechaInicio !== undefined ? body.fechaInicio : actividad.fechaInicio,
-        fechaFin: body.fechaFin !== undefined ? body.fechaFin : actividad.fechaFin,
-        fechaInicioReal:
-          body.fechaInicioReal !== undefined ? body.fechaInicioReal : actividad.fechaInicioReal,
-        fechaFinReal: body.fechaFinReal !== undefined ? body.fechaFinReal : actividad.fechaFinReal,
-      },
-      { inicio: plazoBD.fechaInicio, fin: plazoBD.fechaFin },
-    )
+    const fechasFinales = {
+      fechaInicio: body.fechaInicio !== undefined ? body.fechaInicio : actividad.fechaInicio,
+      fechaFin: body.fechaFin !== undefined ? body.fechaFin : actividad.fechaFin,
+      fechaInicioReal:
+        body.fechaInicioReal !== undefined ? body.fechaInicioReal : actividad.fechaInicioReal,
+      fechaFinReal: body.fechaFinReal !== undefined ? body.fechaFinReal : actividad.fechaFinReal,
+    }
+    let plazoValidar = { inicio: plazoBD.fechaInicio, fin: plazoBD.fechaFin }
+    let plazoExtendido: { fechaInicio: string; fechaFin: string } | null = null
+    if (body.extenderPlazo === true) {
+      const propuesta = calcularExtensionPlazo([fechasFinales], plazoValidar)
+      if (propuesta) {
+        const nuevo = await actividadCronogramaRepository.extenderPlazoObjeto(
+          id,
+          propuesta.nuevoInicio,
+          propuesta.nuevoFin,
+        )
+        plazoValidar = { inicio: nuevo.fechaInicio, fin: nuevo.fechaFin }
+        plazoExtendido = {
+          fechaInicio: nuevo.fechaInicio.toISOString().slice(0, 10),
+          fechaFin: nuevo.fechaFin.toISOString().slice(0, 10),
+        }
+      }
+    }
+    const validacion = validarActividadEnPlazo(fechasFinales, plazoValidar)
     if (!validacion.ok) {
       return NextResponse.json(
         {
@@ -107,7 +129,7 @@ export async function PATCH(
       ...(body.costoEjecutado !== undefined ? { costoEjecutado: body.costoEjecutado } : {}),
       ...(body.responsable !== undefined ? { responsable: body.responsable?.trim() || null } : {}),
     })
-    return NextResponse.json({ actividad: actualizada })
+    return NextResponse.json({ actividad: actualizada, plazoExtendido })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar la actividad'
     return NextResponse.json({ error: mensaje }, { status: 400 })

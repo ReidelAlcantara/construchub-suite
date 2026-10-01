@@ -17,11 +17,12 @@
 // ===================================================================
 
 import { useMemo, useRef, useState } from 'react'
-import { FileSpreadsheet, Loader2, Upload, TriangleAlert, CalendarRange } from 'lucide-react'
+import { FileSpreadsheet, Loader2, Upload, TriangleAlert, CalendarRange, UnfoldVertical } from 'lucide-react'
 import {
   mapearColumnasExcel,
   filaDesdeExcel,
   parsearFilasTexto,
+  calcularExtensionPlazo,
   validarActividadEnPlazo,
   type FilaImportada,
   type MapaColumnas,
@@ -52,13 +53,17 @@ interface DialogoImportarExcelProps {
   ocupado?: boolean
   /** Plazo del objeto (cronograma de ejecución): las filas con
    *  fechas fuera de él se marcan y el servidor las descarta
-   *  (vínculo al 100 %, v1.28.2). */
+   *  (vínculo al 100 %, v1.28.2) — o se extiende el plazo del
+   *  objeto al rango importado si el usuario lo pide (v1.29.0). */
   plazoObjeto?: PlazoObjeto
-  /** Devuelve las filas validadas para el PUT masivo. */
+  /** Devuelve las filas validadas para el PUT masivo; el último
+   *  argumento pide al servidor ENSANCHAR el plazo del objeto
+   *  (v1.29.0). */
   onImportar: (
     filas: FilaImportada[],
     origen: 'EXCEL' | 'MANUAL',
     nombreArchivo: string | null,
+    extenderPlazo: boolean,
   ) => Promise<void>
 }
 
@@ -86,6 +91,9 @@ export function DialogoImportarExcel({
   const [mapa, setMapa] = useState<MapaColumnas | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
+  // v1.29.0: extender el plazo del objeto al rango del cronograma
+  // importado (en vez de descartar las filas fuera de él).
+  const [extender, setExtender] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const filas = useMemo(() => {
@@ -112,6 +120,16 @@ export function DialogoImportarExcel({
     return v.rangoTexto
   }, [plazoObjeto])
 
+  // v1.29.0: propuesta de ENSANCHAR el plazo del objeto para cubrir
+  // las fechas de las filas válidas (null si todas caen dentro).
+  const extension = useMemo(
+    () =>
+      plazoObjeto
+        ? calcularExtensionPlazo(filas.filter((f) => f.nombre.trim() !== ''), plazoObjeto)
+        : null,
+    [filas, plazoObjeto],
+  )
+
   const validas = filas.filter((f) => f.nombre.trim() !== '')
   const conAdvertencia = filas.filter((f) => f.advertencia)
 
@@ -121,6 +139,7 @@ export function DialogoImportarExcel({
     setEncabezados([])
     setMapa(null)
     setError(null)
+    setExtender(false)
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -266,10 +285,16 @@ export function DialogoImportarExcel({
                     {conAdvertencia.length} con avisos
                   </span>
                 ) : null}
-                {fueraPlazo.size > 0 && textoPlazo ? (
+                {fueraPlazo.size > 0 && textoPlazo && !extender ? (
                   <span className="inline-flex items-center gap-1 text-destructive">
                     <TriangleAlert className="size-3.5" />
                     {fueraPlazo.size} fuera del plazo del objeto
+                  </span>
+                ) : null}
+                {extender && extension ? (
+                  <span className="inline-flex items-center gap-1 text-primary">
+                    <UnfoldVertical className="size-3.5" aria-hidden />
+                    el plazo del objeto se extiende
                   </span>
                 ) : null}
                 {textoPlazo ? (
@@ -279,6 +304,48 @@ export function DialogoImportarExcel({
                   </span>
                 ) : null}
               </div>
+
+              {/* v1.29.0: el cronograma importado se sale del plazo
+                  del objeto — ofrecer ENSANCHARLO para conservar todas
+                  las filas (o desmarcar y descartar las que sobran). */}
+              {extension ? (
+                <label
+                  className={cn(
+                    'flex cursor-pointer items-start gap-2 rounded-md border p-2 text-xs',
+                    extender
+                      ? 'border-primary/40 bg-primary/10'
+                      : 'border-yellow-500/40 bg-yellow-500/10',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={extender}
+                    onChange={(e) => setExtender(e.target.checked)}
+                    className="mt-0.5 size-3.5 accent-primary"
+                    aria-label="Extender el plazo del objeto al rango del cronograma importado"
+                  />
+                  <span className="min-w-0">
+                    <span
+                      className={cn(
+                        'font-medium',
+                        extender ? 'text-primary' : 'text-yellow-600 dark:text-yellow-400',
+                      )}
+                    >
+                      Extender el plazo del objeto a {extension.rangoPropuesto}
+                    </span>
+                    <span className="block text-[0.625rem] leading-snug text-muted-foreground">
+                      {fueraPlazo.size}{' '}
+                      {fueraPlazo.size === 1
+                        ? 'fila del cronograma cae fuera'
+                        : 'filas del cronograma caen fuera'}{' '}
+                      del plazo vigente ({extension.rangoActual}). Marcada: se importan TODAS las
+                      filas y el plazo de ejecución del objeto se actualiza en la misma operación.
+                      Desmarcada: esas filas se descartan.
+                    </span>
+                  </span>
+                </label>
+              ) : null}
+
               <div className="max-h-56 overflow-auto rounded-md border">
                 <div className="min-w-max text-[0.6875rem]">
                   <div className="grid grid-cols-[5rem_1fr_5.5rem_5.5rem_4rem_5.5rem_3.5rem] gap-1 border-b bg-muted/40 px-2 py-1 font-medium text-muted-foreground">
@@ -296,11 +363,13 @@ export function DialogoImportarExcel({
                       className={cn(
                         'grid grid-cols-[5rem_1fr_5.5rem_5.5rem_4rem_5.5rem_3.5rem] gap-1 border-b border-border/40 px-2 py-1',
                         !f.nombre.trim() && 'opacity-50',
-                        fueraPlazo.has(i) && 'bg-destructive/10',
+                        fueraPlazo.has(i) && !extender && 'bg-destructive/10',
                       )}
                       title={
-                        fueraPlazo.has(i)
-                          ? `Fuera del plazo del objeto (${textoPlazo}): no se importará`
+                        fueraPlazo.has(i) && !extender
+                          ? `Fuera del plazo del objeto (${textoPlazo}): no se importará${
+                              extension ? ' — o extienda el plazo para conservarla' : ''
+                            }`
                           : f.advertencia
                       }
                     >
@@ -319,7 +388,9 @@ export function DialogoImportarExcel({
                 Las fechas aceptan DD/MM/AAAA, AAAA-MM-DD y seriales de Excel. Los números aceptan
                 formato cubano (1.234,56) y americano. Filas sin nombre se descartan.
                 {textoPlazo
-                  ? ` Las fechas deben caer dentro del plazo del objeto (${textoPlazo}): las filas fuera de él se marcan en rojo y no se importan.`
+                  ? extender && extension
+                    ? ` El plazo del objeto se EXTENDERÁ a ${extension.rangoPropuesto}: todas las filas entran y ninguna fecha queda fuera (vínculo al 100 %).`
+                    : ` Las fechas deben caer dentro del plazo del objeto (${textoPlazo}): las filas fuera de él se marcan en rojo, se descartan… o extienda el plazo con la casilla de arriba.`
                   : ''}
               </p>
             </div>
@@ -369,13 +440,15 @@ export function DialogoImportarExcel({
             size="sm"
             disabled={ocupado || procesando || validas.length === 0}
             onClick={async () => {
-              await onImportar(validas, 'EXCEL', nombreArchivo)
+              await onImportar(validas, 'EXCEL', nombreArchivo, extender && Boolean(extension))
               reiniciar()
               onCerrar()
             }}
           >
             {ocupado ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-            Importar {validas.length} {validas.length === 1 ? 'actividad' : 'actividades'}
+            {extender && extension
+              ? `Importar ${validas.length} ${validas.length === 1 ? 'actividad' : 'actividades'} y extender el plazo`
+              : `Importar ${validas.length} ${validas.length === 1 ? 'actividad' : 'actividades'}`}
           </Button>
         </DialogFooter>
       </DialogContent>

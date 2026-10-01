@@ -23,6 +23,7 @@ import {
   restarDiasContables,
   duracionPlan,
   validarActividadEnPlazo,
+  calcularExtensionPlazo,
   type DatosActividad,
   type DatosDependencia,
 } from '../src/domain/cronograma-actividades'
@@ -300,6 +301,61 @@ const vVarias = validarActividadEnPlazo(
   PLAZO,
 )
 ok(!vVarias.ok && vVarias.errores.length === 2, `dos errores cuando inicio y fin salen (obtuvo ${vVarias.errores.length})`)
+
+console.log('\n=== 19. Extensión del plazo desde el cronograma (calcularExtensionPlazo) ===')
+const extDentro = calcularExtensionPlazo(
+  [{ fechaInicio: '2026-02-01', fechaFin: '2026-03-15' }],
+  PLAZO,
+)
+ok(extDentro === null, 'fechas dentro del plazo: nada que extender')
+
+const extSinPlazo = calcularExtensionPlazo([{ fechaInicio: '1999-01-01' }], { inicio: null, fin: null })
+ok(extSinPlazo === null, 'objeto sin plazo: sin propuesta')
+
+const extVacio = calcularExtensionPlazo([], PLAZO)
+ok(extVacio === null, 'sin fechas: sin propuesta')
+
+// Cronograma importado más largo: fin después del plazo.
+const extFin = calcularExtensionPlazo(
+  [
+    { fechaInicio: '2026-02-01', fechaFin: '2026-03-15' },
+    { fechaInicio: '2026-11-01', fechaFin: '2027-03-20' },
+  ],
+  PLAZO,
+)
+ok(extFin !== null, 'fin posterior al plazo: hay propuesta')
+if (extFin) {
+  ok(extFin.ampliaFin === true && extFin.ampliaInicio === false, 'solo amplia el fin')
+  ok(extFin.nuevoInicio.getTime() === H('2026-01-05').getTime(), 'inicio se mantiene (no estrecha)')
+  ok(extFin.nuevoFin.getTime() === H('2027-03-20').getTime(), 'fin = fecha más tardía')
+  ok(extFin.rangoPropuesto === '5/1/2026 → 20/3/2027', `rango propuesto legible (obtuvo "${extFin.rangoPropuesto}")`)
+  ok(extFin.rangoActual === '5/1/2026 → 20/12/2026', `rango actual legible (obtuvo "${extFin.rangoActual}")`)
+}
+
+// Actividad que empieza antes del plazo: se adelanta el inicio.
+const extInicio = calcularExtensionPlazo(
+  [{ fechaInicio: '2025-11-10', fechaFin: '2026-02-01' }],
+  PLAZO,
+)
+ok(extInicio !== null && extInicio.ampliaInicio === true && extInicio.ampliaFin === false, 'solo amplia el inicio')
+ok(extInicio?.nuevoInicio.getTime() === H('2025-11-10').getTime(), 'nuevo inicio = fecha más temprana')
+ok(extInicio?.nuevoFin.getTime() === H('2026-12-20').getTime(), 'fin se mantiene (no estrecha)')
+
+// Ambos lados + fechas reales cuentan.
+const extAmbos = calcularExtensionPlazo(
+  [{ fechaInicio: '2025-10-01', fechaFinReal: '2027-06-15' }],
+  PLAZO,
+)
+ok(extAmbos !== null && extAmbos.ampliaInicio && extAmbos.ampliaFin, 'amplia por ambos lados')
+ok(extAmbos?.nuevoInicio.getTime() === H('2025-10-01').getTime(), 'inicio = min de TODAS las fechas')
+ok(extAmbos?.nuevoFin.getTime() === H('2027-06-15').getTime(), 'fin = max de TODAS las fechas (incluye la real)')
+
+// Nunca estrecha: aunque todas las fechas queden a media ventana, no propone nada.
+const extMedia = calcularExtensionPlazo(
+  [{ fechaInicio: '2026-03-01', fechaFin: '2026-04-01' }],
+  PLAZO,
+)
+ok(extMedia === null, 'nunca propone estrechar el plazo')
 
 console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)
 process.exit(fallos === 0 ? 0 : 1)

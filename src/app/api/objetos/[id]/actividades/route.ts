@@ -16,7 +16,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actividadCronogramaRepository, parsearFechaISO } from '@/data/repositories/actividades-cronograma'
-import { validarActividadEnPlazo } from '@/domain/cronograma-actividades'
+import { calcularExtensionPlazo, validarActividadEnPlazo } from '@/domain/cronograma-actividades'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -34,6 +34,9 @@ interface FilaEntrada {
   progreso?: number | null
   costoPlanificado?: number | null
   responsable?: string | null
+  /** v1.29.0: pedir al servidor que ENSANCHE el plazo del objeto
+   *  para cubrir las fechas de esta fila antes de validar. */
+  extenderPlazo?: boolean
 }
 
 /** Plazo del objeto para el vínculo total (nulls si no tiene fechas). */
@@ -58,6 +61,11 @@ function validarFila(f: FilaEntrada, plazo: PlazoBD | null): string | null {
     if (!v.ok) return v.errores[0] ?? 'fuera del plazo del objeto'
   }
   return null
+}
+
+/** "YYYY-MM-DD" de un Date a medianoche UTC. */
+function isoDia(d: Date): string {
+  return d.toISOString().slice(0, 10)
 }
 
 export async function GET(
@@ -109,8 +117,26 @@ export async function POST(
 
     // VÍNCULO TOTAL con el cronograma de ejecución del objeto
     // (v1.28.2): toda fecha de la actividad dentro del plazo.
+    // v1.29.0: con extenderPlazo=true el servidor ENSANCHA primero el
+    // plazo del objeto (solo hacia afuera) para cubrir las fechas de
+    // esta actividad, y luego valida — así el vínculo se mantiene al
+    // 100 % sin descartar datos.
     const plazoBD = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
-    const validacion = validarActividadEnPlazo(body, aPlazoObjeto(plazoBD))
+    let plazoValidar = aPlazoObjeto(plazoBD)
+    let plazoExtendido: { fechaInicio: string; fechaFin: string } | null = null
+    if (body.extenderPlazo === true) {
+      const propuesta = calcularExtensionPlazo([body], plazoValidar)
+      if (propuesta) {
+        const nuevo = await actividadCronogramaRepository.extenderPlazoObjeto(
+          id,
+          propuesta.nuevoInicio,
+          propuesta.nuevoFin,
+        )
+        plazoValidar = { inicio: nuevo.fechaInicio, fin: nuevo.fechaFin }
+        plazoExtendido = { fechaInicio: isoDia(nuevo.fechaInicio), fechaFin: isoDia(nuevo.fechaFin) }
+      }
+    }
+    const validacion = validarActividadEnPlazo(body, plazoValidar)
     if (!validacion.ok) {
       return NextResponse.json(
         {
@@ -134,7 +160,7 @@ export async function POST(
       costoPlanificado: body.costoPlanificado ?? null,
       responsable: body.responsable?.trim() || null,
     })
-    return NextResponse.json({ actividad }, { status: 201 })
+    return NextResponse.json({ actividad, plazoExtendido }, { status: 201 })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al crear la actividad'
     return NextResponse.json({ error: mensaje }, { status: 400 })
@@ -160,6 +186,10 @@ export async function PUT(
       filas?: FilaEntrada[]
       origen?: 'EXCEL' | 'IMAGEN' | 'MANUAL'
       nombreArchivo?: string | null
+      /** v1.29.0: ENSANCHAR el plazo del objeto para cubrir TODAS las
+       *  fechas del cronograma importado, en lugar de descartar las
+       *  filas que caen fuera de él. */
+      extenderPlazo?: boolean
     }
     const filas = body.filas ?? []
     if (filas.length === 0) {
@@ -173,7 +203,24 @@ export async function PUT(
     // VÍNCULO TOTAL con el cronograma de ejecución (v1.28.2): las
     // filas con fechas fuera del plazo del objeto se descartan con
     // su advertencia (la importación es transaccional y auditada).
-    const plazo = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
+    // v1.29.0: con extenderPlazo=true el plazo del objeto se
+    // ENSANCHA primero (solo hacia afuera) al rango del cronograma
+    // importado — así entran TODAS las filas y el vínculo sigue
+    // intacto.
+    let plazo = await actividadCronogramaRepository.obtenerPlazoObjeto(id)
+    let plazoExtendido: { fechaInicio: string; fechaFin: string } | null = null
+    if (body.extenderPlazo === true) {
+      const propuesta = calcularExtensionPlazo(filas, aPlazoObjeto(plazo))
+      if (propuesta) {
+        const nuevo = await actividadCronogramaRepository.extenderPlazoObjeto(
+          id,
+          propuesta.nuevoInicio,
+          propuesta.nuevoFin,
+        )
+        plazo = { fechaInicio: nuevo.fechaInicio, fechaFin: nuevo.fechaFin }
+        plazoExtendido = { fechaInicio: isoDia(nuevo.fechaInicio), fechaFin: isoDia(nuevo.fechaFin) }
+      }
+    }
 
     // Separar válidas de inválidas (las inválidas se informan).
     const validas: FilaEntrada[] = []
@@ -216,7 +263,7 @@ export async function PUT(
       },
     )
     return NextResponse.json(
-      { importadas: resultado.actividades.length, actividades: resultado.actividades, importacionId: resultado.importacionId, problemas },
+      { importadas: resultado.actividades.length, actividades: resultado.actividades, importacionId: resultado.importacionId, problemas, plazoExtendido },
       { status: 201 },
     )
   } catch (error) {

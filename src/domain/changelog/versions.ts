@@ -24,10 +24,28 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.28.2'
+export const VERSION_ACTUAL = '1.29.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.28.2 — Actual ===
+  // === v1.29.0 — Actual ===
+  {
+    version: '1.29.0',
+    fecha: '2026-10-01',
+    titulo: 'El plazo del objeto se extiende desde el propio cronograma de actividades',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'EXTENSIÓN DEL PLAZO DESDE EL CRONOGRAMA DE ACTIVIDADES: al importar un cronograma más largo (Excel o imagen) cuyas fechas se salen del plazo vigente, se ofrece la casilla «Extender el plazo del objeto a X → Y» — marcada, se importan TODAS las filas y el plazo de ejecución (fechaInicio/fechaFin) se actualiza en la misma operación del servidor, sin descartar datos y manteniendo el vínculo al 100 % de v1.28.2. Desmarcada, el comportamiento anterior: las filas fuera se descartan con su aviso. La ampliación SOLO ensancha (nunca estrecha) y cubre plan y fechas reales.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'El diálogo de crear/editar actividad ahora ofrece «Extender el plazo del objeto a X → Y» justo cuando la validación choca con el plazo: un clic amplía la ventana (solo hacia afuera), el calendario se relaja al nuevo rango y se confirma la ampliación antes de guardar; el servidor la aplica y valida contra el plazo nuevo. Además, si actividades YA guardadas quedan fuera de un plazo editado (p. ej. se estrechó desde el cronograma de ejecución), el panel del cronograma lo detecta y muestra el botón «Extender el plazo» que restaura el vínculo; el nuevo rango viaja de vuelta al detalle del objeto y a la consolidación de la obra.',
+      },
+    ],
+  },
+  // === v1.28.2 ===
   {
     version: '1.28.2',
     fecha: '2026-10-01',

@@ -454,6 +454,98 @@ export function validarActividadEnPlazo(
 }
 
 // -------------------------------------------------------------------
+// EXTENSIÓN DEL PLAZO DESDE EL CRONOGRAMA DE ACTIVIDADES (v1.29.0)
+// -------------------------------------------------------------------
+// El vínculo al 100 % (v1.28.2) mantiene TODAS las fechas de las
+// actividades dentro del plazo del objeto. Cuando un cronograma
+// LEGÍTIMAMENTE necesita ir más lejos (importación de un cronograma
+// ya elaborado más largo, una actividad real que se alargó…), en
+// vez de descartar datos se ofrece ACTUALIZAR el plazo del propio
+// objeto desde aquí: calcularExtensionPlazo() propone la ventana
+// MÍNIMA que ensancha [inicio, fin] para cubrir todas las fechas.
+// El servidor la aplica ANTES de validar, en la misma operación.
+
+/** Cualquier objeto con las cuatro fechas de una actividad. */
+export interface FechasActividadLike {
+  fechaInicio?: string | Date | null
+  fechaFin?: string | Date | null
+  fechaInicioReal?: string | Date | null
+  fechaFinReal?: string | Date | null
+}
+
+/** Propuesta de ampliación del plazo del objeto. */
+export interface PropuestaExtensionPlazo {
+  /** Plazo actual del objeto. */
+  inicioActual: Date
+  finActual: Date
+  /** Plazo ampliado: SOLO ensancha (nunca estrecha) para cubrir
+   *  todas las fechas recibidas. */
+  nuevoInicio: Date
+  nuevoFin: Date
+  /** Hay fechas anteriores al inicio del plazo (se adelanta). */
+  ampliaInicio: boolean
+  /** Hay fechas posteriores al fin del plazo (se pospone). */
+  ampliaFin: boolean
+  /** Rango actual legible: "5/1/2026 → 20/12/2026". */
+  rangoActual: string
+  /** Rango propuesto legible. */
+  rangoPropuesto: string
+}
+
+/**
+ * Calcula la EXTENSIÓN del plazo del objeto necesaria para cubrir
+ * TODAS las fechas (plan y real) de las actividades/filas dadas.
+ *
+ *   - null si no hace falta extender: objeto sin plazo definido
+ *     (no hay restricción que relajar), sin fechas que mirar, o
+ *     todas ya dentro del plazo.
+ *   - La propuesta SOLO ENSANCHA: el nuevo inicio es el mínimo
+ *     entre el inicio actual y la fecha más temprana; el nuevo fin
+ *     el máximo entre el fin actual y la más tardía. Jamás devuelve
+ *     un plazo más corto que el vigente.
+ */
+export function calcularExtensionPlazo(
+  fechas: readonly FechasActividadLike[],
+  plazo: PlazoObjeto,
+): PropuestaExtensionPlazo | null {
+  const desde = aFechaDia(plazo.inicio)
+  const hasta = aFechaDia(plazo.fin)
+  // Sin plazo definido no hay vínculo: nada que extender.
+  if (!desde || !hasta) return null
+
+  let min: Date | null = null
+  let max: Date | null = null
+  for (const f of fechas) {
+    for (const campo of [f.fechaInicio, f.fechaFin, f.fechaInicioReal, f.fechaFinReal]) {
+      const d = aFechaDia(campo)
+      if (!d) continue
+      if (min === null || d.getTime() < min.getTime()) min = d
+      if (max === null || d.getTime() > max.getTime()) max = d
+    }
+  }
+  if (min === null || max === null) return null
+
+  const ampliaInicio = min.getTime() < desde.getTime()
+  const ampliaFin = max.getTime() > hasta.getTime()
+  // Todo dentro del plazo: no hay nada que proponer.
+  if (!ampliaInicio && !ampliaFin) return null
+
+  // Ensanchar sin estrechar nunca.
+  const nuevoInicio = ampliaInicio ? min : desde
+  const nuevoFin = ampliaFin ? max : hasta
+  return {
+    inicioActual: desde,
+    finActual: hasta,
+    nuevoInicio,
+    nuevoFin,
+    ampliaInicio,
+    ampliaFin,
+    rangoActual: `${diaTexto(desde)} → ${diaTexto(hasta)}`,
+    rangoPropuesto: `${diaTexto(nuevoInicio)} → ${diaTexto(nuevoFin)}`,
+  }
+}
+
+// -------------------------------------------------------------------
 // RED CPM (forward + backward pass)
 // -------------------------------------------------------------------
 

@@ -265,6 +265,37 @@ export const actividadCronogramaRepository = {
     return { fechaInicio: o?.fechaInicio ?? null, fechaFin: o?.fechaFin ?? null }
   },
 
+  /**
+   * ENSANCHA el plazo del objeto [inicio, fin] para cubrir las fechas
+   * de las actividades (v1.29.0): el nuevo plazo se puede extender
+   * desde el propio cronograma de actividades. Solo toca fechaInicio
+   * y fechaFin del objeto; SOLO amplia (nunca estrecha: conserva los
+   * límites vigentes que ya cubran el rango pedido).
+   */
+  async extenderPlazoObjeto(
+    objetoObraId: string,
+    nuevoInicio: Date,
+    nuevoFin: Date,
+  ): Promise<{ fechaInicio: Date; fechaFin: Date }> {
+    const o = await db.objetoObra.findUnique({
+      where: { id: objetoObraId },
+      select: { fechaInicio: true, fechaFin: true },
+    })
+    if (!o) throw new Error('Objeto de obra no encontrado')
+    // Ensanchar sin estrechar: cada límite solo se mueve hacia afuera.
+    const fechaInicio =
+      o.fechaInicio && o.fechaInicio.getTime() < nuevoInicio.getTime()
+        ? o.fechaInicio
+        : nuevoInicio
+    const fechaFin =
+      o.fechaFin && o.fechaFin.getTime() > nuevoFin.getTime() ? o.fechaFin : nuevoFin
+    await db.objetoObra.update({
+      where: { id: objetoObraId },
+      data: { fechaInicio, fechaFin },
+    })
+    return { fechaInicio, fechaFin }
+  },
+
   async crear(datos: CrearActividadDatos): Promise<ActividadCronogramaDTO> {
     const orden = datos.orden ?? (await this.siguienteOrden(datos.objetoObraId))
     const a = await db.actividadCronograma.create({
