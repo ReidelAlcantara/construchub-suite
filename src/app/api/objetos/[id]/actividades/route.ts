@@ -34,6 +34,10 @@ interface FilaEntrada {
   progreso?: number | null
   costoPlanificado?: number | null
   responsable?: string | null
+  /** v1.32.0: fechas reales al crear (inicio real / fin real). */
+  fechaInicioReal?: string | null
+  fechaFinReal?: string | null
+  terminada?: boolean
   /** v1.29.0: pedir al servidor que ENSANCHE el plazo del objeto
    *  para cubrir las fechas de esta fila antes de validar. */
   extenderPlazo?: boolean
@@ -114,6 +118,23 @@ export async function POST(
         { status: 400 },
       )
     }
+    // v1.32.0: coherencia de las fechas reales.
+    if (
+      body.fechaInicioReal &&
+      body.fechaFinReal &&
+      body.fechaFinReal < body.fechaInicioReal
+    ) {
+      return NextResponse.json(
+        { error: 'La fecha real de fin no puede ser anterior a la de inicio real' },
+        { status: 400 },
+      )
+    }
+    if (body.terminada === true && !body.fechaFinReal) {
+      return NextResponse.json(
+        { error: 'Al marcar terminada, indique la fecha real de terminación' },
+        { status: 400 },
+      )
+    }
 
     // VÍNCULO TOTAL con el cronograma de ejecución del objeto
     // (v1.28.2): toda fecha de la actividad dentro del plazo.
@@ -156,7 +177,10 @@ export async function POST(
       fechaFin: parsearFechaISO(body.fechaFin ?? null),
       duracionDias: body.esHito ? 0 : body.duracionDias ?? null,
       esHito: body.esHito ?? false,
-      progreso: body.progreso ?? 0,
+      progreso: body.terminada === true ? 100 : body.progreso ?? 0,
+      fechaInicioReal: parsearFechaISO(body.fechaInicioReal ?? null),
+      fechaFinReal: parsearFechaISO(body.fechaFinReal ?? null),
+      terminada: body.terminada === true,
       costoPlanificado: body.costoPlanificado ?? null,
       responsable: body.responsable?.trim() || null,
     })

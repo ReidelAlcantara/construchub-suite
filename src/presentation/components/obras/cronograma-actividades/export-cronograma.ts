@@ -195,11 +195,18 @@ export function exportarCronogramaPDF(datos: DatosExportCronograma): void {
       const ini = aFechaDia(a.fechaInicio) ?? nodo?.es ?? null
       const fin = aFechaDia(a.fechaFin) ?? nodo?.ef ?? null
       const d = info?.desglose
+      // v1.32.0: fechas reales de ejecución (inicio real → fin real/hoy).
+      const iR = aFechaDia(a.fechaInicioReal)
+      const fR = aFechaDia(a.fechaFinReal)
+      const real = iR
+        ? `${fechaCorta(iR)}${fR ? ` → ${fechaCorta(fR)}` : ' → hoy'}`
+        : '—'
       return [
         a.codigo ?? '',
         a.nombre,
         fechaCorta(ini),
         fechaCorta(fin),
+        real,
         a.esHito ? 'hito' : `${Math.round(a.progreso)}%`,
         info?.critica || nodo?.critica ? 'sí' : '',
         d?.dias !== null && d?.dias !== undefined
@@ -212,23 +219,30 @@ export function exportarCronogramaPDF(datos: DatosExportCronograma): void {
     } else {
       tablaPDF(doc, {
         startY: y,
-        head: [['Código', 'Actividad', 'Inicio', 'Fin', 'Avance', 'Crítica', 'Estado / atraso']],
+        head: [['Código', 'Actividad', 'Inicio', 'Fin', 'Real', 'Avance', 'Crítica', 'Estado / atraso']],
         body: filas,
         columnStyles: {
           0: { cellWidth: 16 },
-          1: { cellWidth: 58 },
+          1: { cellWidth: 48 },
           2: { cellWidth: 17, halign: 'center' as const },
           3: { cellWidth: 17, halign: 'center' as const },
-          4: { cellWidth: 13, halign: 'center' as const },
-          5: { cellWidth: 12, halign: 'center' as const },
+          4: { cellWidth: 24, halign: 'center' as const },
+          5: { cellWidth: 13, halign: 'center' as const },
+          6: { cellWidth: 12, halign: 'center' as const },
         },
         didParseCell: (data) => {
-          if (data.section === 'body' && data.column.index === 6) {
+          if (data.section === 'body' && data.column.index === 7) {
             const a = datos.actividades[data.row.index]
             const info = datos.infos[a?.id ?? '']
             if (info?.variante === 'danger') data.cell.styles.textColor = PDF_C.red
             else if (info?.variante === 'warning') data.cell.styles.textColor = PDF_C.amber
             else if (info?.variante === 'success') data.cell.styles.textColor = PDF_C.emerald
+          }
+          // v1.32.0: la columna Real en esmeralda (identidad de la
+          // barra real del Gantt).
+          if (data.section === 'body' && data.column.index === 4) {
+            const a = datos.actividades[data.row.index]
+            if (a?.fechaInicioReal) data.cell.styles.textColor = PDF_C.emerald
           }
         },
       })
@@ -533,6 +547,16 @@ function dibujarGanttPDF(
         doc.rect(bi, filaY + altoFila - 1.3, bf - bi, 0.8, 'S')
         doc.setLineDashPattern([], 0)
       }
+      // v1.32.0: barra REAL (esmeralda sólida, base de la fila) —
+      // de la fecha de inicio real a la de fin real (u hoy).
+      const iR = aFechaDia(f.act.fechaInicioReal)
+      if (iR) {
+        const fR = aFechaDia(f.act.fechaFinReal) ?? hoyUTC
+        const xr = Math.max(xDe(iR), margin + nombreW)
+        const xfr = Math.max(xDe(fR), xr + 0.6)
+        doc.setFillColor(...PDF_C.emerald)
+        doc.rect(xr, filaY + altoFila - 0.75, xfr - xr, 0.7, 'F')
+      }
     }
 
     // Días de paro técnico: franjas verticales suaves (máx 60 líneas).
@@ -572,6 +596,7 @@ function dibujarGanttPDF(
     { etiqueta: 'vencida', color: PDF_C.red },
     { etiqueta: 'terminada', color: PDF_C.emerald },
     { etiqueta: 'ruta crítica (borde)', color: PDF_C.red },
+    { etiqueta: 'real (barra inferior)', color: PDF_C.emerald },
     { etiqueta: 'línea base (contorno)', color: PDF_C.muted },
     { etiqueta: 'paro técnico (franja)', color: PDF_C.blue },
   ])
@@ -671,6 +696,8 @@ export function exportarCronogramaExcel(datos: DatosExportCronograma): void {
         actividad: a.nombre,
         inicio: isoSoloFecha(aFechaDia(a.fechaInicio) ?? nodo?.es ?? null) || '',
         fin: isoSoloFecha(aFechaDia(a.fechaFin) ?? nodo?.ef ?? null) || '',
+        inicioReal: a.fechaInicioReal ? isoSoloFecha(a.fechaInicioReal) : '',
+        finReal: a.fechaFinReal ? isoSoloFecha(a.fechaFinReal) : '',
         duracionDias: a.esHito ? 0 : (a.duracionDias ?? ''),
         hito: a.esHito ? 'sí' : '',
         avancePct: Math.round(a.progreso),
@@ -692,6 +719,8 @@ export function exportarCronogramaExcel(datos: DatosExportCronograma): void {
       { header: 'Actividad', key: 'actividad', width: 42 },
       { header: 'Inicio', key: 'inicio', format: 'text', width: 12 },
       { header: 'Fin', key: 'fin', format: 'text', width: 12 },
+      { header: 'In. real', key: 'inicioReal', format: 'text', width: 11 },
+      { header: 'Fin real', key: 'finReal', format: 'text', width: 11 },
       { header: 'Duración (d)', key: 'duracionDias', width: 11 },
       { header: 'Hito', key: 'hito', width: 6 },
       { header: 'Avance %', key: 'avancePct', width: 9 },

@@ -72,6 +72,7 @@ interface DialogoActividadProps {
       duracionDias: number | null
       progreso: number
       terminada: boolean
+      fechaInicioReal: string | null
       fechaFinReal: string | null
       costoPlanificado: number | null
       costoEjecutado: number | null
@@ -125,6 +126,7 @@ export function DialogoActividad({
   const [duracion, setDuracion] = useState('')
   const [progreso, setProgreso] = useState('0')
   const [terminada, setTerminada] = useState(false)
+  const [fechaInicioReal, setFechaInicioReal] = useState('')
   const [fechaFinReal, setFechaFinReal] = useState('')
   const [costoPlan, setCostoPlan] = useState('')
   const [costoEjec, setCostoEjec] = useState('')
@@ -150,6 +152,7 @@ export function DialogoActividad({
       setDuracion(actividad.duracionDias !== null ? String(actividad.duracionDias) : '')
       setProgreso(String(Math.round(actividad.progreso)))
       setTerminada(actividad.terminada)
+      setFechaInicioReal(actividad.fechaInicioReal ? isoSoloFecha(actividad.fechaInicioReal) : '')
       setFechaFinReal(actividad.fechaFinReal ? isoSoloFecha(actividad.fechaFinReal) : '')
       setCostoPlan(actividad.costoPlanificado !== null ? String(actividad.costoPlanificado) : '')
       setCostoEjec(actividad.costoEjecutado !== null ? String(actividad.costoEjecutado) : '')
@@ -174,6 +177,7 @@ export function DialogoActividad({
       setDuracion('')
       setProgreso('0')
       setTerminada(false)
+      setFechaInicioReal('')
       setFechaFinReal('')
       setCostoPlan('')
       setCostoEjec('')
@@ -198,13 +202,14 @@ export function DialogoActividad({
               {
                 fechaInicio: fechaInicio || null,
                 fechaFin: fechaFin || null,
+                fechaInicioReal: fechaInicioReal || null,
                 fechaFinReal: fechaFinReal || null,
               },
             ],
             plazoISO,
           )
         : null,
-    [plazoISO, fechaInicio, fechaFin, fechaFinReal],
+    [plazoISO, fechaInicio, fechaFin, fechaInicioReal, fechaFinReal],
   )
 
   // Límites del calendario: el plazo vigente… o el AMPLIADO cuando
@@ -252,6 +257,10 @@ export function DialogoActividad({
       setError('Al marcar terminada, indique la fecha real de terminación.')
       return
     }
+    if (fechaInicioReal && fechaFinReal && fechaFinReal < fechaInicioReal) {
+      setError('La fecha real de fin no puede ser anterior a la de inicio real.')
+      return
+    }
     // VÍNCULO TOTAL con el cronograma de ejecución del objeto
     // (v1.28.2): ninguna fecha puede salirse del plazo.
     // v1.29.0: si el usuario pidió EXTENDER el plazo y hay una
@@ -259,7 +268,12 @@ export function DialogoActividad({
     // plazo (solo hacia afuera) y valida contra él.
     if (plazoISO && !(extender && propuestaExt)) {
       const v = validarActividadEnPlazo(
-        { fechaInicio: fechaInicio || null, fechaFin: fechaFin || null, fechaFinReal: fechaFinReal || null },
+        {
+          fechaInicio: fechaInicio || null,
+          fechaFin: fechaFin || null,
+          fechaInicioReal: fechaInicioReal || null,
+          fechaFinReal: fechaFinReal || null,
+        },
         plazoISO,
       )
       if (!v.ok) {
@@ -284,6 +298,7 @@ export function DialogoActividad({
         duracionDias: esHito ? null : dur,
         progreso: terminada ? 100 : Math.max(0, Math.min(100, Number(progreso) || 0)),
         terminada,
+        fechaInicioReal: fechaInicioReal || null,
         fechaFinReal: terminada ? fechaFinReal || null : null,
         costoPlanificado: costoPlan.trim() === '' ? null : Number(costoPlan),
         costoEjecutado: costoEjec.trim() === '' ? null : Number(costoEjec),
@@ -463,6 +478,38 @@ export function DialogoActividad({
               Avance real
             </p>
             <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3">
+              {/* v1.32.0: fecha de INICIO real — cuándo comenzó de
+                  verdad. Con ella la curva S del EV reparte el valor
+                  ganado en el tiempo real (sin estimarlo). */}
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="act-inireal" className="text-xs">
+                  Comenzó el (real)
+                </Label>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    id="act-inireal"
+                    type="date"
+                    value={fechaInicioReal}
+                    onChange={(e) => setFechaInicioReal(e.target.value)}
+                    min={limites?.inicio}
+                    max={fechaFinReal || limites?.fin}
+                    className="h-8 text-xs"
+                    disabled={esHito}
+                  />
+                  {fechaInicioReal !== hoyISO() ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2 text-[0.625rem]"
+                      onClick={() => setFechaInicioReal(hoyISO())}
+                      disabled={esHito}
+                    >
+                      hoy
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="act-progreso" className="text-xs">
                   Avance físico (%)

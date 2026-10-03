@@ -222,20 +222,32 @@ export function TablaActividades({
                   {a.esHito ? '—' : dur !== null && dur !== undefined ? `${dur}d` : '—'}
                 </span>
 
-                {/* Avance */}
-                <div className="flex items-center justify-end gap-1.5">
-                  <div className="h-1.5 w-9 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={cn(
-                        'h-full rounded-full',
-                        info?.atrasada ? 'bg-destructive/70' : 'bg-accent/70',
-                      )}
-                      style={{ width: `${Math.max(0, Math.min(100, a.progreso))}%` }}
-                    />
+                {/* Avance (v1.32.0: con la mini-línea «real» debajo —
+                    las fechas en que se ejecutó de verdad) */}
+                <div className="flex flex-col items-end gap-0.5">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <div className="h-1.5 w-9 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn(
+                          'h-full rounded-full',
+                          info?.atrasada ? 'bg-destructive/70' : 'bg-accent/70',
+                        )}
+                        style={{ width: `${Math.max(0, Math.min(100, a.progreso))}%` }}
+                      />
+                    </div>
+                    <span className="w-7 text-right text-[0.6875rem] tabular-nums">
+                      {a.terminada ? '100' : Math.round(a.progreso)}%
+                    </span>
                   </div>
-                  <span className="w-7 text-right text-[0.6875rem] tabular-nums">
-                    {a.terminada ? '100' : Math.round(a.progreso)}%
-                  </span>
+                  {a.fechaInicioReal ? (
+                    <span
+                      className="text-[0.5625rem] leading-none tabular-nums text-emerald-600 dark:text-emerald-400"
+                      title="Fechas reales de ejecución"
+                    >
+                      real {a.fechaInicioReal ? isoSoloFecha(a.fechaInicioReal).slice(5) : ''}
+                      {a.fechaFinReal ? ` → ${isoSoloFecha(a.fechaFinReal).slice(5)}` : ' → hoy'}
+                    </span>
+                  ) : null}
                 </div>
 
                 {/* Estado */}

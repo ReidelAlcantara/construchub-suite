@@ -9,6 +9,7 @@
 //   - PUT    /api/objetos/:id/actividades            (importar lote)
 //   - PATCH  /api/objetos/:id/actividades/:aid       (editar)
 //   - DELETE /api/objetos/:id/actividades/:aid       (soft-delete)
+//   - POST   /api/objetos/:id/actividades/avance     (parte de avance, v1.32.0)
 //   - POST   /api/objetos/:id/actividades/dependencias
 //   - DELETE /api/objetos/:id/actividades/dependencias
 //
@@ -177,6 +178,40 @@ export function useActividadesCronograma(objetoObraId: string) {
     [objetoObraId, recargar],
   )
 
+  /** v1.32.0: PARTE DE AVANCE — aplicar de una vez los cambios del
+   *  avance real de varias actividades (% físico, fechas reales,
+   *  terminada). Con extenderPlazo=true el servidor ensancha el plazo
+   *  del objeto para cubrir las fechas reales que queden fuera. */
+  const guardarAvance = useCallback(
+    async (
+      cambios: {
+        id: string
+        progreso?: number
+        fechaInicioReal?: string | null
+        fechaFinReal?: string | null
+        terminada?: boolean
+      }[],
+      extenderPlazo?: boolean,
+    ): Promise<{ actualizadas: number; plazoExtendido: PlazoExtendidoInfo | null }> => {
+      setMutando(true)
+      try {
+        const res = await apiFetch<{
+          actualizadas: number
+          plazoExtendido?: PlazoExtendidoInfo | null
+        }>(`/api/objetos/${objetoObraId}/actividades/avance`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cambios, extenderPlazo: extenderPlazo === true }),
+        })
+        await recargar()
+        return { actualizadas: res.actualizadas ?? 0, plazoExtendido: res.plazoExtendido ?? null }
+      } finally {
+        setMutando(false)
+      }
+    },
+    [objetoObraId, recargar],
+  )
+
   /** PUT: importación masiva (Excel / imagen / manual). Con
    *  extenderPlazo=true el servidor ensancha el plazo del objeto
    *  al rango del cronograma importado (v1.29.0). */
@@ -258,6 +293,7 @@ export function useActividadesCronograma(objetoObraId: string) {
     crear,
     actualizar,
     eliminar,
+    guardarAvance,
     importar,
     crearDependencia,
     eliminarDependencia,

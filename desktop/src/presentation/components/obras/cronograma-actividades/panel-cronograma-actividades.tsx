@@ -10,7 +10,8 @@
 //   ┌ Cabecera: selector de TIPO de cronograma (Gantt ·
 //   │ físico-financiero · curva S · red CPM) + filtro de
 //   │ granularidad (días/semanas/meses) + resumen.
-//   ├ Toolbar: nueva actividad · importar Excel · importar imagen.
+//   ├ Toolbar: nueva actividad · importar Excel · importar imagen ·
+//   │   PARTE DE AVANCE (v1.32.0) · paros · línea base · exportar.
 //   ├ VISTA activa (según el selector, persistido en localStorage
 //   │ igual que la modalidad de días).
 //   ├ INFORME DE ATRASOS (cuando hay actividades marcadas: el
@@ -37,6 +38,7 @@ import {
   Flag,
   FileDown,
   FileText,
+  ClipboardCheck,
 } from 'lucide-react'
 import {
   calcularRedCPM,
@@ -96,6 +98,7 @@ import { DialogoImportarExcel } from './dialogo-importar-excel'
 import { DialogoImportarImagen } from './dialogo-importar-imagen'
 import { DialogoParosTecnicos } from './dialogo-paros-tecnicos'
 import { DialogoLineaBase } from './dialogo-linea-base'
+import { DialogoParteAvance } from './dialogo-parte-avance'
 import { exportarCronogramaExcel, exportarCronogramaPDF } from './export-cronograma'
 
 interface PanelCronogramaActividadesProps {
@@ -144,6 +147,7 @@ export function PanelCronogramaActividades({
     crear,
     actualizar,
     eliminar,
+    guardarAvance,
     importar,
     crearDependencia,
     eliminarDependencia,
@@ -169,6 +173,7 @@ export function PanelCronogramaActividades({
   const [dlgImagen, setDlgImagen] = useState(false)
   const [dlgParos, setDlgParos] = useState(false)
   const [dlgBase, setDlgBase] = useState(false)
+  const [dlgAvance, setDlgAvance] = useState(false)
 
   const hoy = useMemo(() => hoyNegocio(), [])
 
@@ -311,6 +316,35 @@ export function PanelCronogramaActividades({
       }
     },
     [eliminar],
+  )
+
+  // v1.32.0: PARTE DE AVANCE — guardar el registro de la ejecución
+  // real (el diálogo valida y arma los cambios; aquí se aplican y
+  // se avisa del resultado, igual que el resto de mutaciones).
+  const guardarParteAvance = useCallback(
+    async (cambios: Parameters<typeof guardarAvance>[0], extenderPlazo?: boolean) => {
+      try {
+        const r = await guardarAvance(cambios, extenderPlazo)
+        const terminadas = cambios.filter((c) => c.terminada === true).length
+        toast.success(`Parte de avance guardado: ${r.actualizadas} ${r.actualizadas === 1 ? 'actividad actualizada' : 'actividades actualizadas'}`, {
+          description:
+            terminadas > 0
+              ? `${terminadas} ${terminadas === 1 ? 'marcada terminada' : 'marcadas terminadas'}. Los atrasos y la curva S se recalculan al instante.`
+              : 'Los atrasos y la curva S se recalculan al instante.',
+        })
+        if (r.plazoExtendido) {
+          toast.success('Plazo del objeto extendido', {
+            description: `Nuevo plazo de ejecución: ${r.plazoExtendido.fechaInicio} → ${r.plazoExtendido.fechaFin}`,
+          })
+          onPlazoCambiado?.()
+        }
+        return true
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Error al guardar el parte de avance')
+        return false
+      }
+    },
+    [guardarAvance, onPlazoCambiado],
   )
 
   const importarFilas = useCallback(
@@ -558,6 +592,25 @@ export function PanelCronogramaActividades({
               <ImagePlus className="mr-1 size-3.5" />
               Importar imagen
             </Button>
+            {/* v1.32.0: PARTE DE AVANCE — el registro semanal de la
+                ejecución real (de una vez, todas las actividades). */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setDlgAvance(true)}
+              disabled={mutando || actividades.length === 0}
+              title="Parte de avance: el % ejecutado, las fechas reales y las terminaciones, de una vez"
+            >
+              <ClipboardCheck className="size-3.5" aria-hidden />
+              Parte de avance
+              {atrasadasTotal > 0 ? (
+                <span className="rounded-full bg-destructive/15 px-1.5 text-[0.625rem] font-medium tabular-nums text-destructive">
+                  {atrasadasTotal}
+                </span>
+              ) : null}
+            </Button>
             {/* v1.31.0: paros técnicos del objeto (días que no consumen plazo) */}
             <Button
               type="button"
@@ -797,6 +850,17 @@ export function PanelCronogramaActividades({
         onImportar={(filas, origen, nombre, extenderPlazo) =>
           importarFilas(filas, origen, nombre, extenderPlazo)
         }
+      />
+      {/* v1.32.0: parte de avance — el registro semanal de la
+          ejecución real (todas las actividades vivas, de una vez). */}
+      <DialogoParteAvance
+        abierto={dlgAvance}
+        actividades={actividades}
+        infos={infos}
+        plazo={plazoObjeto}
+        ocupado={mutando}
+        onCerrar={() => setDlgAvance(false)}
+        onGuardar={(cambios, extenderPlazo) => guardarParteAvance(cambios, extenderPlazo)}
       />
       {/* v1.31.0: paros técnicos del objeto (días que no consumen plazo) */}
       <DialogoParosTecnicos

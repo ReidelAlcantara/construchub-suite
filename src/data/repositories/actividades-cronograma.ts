@@ -649,4 +649,58 @@ export const actividadCronogramaRepository = {
     })
     return deps.map(mapDependencia)
   },
+
+  /**
+   * PARTE DE AVANCE (v1.32.0): aplica en UNA transacción los cambios
+   * de avance real de varias actividades (% físico, fechas reales,
+   * terminada). Mismas semánticas que actualizar() por fila:
+   *   - terminada: true  → progreso 100 y fechaFinReal (hoy del
+   *     negocio si el llamador no la trae).
+   *   - terminada: false → se limpia la fecha fin real.
+   * Devuelve cuántas filas se actualizaron (las que existen y viven).
+   */
+  async actualizarAvanceEnLote(
+    cambios: {
+      id: string
+      progreso?: number
+      fechaInicioReal?: Date | null
+      fechaFinReal?: Date | null
+      terminada?: boolean
+    }[],
+  ): Promise<number> {
+    if (cambios.length === 0) return 0
+    const ids = cambios.map((c) => c.id)
+    const vivas = new Set(
+      (
+        await db.actividadCronograma.findMany({
+          where: { id: { in: ids }, deletedAt: null },
+          select: { id: true },
+        })
+      ).map((a) => a.id),
+    )
+    const hoy = hoyNegocio()
+    let aplicadas = 0
+    await db.$transaction(async (tx) => {
+      for (const c of cambios) {
+        if (!vivas.has(c.id)) continue
+        const datos: Record<string, unknown> = {}
+        if (c.progreso !== undefined) datos.progreso = Math.max(0, Math.min(100, c.progreso))
+        if (c.fechaInicioReal !== undefined) datos.fechaInicioReal = c.fechaInicioReal
+        if (c.fechaFinReal !== undefined) datos.fechaFinReal = c.fechaFinReal
+        if (c.terminada !== undefined) {
+          datos.terminada = c.terminada
+          if (c.terminada) {
+            datos.progreso = 100
+            if (c.fechaFinReal === undefined) datos.fechaFinReal = hoy
+          } else if (c.fechaFinReal === undefined) {
+            datos.fechaFinReal = null
+          }
+        }
+        if (Object.keys(datos).length === 0) continue
+        await tx.actividadCronograma.update({ where: { id: c.id }, data: datos })
+        aplicadas++
+      }
+    })
+    return aplicadas
+  },
 }

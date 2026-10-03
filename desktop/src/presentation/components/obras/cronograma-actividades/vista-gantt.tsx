@@ -6,6 +6,8 @@
 // Gantt 100% propio (sin librerías externas) con la gramática
 // visual de la app, compartido web + desktop:
 //   - Barras por actividad con relleno de % de avance.
+//   - v1.32.0: BARRA REAL (esmeralda) bajo la del plan cuando hay
+//     fecha de inicio real — doble barra plan vs real (MS Project).
 //   - Hitos como rombos.
 //   - Flechas de dependencias (FS/SS/FF/SF) sobre un SVG.
 //   - Línea de HOY (ámbar).
@@ -47,10 +49,14 @@ function diaDiff(a: Date, b: Date): number {
   return Math.round((b.getTime() - a.getTime()) / DIA_MS)
 }
 
-/** Clases de barra según estado. */
-function clasesBarra(info: InfoAtrasoActividad | undefined): string {
+/** Clases de barra según estado. v1.32.0: conReal=true compacta
+ *  la barra del plan (media fila superior) para dejar sitio a la
+ *  barra REAL debajo (plan vs real, estilo MS Project). */
+function clasesBarra(info: InfoAtrasoActividad | undefined, conReal = false): string {
   const estado = info?.estado
-  const base = 'absolute top-1/2 h-5 -translate-y-1/2 rounded-md border transition-colors'
+  const base = conReal
+    ? 'absolute top-[3px] h-[13px] rounded-md border transition-colors'
+    : 'absolute top-1/2 h-5 -translate-y-1/2 rounded-md border transition-colors'
   if (estado === 'vencida') {
     return cn(base, 'bg-destructive/50 border-destructive/70')
   }
@@ -422,6 +428,9 @@ export function VistaGantt({
             const anchoBarra = sinPlan
               ? 0
               : Math.max(6, (diaDiff(f.inicio as Date, f.fin as Date) + 1) * pxPorDia)
+            // v1.32.0: fechas reales normalizadas (para la doble barra).
+            const realIni = aFechaDia(f.act.fechaInicioReal)
+            const realFin = aFechaDia(f.act.fechaFinReal)
             return (
               <div
                 key={f.act.id}
@@ -464,7 +473,8 @@ export function VistaGantt({
                 <div className="relative" style={{ width: anchoTotal }}>
                   {/* v1.31.0: contorno de la LÍNEA BASE bajo la barra
                       actual — el plan congelado, para ver de un golpe
-                      qué se corrió. */}
+                      qué se corrió. v1.32.0: si hay barra REAL, el
+                      contorno baja al borde (3 niveles por fila). */}
                   {(() => {
                     const lb = basePorId.get(f.act.id)
                     if (!lb || !lb.fechaInicio || !lb.fechaFin) return null
@@ -475,9 +485,33 @@ export function VistaGantt({
                     const ancho = Math.max(6, (diaDiff(bi, bf) + 1) * pxPorDia)
                     return (
                       <span
-                        className="absolute bottom-0.5 h-1.5 rounded-sm border border-dashed border-muted-foreground/70 bg-muted-foreground/10"
+                        className={cn(
+                          'absolute rounded-sm border border-dashed border-muted-foreground/70 bg-muted-foreground/10',
+                          realIni ? 'bottom-0 h-[2px]' : 'bottom-0.5 h-1.5',
+                        )}
                         style={{ left: xI, width: ancho }}
                         title={`Línea base: ${lb.fechaInicio} → ${lb.fechaFin}`}
+                      />
+                    )
+                  })()}
+                  {/* v1.32.0: BARRA REAL (esmeralda) — cuándo se
+                      ejecutó de verdad: del inicio real al fin real,
+                      o a HOY si sigue corriendo. Doble barra plan
+                      (arriba) vs real (abajo), estilo MS Project. */}
+                  {(() => {
+                    const iR = realIni
+                    if (!iR || sinPlan || f.act.esHito) return null
+                    const fR = realFin ?? hoy
+                    const xI = x(iR)
+                    const ancho = Math.max(4, (diaDiff(iR, fR) + 1) * pxPorDia)
+                    const finTexto = realFin
+                      ? realFin.toISOString().slice(0, 10)
+                      : `hoy (${Math.round(f.act.progreso)}%)`
+                    return (
+                      <span
+                        className="absolute bottom-[3px] h-[13px] rounded-md border border-emerald-500 bg-emerald-500/50 shadow-[0_0_6px_rgba(16,185,129,0.35)]"
+                        style={{ left: xI, width: ancho }}
+                        title={`Real: ${iR.toISOString().slice(0, 10)} → ${finTexto}`}
                       />
                     )
                   })()}
@@ -494,11 +528,11 @@ export function VistaGantt({
                   ) : (
                     <div
                       className={cn(
-                        clasesBarra(info),
+                        clasesBarra(info, realIni != null),
                         f.nodo?.critica && 'ring-1 ring-destructive/80',
                       )}
                       style={{ left: x(f.inicio as Date), width: anchoBarra }}
-                      title={`${f.act.nombre}\n${f.inicio?.toISOString().slice(0, 10)} → ${f.fin?.toISOString().slice(0, 10)}\n${info?.descripcion ?? ''}`}
+                      title={`${f.act.nombre}\n${f.inicio?.toISOString().slice(0, 10)} → ${f.fin?.toISOString().slice(0, 10)}${realIni ? `\nReal: ${realIni.toISOString().slice(0, 10)} → ${realFin ? realFin.toISOString().slice(0, 10) : 'hoy'}` : ''}\n${info?.descripcion ?? ''}`}
                     >
                       <div
                         className="h-full rounded-[inherit] bg-primary/70"
@@ -522,6 +556,10 @@ export function VistaGantt({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-[0.625rem] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-5 rounded-sm border border-primary/60 bg-primary/45" /> plan
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-5 rounded-sm border border-emerald-500 bg-emerald-500/50" />{' '}
+          real (inicio → fin/hoy)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-5 rounded-sm border border-accent/70 bg-accent/50" /> terminada

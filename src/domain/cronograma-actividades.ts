@@ -1154,6 +1154,141 @@ export function construirInformeAtrasos(
 }
 
 // -------------------------------------------------------------------
+// PARTE DE AVANCE: el seguimiento real de la ejecución (v1.32.0)
+// -------------------------------------------------------------------
+
+/** Un cambio del parte de avance (SOLO lo que se edita; lo demás
+ *  queda como está). Fechas "YYYY-MM-DD"; null = limpiar. */
+export interface CambioAvance {
+  id: string
+  /** Nuevo % de avance físico (0–100). */
+  progreso?: number
+  /** Fecha de INICIO real (cuando la actividad comenzó de verdad). */
+  fechaInicioReal?: string | null
+  /** Fecha de FIN real (cuando terminó de verdad). */
+  fechaFinReal?: string | null
+  /** Marcar terminada (fija 100 % y fecha fin real) / reabrir. */
+  terminada?: boolean
+}
+
+/** Una fila editable del parte de avance. */
+export interface FilaParteAvance {
+  actividad: DatosActividad
+  /** % esperado a hoy según el plan consumido (null si no aplica). */
+  esperado: number | null
+  /** Tiene avance o fecha real, pero falta la fecha de INICIO real. */
+  faltaInicioReal: boolean
+}
+
+/** El parte de avance del objeto: lo que se llena de una vez. */
+export interface ParteAvance {
+  /** Filas editables, por relevancia: primero las que necesitan
+   *  atención (vencidas / avance atrasado), luego en curso, luego
+   *  pendientes de comenzar. */
+  filas: FilaParteAvance[]
+  /** Actividades terminadas (no van en el parte). */
+  terminadas: number
+  /** Hitos y actividades sin plan (excluidas). */
+  excluidas: number
+  /** Filas atrasadas (vencidas o con avance atrasado). */
+  necesitanAtencion: number
+  /** Frase-resumen para la cabecera del diálogo. */
+  resumen: string
+}
+
+/** Prioridad de fila para el orden del parte (menor = antes). */
+function prioridadParte(info: InfoAtrasoActividad | undefined): number {
+  if (!info) return 3
+  if (info.atrasada) return 0 // vencida o avance atrasado
+  if (info.estado === 'en-curso') return 1
+  if (info.estado === 'sin-plan') return 3
+  return 2 // pendiente de comenzar
+}
+
+/**
+ * Construye el PARTE DE AVANCE del objeto: la lista de actividades
+ * vivas (con plan, sin hitos, no terminadas) que se actualizan de UNA
+ * vez — el registro semanal de la ejecución real que llena el jefe de
+ * producción antes de la reunión. Terminadas, hitos y sin-plan quedan
+ * fuera (solo se cuentan), y las filas se ordenan por relevancia:
+ * primero lo que arde, luego lo que corre, luego lo que viene.
+ */
+export function construirParteAvance(
+  actividades: readonly DatosActividad[],
+  infos: Record<string, InfoAtrasoActividad>,
+): ParteAvance {
+  const filas: FilaParteAvance[] = []
+  let terminadas = 0
+  let excluidas = 0
+  for (const a of actividades) {
+    if (a.terminada) {
+      terminadas++
+      continue
+    }
+    if (a.esHito || !tienePlan(a)) {
+      excluidas++
+      continue
+    }
+    filas.push({
+      actividad: a,
+      esperado: infos[a.id]?.progresoEsperado ?? null,
+      faltaInicioReal:
+        (a.progreso > 0 || a.fechaFinReal != null) && a.fechaInicioReal == null,
+    })
+  }
+  filas.sort((x, y) => {
+    const p = prioridadParte(infos[x.actividad.id]) - prioridadParte(infos[y.actividad.id])
+    if (p !== 0) return p
+    return x.actividad.orden - y.actividad.orden
+  })
+  const atencion = filas.filter((f) => infos[f.actividad.id]?.atrasada).length
+  const enCurso = filas.filter((f) => infos[f.actividad.id]?.estado === 'en-curso').length
+  let resumen: string
+  if (filas.length === 0) {
+    resumen =
+      terminadas > 0
+        ? `Todas las actividades con plan están terminadas (${terminadas}). Nada que actualizar.`
+        : 'No hay actividades vivas con plan que actualizar.'
+  } else {
+    const partes: string[] = [`${filas.length} actividades por actualizar`]
+    if (atencion > 0) partes.push(`${atencion} necesitan atención`)
+    if (enCurso > 0) partes.push(`${enCurso} en curso`)
+    if (terminadas > 0) partes.push(`${terminadas} terminadas`)
+    resumen = partes.join(' · ') + '.'
+  }
+  return { filas, terminadas, excluidas, necesitanAtencion: atencion, resumen }
+}
+
+/**
+ * Valida UNA fila del parte contra el estado actual de la actividad
+ * (el resultado FINAL de aplicar el cambio). Devuelve el mensaje de
+ * error legible o null si todo bien. El plazo del objeto se valida
+ * aparte (validarActividadEnPlazo) igual que en la edición individual.
+ */
+export function validarFilaAvance(
+  cambio: CambioAvance,
+  actual: DatosActividad,
+): string | null {
+  const progreso = cambio.progreso ?? actual.progreso
+  if (Number.isNaN(progreso) || progreso < 0 || progreso > 100) {
+    return 'El avance debe estar entre 0 y 100 %.'
+  }
+  const inicioReal =
+    cambio.fechaInicioReal !== undefined ? cambio.fechaInicioReal : actual.fechaInicioReal
+  const finReal = cambio.fechaFinReal !== undefined ? cambio.fechaFinReal : actual.fechaFinReal
+  const terminada = cambio.terminada ?? actual.terminada
+  const iR = aFechaDia(inicioReal)
+  const fR = aFechaDia(finReal)
+  if (iR && fR && fR.getTime() < iR.getTime()) {
+    return 'La fecha real de fin es anterior a la de inicio.'
+  }
+  if (terminada && !fR) {
+    return 'Al marcar terminada, indique la fecha real de terminación.'
+  }
+  return null
+}
+
+// -------------------------------------------------------------------
 // LÍNEA BASE DEL CRONOGRAMA (v1.31.0)
 // -------------------------------------------------------------------
 

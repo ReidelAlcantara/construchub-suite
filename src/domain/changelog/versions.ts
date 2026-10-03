@@ -24,10 +24,38 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.31.0'
+export const VERSION_ACTUAL = '1.32.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.31.0 — Actual ===
+  // === v1.32.0 — Actual ===
+  {
+    version: '1.32.0',
+    fecha: '2026-10-04',
+    titulo: 'Parte de avance: el seguimiento real de la ejecución (paquete P2)',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'PARTE DE AVANCE (botón «Parte de avance» del cronograma): el registro semanal de la ejecución real en UN SOLO diálogo — todas las actividades vivas ordenadas por relevancia (primero las que NECESITAN ATENCIÓN: vencidas o con avance atrasado; luego las en curso; luego las pendientes), cada una con el % ESPERADO a hoy según el plan junto al % real que se edita, de modo que la desviación se ve MIENTRAS se llena. Se marcan terminaciones con su fecha real (hoy por defecto) y, si una actividad tiene avance pero falta la fecha de INICIO real, la fila la pide con un botón «hoy». El parte se aplica de una vez (transaccional) y los atrasos, la ruta crítica, la curva S y el físico-financiero se recalculan al instante. Terminadas, hitos y sin-plan quedan fuera (solo se cuentan).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'FECHAS REALES COMPLETAS: la fecha de INICIO real («Comenzó el», con botón «hoy») llega al diálogo de la actividad — antes solo se podía poner el fin real, y el inicio real no tenía forma de registrarse. Con ella, la curva S reparte el valor ganado (EV) en el TIEMPO REAL de ejecución en lugar de estimarlo proporcionalmente. El alta, la edición y el parte validan que el fin real no sea anterior al inicio real.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'GANTT PLAN VS REAL (doble barra, estilo MS Project): cuando una actividad tiene fecha de inicio real, la fila se divide — la barra del PLAN (compacta, arriba) y la BARRA REAL (esmeralda, abajo), desde el inicio real hasta el fin real o hasta HOY si sigue corriendo. La línea base punteada baja al borde de la fila, así caben los tres niveles (plan · real · base). La tabla de actividades muestra la mini-línea «real 3/1 → 15/2» bajo la barra de avance, y el informe PDF/Excel trae la columna Real (en el PDF, en esmeralda; el mini-Gantt trae la barra real inferior).',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'Motor v1.32.0: nuevo POST /api/objetos/:id/actividades/avance (seguridad estándar SEC-02/03, validación por fila con el nombre de la actividad, vínculo al 100 % con el plazo del objeto y opción «extender el plazo» para cubrir fechas reales, aplicación TRANSACCIONAL). Dominio: construirParteAvance() y validarFilaAvance() compartidos web + desktop; el alta de actividades acepta fechas reales. Espejo de escritorio sincronizado (dominio, hooks, panel, Gantt, tabla, exportación y diálogo del parte).',
+      },
+    ],
+  },
+  // === v1.31.0 ===
   {
     version: '1.31.0',
     fecha: '2026-10-03',

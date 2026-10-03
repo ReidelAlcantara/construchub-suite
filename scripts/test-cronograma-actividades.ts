@@ -25,9 +25,12 @@ import {
   validarActividadEnPlazo,
   calcularExtensionPlazo,
   compararLineaBase,
+  construirParteAvance,
+  validarFilaAvance,
   type DatosActividad,
   type DatosDependencia,
   type EntradaLineaBase,
+  type InfoAtrasoActividad,
 } from '../src/domain/cronograma-actividades'
 import {
   expandirParos,
@@ -474,6 +477,67 @@ ok(lb.resumen.includes('1 actividad corrida'), `el resumen menciona la corrida (
 const lbVacia = compararLineaBase(actsLb, [], MODALIDAD)
 ok(lbVacia.resumen.includes('Sin línea base'), 'base vacía: resumen claro')
 ok(lbVacia.nuevas === 3, 'sin base: todas nuevas')
+
+console.log('\n=== 23. Parte de avance (v1.32.0) ===')
+{
+  const hoy = H('2026-01-15')
+  const actsP = [
+    act({ id: 'T', nombre: 'Terminada', fechaInicio: '2026-01-01', fechaFin: '2026-01-05', terminada: true, fechaFinReal: '2026-01-06', progreso: 100, orden: 0 }),
+    act({ id: 'H', nombre: 'Hito', esHito: true, fechaInicio: '2026-01-10', orden: 1 }),
+    act({ id: 'SP', nombre: 'Sin plan', orden: 2 }),
+    act({ id: 'V', nombre: 'Vencida', fechaInicio: '2026-01-01', fechaFin: '2026-01-05', progreso: 30, orden: 3 }),
+    act({ id: 'C', nombre: 'En curso', fechaInicio: '2026-01-10', fechaFin: '2026-01-25', progreso: 20, fechaInicioReal: '2026-01-10', orden: 4 }),
+    act({ id: 'P', nombre: 'Pendiente', fechaInicio: '2026-01-20', fechaFin: '2026-01-30', orden: 5 }),
+  ]
+  const infosP: Record<string, InfoAtrasoActividad> = {}
+  for (const a of actsP) infosP[a.id] = calcularAtrasoActividad(a, hoy, MODALIDAD)
+  const parte = construirParteAvance(actsP, infosP)
+  igual(parte.filas.length, 3, '3 filas vivas con plan')
+  igual(parte.terminadas, 1, '1 terminada excluida')
+  igual(parte.excluidas, 2, 'hito y sin plan excluidas')
+  ok(parte.filas[0]?.actividad.id === 'V', 'la vencida va primera (necesita atención)')
+  igual(parte.necesitanAtencion, 2, 'dos necesitan atención (la vencida y la de avance atrasado)')
+  ok(parte.resumen.includes('3 actividades por actualizar'), `resumen con el total (obtuvo "${parte.resumen}")`)
+  const filaC = parte.filas.find((f) => f.actividad.id === 'C')
+  ok(filaC != null && !filaC.faltaInicioReal, 'C no pide inicio real (ya lo tiene)')
+  // Plan de C: 10→25 (16 días), hoy 15 → transcurridos 6 → 6/16 = 37.5 %
+  ok(filaC != null && filaC.esperado !== null && Math.abs(filaC.esperado - 37.5) < 0.01, `esperado de C ≈ 37.5 % (obtuvo ${filaC?.esperado})`)
+  const filaV = parte.filas.find((f) => f.actividad.id === 'V')
+  ok(filaV != null && filaV.faltaInicioReal, 'V pide inicio real (avance sin fecha de inicio)')
+  // Sin vivas: resumen claro.
+  const parte2 = construirParteAvance([actsP[0] as DatosActividad], { T: infosP['T'] as InfoAtrasoActividad })
+  ok(parte2.filas.length === 0 && parte2.resumen.includes('terminadas'), 'sin vivas: mensaje de todas terminadas')
+
+  // validarFilaAvance: semántica de una fila.
+  const base10 = act({ id: 'B10', nombre: 'Base', fechaInicio: '2026-01-01', fechaFin: '2026-01-20', progreso: 10 })
+  igual(
+    validarFilaAvance({ id: 'B10', progreso: 120 }, base10),
+    'El avance debe estar entre 0 y 100 %.',
+    'progreso fuera de rango',
+  )
+  igual(
+    validarFilaAvance({ id: 'B10', fechaInicioReal: '2026-01-10', fechaFinReal: '2026-01-05' }, base10),
+    'La fecha real de fin es anterior a la de inicio.',
+    'fin real anterior al inicio real',
+  )
+  igual(
+    validarFilaAvance({ id: 'B10', terminada: true }, base10),
+    'Al marcar terminada, indique la fecha real de terminación.',
+    'terminada sin fecha real',
+  )
+  ok(
+    validarFilaAvance({ id: 'B10', terminada: true, fechaFinReal: '2026-01-18' }, base10) === null,
+    'terminada con fecha: OK',
+  )
+  ok(validarFilaAvance({ id: 'B10' }, base10) === null, 'cambio vacío: OK')
+  // La fecha real FINAL combina cambio + estado actual.
+  const conInicio = act({ id: 'B11', nombre: 'Con inicio', fechaInicio: '2026-01-01', fechaFin: '2026-01-20', progreso: 10, fechaInicioReal: '2026-01-08' })
+  igual(
+    validarFilaAvance({ id: 'B11', fechaFinReal: '2026-01-06' }, conInicio),
+    'La fecha real de fin es anterior a la de inicio.',
+    'fin del cambio anterior al inicio YA guardado',
+  )
+}
 
 console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)
 process.exit(fallos === 0 ? 0 : 1)
