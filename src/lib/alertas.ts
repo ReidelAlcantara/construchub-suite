@@ -18,6 +18,13 @@
 
 import { db } from '@/lib/db'
 import type { TipoNotificacion } from '@prisma/client'
+import {
+  consolidarCronogramas,
+  RELACION_DESDE_PRISMA,
+  type DatosActividad,
+  type DatosDependencia,
+} from '@/domain/cronograma-actividades'
+import { expandirParos, normalizarParosTecnicos } from '@/domain/cronograma'
 
 /**
  * Escanea anomalías del ejercicio y crea las notificaciones que falten
@@ -181,6 +188,143 @@ export async function generarAlertasAutomaticas(
       )
       if (creada) creadas++
     }
+  }
+
+  // === 5. Cronograma de actividades: riesgos y pronóstico (v1.34.0) ===
+  // El MISMO motor que ve el usuario dentro de cada cronograma
+  // (consolidarCronogramas: red CPM, atrasos honestos, pronóstico y
+  // alertas) se ejecuta aquí para todos los objetos del ejercicio.
+  // Solo se notifican los objetos con alertas que cuentan (danger o
+  // warning): UNA notificación por objeto y por día, agregando sus
+  // alertas principales — la campana dice DÓNDE mirar; el detalle
+  // vive en el cronograma del objeto.
+  // La modalidad de conteo es la del servidor (sábados hábiles por
+  // defecto): los paros técnicos de cada objeto sí se respetan.
+  try {
+    const objetosConCronograma = await db.objetoObra.findMany({
+      where: { ejercicioId },
+      select: {
+        id: true,
+        nombre: true,
+        fechaInicio: true,
+        fechaFin: true,
+        parosTecnicos: true,
+        actividadesCronograma: {
+          where: { deletedAt: null },
+          orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            orden: true,
+            codigo: true,
+            nombre: true,
+            descripcion: true,
+            fechaInicio: true,
+            fechaFin: true,
+            duracionDias: true,
+            esHito: true,
+            progreso: true,
+            fechaInicioReal: true,
+            fechaFinReal: true,
+            terminada: true,
+            responsable: true,
+            // Dependencias donde la actividad es PREDECESORA: cada
+            // arista del objeto aparece exactamente una vez.
+            dependenciasSalientes: {
+              select: {
+                id: true,
+                predecesoraId: true,
+                sucesoraId: true,
+                tipo: true,
+                lagDias: true,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    const consolidado = consolidarCronogramas({
+      objetos: objetosConCronograma.map((o) => {
+        const actividades: DatosActividad[] = o.actividadesCronograma.map((a) => ({
+          id: a.id,
+          orden: a.orden,
+          codigo: a.codigo,
+          nombre: a.nombre,
+          descripcion: a.descripcion,
+          fechaInicio: a.fechaInicio,
+          fechaFin: a.fechaFin,
+          duracionDias: a.duracionDias,
+          esHito: a.esHito,
+          progreso: a.progreso,
+          fechaInicioReal: a.fechaInicioReal,
+          fechaFinReal: a.fechaFinReal,
+          terminada: a.terminada,
+          costoPlanificado: null,
+          costoEjecutado: null,
+          responsable: a.responsable,
+        }))
+        const dependencias: DatosDependencia[] = o.actividadesCronograma.flatMap((a) =>
+          a.dependenciasSalientes.map((d) => ({
+            id: d.id,
+            predecesoraId: d.predecesoraId,
+            sucesoraId: d.sucesoraId,
+            tipo: RELACION_DESDE_PRISMA[d.tipo] ?? 'FS',
+            lagDias: d.lagDias,
+          })),
+        )
+        let paros: ReadonlySet<string> | undefined
+        try {
+          paros = o.parosTecnicos
+            ? expandirParos(normalizarParosTecnicos(JSON.parse(o.parosTecnicos)).paros)
+            : undefined
+        } catch {
+          paros = undefined // JSON corrupto: sin paros (robustez)
+        }
+        return {
+          objetoId: o.id,
+          nombre: o.nombre,
+          actividades,
+          dependencias,
+          plazo:
+            o.fechaInicio || o.fechaFin
+              ? { inicio: o.fechaInicio, fin: o.fechaFin }
+              : null,
+          paros,
+        }
+      }),
+    })
+
+    for (const o of consolidado.objetos) {
+      if (o.estado !== 'critico' && o.estado !== 'atencion') continue
+      const total = o.alertasDanger + o.alertasWarning
+      const top = o.titulosAlertas.slice(0, 3).join(' · ')
+      const resto = o.titulosAlertas.length - Math.min(3, o.titulosAlertas.length)
+      let mensaje = `${total} ${total === 1 ? 'alerta' : 'alertas'}: ${top}${
+        resto > 0 ? ` (y ${resto} más)` : ''
+      }.`
+      if (o.desvioPlazoDias !== null && o.desvioPlazoDias > 0) {
+        mensaje += ` El pronóstico se sale ${o.desvioPlazoDias} ${
+          o.desvioPlazoDias === 1 ? 'día' : 'días'
+        } del plazo del objeto.`
+      }
+      mensaje += ' Abra el cronograma del objeto para actuar.'
+      const creada = await crearSiNoExiste(
+        'CRONOGRAMA_ATRASO',
+        o.estado === 'critico'
+          ? `Riesgo en el cronograma: "${o.nombre}"`
+          : `Atención en el cronograma: "${o.nombre}"`,
+        mensaje,
+        o.objetoId,
+        'obras',
+      )
+      if (creada) creadas++
+    }
+  } catch (error) {
+    // El cronograma JAMÁS rompe las demás alertas: se loguea y sigue.
+    console.error(
+      '[alertas] Error al consolidar los cronogramas:',
+      error instanceof Error ? error.message : error,
+    )
   }
 
   return creadas

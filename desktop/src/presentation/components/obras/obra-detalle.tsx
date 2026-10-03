@@ -68,6 +68,7 @@ import {
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CronogramaObraSeccion } from './cronograma-seccion'
+import { CronogramaRadarSeccion } from './cronograma-radar-seccion'
 import { GlowBadge } from '@/presentation/components/ui-futurista'
 import {
   calcularEstadoCronograma,
@@ -245,6 +246,13 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
           antigua, terminación = la más lejana, terminada cuando
           todos los objetos lo están. Se edita en cada objeto. */}
       <CronogramaObraSeccion cronograma={obra.cronograma} />
+
+      {/* === Radar del cronograma de actividades (v1.34.0) ===
+          TODOS los cronogramas de actividades de la obra en un solo
+          vistazo: semáforo por objeto (crítico/atención/ok), avance
+          físico global, fin pronosticado contra el plazo y alertas.
+          Clic en un objeto → su detalle (donde vive el cronograma). */}
+      <CronogramaRadarSeccion obraId={obraId} onAbrirObjeto={onSeleccionarObjeto} />
 
       {/* === Resumen financiero consolidado (solo si hay objetos) === */}
       {objetos.length > 0 && (

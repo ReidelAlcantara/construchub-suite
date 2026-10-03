@@ -11,6 +11,7 @@ export type TipoNotificacion =
   | 'PENDIENTE_PAGO'
   | 'SIN_ACTIVIDAD'
   | 'INVENTARIO_BAJO'
+  | 'CRONOGRAMA_ATRASO'
   | 'SISTEMA'
   | 'INFO'
 

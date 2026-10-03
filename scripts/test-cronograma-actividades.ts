@@ -29,6 +29,7 @@ import {
   validarFilaAvance,
   calcularPronostico,
   construirAlertas,
+  consolidarCronogramas,
   type DatosActividad,
   type DatosDependencia,
   type EntradaLineaBase,
@@ -643,6 +644,100 @@ console.log('\n=== 24. Pronóstico de terminación y alertas (v1.33.0) ===')
     comparacionBase: { desfaseFinProyectoDias: 7 } as unknown as InfoLineaBase,
   })
   ok(alBase.some((x) => x.key === 'global:desfase-base' && x.severidad === 'warning'), 'desfase vs línea base → warning')
+}
+
+console.log('\n=== 25. Consolidación multi-objeto — radar de obra (v1.34.0) ===')
+{
+  const hoy = H('2026-01-14')
+
+  // Objeto A «Albañilería» — CRÍTICO: única actividad crítica en curso
+  // con avance atrasado y pronóstico que se sale del plazo (+10 días).
+  const a1 = act({ id: 'A1', nombre: 'Cimentación', fechaInicio: '2026-01-05', fechaFin: '2026-01-14', progreso: 50, fechaInicioReal: '2026-01-05' })
+
+  // Objeto B «Hidrosanitaria» — ATENCIÓN: cadena crítica larga y sana,
+  // una vencida NO crítica (warning) y una que debía comenzar y no arrancó.
+  // (B2/B3 usan duración sin fechaFin explícito: sin fecha fijada, la
+  // holgura la da la red → NO críticas → sus alertas son warning.)
+  const b1 = act({ id: 'B1', nombre: 'Redes hidráulicas', fechaInicio: '2026-01-05', fechaFin: '2026-06-30', progreso: 30, fechaInicioReal: '2026-01-05' })
+  const b2 = act({ id: 'B2', nombre: 'Conexión domiciliaria', fechaInicio: '2025-12-01', duracionDias: 38, progreso: 50, fechaInicioReal: '2025-12-01' })
+  const b3 = act({ id: 'B3', nombre: 'Prueba hidráulica', fechaInicio: '2026-01-10', duracionDias: 16, progreso: 0 })
+
+  // Objeto D «Carpintería» — OK: todo comienza en el futuro.
+  const d1 = act({ id: 'D1', nombre: 'Puertas y ventanas', fechaInicio: '2026-03-02', fechaFin: '2026-03-06' })
+
+  const c = consolidarCronogramas({
+    objetos: [
+      { objetoId: 'objA', nombre: 'Albañilería', actividades: [a1], plazo: { inicio: '2026-01-05', fin: '2026-01-14' } },
+      { objetoId: 'objB', nombre: 'Hidrosanitaria', actividades: [b1, b2, b3] },
+      { objetoId: 'objC', nombre: 'Piscina', actividades: [] },
+      { objetoId: 'objD', nombre: 'Carpintería', actividades: [d1] },
+    ],
+    modalidad: MODALIDAD,
+    hoy,
+  })
+
+  const cA = c.objetos[0]
+  const cB = c.objetos[1]
+  const cC = c.objetos[2]
+  const cD = c.objetos[3]
+
+  igual(c.objetos.length, 4, 'un resumen por objeto (incluido el sin-plan)')
+  ok(cA?.estado === 'critico', 'A: crítico (ruta crítica atrasada + pronóstico fuera del plazo)')
+  igual(cA?.alertasDanger, 2, 'A: 2 alertas danger (crítica atrasada + global del plazo)')
+  igual(cA?.alertasWarning, 0, 'A: sin warnings')
+  igual(cA?.atrasadas, 1, 'A: 1 atrasada')
+  igual(cA?.criticasAtrasadas, 1, 'A: la atrasada es de la ruta crítica')
+  igual(cA?.sinComenzarVencidas, 0, 'A: ninguna sin comenzar')
+  ok(cA?.titulosAlertas.some((t) => t.includes('RUTA CRÍTICA')), 'A: título de la crítica entre las alertas')
+  ok(cA?.titulosAlertas.some((t) => t.includes('Pronóstico')), 'A: el pronóstico fuera del plazo también avisa')
+  ok(cA?.desvioPlazoDias === 10, `A: desvío contra el plazo +10 días (obtuvo ${cA?.desvioPlazoDias})`)
+  ok(cA?.inicioPlan?.toISOString().slice(0, 10) === '2026-01-05', 'A: inicio del plan 2026-01-05')
+  ok(cA?.finPronostico?.toISOString().slice(0, 10) === '2026-01-24', 'A: fin pronosticado 2026-01-24')
+  ok(cA?.finPlazo?.toISOString().slice(0, 10) === '2026-01-14', 'A: fin del plazo 2026-01-14')
+  igual(cA?.avanceFisico, 50, 'A: avance físico 50 %')
+
+  ok(cB?.estado === 'atencion', 'B: atención (warnings, sin danger)')
+  igual(cB?.alertasWarning, 2, 'B: vencida no crítica + sin comenzar')
+  igual(cB?.sinComenzarVencidas, 1, 'B: 1 sin comenzar (la prueba hidráulica)')
+  ok(cB?.desvioPlazoDias === null, 'B: sin plazo → sin desvío')
+  igual(cB?.totalActividades, 3, 'B: 3 actividades')
+  igual(cB?.terminadas, 0, 'B: ninguna terminada')
+
+  ok(cC?.estado === 'sin-plan', 'C: sin plan (0 actividades)')
+  igual(cC?.totalActividades, 0, 'C: 0 actividades')
+  ok(cC?.avanceFisico === null, 'C: sin avance medible')
+  ok(cC?.finPronostico === null, 'C: sin fin pronosticado')
+
+  ok(cD?.estado === 'ok', 'D: todo en orden (comienza en el futuro)')
+  igual(cD?.alertasDanger + (cD?.alertasWarning ?? 0), 0, 'D: cero alertas')
+  ok(cD?.finPronostico?.toISOString().slice(0, 10) === '2026-03-06', 'D: fin pronosticado = fin del plan')
+
+  // Agregados de la obra.
+  igual(c.conPlan, 3, 'obra: 3 objetos con actividades')
+  igual(c.objetosCriticos, 1, 'obra: 1 crítico')
+  igual(c.objetosAtencion, 1, 'obra: 1 en atención')
+  igual(c.totalAtrasadas, 3, 'obra: 3 atrasadas (A1 en curso + B2 vencida + B3 atraso físico)')
+  igual(c.totalCriticasAtrasadas, 1, 'obra: 1 crítica atrasada')
+  ok(c.finPronostico?.toISOString().slice(0, 10) === '2026-03-06', 'obra: fin pronosticado = el más lejano (03-06)')
+  ok(c.inicioPlan?.toISOString().slice(0, 10) === '2025-12-01', 'obra: inicio del plan = el más antiguo (B2, 12-01)')
+  ok(c.desvioPlazoDias === 10, `obra: mayor desvío contra plazo 10 (obtuvo ${c.desvioPlazoDias})`)
+  igual(c.avanceFisico, 26, 'obra: avance físico global (50+30+50+0+0)/5 = 26 %')
+  ok(c.resumen.includes('Albañilería') && c.resumen.includes('en riesgo'), 'obra: el resumen señala al crítico')
+
+  // Obra sana: cero alertas → resumen en orden.
+  const sana = consolidarCronogramas({
+    objetos: [{ objetoId: 'objD', nombre: 'Carpintería', actividades: [d1] }],
+    modalidad: MODALIDAD,
+    hoy,
+  })
+  igual(sana.objetosCriticos, 0, 'sana: sin críticos')
+  ok(sana.desvioPlazoDias === null, 'sana: sin desvío (nadie tiene plazo)')
+  ok(sana.resumen.includes('van en orden'), 'sana: resumen en orden')
+
+  // Obra vacía.
+  const vacia = consolidarCronogramas({ objetos: [], modalidad: MODALIDAD, hoy })
+  igual(vacia.conPlan, 0, 'vacía: sin objetos con plan')
+  ok(vacia.resumen.includes('Ningún objeto'), 'vacía: resumen lo dice')
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)

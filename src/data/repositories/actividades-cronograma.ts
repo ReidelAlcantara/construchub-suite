@@ -79,6 +79,19 @@ export interface LineaBaseCronogramaDTO {
   entradas: EntradaLineaBase[]
 }
 
+/** Un objeto de obra con TODO su cronograma (actividades VIVAS,
+ *  dependencias, plazo y paros) — la entrada del radar de obra
+ *  (v1.34.0). Fechas ISO "YYYY-MM-DD". */
+export interface CronogramaDeObjetoDTO {
+  objetoId: string
+  nombre: string
+  plazoInicio: string | null
+  plazoFin: string | null
+  paros: ParoTecnico[]
+  actividades: ActividadCronogramaDTO[]
+  dependencias: DependenciaActividadDTO[]
+}
+
 // -------------------------------------------------------------------
 // Mapeo fila BD → DTO
 // -------------------------------------------------------------------
@@ -702,5 +715,81 @@ export const actividadCronogramaRepository = {
       }
     })
     return aplicadas
+  },
+
+  /**
+   * RADAR DE OBRA (v1.34.0): cronogramas de TODOS los objetos de la
+   * obra en TRES consultas (objetos → actividades vivas →
+   * dependencias), agrupados por objeto, con su plazo y sus paros
+   * técnicos — la entrada exacta de consolidarCronogramas(). El
+   * filtro por ejercicio es opcional (la API lo pasa para respetar
+   * el aislamiento SEC-02 que ya validó).
+   */
+  async listarCronogramasDeObra(
+    obraId: string,
+    ejercicioId?: string,
+  ): Promise<CronogramaDeObjetoDTO[]> {
+    const objetos = await db.objetoObra.findMany({
+      where: ejercicioId ? { obraId, ejercicioId } : { obraId },
+      orderBy: [{ createdAt: 'asc' }],
+      select: {
+        id: true,
+        nombre: true,
+        fechaInicio: true,
+        fechaFin: true,
+        parosTecnicos: true,
+      },
+    })
+    if (objetos.length === 0) return []
+
+    const objetoIds = objetos.map((o) => o.id)
+    const actividades = await db.actividadCronograma.findMany({
+      where: { objetoObraId: { in: objetoIds }, deletedAt: null },
+      orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+    })
+    const actividadIds = actividades.map((a) => a.id)
+    const dependencias =
+      actividadIds.length === 0
+        ? []
+        : await db.dependenciaActividad.findMany({
+            where: {
+              OR: [{ predecesoraId: { in: actividadIds } }, { sucesoraId: { in: actividadIds } }],
+            },
+            orderBy: { createdAt: 'asc' },
+          })
+
+    const porObjeto = new Map<string, { actividades: ActividadCronogramaDTO[]; dependencias: DependenciaActividadDTO[] }>()
+    for (const id of objetoIds) porObjeto.set(id, { actividades: [], dependencias: [] })
+    const objetoDeActividad = new Map<string, string>()
+    for (const a of actividades) {
+      porObjeto.get(a.objetoObraId)?.actividades.push(mapActividad(a))
+      objetoDeActividad.set(a.id, a.objetoObraId)
+    }
+    // La dependencia vive entre dos actividades del MISMO objeto; se
+    // agrupa por la predecesora (misma convención que listarPorObjeto).
+    for (const d of dependencias) {
+      const objetoId = objetoDeActividad.get(d.predecesoraId)
+      if (objetoId) porObjeto.get(objetoId)?.dependencias.push(mapDependencia(d))
+    }
+
+    // Paros técnicos: JSON crudo → normalizado (robusto ante corrupción).
+    const parosDe = (crudo: string | null): ParoTecnico[] => {
+      if (!crudo) return []
+      try {
+        return normalizarParosTecnicos(JSON.parse(crudo)).paros
+      } catch {
+        return []
+      }
+    }
+
+    return objetos.map((o) => ({
+      objetoId: o.id,
+      nombre: o.nombre,
+      plazoInicio: o.fechaInicio ? o.fechaInicio.toISOString().slice(0, 10) : null,
+      plazoFin: o.fechaFin ? o.fechaFin.toISOString().slice(0, 10) : null,
+      paros: parosDe(o.parosTecnicos),
+      actividades: porObjeto.get(o.id)?.actividades ?? [],
+      dependencias: porObjeto.get(o.id)?.dependencias ?? [],
+    }))
   },
 }

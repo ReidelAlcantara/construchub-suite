@@ -9,6 +9,8 @@
 //   - PENDIENTE_PAGO (ámbar): certificaciones pendientes
 //   - SIN_ACTIVIDAD (azul): obras sin movimiento en 30 días
 //   - INVENTARIO_BAJO (naranja): items agotados o bajo stock
+//   - CRONOGRAMA_ATRASO (cian): ruta crítica atrasada o pronóstico
+//     fuera del plazo en el cronograma de un objeto (v1.34.0)
 //   - SISTEMA (violeta): notificaciones del sistema
 //   - INFO (gris): información general
 // ===================================================================
@@ -19,7 +21,7 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bell, Check, CheckCheck, AlertTriangle, Clock, Building2,
-  Package, Info, X, ChevronRight,
+  Package, Info, X, ChevronRight, CalendarClock,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -47,6 +49,7 @@ const ICONOS: Record<TipoNotificacion, typeof Bell> = {
   PENDIENTE_PAGO: Clock,
   SIN_ACTIVIDAD: Building2,
   INVENTARIO_BAJO: Package,
+  CRONOGRAMA_ATRASO: CalendarClock,
   SISTEMA: Bell,
   INFO: Info,
 }
@@ -56,6 +59,7 @@ const COLORES: Record<TipoNotificacion, { bg: string; text: string; border: stri
   PENDIENTE_PAGO: { bg: 'bg-amber-500/10', text: 'text-amber-500', border: 'border-amber-500/20' },
   SIN_ACTIVIDAD: { bg: 'bg-blue-500/10', text: 'text-blue-500', border: 'border-blue-500/20' },
   INVENTARIO_BAJO: { bg: 'bg-orange-500/10', text: 'text-orange-500', border: 'border-orange-500/20' },
+  CRONOGRAMA_ATRASO: { bg: 'bg-cyan-500/10', text: 'text-cyan-500', border: 'border-cyan-500/20' },
   SISTEMA: { bg: 'bg-violet-500/10', text: 'text-violet-500', border: 'border-violet-500/20' },
   INFO: { bg: 'bg-muted/30', text: 'text-muted-foreground', border: 'border-border' },
 }
@@ -113,19 +117,22 @@ export function CampanaNotificaciones({ onNavegar }: CampanaNotificacionesProps)
         className="h-9 w-9 relative"
         onClick={() => setAbierto(!abierto)}
         title="Notificaciones"
+        aria-label={noLeidas > 0 ? `Notificaciones: ${noLeidas} sin leer` : 'Notificaciones'}
+        aria-expanded={abierto}
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-4 w-4" aria-hidden />
         {noLeidas > 0 && (
           <motion.span
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center"
+            aria-hidden
           >
             {noLeidas > 99 ? '99+' : noLeidas}
           </motion.span>
         )}
         {noLeidas > 0 && (
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-ping" />
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-ping" aria-hidden />
         )}
       </Button>
 

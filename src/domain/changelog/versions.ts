@@ -24,10 +24,33 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.33.0'
+export const VERSION_ACTUAL = '1.34.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.33.0 — Actual ===
+  // === v1.34.0 — Actual ===
+  {
+    version: '1.34.0',
+    fecha: '2026-10-04',
+    titulo: 'Radar de obra: consolidado multi-objeto y alertas en la campana (paquete P4)',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'RADAR DEL CRONOGRAMA en el detalle de la obra: TODOS los cronogramas de actividades de sus objetos en un solo vistazo — la vista de quien dirige la obra completa, no un objeto suelto. Cada objeto se resume a un semáforo (crítico / atención / en orden / sin cronograma) con su avance físico, sus actividades atrasadas y críticas, su fin pronosticado contra el plazo y una mini línea de tiempo con escala compartida: plan (color del estado), tramo punteado ámbar hasta el fin pronosticado, marca del plazo y línea de hoy. La cabecera resume la obra: fin plan → fin pronosticado con desvío contra el plazo, avance físico global, objetos con alertas y totales de atrasadas. Clic en un objeto abre su cronograma completo.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'ALERTAS DEL CRONOGRAMA EN LA CAMPANA: el generador automático de notificaciones (en vivo al abrir la app y en el escaneo diario de Vercel Cron) ahora ejecuta el MISMO motor del cronograma — red CPM, atrasos honestos, pronóstico y alertas — para todos los objetos del ejercicio. Los objetos con alertas que cuentan generan UNA notificación diaria por objeto (nuevo tipo CRONOGRAMA_ATRASO, icono de calendario en cian) que agrega lo principal: «Riesgo en el cronograma: “Objeto X” — 2 alertas: RUTA CRÍTICA atrasada: “Cimentación” · El pronóstico se sale 10 días del plazo. Abra el cronograma del objeto para actuar.» La campana dice DÓNDE mirar; el detalle vive en el cronograma.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'Motor v1.34.0: consolidarCronogramas() en el dominio puro (compartido web + desktop, sin BD) — ejecuta por objeto el mismo pipeline que ve el usuario y lo agrega a la obra. Nueva API GET /api/obras/:id/cronograma-consolidado (SEC-02, ?modalidad= como los informes) sobre un cargador en bloque de 3 consultas; hook useCronogramaConsolidado compartido. 44 pruebas nuevas (todas pasando): semáforo por objeto, agregados de la obra, desvíos contra el plazo, avance global y escenarios sano/vacío. Espejo de escritorio sincronizado (dominio, hook, radar, detalle de obra y campana).',
+      },
+    ],
+  },
+  // === v1.33.0 ===
   {
     version: '1.33.0',
     fecha: '2026-10-04',

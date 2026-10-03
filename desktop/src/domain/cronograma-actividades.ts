@@ -2804,3 +2804,246 @@ export function filaDesdeExcel(
   return fila
 }
 
+// -------------------------------------------------------------------
+// CONSOLIDACIÓN MULTI-OBJETO — RADAR DE OBRA (v1.34.0)
+// -------------------------------------------------------------------
+
+/**
+ * Semáforo de un objeto dentro del radar de la obra:
+ *   - 'sin-plan'  · aún no tiene actividades registradas.
+ *   - 'ok'        · tiene cronograma y ninguna alerta que cuente.
+ *   - 'atencion'  · hay alertas warning (avance lento, vencidas no
+ *                   críticas, sin comenzar…): mirarlo hoy.
+ *   - 'critico'   · hay alertas danger (ruta crítica atrasada o
+ *                   pronóstico fuera del plazo): la obra entera lo nota.
+ */
+export type EstadoObjetoRadar = 'sin-plan' | 'ok' | 'atencion' | 'critico'
+
+/** El cronograma de UN objeto, resumido para verlo de un vistazo. */
+export interface ResumenCronogramaObjeto {
+  objetoId: string
+  nombre: string
+  estado: EstadoObjetoRadar
+  /** Actividades vivas (incluye hitos). */
+  totalActividades: number
+  terminadas: number
+  atrasadas: number
+  criticasAtrasadas: number
+  /** Debían comenzar y no hay ejecución registrada. */
+  sinComenzarVencidas: number
+  /** Promedio de progreso de las actividades con plan (sin hitos). */
+  avanceFisico: number | null
+  /** Inicio del plan del objeto (ES más temprana de la red). */
+  inicioPlan: Date | null
+  finPlan: Date | null
+  finPronostico: Date | null
+  /** Fin del plazo del objeto (fechaFin del objeto). */
+  finPlazo: Date | null
+  /** Días contables que el pronóstico se pasa del plazo (≥ 0). */
+  desvioPlazoDias: number | null
+  alertasDanger: number
+  alertasWarning: number
+  /** Títulos de las alertas que cuentan (danger/warning), la más
+   *  grave primero — para el tooltip y la notificación. */
+  titulosAlertas: string[]
+}
+
+/** La obra completa vista desde arriba: todos sus objetos de una vez. */
+export interface ConsolidadoCronograma {
+  objetos: ResumenCronogramaObjeto[]
+  /** Objetos con actividades registradas. */
+  conPlan: number
+  objetosCriticos: number
+  objetosAtencion: number
+  totalAtrasadas: number
+  totalCriticasAtrasadas: number
+  totalAlertasDanger: number
+  totalAlertasWarning: number
+  /** Promedio de progreso de TODAS las actividades con plan (sin
+   *  hitos) de la obra — el avance físico global. */
+  avanceFisico: number | null
+  inicioPlan: Date | null
+  finPlan: Date | null
+  finPronostico: Date | null
+  /** Mayor desvío contra el plazo entre los objetos (solo > 0). */
+  desvioPlazoDias: number | null
+  /** Frase-resumen para la cabecera del radar. */
+  resumen: string
+}
+
+/**
+ * CONSOLIDA los cronogramas de TODOS los objetos de una obra en un
+ * solo vistazo (el radar): ejecuta el motor completo de cada objeto
+ * — red CPM, atrasos, pronóstico y alertas — y lo resume a un
+ * semáforo por objeto más los agregados de la obra.
+ *
+ * Reutiliza exactamente el mismo motor que ve el usuario dentro de
+ * cada cronograma: mismo cálculo, misma verdad. La comparación de
+ * línea base queda fuera (es un diálogo por objeto, no un radar).
+ */
+export function consolidarCronogramas(
+  entradas: {
+    objetos: readonly {
+      objetoId: string
+      nombre: string
+      actividades: readonly DatosActividad[]
+      dependencias?: readonly DatosDependencia[]
+      plazo?: PlazoObjeto | null
+      paros?: ReadonlySet<string>
+    }[]
+    modalidad?: ModalidadDiasPlazo
+    hoy?: Date
+  },
+): ConsolidadoCronograma {
+  const modalidad = entradas.modalidad ?? MODALIDAD_DIAS_POR_DEFECTO
+  const hoy = entradas.hoy ?? hoyNegocio()
+  const dmy = (f: Date | null) =>
+    f ? `${f.getUTCDate()}/${f.getUTCMonth() + 1}` : '—'
+
+  const objetos: ResumenCronogramaObjeto[] = entradas.objetos.map((o) => {
+    const sinPlan: ResumenCronogramaObjeto = {
+      objetoId: o.objetoId,
+      nombre: o.nombre,
+      estado: 'sin-plan',
+      totalActividades: 0,
+      terminadas: 0,
+      atrasadas: 0,
+      criticasAtrasadas: 0,
+      sinComenzarVencidas: 0,
+      avanceFisico: null,
+      inicioPlan: null,
+      finPlan: null,
+      finPronostico: null,
+      finPlazo: null,
+      desvioPlazoDias: null,
+      alertasDanger: 0,
+      alertasWarning: 0,
+      titulosAlertas: [],
+    }
+    if (o.actividades.length === 0) return sinPlan
+
+    const paros = o.paros
+    const red = calcularRedCPM(o.actividades, o.dependencias ?? [], modalidad, hoy, paros)
+    const infos: Record<string, InfoAtrasoActividad> = {}
+    for (const a of o.actividades) {
+      infos[a.id] = calcularAtrasoActividad(a, hoy, modalidad, red.nodos[a.id], paros)
+    }
+    const pronostico = calcularPronostico(o.actividades, red, hoy, modalidad, paros, o.plazo ?? null)
+    const alertas = construirAlertas({ actividades: o.actividades, infos, red, pronostico, comparacionBase: null })
+
+    const relevantes = alertas.filter((x) => x.severidad !== 'info')
+    const danger = alertas.filter((x) => x.severidad === 'danger').length
+    const warning = alertas.filter((x) => x.severidad === 'warning').length
+
+    // Conteos del semáforo (misma semántica que el panel).
+    let atrasadas = 0
+    let criticasAtrasadas = 0
+    for (const a of o.actividades) {
+      const i = infos[a.id]
+      const critica = i?.critica || red.nodos[a.id]?.critica || false
+      if (i?.atrasada) {
+        atrasadas++
+        if (critica) criticasAtrasadas++
+      }
+    }
+
+    // Avance físico: promedio simple del progreso de las actividades
+    // CON plan (sin hitos) — el mismo «progresoPromedio» del panel.
+    const conPlan = o.actividades.filter((a) => !a.esHito && tienePlan(a))
+    const avanceFisico =
+      conPlan.length > 0
+        ? conPlan.reduce((s, a) => s + Math.max(0, Math.min(100, a.progreso)), 0) / conPlan.length
+        : null
+
+    return {
+      objetoId: o.objetoId,
+      nombre: o.nombre,
+      estado: danger > 0 ? 'critico' : warning > 0 ? 'atencion' : 'ok',
+      totalActividades: o.actividades.length,
+      terminadas: o.actividades.filter((a) => a.terminada).length,
+      atrasadas,
+      criticasAtrasadas,
+      sinComenzarVencidas: alertas.filter((x) => x.titulo.startsWith('Sin comenzar')).length,
+      avanceFisico: avanceFisico !== null ? Math.round(avanceFisico * 10) / 10 : null,
+      inicioPlan: red.inicioProyecto,
+      finPlan: pronostico.finPlan,
+      finPronostico: pronostico.finPronostico,
+      finPlazo: pronostico.finPlazo,
+      desvioPlazoDias: pronostico.desvioPlazoDias,
+      alertasDanger: danger,
+      alertasWarning: warning,
+      titulosAlertas: relevantes.map((x) => x.titulo),
+    }
+  })
+
+  // --- Agregados de la obra. ---
+  const conPlan = objetos.filter((o) => o.totalActividades > 0)
+  let inicioPlanMin: Date | null = null
+  let finPlanMax: Date | null = null
+  let finPronMax: Date | null = null
+  let desvioMax: number | null = null
+  let sumaProgreso = 0
+  let conAvance = 0
+  for (const o of conPlan) {
+    inicioPlanMin = minFecha(inicioPlanMin, o.inicioPlan)
+    finPlanMax = maxFecha(finPlanMax, o.finPlan)
+    finPronMax = maxFecha(finPronMax, o.finPronostico)
+    if (o.desvioPlazoDias !== null && o.desvioPlazoDias > 0) {
+      desvioMax = Math.max(desvioMax ?? 0, o.desvioPlazoDias)
+    }
+  }
+  // Avance global: sobre las actividades (no sobre los promedios de
+  // los objetos) para que un objeto grande pese lo que le toca.
+  for (const o of entradas.objetos) {
+    for (const a of o.actividades) {
+      if (a.esHito || !tienePlan(a)) continue
+      sumaProgreso += Math.max(0, Math.min(100, a.progreso))
+      conAvance++
+    }
+  }
+  const avanceFisico =
+    conAvance > 0 ? Math.round((sumaProgreso / conAvance) * 10) / 10 : null
+
+  const objetosCriticos = objetos.filter((o) => o.estado === 'critico').length
+  const objetosAtencion = objetos.filter((o) => o.estado === 'atencion').length
+  const totalAtrasadas = conPlan.reduce((s, o) => s + o.atrasadas, 0)
+  const totalCriticasAtrasadas = conPlan.reduce((s, o) => s + o.criticasAtrasadas, 0)
+  const totalAlertasDanger = conPlan.reduce((s, o) => s + o.alertasDanger, 0)
+  const totalAlertasWarning = conPlan.reduce((s, o) => s + o.alertasWarning, 0)
+
+  let resumen: string
+  if (conPlan.length === 0) {
+    resumen = 'Ningún objeto de la obra tiene actividades registradas todavía.'
+  } else if (objetosCriticos > 0) {
+    const primero = objetos.find((o) => o.estado === 'critico')
+    const otros = objetosCriticos - 1
+    resumen =
+      `${objetosCriticos === 1 ? `«${primero?.nombre}» está` : `${objetosCriticos} objetos están`} en riesgo` +
+      (otros > 0 ? ` (${otros} más)` : '') +
+      `: ruta crítica atrasada o pronóstico fuera del plazo. Fin pronosticado de la obra: ${dmy(finPronMax)}.`
+  } else if (objetosAtencion > 0) {
+    resumen = `${objetosAtencion} ${objetosAtencion === 1 ? 'objeto necesita' : 'objetos necesitan'} atención (avances lentos o pendientes); el resto va en orden. Fin pronosticado: ${dmy(finPronMax)}.`
+  } else if (finPronMax) {
+    resumen = `Los ${conPlan.length} cronogramas van en orden: fin pronosticado de la obra ${dmy(finPronMax)}${avanceFisico !== null ? ` con un avance físico de ${Math.round(avanceFisico)} %` : ''}.`
+  } else {
+    resumen = `Hay ${conPlan.length} objeto(s) con actividades, pero sin plan suficiente para pronosticar.`
+  }
+
+  return {
+    objetos,
+    conPlan: conPlan.length,
+    objetosCriticos,
+    objetosAtencion,
+    totalAtrasadas,
+    totalCriticasAtrasadas,
+    totalAlertasDanger,
+    totalAlertasWarning,
+    avanceFisico,
+    inicioPlan: inicioPlanMin,
+    finPlan: finPlanMax,
+    finPronostico: finPronMax,
+    desvioPlazoDias: desvioMax,
+    resumen,
+  }
+}
+

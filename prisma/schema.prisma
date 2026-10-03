@@ -1596,6 +1596,7 @@ enum TipoNotificacion {
   PENDIENTE_PAGO    // Certificaciones pendientes de pago
   SIN_ACTIVIDAD     // Obra/objeto sin actividad
   INVENTARIO_BAJO   // Item de inventario agotado o bajo
+  CRONOGRAMA_ATRASO // Cronograma de actividades: ruta crítica atrasada o pronóstico fuera del plazo (v1.34.0)
   SISTEMA           // Notificación del sistema (actualización, etc.)
   INFO              // Información general
 }
