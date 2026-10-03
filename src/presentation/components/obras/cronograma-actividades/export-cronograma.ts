@@ -15,6 +15,7 @@
 //   5. Físico-financiero mensual (plan físico/financiero vs real)
 //   6. Paros técnicos registrados (los días que no consumen plazo)
 //   7. Línea base: desvíos del plan contra la base congelada
+//   8. Pronóstico de terminación + alertas proactivas (v1.33.0)
 //
 // El cálculo ya viene hecho (dominio puro); aquí solo se dibuja.
 // Compartido web + desktop (jsPDF + autoTable + xlsx).
@@ -33,6 +34,8 @@ import {
   type InformeAtrasos,
   type InfoLineaBase,
   type PlazoObjeto,
+  type PronosticoCronograma,
+  type AlertaCronograma,
   type RedCPM,
 } from '@/domain/cronograma-actividades'
 import {
@@ -84,6 +87,10 @@ export interface DatosExportCronograma {
   lineaBase: InfoLineaBase | null
   baseVigenteFecha: string | null
   avancePromedio: number | null
+  /** v1.33.0: pronóstico de terminación (null si no pudo calcularse). */
+  pronostico?: PronosticoCronograma | null
+  /** v1.33.0: alertas proactivas (sección del informe). */
+  alertas?: readonly AlertaCronograma[]
 }
 
 /** "12 ene 26" compacto para celdas densas. */
@@ -393,6 +400,99 @@ export function exportarCronogramaPDF(datos: DatosExportCronograma): void {
     }
   }
 
+  // === 8. Pronóstico de terminación y alertas (v1.33.0) ===
+  y = asegurarEspacio(doc, y, 40)
+  y = tituloSeccion(doc, y, 8, 'Pronóstico de terminación y alertas')
+  {
+    const pr = datos.pronostico ?? null
+    const alertas = datos.alertas ?? []
+    if (!pr || !pr.finPronostico) {
+      y = bloqueVacio(doc, y, 'El cronograma no tiene plan suficiente para pronosticar la terminación.')
+    } else {
+      const desvio = pr.desvioPlazoDias
+      y = filaKPIs(doc, y, [
+        { label: 'Fin del plan', value: fechaCorta(pr.finPlan), color: PDF_C.primary },
+        { label: 'Fin pronosticado', value: fechaCorta(pr.finPronostico), color: PDF_C.amber },
+        {
+          label: 'Desvío vs plazo',
+          value:
+            desvio !== null
+              ? desvio > 0
+                ? `+${desvio} d`
+                : 'en plazo'
+              : 'sin plazo',
+          color: desvio !== null && desvio > 0 ? PDF_C.red : PDF_C.emerald,
+        },
+        {
+          label: 'Alertas activas',
+          value: String(alertas.length),
+          color: alertas.some((a) => a.severidad === 'danger') ? PDF_C.red : alertas.length > 0 ? PDF_C.amber : PDF_C.emerald,
+        },
+      ])
+      y = nota(doc, y + 2, pr.resumen)
+      // Alertas (máx 20, ordenadas por severidad como vienen).
+      if (alertas.length > 0) {
+        tablaPDF(doc, {
+          startY: y + 2,
+          head: [['Sev.', 'Alerta', 'Detalle']],
+          body: alertas.slice(0, 20).map((a) => [
+            a.severidad === 'danger' ? 'CRÍTICA' : a.severidad === 'warning' ? 'atenta' : 'info',
+            a.titulo,
+            a.detalle,
+          ]),
+          columnStyles: { 0: { cellWidth: 14 } },
+          didParseCell: (data) => {
+            if (data.section === 'body' && data.column.index === 0) {
+              const alerta = alertas[data.row.index]
+              if (alerta?.severidad === 'danger') data.cell.styles.textColor = PDF_C.red
+              else if (alerta?.severidad === 'warning') data.cell.styles.textColor = PDF_C.amber
+              else data.cell.styles.textColor = PDF_C.blue
+            }
+          },
+        })
+        y = finalY(doc) + 4
+        if (alertas.length > 20) {
+          y = nota(doc, y, `…y ${alertas.length - 20} alertas más.`)
+        }
+      }
+      // Proyecciones que se alargan (las que explican el desvío).
+      const alargadas = pr.proyecciones
+        .filter((p) => p.base !== 'terminada' && p.finPronostico && (p.desfaseDias ?? 0) > 0)
+        .sort((a, b) => (b.desfaseDias ?? 0) - (a.desfaseDias ?? 0))
+        .slice(0, 12)
+      if (alargadas.length > 0) {
+        tablaPDF(doc, {
+          startY: y + 2,
+          head: [['Actividad', 'Fin plan', 'Fin pron.', 'Desfase', 'Base']],
+          body: alargadas.map((p) => [
+            p.nombre,
+            fechaCorta(p.finPlan),
+            fechaCorta(p.finPronostico),
+            `+${p.desfaseDias} d`,
+            p.base,
+          ]),
+          columnStyles: {
+            1: { halign: 'center' as const, cellWidth: 18 },
+            2: { halign: 'center' as const, cellWidth: 18 },
+            3: { halign: 'center' as const, cellWidth: 16 },
+            4: { cellWidth: 20 },
+          },
+          didParseCell: (data) => {
+            if (data.section === 'body' && data.column.index === 3) {
+              data.cell.styles.textColor = PDF_C.red
+            }
+          },
+        })
+        y = finalY(doc) + 4
+        y = nota(
+          doc,
+          y,
+          'Pronóstico: ritmo real observado (avance ÷ días contables ejecutados, sin días de paro); sin ejecución registrada se proyecta desde hoy con la duración de plan; las futuras siguen el plan.',
+        )
+      }
+    }
+  }
+
   void pageW
   void contentW
   void margin
@@ -442,11 +542,18 @@ function dibujarGanttPDF(
   // Rango: actividades + plazo del objeto.
   const plazoIni = aFechaDia(datos.plazo.inicio)
   const plazoFin = aFechaDia(datos.plazo.fin)
+  // v1.33.0: proyección por id (el segmento del pronóstico también
+  // debe caber en el lienzo).
+  const pronPorId = new Map(
+    (datos.pronostico?.proyecciones ?? []).map((p) => [p.actividadId, p]),
+  )
   let min = filas[0]?.inicio as Date
   let max = filas[0]?.fin as Date
   for (const f of filas) {
     if (f.inicio && f.inicio.getTime() < min.getTime()) min = f.inicio
     if (f.fin && f.fin.getTime() > max.getTime()) max = f.fin
+    const fp = pronPorId.get(f.act.id)?.finPronostico
+    if (fp && fp.getTime() > max.getTime()) max = fp
   }
   if (plazoIni && plazoIni.getTime() < min.getTime()) min = plazoIni
   if (plazoFin && plazoFin.getTime() > max.getTime()) max = plazoFin
@@ -557,6 +664,25 @@ function dibujarGanttPDF(
         doc.setFillColor(...PDF_C.emerald)
         doc.rect(xr, filaY + altoFila - 0.75, xfr - xr, 0.7, 'F')
       }
+      // v1.33.0: SEGMENTO DEL PRONÓSTICO — tramo punteado ámbar del
+      // fin del plan al fin pronosticado cuando la proyección se
+      // alarga (ritmo real o ventana desplazada).
+      const proy = pronPorId.get(f.act.id)
+      const fp = proy?.finPronostico
+      if (
+        fp &&
+        !f.act.terminada &&
+        fp.getTime() > (f.fin?.getTime() ?? 0)
+      ) {
+        const xfP = xDe(fp)
+        if (xfP > xf) {
+          doc.setDrawColor(...PDF_C.amber)
+          doc.setLineWidth(0.3)
+          doc.setLineDashPattern([0.8, 0.6], 0)
+          doc.roundedRect(xf + 0.2, filaY + 1, Math.max(xfP - xf - 0.2, 0.6), altoFila - 2, 0.5, 0.5, 'S')
+          doc.setLineDashPattern([], 0)
+        }
+      }
     }
 
     // Días de paro técnico: franjas verticales suaves (máx 60 líneas).
@@ -599,6 +725,9 @@ function dibujarGanttPDF(
     { etiqueta: 'real (barra inferior)', color: PDF_C.emerald },
     { etiqueta: 'línea base (contorno)', color: PDF_C.muted },
     { etiqueta: 'paro técnico (franja)', color: PDF_C.blue },
+    ...(datos.pronostico
+      ? [{ etiqueta: 'pronóstico (tramo punteado)', color: PDF_C.amber }]
+      : []),
   ])
   return y + 2
 }
@@ -814,6 +943,19 @@ export function exportarCronogramaExcel(datos: DatosExportCronograma): void {
       { aspecto: 'Línea base', valor: datos.baseVigenteFecha ? `Congelada el ${datos.baseVigenteFecha}` : 'sin congelar' },
       { aspecto: 'Desvíos vs base', valor: datos.lineaBase ? `${datos.lineaBase.corridas} corridas · ${datos.lineaBase.nuevas} nuevas · ${datos.lineaBase.eliminadas} eliminadas` : '' },
       { aspecto: 'Informe de atrasos', valor: datos.informe.resumen },
+      // v1.33.0: el pronóstico también va al resumen.
+      {
+        aspecto: 'Fin pronosticado',
+        valor: datos.pronostico?.finPronostico ? isoSoloFecha(datos.pronostico.finPronostico) : '',
+      },
+      {
+        aspecto: 'Desvío vs plazo (días)',
+        valor:
+          datos.pronostico?.desvioPlazoDias !== null && datos.pronostico?.desvioPlazoDias !== undefined
+            ? datos.pronostico.desvioPlazoDias
+            : '',
+      },
+      { aspecto: 'Alertas activas', valor: (datos.alertas ?? []).length },
     ],
     columnas: [
       { header: 'Aspecto', key: 'aspecto', width: 32 },
@@ -821,8 +963,54 @@ export function exportarCronogramaExcel(datos: DatosExportCronograma): void {
     ],
   }
 
+  // v1.33.0: hoja del PRONÓSTICO por actividad (las vivas con plan).
+  const hojaPronostico: HojaExcel<Record<string, string | number>> = {
+    nombre: 'Pronóstico',
+    filas: (datos.pronostico?.proyecciones ?? [])
+      .filter((p) => p.base !== 'sin-plan' && p.base !== 'terminada')
+      .map((p) => ({
+        actividad: p.nombre,
+        finPlan: p.finPlan ? isoSoloFecha(p.finPlan) : '',
+        finPronostico: p.finPronostico ? isoSoloFecha(p.finPronostico) : '',
+        desfaseDias: p.desfaseDias ?? '',
+        base: p.base,
+        ritmoPctDia: p.ritmoPctDia !== null ? Math.round(p.ritmoPctDia * 100) / 100 : '',
+      })),
+    columnas: [
+      { header: 'Actividad', key: 'actividad', width: 42 },
+      { header: 'Fin plan', key: 'finPlan', format: 'text', width: 12 },
+      { header: 'Fin pronosticado', key: 'finPronostico', format: 'text', width: 15 },
+      { header: 'Desfase (días)', key: 'desfaseDias', width: 13 },
+      { header: 'Base del pronóstico', key: 'base', width: 18 },
+      { header: 'Ritmo real (%/día)', key: 'ritmoPctDia', width: 16 },
+    ],
+  }
+
+  // v1.33.0: hoja de ALERTAS (si hay).
+  const hojaAlertas: HojaExcel<Record<string, string | number>> = {
+    nombre: 'Alertas',
+    filas: (datos.alertas ?? []).map((a) => ({
+      severidad: a.severidad === 'danger' ? 'CRÍTICA' : a.severidad === 'warning' ? 'atenta' : 'info',
+      alerta: a.titulo,
+      detalle: a.detalle,
+    })),
+    columnas: [
+      { header: 'Severidad', key: 'severidad', width: 12 },
+      { header: 'Alerta', key: 'alerta', width: 48 },
+      { header: 'Detalle', key: 'detalle', width: 90 },
+    ],
+  }
+
   exportarExcel({
     nombreArchivo: nombreArchivo(datos),
-    hojas: [hojaResumen, hojaActividades, hojaCurva, hojaFF, hojaParos],
+    hojas: [
+      hojaResumen,
+      hojaActividades,
+      hojaCurva,
+      hojaFF,
+      hojaParos,
+      ...(hojaPronostico.filas.length > 0 ? [hojaPronostico] : []),
+      ...(hojaAlertas.filas.length > 0 ? [hojaAlertas] : []),
+    ],
   })
 }

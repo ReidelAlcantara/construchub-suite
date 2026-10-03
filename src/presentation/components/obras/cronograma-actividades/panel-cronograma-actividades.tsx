@@ -32,6 +32,7 @@ import {
   ImagePlus,
   Loader2,
   CalendarRange,
+  CalendarClock,
   RefreshCcw,
   TriangleAlert,
   Zap,
@@ -48,6 +49,8 @@ import {
   calcularExtensionPlazo,
   compararLineaBase,
   construirInformeAtrasos,
+  calcularPronostico,
+  construirAlertas,
   esGranularidadFiltro,
   type DatosActividad,
   type CertificacionPeriodo,
@@ -56,6 +59,8 @@ import {
   type InfoAtrasoActividad,
   type InfoLineaBase,
   type PlazoObjeto,
+  type PronosticoCronograma,
+  type AlertaCronograma,
 } from '@/domain/cronograma-actividades'
 import { hoyNegocio, isoSoloFecha, type ModalidadDiasPlazo } from '@/domain/cronograma'
 import {
@@ -99,6 +104,7 @@ import { DialogoImportarImagen } from './dialogo-importar-imagen'
 import { DialogoParosTecnicos } from './dialogo-paros-tecnicos'
 import { DialogoLineaBase } from './dialogo-linea-base'
 import { DialogoParteAvance } from './dialogo-parte-avance'
+import { PronosticoAlertas } from './pronostico-alertas'
 import { exportarCronogramaExcel, exportarCronogramaPDF } from './export-cronograma'
 
 interface PanelCronogramaActividadesProps {
@@ -174,6 +180,7 @@ export function PanelCronogramaActividades({
   const [dlgParos, setDlgParos] = useState(false)
   const [dlgBase, setDlgBase] = useState(false)
   const [dlgAvance, setDlgAvance] = useState(false)
+  const [verPronostico, setVerPronostico] = useState(false)
 
   const hoy = useMemo(() => hoyNegocio(), [])
 
@@ -224,6 +231,31 @@ export function PanelCronogramaActividades({
   const atrasadasTotal = useMemo(
     () => actividades.filter((a) => infos[a.id]?.atrasada).length,
     [actividades, infos],
+  )
+
+  // v1.33.0: PRONÓSTICO de terminación — el fin proyectado al ritmo
+  // real de ejecución (mismas entradas que el resto del motor) — y
+  // las ALERTAS proactivas que de él (y del estado) se derivan.
+  const pronostico: PronosticoCronograma | null = useMemo(
+    () =>
+      actividades.length > 0
+        ? calcularPronostico(actividades, red, hoy, modalidad, diasParo, plazoObjeto ?? null)
+        : null,
+    [actividades, red, hoy, modalidad, diasParo, plazoObjeto],
+  )
+
+  const alertas: readonly AlertaCronograma[] = useMemo(
+    () =>
+      actividades.length > 0
+        ? construirAlertas({ actividades, infos, red, pronostico, comparacionBase })
+        : [],
+    [actividades, infos, red, pronostico, comparacionBase],
+  )
+
+  /** Alertas «que cuentan» (sin las informativas) para el badge. */
+  const alertasActivas = useMemo(
+    () => alertas.filter((a) => a.severidad !== 'info').length,
+    [alertas],
   )
 
   const informe: InformeAtrasos | null = useMemo(() => {
@@ -438,6 +470,9 @@ export function PanelCronogramaActividades({
           lineaBase: comparacionBase,
           baseVigenteFecha: baseVigente ? isoSoloFecha(baseVigente.createdAt) : null,
           avancePromedio: progresoPromedio,
+          // v1.33.0: pronóstico y alertas al documento de la reunión.
+          pronostico,
+          alertas,
         }
         if (formato === 'pdf') exportarCronogramaPDF(datos)
         else exportarCronogramaExcel(datos)
@@ -465,6 +500,8 @@ export function PanelCronogramaActividades({
       comparacionBase,
       baseVigente,
       progresoPromedio,
+      pronostico,
+      alertas,
     ],
   )
 
@@ -645,6 +682,24 @@ export function PanelCronogramaActividades({
                 <span className="rounded-full bg-accent/15 px-1.5 text-[0.625rem] font-medium text-accent">✓</span>
               ) : null}
             </Button>
+            {/* v1.33.0: PRONÓSTICO de terminación + alertas proactivas */}
+            <Button
+              type="button"
+              variant={verPronostico ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setVerPronostico((v) => !v)}
+              disabled={cargando || actividades.length === 0}
+              title="Pronóstico: al ritmo real de ejecución, ¿cuándo termina el objeto?"
+            >
+              <CalendarClock className="size-3.5" aria-hidden />
+              Pronóstico
+              {alertasActivas > 0 ? (
+                <span className="rounded-full bg-destructive/15 px-1.5 text-[0.625rem] font-medium tabular-nums text-destructive">
+                  {alertasActivas}
+                </span>
+              ) : null}
+            </Button>
             {/* v1.31.0: exportación del informe (PDF/Excel) */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -752,6 +807,23 @@ export function PanelCronogramaActividades({
             </div>
           ) : (
             <>
+              {/* v1.33.0: PRONÓSTICO Y ALERTAS — la proyección de la
+                  terminación al ritmo real, con las alertas de lo que
+                  hay que mirar hoy (se despliega con el botón). */}
+              {verPronostico && pronostico ? (
+                <PronosticoAlertas
+                  pronostico={pronostico}
+                  alertas={alertas}
+                  spi={curva.spi}
+                  onCerrar={() => setVerPronostico(false)}
+                  onAbrirParte={() => setDlgAvance(true)}
+                  onAbrirActividad={(id) => {
+                    const a = actividades.find((x) => x.id === id)
+                    if (a) setDialogoAct({ abierto: true, actividad: a })
+                  }}
+                />
+              ) : null}
+
               {vista === 'gantt' ? (
                 <VistaGantt
                   actividades={actividades}
@@ -763,6 +835,7 @@ export function PanelCronogramaActividades({
                   plazoObjeto={plazoObjeto}
                   paros={diasParo}
                   lineaBase={baseVigente ? baseVigente.entradas : null}
+                  pronostico={pronostico}
                   onEditar={(a) => setDialogoAct({ abierto: true, actividad: a })}
                 />
               ) : vista === 'fisico-financiero' ? (

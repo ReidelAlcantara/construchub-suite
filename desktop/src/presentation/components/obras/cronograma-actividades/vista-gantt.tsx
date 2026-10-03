@@ -8,6 +8,8 @@
 //   - Barras por actividad con relleno de % de avance.
 //   - v1.32.0: BARRA REAL (esmeralda) bajo la del plan cuando hay
 //     fecha de inicio real — doble barra plan vs real (MS Project).
+//   - v1.33.0: SEGMENTO DEL PRONÓSTICO (ámbar punteado) del fin del
+//     plan al fin pronosticado cuando la proyección se alarga.
 //   - Hitos como rombos.
 //   - Flechas de dependencias (FS/SS/FF/SF) sobre un SVG.
 //   - Línea de HOY (ámbar).
@@ -28,6 +30,7 @@ import {
   type InfoAtrasoActividad,
   type GranularidadFiltro,
   type PlazoObjeto,
+  type PronosticoCronograma,
 } from '@/domain/cronograma-actividades'
 import { esDiaHabil, hoyNegocio, type ModalidadDiasPlazo } from '@/domain/cronograma'
 import { cn } from '@/lib/utils'
@@ -85,6 +88,10 @@ interface VistaGanttProps {
   /** v1.31.0: entradas de la línea base congelada (contorno de las
    *  barras del plan original bajo las barras actuales). */
   lineaBase?: readonly EntradaLineaBase[] | null
+  /** v1.33.0: pronóstico de terminación — las actividades vivas que
+   *  se alargan llevan un SEGMENTO PUNTEADO ÁMBAR del fin del plan
+   *  al fin pronosticado (ritmo real o ventana desplazada). */
+  pronostico?: PronosticoCronograma | null
   onEditar: (actividad: DatosActividad) => void
 }
 
@@ -98,6 +105,7 @@ export function VistaGantt({
   plazoObjeto,
   paros,
   lineaBase,
+  pronostico,
   onEditar,
 }: VistaGanttProps) {
   const hoy = useMemo(() => hoyNegocio(), [])
@@ -135,6 +143,12 @@ export function VistaGantt({
     [lineaBase],
   )
 
+  /** v1.33.0: proyección por id (para el segmento del pronóstico). */
+  const pronPorId = useMemo(
+    () => new Map((pronostico?.proyecciones ?? []).map((p) => [p.actividadId, p])),
+    [pronostico],
+  )
+
   /** Rango visible del timeline (incluye el plazo del objeto y la línea base). */
   const rango = useMemo(() => {
     let minMs = Number.POSITIVE_INFINITY
@@ -148,6 +162,10 @@ export function VistaGantt({
       const lb = basePorId.get(f.act.id)
       if (lb?.fechaInicio) minMs = Math.min(minMs, new Date(`${lb.fechaInicio}T00:00:00Z`).getTime())
       if (lb?.fechaFin) maxMs = Math.max(maxMs, new Date(`${lb.fechaFin}T00:00:00Z`).getTime())
+      // v1.33.0: el PRONÓSTICO también debe caber (los segmentos que
+      // se alargan extienden el lienzo hasta el fin pronosticado).
+      const fp = pronPorId.get(f.act.id)?.finPronostico
+      if (fp) maxMs = Math.max(maxMs, fp.getTime())
     }
     // VÍNCULO con el cronograma de ejecución: el plazo del objeto
     // siempre queda visible (sus límites se dibujan).
@@ -160,7 +178,7 @@ export function VistaGantt({
       desde: addDias(new Date(minMs), -2),
       hasta: addDias(new Date(maxMs), 2),
     }
-  }, [filas, hoy, plazo, basePorId])
+  }, [filas, hoy, plazo, basePorId, pronPorId])
 
   const pxPorDia = granularidad === 'dia' ? 26 : granularidad === 'semana' ? 11 : 3.6
   const totalDias = Math.max(7, diaDiff(rango.desde, rango.hasta) + 1)
@@ -515,6 +533,29 @@ export function VistaGantt({
                       />
                     )
                   })()}
+                  {/* v1.33.0: SEGMENTO DEL PRONÓSTICO — si la proyección
+                      (ritmo real o ventana desplazada) se alarga más
+                      allá del fin del plan, un tramo punteado ámbar
+                      lleva la vista hasta el fin pronosticado. */}
+                  {(() => {
+                    if (!pronostico || sinPlan || f.act.esHito || f.act.terminada) return null
+                    const proy = pronPorId.get(f.act.id)
+                    const fp = proy?.finPronostico
+                    const finPlan = f.fin as Date
+                    if (!fp || fp.getTime() <= finPlan.getTime()) return null
+                    const xI = x(finPlan) + pxPorDia
+                    const ancho = Math.max(4, diaDiff(finPlan, fp) * pxPorDia)
+                    return (
+                      <span
+                        className={cn(
+                          'absolute rounded-md border border-dashed border-amber-400 bg-amber-400/15',
+                          realIni ? 'top-[3px] h-[13px]' : 'top-1/2 h-5 -translate-y-1/2',
+                        )}
+                        style={{ left: xI, width: ancho }}
+                        title={`${proy?.descripcion ?? 'Pronóstico'}\nFin pronosticado: ${fp.toISOString().slice(0, 10)} (+${diaDiff(finPlan, fp)} ${diaDiff(finPlan, fp) === 1 ? 'día' : 'días'} vs plan)`}
+                      />
+                    )
+                  })()}
                   {sinPlan ? (
                     <span className="absolute top-1/2 left-2 -translate-y-1/2 rounded-sm bg-muted px-2 py-0.5 text-[0.625rem] text-muted-foreground">
                       sin plan
@@ -587,6 +628,12 @@ export function VistaGantt({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-5 rounded-sm border border-dashed border-muted-foreground/70 bg-muted-foreground/10" />{' '}
             línea base (plan congelado)
+          </span>
+        ) : null}
+        {pronostico ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-5 rounded-sm border border-dashed border-amber-400 bg-amber-400/15" />{' '}
+            pronóstico (se alarga)
           </span>
         ) : null}
         {plazo.inicio && plazo.fin ? (

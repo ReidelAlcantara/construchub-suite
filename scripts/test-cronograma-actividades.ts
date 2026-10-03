@@ -27,10 +27,13 @@ import {
   compararLineaBase,
   construirParteAvance,
   validarFilaAvance,
+  calcularPronostico,
+  construirAlertas,
   type DatosActividad,
   type DatosDependencia,
   type EntradaLineaBase,
   type InfoAtrasoActividad,
+  type InfoLineaBase,
 } from '../src/domain/cronograma-actividades'
 import {
   expandirParos,
@@ -537,6 +540,109 @@ console.log('\n=== 23. Parte de avance (v1.32.0) ===')
     'La fecha real de fin es anterior a la de inicio.',
     'fin del cambio anterior al inicio YA guardado',
   )
+}
+
+console.log('\n=== 24. Pronóstico de terminación y alertas (v1.33.0) ===')
+{
+  const hoy = H('2026-01-14')
+
+  // — Ritmo real: 50 % en 10 días contables ejecutados → 5 %/día.
+  const a1 = act({ id: 'A', nombre: 'Cimentación', fechaInicio: '2026-01-05', fechaFin: '2026-01-14', progreso: 50, fechaInicioReal: '2026-01-05' })
+  const red1 = calcularRedCPM([a1], [], MODALIDAD, hoy)
+  const pr1 = calcularPronostico([a1], red1, hoy, MODALIDAD)
+  const p1 = pr1.proyecciones[0]
+  ok(p1?.base === 'ritmo', 'base ritmo real')
+  ok(p1?.ritmoPctDia !== null && Math.abs(p1.ritmoPctDia - 5) < 0.01, `ritmo 5 %/día (obtuvo ${p1?.ritmoPctDia})`)
+  ok(p1?.finPronostico?.toISOString().slice(0, 10) === '2026-01-24', `fin pronosticado 2026-01-24 (obtuvo ${p1?.finPronostico?.toISOString().slice(0, 10)})`)
+  igual(p1?.desfaseDias ?? -1, 10, 'se alarga +10 días vs plan')
+  ok(pr1.finPronostico?.toISOString().slice(0, 10) === '2026-01-24', 'fin global = el de la única actividad')
+  igual(pr1.desvioPlanDias ?? -1, 10, 'desvío global vs plan +10')
+  igual(pr1.conRitmo, 1, 'una proyección apoyada en ritmo real')
+  ok(pr1.resumen.includes('terminaría'), 'resumen con la proyección')
+
+  // — Desplazada: debía comenzar y no hay ejecución registrada.
+  const a2 = act({ id: 'B', nombre: 'Estructura', fechaInicio: '2026-01-05', fechaFin: '2026-01-09' })
+  const red2 = calcularRedCPM([a2], [], MODALIDAD, hoy)
+  const pr2 = calcularPronostico([a2], red2, hoy, MODALIDAD)
+  const p2 = pr2.proyecciones[0]
+  ok(p2?.base === 'desplazada', 'base desplazada (sin comenzar)')
+  ok(p2?.finPronostico?.toISOString().slice(0, 10) === '2026-01-18', `fin desplazada 2026-01-18 (obtuvo ${p2?.finPronostico?.toISOString().slice(0, 10)})`)
+  igual(p2?.desfaseDias ?? -1, 9, 'se alarga +9 días vs plan')
+
+  // — Plan vigente: comienza en el futuro → el plan manda.
+  const a3 = act({ id: 'C', nombre: 'Acabados', fechaInicio: '2026-03-02', fechaFin: '2026-03-06' })
+  const red3 = calcularRedCPM([a3], [], MODALIDAD, hoy)
+  const pr3 = calcularPronostico([a3], red3, hoy, MODALIDAD)
+  const p3 = pr3.proyecciones[0]
+  ok(p3?.base === 'plan', 'base plan (comienza en el futuro)')
+  ok(p3?.finPronostico?.getTime() === p3?.finPlan?.getTime(), 'fin pronosticado = fin del plan')
+  igual(pr3.desvioPlanDias ?? -1, 0, 'sin desvío contra el plan')
+  ok(pr3.resumen.includes('propio plan'), 'resumen: sin ejecución, el plan manda')
+
+  // — Terminada tarde y al 100 % sin cerrar.
+  const a4 = act({ id: 'D', nombre: 'Cubierta', fechaInicio: '2026-01-01', fechaFin: '2026-01-09', terminada: true, fechaFinReal: '2026-01-20', progreso: 100 })
+  const a5 = act({ id: 'E', nombre: 'Pisos', fechaInicio: '2026-01-01', fechaFin: '2026-01-09', progreso: 100 })
+
+  // — Global contra el PLAZO del objeto.
+  const acts = [a1, a2, a3, a4, a5]
+  const redG = calcularRedCPM(acts, [], MODALIDAD, hoy)
+  const prG = calcularPronostico(acts, redG, hoy, MODALIDAD, undefined, {
+    inicio: '2026-01-05',
+    fin: '2026-01-14',
+  })
+  ok(prG.finPronostico?.toISOString().slice(0, 10) === '2026-03-06', 'fin global = el plan de la futura (03-06)')
+  ok((prG.desvioPlazoDias ?? 0) > 0, 'se pasa del plazo (futuras incluidas)')
+  ok(prG.resumen.includes('DESPUÉS'), 'resumen: fuera del plazo')
+  const pr2b = calcularPronostico([a1, a4], calcularRedCPM([a1, a4], [], MODALIDAD, hoy), hoy, MODALIDAD, undefined, {
+    inicio: '2026-01-05',
+    fin: '2026-01-20',
+  })
+  igual(pr2b.desvioPlazoDias ?? -1, 4, 'desvío contra plazo 01-20: +4 días')
+  const pr2c = calcularPronostico([a1, a4], calcularRedCPM([a1, a4], [], MODALIDAD, hoy), hoy, MODALIDAD, undefined, {
+    inicio: '2026-01-05',
+    fin: '2026-01-24',
+  })
+  igual(pr2c.desvioPlazoDias ?? -1, 0, 'plazo holgado: desvío 0')
+
+  // — Con PAROS: el ritmo no cuenta los días de paro.
+  const PAROS = expandirParos([{ inicio: '2026-01-12', fin: '2026-01-13', motivo: 'Ciclón' }])
+  const prP = calcularPronostico([a1], red1, hoy, MODALIDAD, PAROS)
+  const pP = prP.proyecciones[0]
+  ok(pP?.ritmoPctDia !== null && Math.abs(pP.ritmoPctDia - 6.25) < 0.01, `con 2 días de paro el ritmo sube a 6.25 %/día (obtuvo ${pP?.ritmoPctDia})`)
+  ok(pP?.finPronostico?.toISOString().slice(0, 10) === '2026-01-22', `fin con paros 2026-01-22 (obtuvo ${pP?.finPronostico?.toISOString().slice(0, 10)})`)
+
+  // — ALERTAS sobre el mismo escenario.
+  const infosG: Record<string, InfoAtrasoActividad> = {}
+  for (const a of acts) infosG[a.id] = calcularAtrasoActividad(a, hoy, MODALIDAD, redG.nodos[a.id])
+  const al = construirAlertas({ actividades: acts, infos: infosG, red: redG, pronostico: prG, comparacionBase: null })
+  ok(al[0]?.severidad === 'danger', 'orden: las críticas primero')
+  ok(al.some((x) => x.actividadId === 'A' && x.severidad === 'danger'), 'A: en curso crítica con avance atrasado → danger')
+  ok(al.some((x) => x.actividadId === 'B' && x.titulo.includes('Sin comenzar')), 'B: sin comenzar → alerta con acción')
+  ok(al.some((x) => x.actividadId === 'B' && x.accion === 'editar-actividad'), 'B: acción sugerida = editar actividad')
+  ok(al.some((x) => x.actividadId === 'E' && x.severidad === 'info' && x.titulo.includes('100 %')), 'E: al 100 % sin cerrar → info')
+  ok(al.some((x) => x.key === 'global:pronostico-plazo' && x.severidad === 'danger'), 'global: pronóstico fuera del plazo')
+  ok(!al.some((x) => x.actividadId === 'C'), 'C (futura): sin alertas')
+  ok(!al.some((x) => x.actividadId === 'D'), 'D (terminada): sin alertas')
+
+  // Cronograma sano: cero alertas.
+  const alLimpio = construirAlertas({
+    actividades: [a3],
+    infos: { C: infosG['C'] as InfoAtrasoActividad },
+    red: redG,
+    pronostico: pr3,
+    comparacionBase: null,
+  })
+  igual(alLimpio.length, 0, 'cronograma sano: cero alertas')
+
+  // Desfase contra la línea base → warning global.
+  const alBase = construirAlertas({
+    actividades: [a3],
+    infos: { C: infosG['C'] as InfoAtrasoActividad },
+    red: redG,
+    pronostico: pr3,
+    comparacionBase: { desfaseFinProyectoDias: 7 } as unknown as InfoLineaBase,
+  })
+  ok(alBase.some((x) => x.key === 'global:desfase-base' && x.severidad === 'warning'), 'desfase vs línea base → warning')
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)

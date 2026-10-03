@@ -1289,6 +1289,417 @@ export function validarFilaAvance(
 }
 
 // -------------------------------------------------------------------
+// PRONÓSTICO DE TERMINACIÓN Y ALERTAS (v1.33.0)
+// -------------------------------------------------------------------
+// La pregunta de toda reunión de obra: ¿cuándo terminamos DE VERDAD?
+// El pronóstico proyecta cada actividad viva con la EVIDENCIA
+// disponible, en este orden:
+//   1. Terminada → su fecha real (ya no es pronóstico).
+//   2. Con avance → su RITMO REAL (avance ÷ días contables
+//      ejecutados): lo que falta al ritmo observado.
+//   3. Sin avance y con el inicio vencido → ventana desplazada:
+//      su duración de plan desde hoy.
+//   4. Comienza en el futuro → el plan (sin evidencia de desvío).
+// Las alertas leen el estado + el pronóstico y dicen QUÉ HACER.
+
+/** Fin de una barra de `dur` días contables que comienza en `desde`
+ *  (semántica inclusiva: si `desde` es contable, él mismo es el día 1). */
+function finBarraInclusive(
+  desde: Date,
+  dur: number,
+  modalidad: ModalidadDiasPlazo,
+  paros?: ReadonlySet<string>,
+): Date {
+  const ajuste = esDiaHabil(desde, modalidad, paros)
+    ? Math.max(0, dur - 1)
+    : Math.max(1, dur)
+  return sumarDiasContables(desde, ajuste, modalidad, paros)
+}
+
+/** Pronóstico de UNA actividad. */
+export interface ProyeccionActividad {
+  actividadId: string
+  nombre: string
+  /** Fin planificado efectivo (explícito o el que programa la red). */
+  finPlan: Date | null
+  /** Fin pronosticado; null si no hay base para pronosticar. */
+  finPronostico: Date | null
+  /** Días contables que el pronóstico se alarga vs el plan (≥ 0). */
+  desfaseDias: number | null
+  /** Ritmo real en % por día contable (avance ÷ días ejecutados). */
+  ritmoPctDia: number | null
+  /** Base del pronóstico. */
+  base: 'terminada' | 'ritmo' | 'desplazada' | 'plan' | 'sin-plan'
+  /** Frase explicativa (tooltip / informe). */
+  descripcion: string
+}
+
+/** El pronóstico del cronograma completo del objeto. */
+export interface PronosticoCronograma {
+  /** Fin del plan (máximo de los fines planificados / reales). */
+  finPlan: Date | null
+  /** Fin pronosticado (máximo de las proyecciones). */
+  finPronostico: Date | null
+  /** Fin del plazo del objeto (sirve de comparación). */
+  finPlazo: Date | null
+  /** Días contables que el pronóstico se pasa del plazo (≥ 0). */
+  desvioPlazoDias: number | null
+  /** Días contables que el pronóstico se alarga vs el plan (≥ 0). */
+  desvioPlanDias: number | null
+  /** Cuántas proyecciones se apoyan en ritmo real (evidencia dura). */
+  conRitmo: number
+  /** Proyecciones de todas las actividades (orden del plan). */
+  proyecciones: ProyeccionActividad[]
+  /** Frase-resumen para la cabecera. */
+  resumen: string
+}
+
+/** Proyecta la terminación de cada actividad y del objeto completo.
+ * `red` aporta ES/EF de las actividades sin fechas explícitas (mismo
+ * plan efectivo que el resto del motor); `plazo` (opcional) permite
+ * el desvío contra el plazo del objeto. Los paros técnicos, como
+ * siempre, no consumen plazo. */
+export function calcularPronostico(
+  actividades: readonly DatosActividad[],
+  red: RedCPM,
+  hoy: Date = hoyNegocio(),
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
+  plazo?: PlazoObjeto | null,
+): PronosticoCronograma {
+  const dmy = (f: Date | null) =>
+    f ? `${f.getUTCDate()}/${f.getUTCMonth() + 1}` : '—'
+
+  const proyecciones: ProyeccionActividad[] = actividades.map((a) => {
+    const nodo = red.nodos[a.id]
+    const sinDatos: ProyeccionActividad = {
+      actividadId: a.id,
+      nombre: a.nombre,
+      finPlan: null,
+      finPronostico: null,
+      desfaseDias: null,
+      ritmoPctDia: null,
+      base: 'sin-plan',
+      descripcion: 'Sin fechas ni duración registradas: no hay nada que pronosticar.',
+    }
+    if (!tienePlan(a)) return sinDatos
+    const inicio = aFechaDia(a.fechaInicio) ?? nodo?.es ?? null
+    const finPlan = aFechaDia(a.fechaFin) ?? nodo?.ef ?? null
+    if (!inicio || !finPlan) return sinDatos
+
+    const dur = Math.max(1, duracionPlan(a, modalidad, paros))
+    const p = Math.max(0, Math.min(100, a.progreso))
+    const desfaseDesde = (fin: Date) =>
+      Math.max(0, contarDiasHabiles(finPlan as Date, fin, modalidad, paros))
+
+    // --- Terminada: la realidad ya escribió la fecha. ---
+    if (a.terminada && a.fechaFinReal) {
+      const fin = aFechaDia(a.fechaFinReal) as Date
+      const desfase = desfaseDesde(fin)
+      return {
+        actividadId: a.id,
+        nombre: a.nombre,
+        finPlan,
+        finPronostico: fin,
+        desfaseDias: desfase,
+        ritmoPctDia: null,
+        base: 'terminada',
+        descripcion:
+          desfase > 0
+            ? `Terminada el ${dmy(fin)}: ${desfase} ${desfase === 1 ? 'día' : 'días'} después del plan.`
+            : `Terminada el ${dmy(fin)}, dentro del plan.`,
+      }
+    }
+
+    // --- Hito: ocurre cuando ocurra; no tiene duración. ---
+    if (a.esHito) {
+      return {
+        actividadId: a.id,
+        nombre: a.nombre,
+        finPlan,
+        finPronostico: finPlan,
+        desfaseDias: 0,
+        ritmoPctDia: null,
+        base: 'plan',
+        descripcion: `Hito planificado para el ${dmy(finPlan)}.`,
+      }
+    }
+
+    // --- Al 100 % sin marcar terminada: «termina» hoy. ---
+    if (p >= 100) {
+      const desfase = desfaseDesde(hoy)
+      return {
+        actividadId: a.id,
+        nombre: a.nombre,
+        finPlan,
+        finPronostico: hoy,
+        desfaseDias: desfase,
+        ritmoPctDia: null,
+        base: 'ritmo',
+        descripcion:
+          'Ya ejecutada al 100 %: falta marcarla terminada en el parte de avance.',
+      }
+    }
+
+    // --- Ritmo real: avance ÷ días contables ejecutados. ---
+    const inicioReal = aFechaDia(a.fechaInicioReal)
+    const origen =
+      inicioReal ??
+      (p > 0 && inicio.getTime() <= hoy.getTime() ? inicio : null)
+    const diasEjecutados =
+      origen && origen.getTime() <= hoy.getTime()
+        ? Math.max(1, diasContablesInclusivos(origen, hoy, modalidad, paros))
+        : 0
+    const ritmo = p > 0 && diasEjecutados > 0 ? p / diasEjecutados : null
+
+    if (ritmo !== null && ritmo > 0) {
+      const diasRestantes = Math.max(1, Math.ceil((100 - p) / ritmo))
+      const fin = sumarDiasContables(hoy, diasRestantes, modalidad, paros)
+      const desfase = desfaseDesde(fin)
+      return {
+        actividadId: a.id,
+        nombre: a.nombre,
+        finPlan,
+        finPronostico: fin,
+        desfaseDias: desfase,
+        ritmoPctDia: ritmo,
+        base: 'ritmo',
+        descripcion: `Al ritmo real (${Math.round(p)} % en ${diasEjecutados} ${diasEjecutados === 1 ? 'día' : 'días'} ≈ ${ritmo.toFixed(1)} %/día) le quedan ~${diasRestantes} ${diasRestantes === 1 ? 'día' : 'días'}: terminaría el ${dmy(fin)}.`,
+      }
+    }
+
+    // --- Sin ritmo medible: no comenzó (o no avanza) y su inicio
+    //     ya venció → ventana desplazada desde hoy con la duración
+    //     de plan; si ni siquiera debía comenzar, el plan manda. ---
+    const comenzo = inicioReal !== null || p > 0
+    const debiaEstar = inicio.getTime() <= hoy.getTime()
+    if (comenzo || debiaEstar) {
+      const fin = finBarraInclusive(hoy, dur, modalidad, paros)
+      const desfase = desfaseDesde(fin)
+      return {
+        actividadId: a.id,
+        nombre: a.nombre,
+        finPlan,
+        finPronostico: fin,
+        desfaseDias: desfase,
+        ritmoPctDia: null,
+        base: 'desplazada',
+        descripcion: comenzo
+          ? `Comenzó sin avance registrado: proyectada desde hoy con su duración de plan (${dur} ${dur === 1 ? 'día' : 'días'}) — terminaría el ${dmy(fin)}.`
+          : `Debía comenzar el ${dmy(inicio)} y no hay ejecución registrada: proyectada desde hoy con su duración de plan (${dur} ${dur === 1 ? 'día' : 'días'}) — terminaría el ${dmy(fin)}.`,
+      }
+    }
+
+    return {
+      actividadId: a.id,
+      nombre: a.nombre,
+      finPlan,
+      finPronostico: finPlan,
+      desfaseDias: 0,
+      ritmoPctDia: null,
+      base: 'plan',
+      descripcion: `Comienza el ${dmy(inicio)}: sin evidencia de desvío, el plan manda.`,
+    }
+  })
+
+  // --- Global: máximos y desvíos. ---
+  let finPlanMax: Date | null = null
+  let finPronMax: Date | null = null
+  let conRitmo = 0
+  for (const p of proyecciones) {
+    finPlanMax = maxFecha(finPlanMax, p.finPlan)
+    finPronMax = maxFecha(finPronMax, p.finPronostico)
+    if (p.base === 'ritmo' && p.ritmoPctDia !== null) conRitmo++
+  }
+  const finPlazo = aFechaDia(plazo?.fin ?? null)
+  const desvioPlazoDias =
+    finPronMax && finPlazo
+      ? Math.max(0, contarDiasHabiles(finPlazo, finPronMax, modalidad, paros))
+      : null
+  const desvioPlanDias =
+    finPronMax && finPlanMax && finPronMax.getTime() > finPlanMax.getTime()
+      ? Math.max(0, contarDiasHabiles(finPlanMax, finPronMax, modalidad, paros))
+      : 0
+
+  let resumen: string
+  if (!finPronMax) {
+    resumen = 'El cronograma no tiene plan suficiente para pronosticar la terminación.'
+  } else if (conRitmo === 0 && (desvioPlanDias ?? 0) === 0) {
+    resumen = `Sin ejecución real registrada: el pronóstico es el propio plan (fin ${dmy(finPronMax)}). Llene el parte de avance para que el pronóstico se calcule al ritmo real.`
+  } else if (desvioPlazoDias !== null && desvioPlazoDias > 0) {
+    resumen = `Al ritmo actual el objeto terminaría ~${desvioPlazoDias} ${desvioPlazoDias === 1 ? 'día' : 'días'} DESPUÉS del plazo (fin pronosticado ${dmy(finPronMax)} contra plazo ${dmy(finPlazo)}): reorganice la ruta crítica o negocie la extensión a tiempo.`
+  } else if (finPlazo) {
+    resumen = `Al ritmo actual el objeto terminaría el ${dmy(finPronMax)} — dentro del plazo (${dmy(finPlazo)}).`
+  } else {
+    resumen = `Al ritmo actual el objeto terminaría el ${dmy(finPronMax)} (el plan decía ${dmy(finPlanMax)}).`
+  }
+
+  return {
+    finPlan: finPlanMax,
+    finPronostico: finPronMax,
+    finPlazo,
+    desvioPlazoDias,
+    desvioPlanDias,
+    conRitmo,
+    proyecciones,
+    resumen,
+  }
+}
+
+/** Severidad de una alerta del cronograma. */
+export type SeveridadAlerta = 'danger' | 'warning' | 'info'
+
+/** Una alerta proactiva: qué está pasando y qué hacer con ello. */
+export interface AlertaCronograma {
+  /** Clave estable para listas de React. */
+  key: string
+  severidad: SeveridadAlerta
+  titulo: string
+  detalle: string
+  /** Actividad involucrada (si es de una actividad). */
+  actividadId?: string
+  /** Acción sugerida en la UI. */
+  accion: 'parte-avance' | 'editar-actividad' | null
+}
+
+/** Construye las ALERTAS PROACTIVAS del cronograma: lo que hay que
+ * mirar HOY antes de que sea un problema — críticas atrasadas,
+ * actividades que no arrancan, avances lentos, pendientes de cerrar,
+ * pronóstico fuera del plazo y desfases contra la línea base.
+ * Ordenadas por severidad (danger → warning → info). */
+export function construirAlertas(entradas: {
+  actividades: readonly DatosActividad[]
+  infos: Record<string, InfoAtrasoActividad>
+  red: RedCPM
+  pronostico: PronosticoCronograma | null
+  /** Comparación contra la línea base (si hay vigente). */
+  comparacionBase?: InfoLineaBase | null
+}): AlertaCronograma[] {
+  const { actividades, infos, red, pronostico, comparacionBase } = entradas
+  const danger: AlertaCronograma[] = []
+  const warning: AlertaCronograma[] = []
+  const info: AlertaCronograma[] = []
+
+  const dmy = (f: Date | null) =>
+    f ? `${f.getUTCDate()}/${f.getUTCMonth() + 1}` : '—'
+
+  for (const a of actividades) {
+    if (a.esHito) continue
+    const i = infos[a.id]
+    const nodo = red.nodos[a.id]
+    const critica = i?.critica || nodo?.critica || false
+    const yaAlarma = new Set<string>()
+    const push = (
+      severidad: SeveridadAlerta,
+      titulo: string,
+      detalle: string,
+      accion: AlertaCronograma['accion'],
+    ) => {
+      if (yaAlarma.has(titulo)) return
+      yaAlarma.add(titulo)
+      const lista = severidad === 'danger' ? danger : severidad === 'warning' ? warning : info
+      lista.push({
+        key: `${severidad}:${a.id}:${titulo}`,
+        severidad,
+        titulo,
+        detalle,
+        actividadId: a.id,
+        accion,
+      })
+    }
+    const p = Math.max(0, Math.min(100, a.progreso))
+
+    // Al 100 % sin cerrar: el caso más barato de arreglar.
+    if (!a.terminada && p >= 100) {
+      push(
+        'info',
+        `«${a.nombre}» está al 100 % sin cerrar`,
+        'Tiene el avance completo pero no está marcada como terminada. Márquela en el parte de avance para que cuente como cumplida en la curva y el informe.',
+        'parte-avance',
+      )
+      continue
+    }
+
+    if (a.terminada) continue
+
+    // Ruta crítica atrasada: cada día aquí atrasa el fin del objeto.
+    if (i?.atrasada && critica) {
+      push(
+        'danger',
+        `RUTA CRÍTICA atrasada: «${a.nombre}»`,
+        i.descripcion + ' Cada día de esta actividad atrasa el fin del objeto: es la primera a recuperar.',
+        'parte-avance',
+      )
+    } else if (i?.estado === 'vencida' && p > 0) {
+      // Vencida no crítica: ya es un problema, aún recuperable.
+      push(
+        'warning',
+        `Vencida: «${a.nombre}»`,
+        i.descripcion,
+        'parte-avance',
+      )
+    }
+
+    // Debía comenzar (el plan ya corre) y no hay ejecución registrada.
+    const inicioEfectivo = aFechaDia(a.fechaInicio) ?? nodo?.es ?? null
+    const hoy = hoyNegocio()
+    if (
+      p === 0 &&
+      !a.fechaInicioReal &&
+      inicioEfectivo &&
+      inicioEfectivo.getTime() <= hoy.getTime() &&
+      (i?.estado === 'en-curso' || i?.estado === 'vencida')
+    ) {
+      push(
+        critica ? 'danger' : 'warning',
+        `Sin comenzar: «${a.nombre}»`,
+        `Debía comenzar el ${dmy(inicioEfectivo)} y a hoy no hay ejecución registrada. Si ya arrancó, registre su inicio real; si el plan cambió, corra sus fechas.`,
+        'editar-actividad',
+      )
+    }
+
+    // En curso pero muy por debajo del ritmo (−25 puntos o más).
+    if (
+      i?.estado === 'en-curso' &&
+      !i.atrasada &&
+      i.desviacionProgreso !== null &&
+      i.desviacionProgreso <= -25
+    ) {
+      push(
+        critica ? 'danger' : 'warning',
+        `Avance lento: «${a.nombre}»`,
+        `${Math.round(p)} % real contra ${Math.round(i.progresoEsperado ?? 0)} % esperado (desviación ${Math.round(i.desviacionProgreso)} puntos). Actualice el parte para afinar el pronóstico.`,
+        'parte-avance',
+      )
+    }
+  }
+
+  // --- Globales: el pronóstico y la línea base. ---
+  const pr = pronostico
+  if (pr && pr.desvioPlazoDias !== null && pr.desvioPlazoDias > 0) {
+    danger.push({
+      key: 'global:pronostico-plazo',
+      severidad: 'danger',
+      titulo: 'Pronóstico fuera del plazo del objeto',
+      detalle: pr.resumen,
+      accion: null,
+    })
+  }
+  const desfaseBase = comparacionBase?.desfaseFinProyectoDias ?? 0
+  if (comparacionBase && desfaseBase > 0) {
+    warning.push({
+      key: 'global:desfase-base',
+      severidad: 'warning',
+      titulo: 'El plan se ha corrido contra la línea base',
+      detalle: `El fin del plan actual está ${desfaseBase} ${desfaseBase === 1 ? 'día' : 'días'} después del plan congelado en la línea base: documente la replanificación.`,
+      accion: null,
+    })
+  }
+
+  return [...danger, ...warning, ...info]
+}
+
+// -------------------------------------------------------------------
 // LÍNEA BASE DEL CRONOGRAMA (v1.31.0)
 // -------------------------------------------------------------------
 

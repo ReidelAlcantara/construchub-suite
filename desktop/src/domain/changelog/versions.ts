@@ -24,10 +24,38 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.32.0'
+export const VERSION_ACTUAL = '1.33.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.32.0 — Actual ===
+  // === v1.33.0 — Actual ===
+  {
+    version: '1.33.0',
+    fecha: '2026-10-04',
+    titulo: 'Pronóstico de terminación y alertas proactivas (paquete P3)',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'PRONÓSTICO DE TERMINACIÓN (botón «Pronóstico» del cronograma): la respuesta a la pregunta de toda reunión — ¿cuándo terminamos DE VERDAD? Cada actividad viva se proyecta con la evidencia disponible: con avance registrado, su RITMO REAL (avance ÷ días contables ejecutados, sin días de paro) dice lo que falta y cuándo terminaría; sin comenzar y con el inicio vencido, se proyecta desde hoy con su duración de plan (ventana desplazada); las futuras siguen el plan. El strip resume fin del plan → fin pronosticado, desvío contra el PLAZO del objeto (se pasa N días / dentro) y el SPI de contexto, con la tabla de proyecciones por actividad (fin plan vs fin pronóstico, desfase y base del pronóstico).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'ALERTAS PROACTIVAS: lo que hay que mirar HOY antes de que sea un problema — ruta crítica atrasada (danger), actividades vencidas, las que debían comenzar y no tienen ejecución registrada, avances ≥ 25 puntos por debajo del esperado, pendientes de cerrar (al 100 % sin marcar terminada), pronóstico fuera del plazo y desfase del fin contra la línea base. Cada alerta trae su acción: abrir el PARTE DE AVANCE o editar la actividad. El botón del toolbar lleva el contador (sin las informativas) y el orden es siempre críticas → atentas → info.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'GANTT E INFORMES: las actividades cuya proyección se alarga llevan un SEGMENTO PUNTEADO ÁMBAR del fin del plan al fin pronosticado (el lienzo se extiende para que quepa), con leyenda y tooltip explicativo. El informe PDF gana la sección «Pronóstico de terminación y alertas» (KPIs, alertas coloreadas por severidad y las proyecciones que explican el desvío) y el mini-Gantt trae el tramo punteado. El Excel gana las hojas «Pronóstico» (fin plan vs pronóstico, desfase, base y ritmo %/día) y «Alertas», más las filas del resumen.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'Motor v1.33.0: calcularPronostico() y construirAlertas() en el dominio puro (compartido web + desktop, sin BD — todo se deriva en runtime del plan y el real ya guardados). 35 pruebas nuevas (todas pasando): ritmo real, ventana desplazada, plan futuro, terminadas, desvíos contra el plazo, ritmo con días de paro, las 7 reglas de alertas y el orden por severidad. Espejo de escritorio sincronizado (dominio, panel, tarjeta del pronóstico, Gantt y exportación).',
+      },
+    ],
+  },
+  // === v1.32.0 ===
   {
     version: '1.32.0',
     fecha: '2026-10-04',
