@@ -57,6 +57,7 @@ model Usuario {
   notificacionesLeidas NotificacionLeida[]
   actividadesCronograma  ActividadCronograma[]
   importacionesCronograma ImportacionCronograma[]
+  lineasBaseCronograma    LineaBaseCronograma[]
 
   @@index([rol])
   @@index([activo])
@@ -97,6 +98,7 @@ model EjercicioContable {
   informesEjecucion InformeEjecucionInversion[]
   actividadesCronograma    ActividadCronograma[]
   importacionesCronograma  ImportacionCronograma[]
+  lineasBaseCronograma    LineaBaseCronograma[]
 
   @@index([activo])
 }
@@ -269,6 +271,14 @@ model ObjetoObra {
   terminada             Boolean  @default(false)
   fechaFinReal          DateTime?
 
+  // v1.31.0: días de PARO TÉCNICO del objeto (JSON de ParoTecnico:
+  // [{inicio, fin, motivo}]). Ciclones, falta de materiales, apagones,
+  // roturas de equipo… días en que la obra estuvo detenida por causas
+  // ajenas al ritmo del ejecutor: NO CONSUMEN PLAZO en ninguna
+  // modalidad — el atraso se cuenta sin ellos (atraso honesto).
+  // Se gestionan desde el cronograma de actividades del objeto.
+  parosTecnicos         String?
+
   obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
   ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario     Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
@@ -294,6 +304,8 @@ model ObjetoObra {
   // v1.28.0: cronograma de actividades constructivas del objeto
   actividadesCronograma   ActividadCronograma[]
   importacionesCronograma ImportacionCronograma[]
+  // v1.31.0: líneas base congeladas (historial; la vigente es la última)
+  lineasBase              LineaBaseCronograma[]
 }
 
 // ===================================================================
@@ -443,6 +455,51 @@ model ImportacionCronograma {
   @@index([objetoObraId])
   @@index([ejercicioId])
   @@index([createdAt])
+}
+
+// -------------------------------------------------------------------
+// MODELO: LineaBaseCronograma (v1.31.0)
+// -------------------------------------------------------------------
+// Fotografía CONGELADA del plan aprobado del objeto (la "línea base"
+// de gestión de proyectos): snapshot de las actividades vivas en el
+// momento de congelar (id, código, nombre, fechas del plan, duración,
+// costo) + el plazo vigente en ese instante.
+//
+// Comparar el plan actual contra la última línea base distingue «el
+// plan cambió» (replanificación) de «la obra se atrasó» (desempeño) —
+// la base de cualquier reclamación contractual seria.
+//
+// Se permiten varias líneas base (historial de aprobaciones); la
+// VIGENTE es la más reciente. El snapshot es un JSON de
+// EntradaLineaBase (dominio); la BD nunca guarda cálculos derivados.
+// -------------------------------------------------------------------
+model LineaBaseCronograma {
+  id           String   @id @default(cuid())
+  objetoObraId String
+  nombre       String   @default("Línea base")
+
+  // Snapshot JSON de las actividades congeladas:
+  // [{actividadId, codigo, nombre, orden, fechaInicio, fechaFin,
+  //   duracionDias, esHito, costoPlanificado}]
+  snapshot     String
+  cantidad     Int      @default(0)
+
+  // Plazo del objeto vigente al congelar (para el membrete del
+  // informe y la comparación del fin de obra).
+  plazoInicio  DateTime?
+  plazoFin     DateTime?
+
+  comentario   String?
+  ejercicioId  String
+  usuarioId    String
+  createdAt    DateTime @default(now())
+
+  objetoObra ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([objetoObraId, createdAt])
 }
 
 // ===================================================================

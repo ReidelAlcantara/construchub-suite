@@ -24,9 +24,20 @@ import {
   duracionPlan,
   validarActividadEnPlazo,
   calcularExtensionPlazo,
+  compararLineaBase,
   type DatosActividad,
   type DatosDependencia,
+  type EntradaLineaBase,
 } from '../src/domain/cronograma-actividades'
+import {
+  expandirParos,
+  diasParoEnRango,
+  normalizarParosTecnicos,
+  esDiaHabil,
+  contarDiasHabiles,
+  calcularFechaFinDesdeDuracion,
+  calcularEstadoCronograma,
+} from '../src/domain/cronograma'
 
 const MODALIDAD = 'calendario' as const // pruebas deterministas
 
@@ -356,6 +367,113 @@ const extMedia = calcularExtensionPlazo(
   PLAZO,
 )
 ok(extMedia === null, 'nunca propone estrechar el plazo')
+
+console.log('\n=== 20. Paros técnicos: motor de días contables (v1.31.0) ===')
+// Paro de una semana completa (calendario): 2026-02-02..08.
+const PARO1 = expandirParos([{ inicio: '2026-02-02', fin: '2026-02-08', motivo: 'Falta de cemento' }])
+ok(PARO1.size === 7, `paro de 7 días expande 7 (obtuvo ${PARO1.size})`)
+ok(PARO1.has('2026-02-05'), 'el set contiene los días del rango')
+ok(!PARO1.has('2026-02-09'), 'el set no contiene el día siguiente')
+// Paro de UN día (sin fin).
+const PARO2 = expandirParos([{ inicio: '2026-02-15', fin: null, motivo: 'Apagón' }])
+ok(PARO2.size === 1 && PARO2.has('2026-02-15'), 'paro sin fin = un solo día')
+// Rango invertido se tolera.
+const PARO3 = expandirParos([{ inicio: '2026-03-10', fin: '2026-03-08', motivo: null }])
+ok(PARO3.size === 3, `rango invertido se reordena (obtuvo ${PARO3.size})`)
+
+// esDiaHabil: el paro no es contable NINGUNA modalidad (incluso calendario).
+ok(esDiaHabil(H('2026-02-05'), 'calendario') === true, 'sin paros, calendario: contable')
+ok(esDiaHabil(H('2026-02-05'), 'calendario', PARO1) === false, 'calendario + paro: NO contable')
+ok(esDiaHabil(H('2026-02-05'), 'sabados-habiles', PARO1) === false, 'sáb-hábiles + paro: NO contable')
+ok(esDiaHabil(H('2026-02-09'), 'calendario', PARO1) === true, 'fuera del paro sigue contable')
+
+// contarDiasHabiles con paros en CALENDARIO (deja de usar el atajo aritmético).
+igual(contarDiasHabiles(H('2026-02-01'), H('2026-02-10'), 'calendario'), 9, 'sin paros: 9 días calendario')
+igual(contarDiasHabiles(H('2026-02-01'), H('2026-02-10'), 'calendario', PARO1), 2, 'con paro de 7: 2 días')
+igual(contarDiasHabiles(H('2026-02-01'), H('2026-02-10'), 'sabados-habiles', PARO1), 2, 'sáb-háb con paro: 2 (feb 2026 sin domingos solapados)')
+
+// calcularFechaFinDesdeDuración salta los paros.
+ok(
+  calcularFechaFinDesdeDuracion(H('2026-02-01'), 5, 'calendario', PARO1).toISOString().slice(0, 10) === '2026-02-13',
+  '5 días desde 1/2 con paro 2-8/2 → 13/2 (salta el paro)',
+)
+ok(
+  calcularFechaFinDesdeDuracion(H('2026-02-01'), 5, 'calendario').toISOString().slice(0, 10) === '2026-02-06',
+  'sin paros la misma duración → 6/2 (invariante intacta)',
+)
+
+// diasParoEnRango cuenta dentro de una ventana.
+igual(diasParoEnRango(PARO1, H('2026-02-05'), H('2026-02-15')), 4, 'días de paro en [5..15]/2 = 4')
+
+// normalizarParosTecnicos: validación de la entrada.
+const norm = normalizarParosTecnicos([
+  { inicio: '2026-02-02', fin: '2026-02-08', motivo: '  Ciclón  ' },
+  { inicio: 'basura' },
+  { inicio: '2026-03-05', fin: '2026-03-01' },
+])
+ok(norm.paros.length === 1, `una entrada válida sobrevive (obtuvo ${norm.paros.length})`)
+ok(norm.paros[0]?.motivo === 'Ciclón', 'el motivo se recorta')
+igual(norm.errores.length, 2, 'dos entradas inválidas reportadas')
+const normVacio = normalizarParosTecnicos([])
+ok(normVacio.paros.length === 0 && normVacio.errores.length === 0, 'lista vacía: limpia')
+
+console.log('\n=== 21. Paros técnicos: atraso honesto (v1.31.0) ===')
+// Objeto con plazo hasta 2026-02-10, "hoy" 2026-03-31 (49 días calendario
+// de atraso). Con un paro del 11/2 al 10/3 (28 días DENTRO del atraso):
+// el atraso honesto son 49 − 28 = 21.
+const PARO_FEBRERO = expandirParos([{ inicio: '2026-02-11', fin: '2026-03-10', motivo: 'Falta de cemento' }])
+const objetoAtrasado = { fechaInicio: '2026-01-05', fechaFin: '2026-02-10', terminada: false, fechaFinReal: null }
+const estadoSinParos = calcularEstadoCronograma(objetoAtrasado, H('2026-03-31'), 'objeto', 'calendario')
+const estadoConParos = calcularEstadoCronograma(objetoAtrasado, H('2026-03-31'), 'objeto', 'calendario', PARO_FEBRERO)
+ok(estadoSinParos.estado === 'atrasada' && estadoSinParos.dias === 49, `sin paros: 49 días (obtuvo ${estadoSinParos.dias})`)
+ok(estadoConParos.estado === 'atrasada' && estadoConParos.dias === 21, `con paro 11/2→10/3: 21 días (obtuvo ${estadoConParos.dias})`)
+ok(estadoConParos.descripcion.includes('paro técnico'), 'la descripción explica el atraso honesto')
+
+// Atraso de ACTIVIDAD con paros (misma vencida de la sección 7).
+const infoV2 = calcularAtrasoActividad(vencida, hoy, MODALIDAD, null, PARO_FEBRERO)
+igual(infoV2.desglose.dias, 21, `vencida 49 → con paro dentro del atraso: 21 días (obtuvo ${infoV2.desglose.dias})`)
+
+// Red CPM: la sucesora salta los días de paro (A NO se acorta: el paro
+// es posterior a su barra; B empieza tras el paro).
+const redParo = calcularRedCPM(acts, deps, MODALIDAD, H('2026-01-05'), expandirParos([{ inicio: '2026-01-10', fin: '2026-01-14', motivo: 'rotura' }]))
+ok(redParo.nodos['A']?.ef?.toISOString().slice(0, 10) === '2026-01-09', `A: EF intacto 9/1 (el paro 10-14/1 es posterior a su barra; obtuvo ${redParo.nodos['A']?.ef?.toISOString().slice(0, 10)})`)
+ok(redParo.nodos['B']?.es?.toISOString().slice(0, 10) === '2026-01-15', `B: ES = día contable tras el paro (obtuvo ${redParo.nodos['B']?.es?.toISOString().slice(0, 10)})`)
+ok(redParo.nodos['B']?.ef?.toISOString().slice(0, 10) === '2026-01-24', `B: EF = 24/1 (obtuvo ${redParo.nodos['B']?.ef?.toISOString().slice(0, 10)})`)
+
+console.log('\n=== 22. Línea base: comparación (v1.31.0) ===')
+const base: EntradaLineaBase[] = [
+  { actividadId: 'A', codigo: 'A-1', nombre: 'Excavación', orden: 0, fechaInicio: '2026-01-05', fechaFin: '2026-01-09', duracionDias: null, esHito: false, costoPlanificado: 1000 },
+  { actividadId: 'B', codigo: 'A-2', nombre: 'Cimentación', orden: 1, fechaInicio: '2026-01-10', fechaFin: '2026-01-19', duracionDias: 10, esHito: false, costoPlanificado: 2000 },
+  { actividadId: 'Z', codigo: 'Z', nombre: 'Vieja', orden: 2, fechaInicio: '2026-02-01', fechaFin: '2026-02-05', duracionDias: null, esHito: false, costoPlanificado: null },
+]
+// Plan ACTUAL: A igual; B corrida 10 días; C es nueva; Z eliminada.
+const actsLb = [
+  act({ id: 'A', nombre: 'Excavación', fechaInicio: '2026-01-05', fechaFin: '2026-01-09' }),
+  act({ id: 'B', nombre: 'Cimentación', fechaInicio: '2026-01-20', fechaFin: '2026-01-29', duracionDias: 10 }),
+  act({ id: 'C', nombre: 'Estructura', duracionDias: 20 }),
+]
+const lb = compararLineaBase(actsLb, base, MODALIDAD)
+igual(lb.totalBase, 3, 'total en la base 3')
+igual(lb.totalActual, 3, 'total actual 3')
+igual(lb.corridas, 1, 'B corrida')
+igual(lb.nuevas, 1, 'C nueva')
+igual(lb.eliminadas, 1, 'Z eliminada')
+const filaB = lb.filas.find((f) => f.actividadId === 'B')
+ok(filaB?.estado === 'corrida', 'fila B corrida')
+igual(filaB?.desfaseFinDias, 10, `B desfase fin +10 (obtuvo ${filaB?.desfaseFinDias})`)
+igual(filaB?.desfaseInicioDias, 10, 'B desfase inicio +10')
+const filaA = lb.filas.find((f) => f.actividadId === 'A')
+ok(filaA?.estado === 'igual', 'fila A igual')
+igual(filaA?.desfaseFinDias, 0, 'A sin desfase')
+const filaZ = lb.filas.find((f) => f.actividadId === 'Z')
+ok(filaZ?.estado === 'eliminada' && filaZ.enActual === false, 'fila Z eliminada')
+// Fin de la base 2026-02-05 (Z) vs fin actual (C por la red: 2026-02-08… B fin 29/1 + C 20d).
+ok(lb.finBase?.toISOString().slice(0, 10) === '2026-02-05', `fin base 5/2 (obtuvo ${lb.finBase?.toISOString().slice(0, 10)})`)
+ok(lb.resumen.includes('1 actividad corrida'), `el resumen menciona la corrida (obtuvo "${lb.resumen}")`)
+// Base vacía.
+const lbVacia = compararLineaBase(actsLb, [], MODALIDAD)
+ok(lbVacia.resumen.includes('Sin línea base'), 'base vacía: resumen claro')
+ok(lbVacia.nuevas === 3, 'sin base: todas nuevas')
 
 console.log(`\n${fallos === 0 ? '✅ TODAS LAS PRUEBAS PASARON' : `❌ ${fallos} FALLOS`}\n`)
 process.exit(fallos === 0 ? 0 : 1)

@@ -33,11 +33,18 @@ import {
   CalendarRange,
   RefreshCcw,
   TriangleAlert,
+  Zap,
+  Flag,
+  FileDown,
+  FileText,
 } from 'lucide-react'
 import {
   calcularRedCPM,
   calcularAtrasoActividad,
+  calcularCurvaS,
+  calcularFisicoFinanciero,
   calcularExtensionPlazo,
+  compararLineaBase,
   construirInformeAtrasos,
   esGranularidadFiltro,
   type DatosActividad,
@@ -45,6 +52,7 @@ import {
   type GranularidadFiltro,
   type InformeAtrasos,
   type InfoAtrasoActividad,
+  type InfoLineaBase,
   type PlazoObjeto,
 } from '@/domain/cronograma-actividades'
 import { hoyNegocio, isoSoloFecha, type ModalidadDiasPlazo } from '@/domain/cronograma'
@@ -64,9 +72,17 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { GlowBadge } from '@/presentation/components/ui-futurista'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
 import { useVistaCronograma } from '@/presentation/hooks/use-tipo-vista-cronograma'
 import { useActividadesCronograma, type PlazoExtendidoInfo } from '@/presentation/hooks/use-actividades-cronograma'
+import { useParosTecnicos } from '@/presentation/hooks/use-paros-tecnicos'
+import { useLineaBase } from '@/presentation/hooks/use-linea-base'
 import { toast } from 'sonner'
 import { SelectorVistaCronograma } from './selector-vista-cronograma'
 import { VistaGantt } from './vista-gantt'
@@ -78,6 +94,9 @@ import { InformeAtrasosPanel } from './informe-atrasos'
 import { DialogoActividad } from './dialogo-actividad'
 import { DialogoImportarExcel } from './dialogo-importar-excel'
 import { DialogoImportarImagen } from './dialogo-importar-imagen'
+import { DialogoParosTecnicos } from './dialogo-paros-tecnicos'
+import { DialogoLineaBase } from './dialogo-linea-base'
+import { exportarCronogramaExcel, exportarCronogramaPDF } from './export-cronograma'
 
 interface PanelCronogramaActividadesProps {
   objetoId: string
@@ -87,6 +106,13 @@ interface PanelCronogramaActividadesProps {
    *  TODAS las fechas de las actividades quedan dentro de él —
    *  vínculo al 100 % (v1.28.2). */
   plazoObjeto?: PlazoObjeto
+  /** v1.31.0: membrete del objeto para los informes exportados. */
+  infoObjeto?: {
+    nombre: string
+    numeroContrato?: string | null
+    constructorContratado: string
+    obraNombre: string
+  }
   /** v1.29.0: el padre (detalle del objeto) actualiza el plazo del
    *  objeto en el cronograma de ejecución y refresca sus datos. Se
    *  usa para extender el plazo a las actividades YA guardadas que
@@ -102,6 +128,7 @@ export function PanelCronogramaActividades({
   objetoId,
   certificaciones = [],
   plazoObjeto,
+  infoObjeto,
   onActualizarPlazo,
   onPlazoCambiado,
 }: PanelCronogramaActividadesProps) {
@@ -122,6 +149,17 @@ export function PanelCronogramaActividades({
     eliminarDependencia,
   } = useActividadesCronograma(objetoId)
 
+  // v1.31.0: paros técnicos del objeto (días que NO consumen plazo)
+  // y línea base (plan congelado). El evento del hook de paros
+  // mantiene sincronizadas la sección del plazo y este panel.
+  const { paros, diasParo, guardar: guardarParos, mutando: mutandoParos } = useParosTecnicos(objetoId)
+  const {
+    vigente: baseVigente,
+    congelar: congelarBase,
+    eliminar: eliminarBase,
+    mutando: mutandoBase,
+  } = useLineaBase(objetoId)
+
   const [granularidad, setGranularidad] = useState<GranularidadFiltro>('mes')
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
   const [dialogoAct, setDialogoAct] = useState<{ abierto: boolean; actividad: DatosActividad | null }>(
@@ -129,6 +167,8 @@ export function PanelCronogramaActividades({
   )
   const [dlgExcel, setDlgExcel] = useState(false)
   const [dlgImagen, setDlgImagen] = useState(false)
+  const [dlgParos, setDlgParos] = useState(false)
+  const [dlgBase, setDlgBase] = useState(false)
 
   const hoy = useMemo(() => hoyNegocio(), [])
 
@@ -141,18 +181,40 @@ export function PanelCronogramaActividades({
   }, [plazoObjeto])
 
   // === Cálculo central (dominio puro, en runtime) ===
+  // v1.31.0: los días de PARO TÉCNICO no consumen plazo — la red, los
+  // atrasos, la curva y el físico-financiero se calculan saltándolos.
   const red = useMemo(
-    () => calcularRedCPM(actividades, dependencias, modalidad, hoy),
-    [actividades, dependencias, modalidad, hoy],
+    () => calcularRedCPM(actividades, dependencias, modalidad, hoy, diasParo),
+    [actividades, dependencias, modalidad, hoy, diasParo],
   )
 
   const infos = useMemo(() => {
     const out: Record<string, InfoAtrasoActividad> = {}
     for (const a of actividades) {
-      out[a.id] = calcularAtrasoActividad(a, hoy, modalidad, red.nodos[a.id])
+      out[a.id] = calcularAtrasoActividad(a, hoy, modalidad, red.nodos[a.id], diasParo)
     }
     return out
-  }, [actividades, hoy, modalidad, red])
+  }, [actividades, hoy, modalidad, red, diasParo])
+
+  // v1.31.0: comparación del plan actual contra la línea base vigente.
+  const comparacionBase: InfoLineaBase | null = useMemo(
+    () =>
+      baseVigente
+        ? compararLineaBase(actividades, baseVigente.entradas, modalidad, red)
+        : null,
+    [actividades, baseVigente, modalidad, red],
+  )
+
+  // v1.31.0: curva S y físico-financiero con paros (para la vista y
+  // para la exportación — misma entrada, mismo resultado).
+  const curva = useMemo(
+    () => calcularCurvaS(actividades, hoy, modalidad, granularidad, certificaciones, red, diasParo),
+    [actividades, hoy, modalidad, granularidad, certificaciones, red, diasParo],
+  )
+  const fisicoFinanciero = useMemo(
+    () => calcularFisicoFinanciero(actividades, certificaciones, hoy, modalidad, red, diasParo),
+    [actividades, certificaciones, hoy, modalidad, red, diasParo],
+  )
 
   const atrasadasTotal = useMemo(
     () => actividades.filter((a) => infos[a.id]?.atrasada).length,
@@ -307,6 +369,71 @@ export function PanelCronogramaActividades({
     return Math.round(actividades.reduce((s, a) => s + a.progreso, 0) / actividades.length)
   }, [actividades])
 
+  // v1.31.0: informe para exportar — el de las MARCADAS si hay, o el
+  // del TOTAL de actividades (el documento de la reunión).
+  const informeExportar = useMemo(() => {
+    if (marcadas.size > 0) return informe ?? construirInformeAtrasos([])
+    return construirInformeAtrasos(
+      actividades.map((a) => ({ actividad: a, info: infos[a.id] })),
+    )
+  }, [marcadas, informe, actividades, infos])
+
+  const exportar = useCallback(
+    (formato: 'pdf' | 'excel') => {
+      if (actividades.length === 0) {
+        toast.error('No hay actividades que exportar')
+        return
+      }
+      try {
+        const datos = {
+          objeto: infoObjeto ?? {
+            nombre: 'Objeto de obra',
+            numeroContrato: null,
+            constructorContratado: '—',
+            obraNombre: 'Obra',
+          },
+          plazo: plazoObjeto ?? { inicio: null, fin: null },
+          modalidad,
+          actividades,
+          infos,
+          red,
+          informe: informeExportar,
+          curva,
+          fisicoFinanciero,
+          paros,
+          lineaBase: comparacionBase,
+          baseVigenteFecha: baseVigente ? isoSoloFecha(baseVigente.createdAt) : null,
+          avancePromedio: progresoPromedio,
+        }
+        if (formato === 'pdf') exportarCronogramaPDF(datos)
+        else exportarCronogramaExcel(datos)
+        toast.success(
+          formato === 'pdf'
+            ? 'Informe PDF del cronograma generado'
+            : 'Excel del cronograma generado',
+          { description: 'Se descargó al almacenamiento del dispositivo.' },
+        )
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Error al exportar')
+      }
+    },
+    [
+      actividades,
+      infoObjeto,
+      plazoObjeto,
+      modalidad,
+      infos,
+      red,
+      informeExportar,
+      curva,
+      fisicoFinanciero,
+      paros,
+      comparacionBase,
+      baseVigente,
+      progresoPromedio,
+    ],
+  )
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -380,6 +507,17 @@ export function PanelCronogramaActividades({
                     {progresoPromedio !== null ? (
                       <GlowBadge variant="info">avance {progresoPromedio}%</GlowBadge>
                     ) : null}
+                    {diasParo.size > 0 ? (
+                      <span title="Días de paro técnico: no consumen plazo">
+                        <GlowBadge variant="default">{diasParo.size} d paro</GlowBadge>
+                      </span>
+                    ) : null}
+                    {comparacionBase &&
+                    (comparacionBase.corridas > 0 || comparacionBase.nuevas > 0 || comparacionBase.eliminadas > 0) ? (
+                      <span title="Desvíos del plan contra la línea base congelada">
+                        <GlowBadge variant="warning">base: {comparacionBase.corridas} corridas</GlowBadge>
+                      </span>
+                    ) : null}
                   </>
                 )}
               </div>
@@ -420,6 +558,64 @@ export function PanelCronogramaActividades({
               <ImagePlus className="mr-1 size-3.5" />
               Importar imagen
             </Button>
+            {/* v1.31.0: paros técnicos del objeto (días que no consumen plazo) */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setDlgParos(true)}
+              disabled={mutando || mutandoParos}
+              title="Días de paro técnico: no consumen plazo (atraso honesto)"
+            >
+              <Zap className="size-3.5" aria-hidden />
+              Paros
+              {diasParo.size > 0 ? (
+                <span className="rounded-full bg-primary/15 px-1.5 text-[0.625rem] font-medium tabular-nums text-primary">
+                  {diasParo.size}d
+                </span>
+              ) : null}
+            </Button>
+            {/* v1.31.0: línea base (plan congelado) */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setDlgBase(true)}
+              disabled={mutando || mutandoBase}
+              title="Línea base: plan congelado y desvíos del plan actual"
+            >
+              <Flag className="size-3.5" aria-hidden />
+              Línea base
+              {baseVigente ? (
+                <span className="rounded-full bg-accent/15 px-1.5 text-[0.625rem] font-medium text-accent">✓</span>
+              ) : null}
+            </Button>
+            {/* v1.31.0: exportación del informe (PDF/Excel) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  disabled={cargando || actividades.length === 0}
+                >
+                  <FileDown className="size-3.5" aria-hidden />
+                  Exportar
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => exportar('pdf')}>
+                  <FileText className="mr-2 size-3.5" aria-hidden />
+                  Informe PDF (reunión, membrete del objeto)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportar('excel')}>
+                  <FileSpreadsheet className="mr-2 size-3.5" aria-hidden />
+                  Excel (actividades, curva S, físico-financiero)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               variant="ghost"
@@ -512,6 +708,8 @@ export function PanelCronogramaActividades({
                   modalidad={modalidad}
                   granularidad={granularidad}
                   plazoObjeto={plazoObjeto}
+                  paros={diasParo}
+                  lineaBase={baseVigente ? baseVigente.entradas : null}
                   onEditar={(a) => setDialogoAct({ abierto: true, actividad: a })}
                 />
               ) : vista === 'fisico-financiero' ? (
@@ -520,6 +718,7 @@ export function PanelCronogramaActividades({
                   red={red}
                   certificaciones={certificaciones}
                   modalidad={modalidad}
+                  fisicoFinanciero={fisicoFinanciero}
                 />
               ) : vista === 'curva-s' ? (
                 <VistaCurvaS
@@ -529,6 +728,7 @@ export function PanelCronogramaActividades({
                   certificaciones={certificaciones}
                   modalidad={modalidad}
                   granularidad={granularidad}
+                  curva={curva}
                 />
               ) : (
                 <VistaRedCPM
@@ -597,6 +797,33 @@ export function PanelCronogramaActividades({
         onImportar={(filas, origen, nombre, extenderPlazo) =>
           importarFilas(filas, origen, nombre, extenderPlazo)
         }
+      />
+      {/* v1.31.0: paros técnicos del objeto (días que no consumen plazo) */}
+      <DialogoParosTecnicos
+        abierto={dlgParos}
+        paros={paros}
+        ocupado={mutandoParos}
+        onCerrar={() => setDlgParos(false)}
+        onGuardar={guardarParos}
+      />
+      {/* v1.31.0: línea base del cronograma (plan congelado + desvíos) */}
+      <DialogoLineaBase
+        abierto={dlgBase}
+        vigente={baseVigente}
+        comparacion={comparacionBase}
+        totalActividades={actividades.length}
+        ocupado={mutandoBase}
+        onCerrar={() => setDlgBase(false)}
+        onCongelar={async (comentario) => {
+          await congelarBase(comentario)
+          toast.success('Línea base congelada', {
+            description: 'El plan actual queda como referencia de comparación.',
+          })
+        }}
+        onEliminar={async (id) => {
+          await eliminarBase(id)
+          toast.success('Línea base eliminada')
+        }}
       />
     </motion.div>
   )

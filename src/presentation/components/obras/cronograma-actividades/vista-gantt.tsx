@@ -21,6 +21,7 @@ import {
   aFechaDia,
   type DatosActividad,
   type DatosDependencia,
+  type EntradaLineaBase,
   type RedCPM,
   type InfoAtrasoActividad,
   type GranularidadFiltro,
@@ -72,6 +73,12 @@ interface VistaGanttProps {
   /** Plazo del objeto (cronograma de ejecución): se dibuja como
    *  límites y la zona fuera de él queda sombreada (v1.28.2). */
   plazoObjeto?: PlazoObjeto
+  /** v1.31.0: días de PARO TÉCNICO (Set de ISO) — se sombrean en el
+   *  zoom de días y no consumen plazo en todos los cálculos. */
+  paros?: ReadonlySet<string>
+  /** v1.31.0: entradas de la línea base congelada (contorno de las
+   *  barras del plan original bajo las barras actuales). */
+  lineaBase?: readonly EntradaLineaBase[] | null
   onEditar: (actividad: DatosActividad) => void
 }
 
@@ -83,6 +90,8 @@ export function VistaGantt({
   modalidad,
   granularidad,
   plazoObjeto,
+  paros,
+  lineaBase,
   onEditar,
 }: VistaGanttProps) {
   const hoy = useMemo(() => hoyNegocio(), [])
@@ -114,7 +123,13 @@ export function VistaGantt({
       })
   }, [actividades, red])
 
-  /** Rango visible del timeline (incluye el plazo del objeto). */
+  /** Base por id: contorno del plan congelado (v1.31.0). */
+  const basePorId = useMemo(
+    () => new Map((lineaBase ?? []).map((e) => [e.actividadId, e])),
+    [lineaBase],
+  )
+
+  /** Rango visible del timeline (incluye el plazo del objeto y la línea base). */
   const rango = useMemo(() => {
     let minMs = Number.POSITIVE_INFINITY
     let maxMs = Number.NEGATIVE_INFINITY
@@ -123,6 +138,10 @@ export function VistaGantt({
       if (f.fin) maxMs = Math.max(maxMs, f.fin.getTime())
       const lf = f.nodo?.lf
       if (lf) maxMs = Math.max(maxMs, lf.getTime())
+      // v1.31.0: la línea base también debe caber en el lienzo.
+      const lb = basePorId.get(f.act.id)
+      if (lb?.fechaInicio) minMs = Math.min(minMs, new Date(`${lb.fechaInicio}T00:00:00Z`).getTime())
+      if (lb?.fechaFin) maxMs = Math.max(maxMs, new Date(`${lb.fechaFin}T00:00:00Z`).getTime())
     }
     // VÍNCULO con el cronograma de ejecución: el plazo del objeto
     // siempre queda visible (sus límites se dibujan).
@@ -135,7 +154,7 @@ export function VistaGantt({
       desde: addDias(new Date(minMs), -2),
       hasta: addDias(new Date(maxMs), 2),
     }
-  }, [filas, hoy, plazo])
+  }, [filas, hoy, plazo, basePorId])
 
   const pxPorDia = granularidad === 'dia' ? 26 : granularidad === 'semana' ? 11 : 3.6
   const totalDias = Math.max(7, diaDiff(rango.desde, rango.hasta) + 1)
@@ -240,10 +259,21 @@ export function VistaGantt({
                     key={`${c.etiqueta}-${i}-${c.desde}`}
                     className={cn(
                       'flex shrink-0 items-center justify-center border-r text-[0.625rem] text-muted-foreground',
-                      granularidad === 'dia' && !esDiaHabil(c.fecha, modalidad) && 'bg-muted/70',
+                      granularidad === 'dia' &&
+                        !esDiaHabil(c.fecha, modalidad, paros) &&
+                        'bg-muted/70',
+                      granularidad === 'dia' &&
+                        paros &&
+                        paros.size > 0 &&
+                        paros.has(c.fecha.toISOString().slice(0, 10)) &&
+                        'bg-blue-500/20',
                     )}
                     style={{ width: c.dias * pxPorDia }}
-                    title={c.fecha.toISOString().slice(0, 10)}
+                    title={
+                      paros && paros.has(c.fecha.toISOString().slice(0, 10))
+                        ? `${c.fecha.toISOString().slice(0, 10)} — PARO TÉCNICO (no consume plazo)`
+                        : c.fecha.toISOString().slice(0, 10)
+                    }
                   >
                     {c.etiqueta}
                   </div>
@@ -432,6 +462,25 @@ export function VistaGantt({
                   </span>
                 </div>
                 <div className="relative" style={{ width: anchoTotal }}>
+                  {/* v1.31.0: contorno de la LÍNEA BASE bajo la barra
+                      actual — el plan congelado, para ver de un golpe
+                      qué se corrió. */}
+                  {(() => {
+                    const lb = basePorId.get(f.act.id)
+                    if (!lb || !lb.fechaInicio || !lb.fechaFin) return null
+                    const bi = aFechaDia(lb.fechaInicio)
+                    const bf = aFechaDia(lb.fechaFin)
+                    if (!bi || !bf) return null
+                    const xI = x(bi)
+                    const ancho = Math.max(6, (diaDiff(bi, bf) + 1) * pxPorDia)
+                    return (
+                      <span
+                        className="absolute bottom-0.5 h-1.5 rounded-sm border border-dashed border-muted-foreground/70 bg-muted-foreground/10"
+                        style={{ left: xI, width: ancho }}
+                        title={`Línea base: ${lb.fechaInicio} → ${lb.fechaFin}`}
+                      />
+                    )
+                  })()}
                   {sinPlan ? (
                     <span className="absolute top-1/2 left-2 -translate-y-1/2 rounded-sm bg-muted px-2 py-0.5 text-[0.625rem] text-muted-foreground">
                       sin plan
@@ -490,6 +539,18 @@ export function VistaGantt({
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-0.5 bg-amber-400" /> hoy
         </span>
+        {paros && paros.size > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-5 rounded-sm bg-blue-500/25" /> paro técnico (
+            {paros.size} {paros.size === 1 ? 'día' : 'días'}: no consume plazo)
+          </span>
+        ) : null}
+        {basePorId.size > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-5 rounded-sm border border-dashed border-muted-foreground/70 bg-muted-foreground/10" />{' '}
+            línea base (plan congelado)
+          </span>
+        ) : null}
         {plazo.inicio && plazo.fin ? (
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-3 w-0.5 bg-emerald-400" /> plazo del objeto (

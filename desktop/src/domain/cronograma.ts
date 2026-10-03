@@ -1,8 +1,15 @@
 // ===================================================================
-// DOMINIO: Cronograma de ejecución (v1.19.0 · v1.20.0 · v1.21.0)
+// DOMINIO: Cronograma de ejecución (v1.19.0 · v1.20.0 · v1.21.0 · v1.31.0)
 // ===================================================================
 // Lógica pura del cronograma de ejecución. Compartida por web y
 // desktop (sin dependencias de React ni de BD).
+//
+// v1.31.0 — PAROS TÉCNICOS: además de feriados oficiales, cada objeto
+// puede registrar días de «paro técnico» (ciclones, falta de
+// materiales, apagones prolongados, roturas de equipo) que JAMÁS
+// consumen plazo, en cualquier modalidad — incluida la de días
+// calendario. El atraso queda «honesto»: un mes detenido por falta
+// de cemento no cuenta como atraso del ejecutor.
 //
 // El cronograma se registra en cada OBJETO de obra:
 //   1. El objeto registra fecha de INICIO y fecha de TERMINACIÓN
@@ -240,16 +247,151 @@ export function esFeriadoCuba(fecha: Date): boolean {
   return VIERNES_SANTO_CUBA[fecha.getUTCFullYear()] === clave
 }
 
+// -------------------------------------------------------------------
+// PAROS TÉCNICOS DEL OBJETO (v1.31.0)
+// -------------------------------------------------------------------
+
+/**
+ * Un día (o rango de días) de PARO TÉCNICO del objeto: el día en que
+ * la obra estuvo detenida por causas ajenas al ritmo del ejecutor
+ * (ciclón, lluvias intensas, falta de materiales o transporte,
+ * apagones prolongados, rotura de equipo, paralización contractual).
+ * Los días de paro NO CONSUMEN PLAZO en ninguna modalidad — igual
+ * que un feriado oficial: el atraso se cuenta sin ellos.
+ */
+export interface ParoTecnico {
+  /** Primer día de paro, ISO "YYYY-MM-DD". */
+  inicio: string
+  /** Último día de paro (inclusive). Null/un vacío = solo `inicio`. */
+  fin: string | null
+  /** Motivo legible ("Ciclón Ian", "Falta de cemento"…). */
+  motivo: string | null
+}
+
+/** "YYYY-MM-DD" de una fecha normalizada a medianoche UTC. */
+export function claveDiaISO(fecha: Date): string {
+  return fecha.toISOString().slice(0, 10)
+}
+
+/** Máximo de días que expande UN paro (techo de seguridad: 4 años). */
+const MAX_DIAS_POR_PARO = 1461
+
+/** Máximo de paros por objeto (techo de sanidad de la UI/API). */
+export const MAX_PAROS_POR_OBJETO = 200
+
+/**
+ * Expande la lista de paros a un conjunto de días ISO "YYYY-MM-DD".
+ * Cada paro aporta [inicio, fin] (o el día suelto si no trae fin).
+ * Es la forma en que el motor consume los paros: un Set para
+ * preguntar "¿este día es paro?" en O(1). Los rangos absurdos se
+ * recortan por seguridad (MAX_DIAS_POR_PARO).
+ */
+export function expandirParos(paros: readonly ParoTecnico[]): ReadonlySet<string> {
+  const dias = new Set<string>()
+  for (const p of paros) {
+    const desde = aDiaUTC(p.inicio)
+    if (!desde) continue
+    const hasta = p.fin ? aDiaUTC(p.fin) : desde
+    if (!hasta) {
+      dias.add(claveDiaISO(desde))
+      continue
+    }
+    let cursor = new Date(Math.min(desde.getTime(), hasta.getTime()))
+    const limite = new Date(Math.max(desde.getTime(), hasta.getTime()))
+    let guard = 0
+    while (cursor.getTime() <= limite.getTime() && guard < MAX_DIAS_POR_PARO) {
+      dias.add(claveDiaISO(cursor))
+      cursor = new Date(cursor.getTime() + 86400000)
+      guard++
+    }
+  }
+  return dias
+}
+
+/** ISO o Date a medianoche UTC (null si es basura). */
+function aDiaUTC(fecha: string | Date | null | undefined): Date | null {
+  if (fecha === null || fecha === undefined) return null
+  const d = typeof fecha === 'string' ? new Date(fecha.length === 10 ? `${fecha}T00:00:00Z` : fecha) : fecha
+  if (Number.isNaN(d.getTime())) return null
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
+}
+
+/**
+ * Cuántos días de paro técnico caen dentro de [desde, hasta]
+ * (ambos inclusive) — para informar "N días exentos" en la UI y los
+ * informes. `paros` puede ser la lista cruda o el Set expandido.
+ */
+export function diasParoEnRango(
+  paros: readonly ParoTecnico[] | ReadonlySet<string>,
+  desde: Date,
+  hasta: Date,
+): number {
+  const set = Array.isArray(paros) ? expandirParos(paros) : (paros as ReadonlySet<string>)
+  let n = 0
+  const cursor = new Date(desde.getTime())
+  while (cursor.getTime() <= hasta.getTime()) {
+    if (set.has(claveDiaISO(cursor))) n++
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  }
+  return n
+}
+
+/** Resultado de normalizar la entrada de paros (API/UI). */
+export interface ParosNormalizados {
+  paros: ParoTecnico[]
+  errores: string[]
+}
+
+/**
+ * Valida y normaliza una lista de paros tal como llega de la UI o
+ * del body de la API: fechas ISO válidas, inicio ≤ fin, motivo
+ * recortado a 120 caracteres, máximo MAX_PAROS_POR_OBJETO entradas.
+ * Devuelve la lista limpia (ordenada por inicio) y los errores que
+ * hicieron descartar entradas — el llamador decide si los muestra.
+ */
+export function normalizarParosTecnicos(entrada: unknown): ParosNormalizados {
+  const errores: string[] = []
+  if (!Array.isArray(entrada)) return { paros: [], errores: ['La lista de paros no es un arreglo'] }
+  if (entrada.length > MAX_PAROS_POR_OBJETO) {
+    return { paros: [], errores: [`Máximo ${MAX_PAROS_POR_OBJETO} paros por objeto`] }
+  }
+  const paros: ParoTecnico[] = []
+  entrada.forEach((p, i) => {
+    const e = p as { inicio?: unknown; fin?: unknown; motivo?: unknown }
+    const inicio = typeof e.inicio === 'string' ? aDiaUTC(e.inicio.slice(0, 10)) : null
+    const fin = e.fin == null || e.fin === '' ? null : typeof e.fin === 'string' ? aDiaUTC(e.fin.slice(0, 10)) : null
+    if (!inicio) {
+      errores.push(`Paro ${i + 1}: falta la fecha de inicio o no es válida`)
+      return
+    }
+    if (fin && fin.getTime() < inicio.getTime()) {
+      errores.push(`Paro ${i + 1}: el fin es anterior al inicio`)
+      return
+    }
+    paros.push({
+      inicio: claveDiaISO(inicio),
+      fin: fin ? claveDiaISO(fin) : null,
+      motivo: typeof e.motivo === 'string' && e.motivo.trim() ? e.motivo.trim().slice(0, 120) : null,
+    })
+  })
+  paros.sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0))
+  return { paros, errores }
+}
+
 /**
  * true si la fecha consume plazo bajo la modalidad indicada:
- *   - calendario: siempre;
+ *   - calendario: siempre — SALVO que sea un día de paro técnico;
  *   - sabados-habiles: lunes a sábado que no sea feriado;
  *   - lunes-a-viernes: lunes a viernes que no sea feriado.
+ * v1.31.0: un día registrado como PARO TÉCNICO nunca es contable,
+ * en ninguna modalidad — la obra estaba parada, no ejecutando.
  */
 export function esDiaHabil(
   fecha: Date,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): boolean {
+  if (paros && paros.size > 0 && paros.has(claveDiaISO(fecha))) return false
   if (modalidad === 'calendario') return true
   const diaSemana = fecha.getUTCDay() // 0 = domingo, 6 = sábado
   if (diaSemana === 0) return false // domingo nunca es contable (salvo calendario)
@@ -259,17 +401,17 @@ export function esDiaHabil(
 
 /**
  * La propia fecha si es contable; si no, el PRÓXIMO día contable
- * (salta los días que no consumen plazo según la modalidad). Un
- * plazo que vence en día no contable se corre al día siguiente
- * que sí lo sea.
+ * (salta los días que no consumen plazo según la modalidad, y los
+ * días de paro técnico v1.31.0). Un plazo que vence en día no
+ * contable se corre al día siguiente que sí lo sea.
  */
 export function siguienteDiaHabil(
   fecha: Date,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): Date {
-  if (modalidad === 'calendario') return new Date(fecha.getTime())
   const d = new Date(fecha.getTime())
-  while (!esDiaHabil(d, modalidad)) {
+  while (!esDiaHabil(d, modalidad, paros)) {
     d.setUTCDate(d.getUTCDate() + 1)
   }
   return d
@@ -280,14 +422,18 @@ export function siguienteDiaHabil(
  * cuenta los días ESTRICTAMENTE posteriores a "desde", hasta
  * "hasta" inclusive ("hasta" solo cuenta si es contable).
  * Devuelve 0 si "hasta" <= "desde". Los días no contables no suman.
+ * v1.31.0: los días de PARO TÉCNICO no suman en ninguna modalidad;
+ * con paros registrados el conteo usa el recorrido día a día
+ * también en la modalidad calendario.
  */
 export function contarDiasHabiles(
   desde: Date,
   hasta: Date,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): number {
   if (hasta.getTime() <= desde.getTime()) return 0
-  if (modalidad === 'calendario') {
+  if (modalidad === 'calendario' && (!paros || paros.size === 0)) {
     // Inclusive del final, exclusive del inicio: (desde, hasta].
     return Math.round((hasta.getTime() - desde.getTime()) / 86400000)
   }
@@ -295,7 +441,7 @@ export function contarDiasHabiles(
   const cursor = new Date(desde.getTime())
   while (cursor.getTime() < hasta.getTime()) {
     cursor.setUTCDate(cursor.getUTCDate() + 1)
-    if (esDiaHabil(cursor, modalidad)) dias++
+    if (esDiaHabil(cursor, modalidad, paros)) dias++
   }
   return dias
 }
@@ -339,6 +485,9 @@ function textosSujeto(sujeto: SujetoCronograma) {
  * 'objeto') o del consolidado de una obra (sujeto 'obra') según las
  * reglas del dueño (ver cabecera del archivo), contando los plazos
  * en la MODALIDAD indicada (v1.21.0; por defecto, sábados hábiles).
+ * v1.31.0: `paros` (días de paro técnico del objeto, expandidos con
+ * expandirParos) no consumen plazo en ninguna modalidad — el atraso
+ * se cuenta SIN ellos (atraso honesto) y la descripción lo aclara.
  * Función pura: misma entrada, misma salida (salvo el paso del
  * tiempo en `hoy`).
  */
@@ -347,9 +496,16 @@ export function calcularEstadoCronograma(
   hoy: Date = hoyNegocio(),
   sujeto: SujetoCronograma = 'obra',
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): InfoCronograma {
   const t = textosSujeto(sujeto)
   const unidad = (n: number) => pluralDiasHabiles(n, modalidad)
+  // Sufijo de atraso honesto: solo si hay paros y el conteo los
+  // excluye de verdad (no es una nota decorativa).
+  const notaParos =
+    paros && paros.size > 0
+      ? ' No consumen plazo los días de paro técnico registrados en el objeto.'
+      : ''
 
   // Fechas corruptas se tratan como ausentes (robustez ante datos viejos).
   const fechaFin = fechaValida(datos.fechaFin) ? datos.fechaFin : null
@@ -373,15 +529,15 @@ export function calcularEstadoCronograma(
     }
 
     // Plazo EFECTIVO: si la fecha de terminación cae en día no
-    // contable (fin de semana o feriado según la modalidad), el
-    // plazo se corre al día contable siguiente — los días no
-    // contables no consumen plazo.
+    // contable (fin de semana, feriado o PARO TÉCNICO según la
+    // modalidad), el plazo se corre al día contable siguiente —
+    // los días no contables no consumen plazo.
     const fin = aMedianocheUTC(fechaFin)
-    const finEfectivo = siguienteDiaHabil(fin, modalidad)
+    const finEfectivo = siguienteDiaHabil(fin, modalidad, paros)
 
     if (real.getTime() < finEfectivo.getTime()) {
       // Terminó ANTES del plazo efectivo → cumplió, con adelanto.
-      const adelanto = contarDiasHabiles(real, finEfectivo, modalidad)
+      const adelanto = contarDiasHabiles(real, finEfectivo, modalidad, paros)
       return {
         estado: 'terminada-adelanto',
         sujeto,
@@ -405,7 +561,7 @@ export function calcularEstadoCronograma(
       }
     }
     // Terminó LUEGO del plazo efectivo → atraso en días de la modalidad.
-    const atraso = contarDiasHabiles(finEfectivo, real, modalidad)
+    const atraso = contarDiasHabiles(finEfectivo, real, modalidad, paros)
     if (atraso === 0) {
       // Terminó en un día no contable inmediatamente posterior al
       // plazo sin consumir ningún día contable → se considera en plazo.
@@ -424,7 +580,7 @@ export function calcularEstadoCronograma(
       sujeto,
       etiqueta: `${t.participio[0].toUpperCase() + t.participio.slice(1)} con ${atraso} ${unidad(atraso)} de atraso`,
       dias: atraso,
-      descripcion: `${t.S} se terminó con ${atraso} ${unidad(atraso)} de atraso: el plazo vencía el ${formatoCorto(fin)} y se registró como ${t.participio} el ${formatoCorto(real)}.`,
+      descripcion: `${t.S} se terminó con ${atraso} ${unidad(atraso)} de atraso: el plazo vencía el ${formatoCorto(fin)} y se registró como ${t.participio} el ${formatoCorto(real)}.${notaParos}`,
       variante: 'warning',
       modalidad,
     }
@@ -445,9 +601,9 @@ export function calcularEstadoCronograma(
 
   // --- Caso 3: no terminado → vigencia del plazo ---
   const fin = aMedianocheUTC(fechaFin)
-  const finEfectivo = siguienteDiaHabil(fin, modalidad)
+  const finEfectivo = siguienteDiaHabil(fin, modalidad, paros)
   // Días contables ya consumidos DESPUÉS del plazo (el atraso).
-  const vencidos = contarDiasHabiles(finEfectivo, hoy, modalidad)
+  const vencidos = contarDiasHabiles(finEfectivo, hoy, modalidad, paros)
 
   if (vencidos > 0) {
     // Plazo vencido y sin marcar terminado → atrasado por X días.
@@ -456,14 +612,14 @@ export function calcularEstadoCronograma(
       sujeto,
       etiqueta: `Atrasad${t.genero} por ${vencidos} ${unidad(vencidos)}`,
       dias: vencidos,
-      descripcion: `${t.S} está atrasad${t.genero} por ${vencidos} ${unidad(vencidos)}: el plazo vencía el ${formatoCorto(fin)} y aún no se ha marcado como ${t.participio}.`,
+      descripcion: `${t.S} está atrasad${t.genero} por ${vencidos} ${unidad(vencidos)}: el plazo vencía el ${formatoCorto(fin)} y aún no se ha marcado como ${t.participio}.${notaParos}`,
       variante: 'danger',
       modalidad,
     }
   }
 
   // Plazo aún vigente → en término con X días restantes.
-  const restantes = contarDiasHabiles(hoy, finEfectivo, modalidad)
+  const restantes = contarDiasHabiles(hoy, finEfectivo, modalidad, paros)
   if (restantes === 0) {
     // O vence hoy (finEfectivo == hoy), o estamos en un día no
     // contable inmediatamente posterior al plazo sin atraso consumido.
@@ -593,19 +749,20 @@ export function consolidarCronograma(
  * - En curso: desde fechaInicio hasta hoy (acotado al plazo).
  * - Terminado: desde fechaInicio hasta fechaFinReal.
  * El avance se mide en días CONTABLES de la modalidad: la barra no
- * avanza en los días que no consumen plazo. Requiere fechaInicio y
- * fechaFin; si no, null.
+ * avanza en los días que no consumen plazo (paros técnicos v1.31.0
+ * incluidos). Requiere fechaInicio y fechaFin; si no, null.
  */
 export function progresoCronograma(
   datos: DatosCronograma,
   hoy: Date = hoyNegocio(),
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): number | null {
   if (!fechaValida(datos.fechaInicio) || !fechaValida(datos.fechaFin)) return null
 
   const inicio = aMedianocheUTC(datos.fechaInicio)
-  const finEfectivo = siguienteDiaHabil(aMedianocheUTC(datos.fechaFin), modalidad)
-  const total = contarDiasHabiles(inicio, finEfectivo, modalidad)
+  const finEfectivo = siguienteDiaHabil(aMedianocheUTC(datos.fechaFin), modalidad, paros)
+  const total = contarDiasHabiles(inicio, finEfectivo, modalidad, paros)
   if (total <= 0) return 1
 
   const referencia =
@@ -613,7 +770,7 @@ export function progresoCronograma(
       ? aMedianocheUTC(datos.fechaFinReal)
       : hoy
 
-  const transcurridos = contarDiasHabiles(inicio, referencia, modalidad)
+  const transcurridos = contarDiasHabiles(inicio, referencia, modalidad, paros)
   return Math.min(1, Math.max(0, transcurridos / total))
 }
 
@@ -625,7 +782,8 @@ export function progresoCronograma(
  * Fecha de terminación resultante de una DURACIÓN en días contables
  * (v1.23.0): parte de la fecha de inicio y avanza exactamente `dias`
  * días que consumen plazo según la modalidad (en 'calendario' es un
- * simple sumar; en las hábiles salta domingos/feriados/no contables).
+ * simple sumar; en las hábiles salta domingos/feriados/no contables;
+ * v1.31.0 salta también los días de PARO TÉCNICO).
  *
  * Semántica inversa de contarDiasHabiles():
  *   calcularFechaFinDesdeDuracion(inicio, N, m) es la fecha F tal que
@@ -638,13 +796,14 @@ export function calcularFechaFinDesdeDuracion(
   inicio: Date,
   dias: number,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): Date {
   const objetivo = Math.max(1, Math.min(10000, Math.floor(dias)))
   const d = new Date(inicio.getTime())
   let restantes = objetivo
   while (restantes > 0) {
     d.setUTCDate(d.getUTCDate() + 1)
-    if (esDiaHabil(d, modalidad)) restantes--
+    if (esDiaHabil(d, modalidad, paros)) restantes--
   }
   return d
 }
@@ -657,10 +816,11 @@ export function diasDuracionPlazo(
   inicioISO: string,
   finISO: string,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): number {
   const desde = aMedianocheUTC(inicioISO)
   const hasta = aMedianocheUTC(finISO)
-  return contarDiasHabiles(desde, hasta, modalidad)
+  return contarDiasHabiles(desde, hasta, modalidad, paros)
 }
 
 // -------------------------------------------------------------------
@@ -682,8 +842,9 @@ export interface EstadisticasCronograma {
 /**
  * Estadísticas del cronograma de un objeto/obra (v1.23.0): días
  * totales del plazo (plan), días transcurridos (real) y restantes,
- * contados en la modalidad indicada. Requiere fechaInicio y fechaFin;
- * sin plazo devuelve null.
+ * contados en la modalidad indicada — sin los días de PARO TÉCNICO
+ * (v1.31.0). Requiere fechaInicio y fechaFin; sin plazo devuelve
+ * null.
  *
  *   - En curso: transcurridos = inicio → hoy (acotado al plazo).
  *   - Terminado: transcurridos = inicio → fecha real de terminación
@@ -693,12 +854,13 @@ export function estadisticasCronograma(
   datos: DatosCronograma,
   hoy: Date = hoyNegocio(),
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): EstadisticasCronograma | null {
   if (!fechaValida(datos.fechaInicio) || !fechaValida(datos.fechaFin)) return null
 
   const inicio = aMedianocheUTC(datos.fechaInicio)
-  const finEfectivo = siguienteDiaHabil(aMedianocheUTC(datos.fechaFin), modalidad)
-  const total = contarDiasHabiles(inicio, finEfectivo, modalidad)
+  const finEfectivo = siguienteDiaHabil(aMedianocheUTC(datos.fechaFin), modalidad, paros)
+  const total = contarDiasHabiles(inicio, finEfectivo, modalidad, paros)
   if (total <= 0) {
     return { diasTotales: 0, diasTranscurridos: 0, diasRestantes: 0, progreso: 1 }
   }
@@ -708,7 +870,7 @@ export function estadisticasCronograma(
       ? aMedianocheUTC(datos.fechaFinReal)
       : hoy
 
-  const transcurridos = Math.min(total, contarDiasHabiles(inicio, referencia, modalidad))
+  const transcurridos = Math.min(total, contarDiasHabiles(inicio, referencia, modalidad, paros))
   return {
     diasTotales: total,
     diasTranscurridos: transcurridos,

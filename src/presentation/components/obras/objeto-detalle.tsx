@@ -399,6 +399,12 @@ export function ObjetoDetalle({
           valor: c.valorCertificado,
         }))}
         plazoObjeto={{ inicio: objeto.fechaInicio, fin: objeto.fechaFin }}
+        infoObjeto={{
+          nombre: objeto.nombre,
+          numeroContrato: objeto.numeroContrato,
+          constructorContratado: objeto.constructorContratado,
+          obraNombre: obra.nombre,
+        }}
         onActualizarPlazo={async (inicio, fin) => {
           await actualizarCronogramaObjeto.mutateAsync({
             id: objeto.id,

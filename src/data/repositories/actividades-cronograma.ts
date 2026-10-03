@@ -14,10 +14,11 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import { hoyNegocio } from '@/domain/cronograma'
+import { hoyNegocio, normalizarParosTecnicos, type ParoTecnico } from '@/domain/cronograma'
 import {
   RELACION_DESDE_PRISMA,
   RELACION_HACIA_PRISMA,
+  type EntradaLineaBase,
   type TipoRelacion,
 } from '@/domain/cronograma-actividades'
 import type { TipoRelacionActividad as RelacionPrisma } from '@prisma/client'
@@ -64,6 +65,18 @@ export interface ImportacionCronogramaDTO {
   filasImportadas: number
   advertencias: string | null
   createdAt: string
+}
+
+/** Línea base congelada del objeto (v1.31.0), con su snapshot parsedo. */
+export interface LineaBaseCronogramaDTO {
+  id: string
+  nombre: string
+  comentario: string | null
+  cantidad: number
+  plazoInicio: string | null
+  plazoFin: string | null
+  createdAt: string
+  entradas: EntradaLineaBase[]
 }
 
 // -------------------------------------------------------------------
@@ -129,6 +142,51 @@ function mapDependencia(p: {
     sucesoraId: p.sucesoraId,
     tipo: RELACION_DESDE_PRISMA[p.tipo] ?? 'FS',
     lagDias: p.lagDias,
+  }
+}
+
+/** Fila BD de LineaBaseCronograma → DTO con el snapshot parsedo. */
+function mapLineaBase(p: {
+  id: string
+  nombre: string
+  comentario: string | null
+  cantidad: number
+  plazoInicio: Date | null
+  plazoFin: Date | null
+  createdAt: Date
+  snapshot: string
+}): LineaBaseCronogramaDTO {
+  let entradas: EntradaLineaBase[] = []
+  try {
+    const crudo = JSON.parse(p.snapshot) as unknown
+    if (Array.isArray(crudo)) {
+      entradas = crudo.map((e) => {
+        const x = e as Record<string, unknown>
+        return {
+          actividadId: String(x.actividadId ?? ''),
+          codigo: typeof x.codigo === 'string' ? x.codigo : null,
+          nombre: String(x.nombre ?? ''),
+          orden: typeof x.orden === 'number' ? x.orden : 0,
+          fechaInicio: typeof x.fechaInicio === 'string' ? x.fechaInicio.slice(0, 10) : null,
+          fechaFin: typeof x.fechaFin === 'string' ? x.fechaFin.slice(0, 10) : null,
+          duracionDias: typeof x.duracionDias === 'number' ? x.duracionDias : null,
+          esHito: x.esHito === true,
+          costoPlanificado: typeof x.costoPlanificado === 'number' ? x.costoPlanificado : null,
+        }
+      })
+    }
+  } catch {
+    entradas = [] // snapshot corrupto: base vacía (robustez)
+  }
+  return {
+    id: p.id,
+    nombre: p.nombre,
+    comentario: p.comentario,
+    cantidad: p.cantidad,
+    plazoInicio: p.plazoInicio ? p.plazoInicio.toISOString().slice(0, 10) : null,
+    plazoFin: p.plazoFin ? p.plazoFin.toISOString().slice(0, 10) : null,
+    createdAt: p.createdAt.toISOString(),
+    entradas,
   }
 }
 
@@ -294,6 +352,107 @@ export const actividadCronogramaRepository = {
       data: { fechaInicio, fechaFin },
     })
     return { fechaInicio, fechaFin }
+  },
+
+  // --- Paros técnicos del objeto (v1.31.0) ---
+
+  /** Paros técnicos registrados en el objeto (parseados del JSON). */
+  async obtenerParosTecnicos(objetoObraId: string): Promise<ParoTecnico[]> {
+    const o = await db.objetoObra.findUnique({
+      where: { id: objetoObraId },
+      select: { parosTecnicos: true },
+    })
+    if (!o?.parosTecnicos) return []
+    try {
+      const crudo = JSON.parse(o.parosTecnicos) as unknown
+      return normalizarParosTecnicos(crudo).paros
+    } catch {
+      return [] // JSON corrupto: se trata como sin paros
+    }
+  },
+
+  /** Guarda (reemplaza) la lista de paros técnicos del objeto. */
+  async guardarParosTecnicos(objetoObraId: string, paros: ParoTecnico[]): Promise<ParoTecnico[]> {
+    const limpios = normalizarParosTecnicos(paros)
+    if (limpios.errores.length > 0) {
+      throw new Error(limpios.errores.join(' · '))
+    }
+    await db.objetoObra.update({
+      where: { id: objetoObraId },
+      data: { parosTecnicos: JSON.stringify(limpios.paros) },
+    })
+    return limpios.paros
+  },
+
+  // --- Línea base del cronograma (v1.31.0) ---
+
+  /** Líneas base del objeto en orden DESC (la primera es la vigente). */
+  async listarLineasBase(objetoObraId: string): Promise<LineaBaseCronogramaDTO[]> {
+    const filas = await db.lineaBaseCronograma.findMany({
+      where: { objetoObraId },
+      orderBy: { createdAt: 'desc' },
+    })
+    return filas.map(mapLineaBase)
+  },
+
+  /** La línea base VIGENTE (la más reciente) o null si nunca se congeló. */
+  async obtenerLineaBaseVigente(objetoObraId: string): Promise<LineaBaseCronogramaDTO | null> {
+    const filas = await this.listarLineasBase(objetoObraId)
+    return filas[0] ?? null
+  },
+
+  /**
+   * CONGELA la línea base desde las actividades VIVAS del objeto en
+   * este instante (snapshot del lado del servidor, autoritativo) +
+   * el plazo vigente. Devuelve la línea creada.
+   */
+  async crearLineaBase(
+    objetoObraId: string,
+    ejercicioId: string,
+    usuarioId: string,
+    comentario?: string | null,
+  ): Promise<LineaBaseCronogramaDTO> {
+    const [actividades, objeto] = await Promise.all([
+      db.actividadCronograma.findMany({
+        where: { objetoObraId, deletedAt: null },
+        orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+      }),
+      db.objetoObra.findUnique({
+        where: { id: objetoObraId },
+        select: { fechaInicio: true, fechaFin: true },
+      }),
+    ])
+    if (!objeto) throw new Error('Objeto de obra no encontrado')
+    const entradas: EntradaLineaBase[] = actividades.map((a) => ({
+      actividadId: a.id,
+      codigo: a.codigo,
+      nombre: a.nombre,
+      orden: a.orden,
+      fechaInicio: a.fechaInicio ? a.fechaInicio.toISOString().slice(0, 10) : null,
+      fechaFin: a.fechaFin ? a.fechaFin.toISOString().slice(0, 10) : null,
+      duracionDias: a.duracionDias,
+      esHito: a.esHito,
+      costoPlanificado: a.costoPlanificado ? a.costoPlanificado.toNumber() : null,
+    }))
+    const creada = await db.lineaBaseCronograma.create({
+      data: {
+        objetoObraId,
+        nombre: 'Línea base',
+        snapshot: JSON.stringify(entradas),
+        cantidad: entradas.length,
+        plazoInicio: objeto.fechaInicio,
+        plazoFin: objeto.fechaFin,
+        comentario: comentario?.trim() ? comentario.trim().slice(0, 300) : null,
+        ejercicioId,
+        usuarioId,
+      },
+    })
+    return mapLineaBase(creada)
+  },
+
+  /** Elimina una línea base (acción deliberada, con confirmación). */
+  async eliminarLineaBase(id: string): Promise<void> {
+    await db.lineaBaseCronograma.delete({ where: { id } })
   },
 
   async crear(datos: CrearActividadDatos): Promise<ActividadCronogramaDTO> {

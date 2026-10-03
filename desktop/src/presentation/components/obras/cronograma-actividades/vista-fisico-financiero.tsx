@@ -17,10 +17,10 @@
 
 import { useMemo } from 'react'
 import {
-  calcularFisicoFinanciero,
   type DatosActividad,
   type RedCPM,
   type CertificacionPeriodo,
+  type InfoFisicoFinanciero,
 } from '@/domain/cronograma-actividades'
 import type { ModalidadDiasPlazo } from '@/domain/cronograma'
 import { hoyNegocio } from '@/domain/cronograma'
@@ -32,6 +32,9 @@ interface VistaFisicoFinancieroProps {
   red: RedCPM
   certificaciones: readonly CertificacionPeriodo[]
   modalidad: ModalidadDiasPlazo
+  /** v1.31.0: físico-financiero ya calculado por el panel (misma
+   *  instancia que alimenta la exportación; sin días de paro). */
+  fisicoFinanciero: InfoFisicoFinanciero
 }
 
 function fmtCUP(n: number): string {
@@ -81,12 +84,16 @@ export function VistaFisicoFinanciero({
   red,
   certificaciones,
   modalidad,
+  fisicoFinanciero,
 }: VistaFisicoFinancieroProps) {
+  // v1.31.0: el cálculo lo hace el panel (única fuente de verdad,
+  // con paros técnicos excluidos); esta vista solo dibuja.
+  void actividades
+  void red
+  void certificaciones
+  void modalidad
+  const ff = fisicoFinanciero
   const hoy = useMemo(() => hoyNegocio(), [])
-  const ff = useMemo(
-    () => calcularFisicoFinanciero(actividades, certificaciones, hoy, modalidad, red),
-    [actividades, certificaciones, hoy, modalidad, red],
-  )
 
   if (ff.filas.length === 0 || ff.presupuestoTotal === 0) {
     return (

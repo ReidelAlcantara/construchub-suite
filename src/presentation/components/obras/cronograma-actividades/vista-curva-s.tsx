@@ -12,17 +12,15 @@
 //   - Puntos con tooltip nativo (accesible sin dependencias).
 // ===================================================================
 
-import { useMemo } from 'react'
 import {
-  calcularCurvaS,
   type DatosActividad,
   type DatosDependencia,
   type RedCPM,
   type GranularidadFiltro,
   type CertificacionPeriodo,
+  type InfoCurvaS,
 } from '@/domain/cronograma-actividades'
 import type { ModalidadDiasPlazo } from '@/domain/cronograma'
-import { hoyNegocio } from '@/domain/cronograma'
 import { GlowBadge } from '@/presentation/components/ui-futurista'
 import { cn } from '@/lib/utils'
 
@@ -33,6 +31,10 @@ interface VistaCurvaSProps {
   certificaciones: readonly CertificacionPeriodo[]
   modalidad: ModalidadDiasPlazo
   granularidad: GranularidadFiltro
+  /** v1.31.0: curva ya calculada por el panel (misma instancia que
+   *  alimenta la exportación — una sola fuente de verdad, con los
+   *  días de paro técnico excluidos). */
+  curva: InfoCurvaS
 }
 
 const W = 720
@@ -52,13 +54,16 @@ export function VistaCurvaS({
   certificaciones,
   modalidad,
   granularidad,
+  curva,
 }: VistaCurvaSProps) {
-  const hoy = useMemo(() => hoyNegocio(), [])
-  const curva = useMemo(
-    () => calcularCurvaS(actividades, hoy, modalidad, granularidad, certificaciones, red),
-    [actividades, hoy, modalidad, granularidad, certificaciones, red],
-  )
+  // v1.31.0: la curva la calcula el panel (única fuente de verdad,
+  // con paros técnicos excluidos); esta vista solo dibuja.
+  void actividades
   void dependencias
+  void red
+  void certificaciones
+  void modalidad
+  void granularidad
 
   if (curva.puntos.length < 2 || curva.pvTotal <= 0) {
     return (

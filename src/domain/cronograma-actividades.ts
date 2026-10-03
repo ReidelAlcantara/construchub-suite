@@ -1,9 +1,17 @@
 // ===================================================================
-// DOMINIO: Cronograma de Actividades Constructivas (v1.28.0)
+// DOMINIO: Cronograma de Actividades Constructivas (v1.28.0 · v1.31.0)
 // ===================================================================
 // Lógica pura del cronograma desglosado en ACTIVIDADES por objeto de
 // obra. Compartida por web y desktop (sin React ni BD). Extiende —
 // sin tocar — el dominio del plazo por objeto (cronograma.ts).
+//
+// v1.31.0 — PAROS TÉCNICOS Y LÍNEA BASE:
+//   - Todas las funciones que cuentan días aceptan un Set de días
+//     de paro técnico (expandirParos de cronograma.ts): esos días no
+//     consumen plazo, no mueven el CPM, no reparten peso en la curva.
+//   - compararLineaBase(): desglosa el plan ACTUAL contra la línea
+//     base congelada del objeto (fechas corridas, nuevas, eliminadas)
+//     — distingue «el plan cambió» de «la obra se atrasó».
 //
 // CUATRO VISTAS SOBRE LOS MISMOS DATOS:
 //   1. Gantt — barras, hitos (rombos), dependencias, línea de hoy.
@@ -256,19 +264,21 @@ function minFecha(a: Date | null, b: Date | null): Date | null {
  * Avanza/retrocede N días CONTABLES desde una fecha (lag y desfases).
  * N=0 devuelve la propia fecha; N>0 cuenta días que consumen plazo;
  * N<0 retrocede sobre días contables (los no contables se saltan).
+ * v1.31.0: los días de PARO TÉCNICO tampoco se cuentan.
  */
 export function sumarDiasContables(
   fecha: Date,
   n: number,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): Date {
   if (n === 0) return new Date(fecha.getTime())
-  if (n > 0) return calcularFechaFinDesdeDuracion(fecha, n, modalidad)
+  if (n > 0) return calcularFechaFinDesdeDuracion(fecha, n, modalidad, paros)
   const d = new Date(fecha.getTime())
   let restantes = -n
   while (restantes > 0) {
     d.setUTCDate(d.getUTCDate() - 1)
-    if (esDiaHabil(d, modalidad)) restantes--
+    if (esDiaHabil(d, modalidad, paros)) restantes--
   }
   return d
 }
@@ -282,14 +292,15 @@ export function restarDiasContables(
   fin: Date,
   n: number,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): Date {
   if (n === 0) return new Date(fin.getTime())
-  if (n < 0) return sumarDiasContables(fin, -n, modalidad)
+  if (n < 0) return sumarDiasContables(fin, -n, modalidad, paros)
   const d = new Date(fin.getTime())
   let restantes = n
   while (restantes > 0) {
     d.setUTCDate(d.getUTCDate() - 1)
-    if (esDiaHabil(d, modalidad)) restantes--
+    if (esDiaHabil(d, modalidad, paros)) restantes--
   }
   return d
 }
@@ -299,8 +310,9 @@ export function diasContablesEntre(
   inicio: Date,
   fin: Date,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): number {
-  return contarDiasHabiles(inicio, fin, modalidad)
+  return contarDiasHabiles(inicio, fin, modalidad, paros)
 }
 
 // -------------------------------------------------------------------
@@ -309,17 +321,19 @@ export function diasContablesEntre(
 
 /**
  * Itera los días CONTABLES del intervalo [inicio, fin] INCLUSIVO
- * (ambos extremos). Los días no contables se saltan. Uso interno de
- * la distribución de pesos de la curva S y el físico-financiero.
+ * (ambos extremos). Los días no contables se saltan (incluidos los
+ * días de PARO TÉCNICO v1.31.0). Uso interno de la distribución de
+ * pesos de la curva S y el físico-financiero.
  */
 function* iterarDiasContables(
   inicio: Date,
   fin: Date,
   modalidad: ModalidadDiasPlazo,
+  paros?: ReadonlySet<string>,
 ): Generator<Date> {
   const c = new Date(inicio.getTime())
   while (c.getTime() <= fin.getTime()) {
-    if (esDiaHabil(c, modalidad)) yield new Date(c.getTime())
+    if (esDiaHabil(c, modalidad, paros)) yield new Date(c.getTime())
     c.setUTCDate(c.getUTCDate() + 1)
   }
 }
@@ -333,10 +347,11 @@ export function diasContablesInclusivos(
   inicio: Date,
   fin: Date,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): number {
   if (fin.getTime() < inicio.getTime()) return 0
   let n = 0
-  for (const _ of iterarDiasContables(inicio, fin, modalidad)) n++
+  for (const _ of iterarDiasContables(inicio, fin, modalidad, paros)) n++
   return n
 }
 
@@ -350,16 +365,19 @@ export function diasContablesInclusivos(
  *   - Con fechaInicio y fechaFin: días contables de [inicio, fin].
  *   - Sin fechas: duracionDias (mínimo 1).
  *   - Sin nada: 1 (actividad sin plan concreto).
+ * v1.31.0: los días de PARO TÉCNICO no cuentan (la obra estaba
+ * parada, la barra no los ocupa).
  */
 export function duracionPlan(
   a: DatosActividad,
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  paros?: ReadonlySet<string>,
 ): number {
   if (a.esHito) return 0
   const inicio = aFechaDia(a.fechaInicio)
   const fin = aFechaDia(a.fechaFin)
   if (inicio && fin && fin.getTime() >= inicio.getTime()) {
-    return Math.max(1, diasContablesInclusivos(inicio, fin, modalidad))
+    return Math.max(1, diasContablesInclusivos(inicio, fin, modalidad, paros))
   }
   if (a.duracionDias && a.duracionDias > 0) return Math.round(a.duracionDias)
   return 1
@@ -592,6 +610,8 @@ export interface RedCPM {
  *   ES ≥ fechaInicio del plan · LF ≤ fechaFin del plan.
  * Raíces sin fechaInicio arrancan en el inicio del proyecto (la
  * fecha de inicio explícita más antigua; si ninguna la tiene, hoy).
+ * v1.31.0: `paros` (días de paro técnico) no consumen plazo — la
+ * red avanza saltándolos igual que los domingos y feriados.
  *
  * Ciclos: se detectan (Kahn) y la red se calcula IGNORANDO las
  * dependencias que cierran el ciclo, marcando hayCiclos para que la
@@ -602,6 +622,7 @@ export function calcularRedCPM(
   dependencias: readonly DatosDependencia[],
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
   hoy: Date = hoyNegocio(),
+  paros?: ReadonlySet<string>,
 ): RedCPM {
   const planificables = actividades.filter(tienePlan)
   const ids = new Set(planificables.map((a) => a.id))
@@ -672,7 +693,7 @@ export function calcularRedCPM(
   // --- FORWARD PASS: ES/EF ---
   const nodos: Record<string, NodoCPM> = {}
   const duraciones = new Map<string, number>()
-  for (const a of planificables) duraciones.set(a.id, duracionPlan(a, modalidad))
+  for (const a of planificables) duraciones.set(a.id, duracionPlan(a, modalidad, paros))
 
   for (const id of ordenTopologico) {
     const a = porId.get(id) as DatosActividad
@@ -693,25 +714,27 @@ export function calcularRedCPM(
       let requerido: Date | null = null
       switch (d.tipo) {
         case 'FS':
-          requerido = sumarDiasContables(pred.ef, 1 + d.lagDias, modalidad)
+          requerido = sumarDiasContables(pred.ef, 1 + d.lagDias, modalidad, paros)
           break
         case 'SS':
-          requerido = sumarDiasContables(pred.es, d.lagDias, modalidad)
+          requerido = sumarDiasContables(pred.es, d.lagDias, modalidad, paros)
           break
         case 'FF':
           // EF(suc) ≥ EF(pred) + lag → ES ≥ ese fin − (dur − 1).
           requerido = restarDiasContables(
-            sumarDiasContables(pred.ef, d.lagDias, modalidad),
+            sumarDiasContables(pred.ef, d.lagDias, modalidad, paros),
             dur - 1,
             modalidad,
+            paros,
           )
           break
         case 'SF':
           // EF(suc) ≥ ES(pred) + lag → ES ≥ ese fin − (dur − 1).
           requerido = restarDiasContables(
-            sumarDiasContables(pred.es, d.lagDias, modalidad),
+            sumarDiasContables(pred.es, d.lagDias, modalidad, paros),
             dur - 1,
             modalidad,
+            paros,
           )
           break
       }
@@ -719,7 +742,7 @@ export function calcularRedCPM(
     }
 
     if (!es) es = inicioBase // raíz sin fecha: parte del inicio base
-    const ef = dur === 0 ? new Date(es.getTime()) : sumarDiasContables(es, dur - 1, modalidad)
+    const ef = dur === 0 ? new Date(es.getTime()) : sumarDiasContables(es, dur - 1, modalidad, paros)
     nodos[id] = { actividadId: id, es, ef, ls: null, lf: null, holguraTotal: null, critica: false, duracion: dur }
   }
 
@@ -752,25 +775,27 @@ export function calcularRedCPM(
       switch (d.tipo) {
         case 'FS':
           // ES(suc) ≥ EF(pred) + 1 + lag → LF(pred) = LS(suc) − 1 − lag.
-          limite = restarDiasContables(suc.ls, 1 + d.lagDias, modalidad)
+          limite = restarDiasContables(suc.ls, 1 + d.lagDias, modalidad, paros)
           break
         case 'SS':
           // LS(pred) ≤ LS(suc) − lag → LF = LS + (dur − 1).
           limite = sumarDiasContables(
-            restarDiasContables(suc.ls, d.lagDias, modalidad),
+            restarDiasContables(suc.ls, d.lagDias, modalidad, paros),
             n.duracion - 1,
             modalidad,
+            paros,
           )
           break
         case 'FF':
-          limite = restarDiasContables(suc.lf, d.lagDias, modalidad)
+          limite = restarDiasContables(suc.lf, d.lagDias, modalidad, paros)
           break
         case 'SF':
           // LS(pred) ≤ LF(suc) − lag → LF = LS + (dur − 1).
           limite = sumarDiasContables(
-            restarDiasContables(suc.lf, d.lagDias, modalidad),
+            restarDiasContables(suc.lf, d.lagDias, modalidad, paros),
             n.duracion - 1,
             modalidad,
+            paros,
           )
           break
       }
@@ -779,8 +804,8 @@ export function calcularRedCPM(
     const lfCalculado = lf ?? finProyecto
     n.lf = lfCalculado
     if (lfCalculado) {
-      n.ls = restarDiasContables(lfCalculado, n.duracion - 1, modalidad)
-      n.holguraTotal = n.ef ? contarDiasHabiles(n.ef, lfCalculado, modalidad) : null
+      n.ls = restarDiasContables(lfCalculado, n.duracion - 1, modalidad, paros)
+      n.holguraTotal = n.ef ? contarDiasHabiles(n.ef, lfCalculado, modalidad, paros) : null
       n.critica = (n.holguraTotal ?? 0) <= 0
     }
   }
@@ -791,7 +816,7 @@ export function calcularRedCPM(
     null,
   )
   const duracionProyecto =
-    inicioProyecto && finProyecto ? contarDiasHabiles(inicioProyecto, finProyecto, modalidad) : 0
+    inicioProyecto && finProyecto ? contarDiasHabiles(inicioProyecto, finProyecto, modalidad, paros) : 0
 
   return {
     nodos,
@@ -900,13 +925,16 @@ function desglosarAtraso(
  * Calcula el estado y el ATRASO de una actividad contra su plan,
  * con desglose en días, semanas y meses. `nodo` (opcional) aporta
  * ES/EF/LS/LF/critica de la red CPM para actividades sin fechaFin
- * explícito (su plan es el que la red programa).
+ * explícito (su plan es el que la red programa). v1.31.0: `paros`
+ * (días de paro técnico) no consumen plazo — un mes detenido no
+ * cuenta como atraso del ejecutor.
  */
 export function calcularAtrasoActividad(
   a: DatosActividad,
   hoy: Date = hoyNegocio(),
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
   nodo?: NodoCPM | null,
+  paros?: ReadonlySet<string>,
 ): InfoAtrasoActividad {
   const sinDesglose: DesgloseAtraso = {
     dias: null,
@@ -939,7 +967,7 @@ export function calcularAtrasoActividad(
   // Plan efectivo: las fechas explícitas o las que programa la red.
   const inicio = aFechaDia(a.fechaInicio) ?? nodo?.es ?? null
   const finPlan = aFechaDia(a.fechaFin) ?? nodo?.ef ?? null
-  const dur = duracionPlan(a, modalidad)
+  const dur = duracionPlan(a, modalidad, paros)
 
   if (!inicio || !finPlan) {
     return {
@@ -957,7 +985,7 @@ export function calcularAtrasoActividad(
   // --- Terminada: comparar fecha real contra el plan ---
   if (a.terminada && a.fechaFinReal) {
     const real = aFechaDia(a.fechaFinReal) as Date
-    const atraso = contarDiasHabiles(finPlan, real, modalidad)
+    const atraso = contarDiasHabiles(finPlan, real, modalidad, paros)
     if (atraso > 0) {
       return {
         ...base,
@@ -968,7 +996,7 @@ export function calcularAtrasoActividad(
         variante: nodo?.critica ? 'danger' : 'warning',
       }
     }
-    const adelanto = contarDiasHabiles(real, finPlan, modalidad)
+    const adelanto = contarDiasHabiles(real, finPlan, modalidad, paros)
     if (adelanto > 0) {
       return {
         ...base,
@@ -989,7 +1017,7 @@ export function calcularAtrasoActividad(
   }
 
   // --- Sin terminar: ¿venció el plazo? ---
-  const vencido = contarDiasHabiles(finPlan, hoy, modalidad)
+  const vencido = contarDiasHabiles(finPlan, hoy, modalidad, paros)
   if (vencido > 0) {
     const desglose = desglosarAtraso(vencido, finPlan, hoy, modalidad)
     return {
@@ -1010,11 +1038,11 @@ export function calcularAtrasoActividad(
   // contable y está dentro del plan).
   const transcurridos = Math.min(
     total,
-    diasContablesInclusivos(inicio, hoy, modalidad),
+    diasContablesInclusivos(inicio, hoy, modalidad, paros),
   )
   const restantes = Math.max(
     0,
-    diasContablesInclusivos(hoy, finPlan, modalidad) - (esDiaHabil(hoy, modalidad) ? 1 : 0),
+    diasContablesInclusivos(hoy, finPlan, modalidad, paros) - (esDiaHabil(hoy, modalidad, paros) ? 1 : 0),
   )
   const esperado = Math.min(100, (transcurridos / total) * 100)
   const desviacion = progreso - esperado
@@ -1126,6 +1154,275 @@ export function construirInformeAtrasos(
 }
 
 // -------------------------------------------------------------------
+// LÍNEA BASE DEL CRONOGRAMA (v1.31.0)
+// -------------------------------------------------------------------
+
+/**
+ * Una actividad del plan tal como quedó CONGELADA en la línea base.
+ * La línea base es la fotografía del plan aprobado (el contrato de
+ * trabajo original): congelarla permite comparar cualquier
+ * replanificación posterior contra ella y distinguir «el plan cambió»
+ * de «la obra se atrasó» — la base de cualquier reclamación seria.
+ */
+export interface EntradaLineaBase {
+  /** Id de la actividad (vivo) con la que se compara. */
+  actividadId: string
+  codigo: string | null
+  nombre: string
+  orden: number
+  fechaInicio: string | null // ISO 'YYYY-MM-DD'
+  fechaFin: string | null
+  duracionDias: number | null
+  esHito: boolean
+  costoPlanificado: number | null
+}
+
+/** Estado de una actividad frente a su línea base. */
+export type EstadoDesvioLinea = 'igual' | 'corrida' | 'nueva' | 'eliminada'
+
+/** Desglose del desvío de UNA actividad contra la línea base. */
+export interface DesvioLineaBase {
+  actividadId: string
+  codigo: string | null
+  nombre: string
+  estado: EstadoDesvioLinea
+  /** ¿Está en la base? (false = nueva tras la base). */
+  enBase: boolean
+  /** ¿Está en el plan actual? (false = eliminada tras la base). */
+  enActual: boolean
+  baseInicio: Date | null
+  baseFin: Date | null
+  actualInicio: Date | null
+  actualFin: Date | null
+  /** Días contables que se CORRIÓ el inicio (null si no comparable). */
+  desfaseInicioDias: number | null
+  /** Días contables que se CORRIÓ el fin (>0 = más tarde). */
+  desfaseFinDias: number | null
+  /** Variación de duración contable (actual − base). */
+  deltaDuracion: number | null
+  /** true si la actividad actual está en la ruta crítica. */
+  critica: boolean
+}
+
+/** Comparación completa del plan actual contra la línea base. */
+export interface InfoLineaBase {
+  filas: DesvioLineaBase[]
+  /** Actividades congeladas en la base. */
+  totalBase: number
+  /** Actividades vivas actuales. */
+  totalActual: number
+  /** Con fechas distintas a la base. */
+  corridas: number
+  /** Aparecieron después de congelar la base. */
+  nuevas: number
+  /** Estaban en la base y ya no viven en el cronograma. */
+  eliminadas: number
+  /** Desfase promedio del fin de las corridas (días contables). */
+  desfasePromedioDias: number | null
+  /** El peor desfase del fin (días contables). */
+  peorDesfaseDias: number | null
+  /** Fin del proyecto según la base. */
+  finBase: Date | null
+  /** Fin del proyecto según el plan actual. */
+  finActual: Date | null
+  /** Días contables entre el fin de la base y el fin actual. */
+  desfaseFinProyectoDias: number | null
+  /** Frase-resumen para la cabecera del diálogo/informe. */
+  resumen: string
+}
+
+/** Fin planificado (explícito) de una actividad, a Date. */
+function finDe(a: DatosActividad, red?: RedCPM): Date | null {
+  return aFechaDia(a.fechaFin) ?? red?.nodos[a.id]?.ef ?? null
+}
+
+/**
+ * Compara el plan ACTUAL del objeto contra su LÍNEA BASE congelada:
+ *   - 'corrida': vive en ambos pero sus fechas cambiaron — se
+ *     informa cuántos días contables se movió el inicio y el fin;
+ *   - 'nueva': se agregó después de congelar (no está en la base);
+ *   - 'eliminada': estaba en la base y ya no vive en el cronograma;
+ *   - 'igual': mismas fechas que la base.
+ *
+ * Los desfases se miden en DÍAS CONTABLES de la modalidad (signo:
+ * positivo = se corrió hacia adelante/después). El fin del proyecto
+ * (base vs actual) delata de un vistazo si la replanificación
+ * comprometió la fecha contractual original.
+ */
+export function compararLineaBase(
+  actividades: readonly DatosActividad[],
+  base: readonly EntradaLineaBase[],
+  modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
+  red?: RedCPM,
+): InfoLineaBase {
+  const basePorId = new Map(base.map((e) => [e.actividadId, e]))
+  const filas: DesvioLineaBase[] = []
+  let corridas = 0
+  let nuevas = 0
+
+  // --- Actividades actuales (vivas) contra la base ---
+  for (const a of actividades) {
+    const e = basePorId.get(a.id)
+    const actualInicio = aFechaDia(a.fechaInicio)
+    const actualFin = finDe(a, red)
+    const critica = red?.nodos[a.id]?.critica ?? false
+    if (!e) {
+      nuevas++
+      filas.push({
+        actividadId: a.id,
+        codigo: a.codigo ?? null,
+        nombre: a.nombre,
+        estado: 'nueva',
+        enBase: false,
+        enActual: true,
+        baseInicio: null,
+        baseFin: null,
+        actualInicio,
+        actualFin,
+        desfaseInicioDias: null,
+        desfaseFinDias: null,
+        deltaDuracion: null,
+        critica,
+      })
+      continue
+    }
+    const baseInicio = aFechaDia(e.fechaInicio)
+    const baseFin = aFechaDia(e.fechaFin)
+    const mismasFechas =
+      (baseInicio?.getTime() ?? null) === (actualInicio?.getTime() ?? null) &&
+      (baseFin?.getTime() ?? null) === (actualFin?.getTime() ?? null)
+    const desfaseInicioDias =
+      baseInicio && actualInicio ? contarDiasHabiles(baseInicio, actualInicio, modalidad) : null
+    const desfaseFinDias =
+      baseFin && actualFin ? contarDiasHabiles(baseFin, actualFin, modalidad) : null
+    const durBase = e.esHito
+      ? 0
+      : e.duracionDias && e.duracionDias > 0
+        ? e.duracionDias
+        : baseInicio && baseFin
+          ? Math.max(1, diasContablesInclusivos(baseInicio, baseFin, modalidad))
+          : 1
+    const deltaDuracion = a.esHito || e.esHito ? null : duracionPlan(a, modalidad) - durBase
+    if (!mismasFechas) corridas++
+    filas.push({
+      actividadId: a.id,
+      codigo: a.codigo ?? e.codigo,
+      nombre: a.nombre,
+      estado: mismasFechas ? 'igual' : 'corrida',
+      enBase: true,
+      enActual: true,
+      baseInicio,
+      baseFin,
+      actualInicio,
+      actualFin,
+      desfaseInicioDias: mismasFechas ? 0 : desfaseInicioDias,
+      desfaseFinDias: mismasFechas ? 0 : desfaseFinDias,
+      deltaDuracion,
+      critica,
+    })
+  }
+
+  // --- Entradas de la base que ya no viven (eliminadas) ---
+  const vivos = new Set(actividades.map((a) => a.id))
+  for (const e of base) {
+    if (vivos.has(e.actividadId)) continue
+    filas.push({
+      actividadId: e.actividadId,
+      codigo: e.codigo,
+      nombre: e.nombre,
+      estado: 'eliminada',
+      enBase: true,
+      enActual: false,
+      baseInicio: aFechaDia(e.fechaInicio),
+      baseFin: aFechaDia(e.fechaFin),
+      actualInicio: null,
+      actualFin: null,
+      desfaseInicioDias: null,
+      desfaseFinDias: null,
+      deltaDuracion: null,
+      critica: false,
+    })
+  }
+
+  // --- Resumen: desfases del fin de las corridas ---
+  const desfases = filas
+    .filter((f) => f.estado === 'corrida' && f.desfaseFinDias !== null)
+    .map((f) => f.desfaseFinDias as number)
+  const peor = desfases.length > 0 ? Math.max(...desfases) : null
+  const promedio =
+    desfases.length > 0 ? Math.round(desfases.reduce((s, d) => s + d, 0) / desfases.length) : null
+  const eliminadas = filas.filter((f) => f.estado === 'eliminada').length
+
+  // Fin del proyecto: base vs actual.
+  let finBase: Date | null = null
+  for (const e of base) {
+    const f = aFechaDia(e.fechaFin)
+    if (f) finBase = maxFecha(finBase, f)
+  }
+  let finActual: Date | null = null
+  for (const a of actividades) {
+    const f = finDe(a, red)
+    if (f) finActual = maxFecha(finActual, f)
+  }
+  const desfaseFinProyecto =
+    finBase && finActual ? contarDiasHabiles(finBase, finActual, modalidad) : null
+
+  // Orden: corridas (peor desfase primero), nuevas, eliminadas, iguales.
+  const ordenEstado: Record<EstadoDesvioLinea, number> = {
+    corrida: 0,
+    nueva: 1,
+    eliminada: 2,
+    igual: 3,
+  }
+  filas.sort(
+    (x, y) =>
+      ordenEstado[x.estado] - ordenEstado[y.estado] ||
+      (y.desfaseFinDias ?? 0) - (x.desfaseFinDias ?? 0) ||
+      x.nombre.localeCompare(y.nombre),
+  )
+
+  let resumen: string
+  if (base.length === 0) {
+    resumen = 'Sin línea base congelada para comparar.'
+  } else if (corridas === 0 && nuevas === 0 && eliminadas === 0) {
+    resumen = `El plan actual coincide con la línea base (${base.length} actividades).`
+  } else {
+    const partes: string[] = []
+    if (corridas > 0) {
+      partes.push(
+        `${corridas} ${corridas === 1 ? 'actividad corrida' : 'actividades corridas'}${
+          peor !== null && peor > 0 ? ` (peor: +${peor} días)` : ''
+        }`,
+      )
+    }
+    if (nuevas > 0) partes.push(`${nuevas} nueva${nuevas === 1 ? '' : 's'}`)
+    if (eliminadas > 0) partes.push(`${eliminadas} eliminada${eliminadas === 1 ? '' : 's'}`)
+    const cierre =
+      desfaseFinProyecto !== null && desfaseFinProyecto > 0
+        ? ` El fin del plan va ${desfaseFinProyecto} días después del fin de la base.`
+        : desfaseFinProyecto !== null && desfaseFinProyecto < 0
+          ? ` El fin del plan va ${-desfaseFinProyecto} días antes del fin de la base.`
+          : ''
+    resumen = `Contra la línea base: ${partes.join(' · ')}.${cierre}`
+  }
+
+  return {
+    filas,
+    totalBase: base.length,
+    totalActual: actividades.length,
+    corridas,
+    nuevas,
+    eliminadas,
+    desfasePromedioDias: promedio,
+    peorDesfaseDias: peor,
+    finBase,
+    finActual,
+    desfaseFinProyectoDias: desfaseFinProyecto,
+    resumen,
+  }
+}
+
+// -------------------------------------------------------------------
 // CURVA S (EVM: PV / EV / AC + SPI / CPI)
 // -------------------------------------------------------------------
 
@@ -1133,11 +1430,16 @@ export function construirInformeAtrasos(
  * Peso financiero de una actividad: el costo planificado si existe;
  * si el objeto no lleva costos, se pondera por duración (días), de
  * modo que la curva S funcione también en modo puramente físico.
+ * v1.31.0: la duración se cuenta sin los días de paro técnico.
  */
-export function pesoActividad(a: DatosActividad, modalidad: ModalidadDiasPlazo): number {
+export function pesoActividad(
+  a: DatosActividad,
+  modalidad: ModalidadDiasPlazo,
+  paros?: ReadonlySet<string>,
+): number {
   if (a.costoPlanificado !== null && a.costoPlanificado > 0) return a.costoPlanificado
   if (a.esHito) return 0
-  return Math.max(1, duracionPlan(a, modalidad))
+  return Math.max(1, duracionPlan(a, modalidad, paros))
 }
 
 /** Un punto de la curva S (por día, semana o mes según el filtro). */
@@ -1235,6 +1537,8 @@ function dia2iso(d: Date): string {
  * Calcula la CURVA S del objeto: acumulados PV (plan), EV (ganado)
  * y AC (costo real) por período, más el certificado acumulado si se
  * aportan las certificaciones del objeto.
+ * v1.31.0: `paros` (días de paro técnico) — el peso del plan no se
+ * reparte en ellos (la barra no avanza mientras la obra está parada).
  *
  * Distribución del plan: el peso de cada actividad se reparte
  * UNIFORMEMENTE entre sus días contables del plan (inicio→fin).
@@ -1249,6 +1553,7 @@ export function calcularCurvaS(
   granularidad: GranularidadFiltro = 'mes',
   certificaciones: readonly CertificacionPeriodo[] = [],
   red?: RedCPM,
+  paros?: ReadonlySet<string>,
 ): InfoCurvaS {
   const conCostos = actividades.some((a) => (a.costoPlanificado ?? 0) > 0)
   const conReales = actividades.some((a) => (a.costoEjecutado ?? 0) > 0)
@@ -1269,17 +1574,17 @@ export function calcularCurvaS(
 
   for (const a of actividades) {
     if (!tienePlan(a) || a.esHito) continue
-    const peso = pesoActividad(a, modalidad)
+    const peso = pesoActividad(a, modalidad, paros)
     pvTotal += peso
 
     const inicio = aFechaDia(a.fechaInicio) ?? red?.nodos[a.id]?.es ?? null
     const fin = aFechaDia(a.fechaFin) ?? red?.nodos[a.id]?.ef ?? null
     if (!inicio || !fin) continue
-    const dur = Math.max(1, diasContablesInclusivos(inicio, fin, modalidad))
+    const dur = Math.max(1, diasContablesInclusivos(inicio, fin, modalidad, paros))
     const porDia = peso / dur
 
     // Distribución uniforme en los días contables [inicio, fin].
-    for (const dia of iterarDiasContables(inicio, fin, modalidad)) {
+    for (const dia of iterarDiasContables(inicio, fin, modalidad, paros)) {
       acumula(dia, porDia)
     }
 
@@ -1300,7 +1605,7 @@ export function calcularCurvaS(
   }
   for (const a of actividades) {
     if (!tienePlan(a) || a.esHito) continue
-    const peso = pesoActividad(a, modalidad)
+    const peso = pesoActividad(a, modalidad, paros)
     const ganado = (peso * Math.max(0, Math.min(100, a.progreso))) / 100
     if (ganado <= 0) continue
     const desde = aFechaDia(a.fechaInicioReal) ?? aFechaDia(a.fechaInicio) ?? red?.nodos[a.id]?.es
@@ -1311,9 +1616,9 @@ export function calcularCurvaS(
       acumulaReal(hoy, ganado) // sin rango: todo a hoy
       continue
     }
-    const dur = Math.max(1, diasContablesInclusivos(desde, hasta, modalidad))
+    const dur = Math.max(1, diasContablesInclusivos(desde, hasta, modalidad, paros))
     const porDia = ganado / dur
-    for (const dia of iterarDiasContables(desde, hasta, modalidad)) {
+    for (const dia of iterarDiasContables(desde, hasta, modalidad, paros)) {
       acumulaReal(dia, porDia)
     }
   }
@@ -1453,6 +1758,7 @@ export interface InfoFisicoFinanciero {
  CUP se planificaron y se CERTIFICARON (vinculación con el módulo
  * de certificaciones del objeto). El "real físico" se estima desde
  * las fechas reales y el % de avance (mismo criterio que la curva).
+ * v1.31.0: los días de PARO TÉCNICO no reparten plan ni real.
  */
 export function calcularFisicoFinanciero(
   actividades: readonly DatosActividad[],
@@ -1460,6 +1766,7 @@ export function calcularFisicoFinanciero(
   hoy: Date = hoyNegocio(),
   modalidad: ModalidadDiasPlazo = MODALIDAD_DIAS_POR_DEFECTO,
   red?: RedCPM,
+  paros?: ReadonlySet<string>,
 ): InfoFisicoFinanciero {
   const conCostos = actividades.some((a) => (a.costoPlanificado ?? 0) > 0)
 

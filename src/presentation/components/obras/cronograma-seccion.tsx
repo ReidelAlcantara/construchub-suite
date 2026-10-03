@@ -22,7 +22,7 @@
 // mantener ambos src sincronizados.
 // ===================================================================
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   CalendarRange,
@@ -34,6 +34,7 @@ import {
   Flag,
   Layers,
   Timer,
+  Zap,
 } from 'lucide-react'
 import {
   Card,
@@ -78,10 +79,13 @@ import {
   type EstadisticasCronograma,
   type InfoCronograma,
   type ModalidadDiasPlazo,
+  diasParoEnRango,
 } from '@/domain/cronograma'
 import { formatFechaUTC } from '@/lib/format'
 import { useModalidadDias } from '@/presentation/hooks/use-modalidad-dias'
+import { useParosTecnicos } from '@/presentation/hooks/use-paros-tecnicos'
 import { SelectorModalidadDias } from '@/presentation/components/compartidos/selector-modalidad-dias'
+import { DialogoParosTecnicos } from '@/presentation/components/obras/cronograma-actividades/dialogo-paros-tecnicos'
 import { useActualizarCronogramaObjeto } from '@/presentation/viewmodels/objetos.viewmodel'
 import type { CronogramaObraItem } from '@/presentation/viewmodels/obras.viewmodel'
 import { toast } from 'sonner'
@@ -311,6 +315,9 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
   const [dialogoEditar, setDialogoEditar] = useState(false)
   const [dialogoTerminar, setDialogoTerminar] = useState(false)
   const [dialogoReabrir, setDialogoReabrir] = useState(false)
+  // v1.31.0: diálogo de paros técnicos (días que no consumen plazo).
+  const [dialogoParos, setDialogoParos] = useState(false)
+  const { paros, diasParo, guardar: guardarParos, mutando: mutandoParos } = useParosTecnicos(objeto.id)
 
   // Modalidad de conteo (v1.21.0): preferencia del negocio, leíble
   // y cambiable desde el selector de la cabecera. Al cambiar, todo
@@ -319,11 +326,18 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
   const infoModalidad = modalidadDiasInfo(modalidad)
 
   // Sujeto 'objeto': textos y badges en masculino ("atrasado").
-  const info = calcularEstadoCronograma(objeto, undefined, 'objeto', modalidad)
-  const progreso = progresoCronograma(objeto, undefined, modalidad)
+  // v1.31.0: el estado se calcula SIN los días de paro técnico —
+  // un mes detenido por falta de cemento no es atraso del ejecutor.
+  const info = calcularEstadoCronograma(objeto, undefined, 'objeto', modalidad, diasParo)
+  const progreso = progresoCronograma(objeto, undefined, modalidad, diasParo)
   // v1.23.0: estadísticas — días totales, transcurridos y restantes.
-  const estadisticas = estadisticasCronograma(objeto, undefined, modalidad)
+  const estadisticas = estadisticasCronograma(objeto, undefined, modalidad, diasParo)
   const tienePlazo = Boolean(objeto.fechaInicio && objeto.fechaFin)
+  // Días de paro dentro del plazo (para el chip informativo).
+  const parosEnPlazo = useMemo(() => {
+    if (!objeto.fechaInicio || !objeto.fechaFin || diasParo.size === 0) return 0
+    return diasParoEnRango(diasParo, new Date(objeto.fechaInicio), new Date(objeto.fechaFin))
+  }, [objeto.fechaInicio, objeto.fechaFin, diasParo])
 
   /** Guardar el plazo (inicio + terminación). */
   const guardarPlazo = async (fechaInicio: string | null, fechaFin: string | null) => {
@@ -356,7 +370,7 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
       })
       // Calcular el resultado que verá el usuario para el toast.
       const previa: DatosCronograma = { ...objeto, terminada: true, fechaFinReal }
-      const resultado = calcularEstadoCronograma(previa, undefined, 'objeto', modalidad)
+      const resultado = calcularEstadoCronograma(previa, undefined, 'objeto', modalidad, diasParo)
       toast.success(`Objeto marcado como terminado el ${formatFechaUTC(fechaFinReal)}`, {
         description: resultado.descripcion,
       })
@@ -439,12 +453,55 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
           {/* === Estado del cronograma (frase completa) === */}
           <FraseEstado info={info} terminada={objeto.terminada} />
 
+          {/* v1.31.0: paros técnicos — chip informativo + gestión.
+              Los días de paro no consumen plazo: el atraso de arriba
+              ya se cuenta sin ellos. */}
+          {paros.length > 0 || parosEnPlazo > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-xs text-blue-700 dark:text-blue-300">
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="size-3.5 flex-shrink-0" aria-hidden />
+                <span>
+                  <strong className="tabular-nums">{parosEnPlazo}</strong>{' '}
+                  {parosEnPlazo === 1 ? 'día' : 'días'} de paro técnico dentro del plazo no
+                  consumen plazo: el estado de arriba se cuenta sin ellos.
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => setDialogoParos(true)}
+                disabled={mutandoParos}
+              >
+                <Zap className="size-3.5" aria-hidden />
+                Gestionar paros ({paros.length})
+              </Button>
+            </div>
+          ) : null}
+
           {/* === Acciones === */}
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setDialogoEditar(true)}>
               <Pencil className="mr-2 h-3.5 w-3.5" />
               {tienePlazo ? 'Editar plazo' : 'Registrar cronograma'}
             </Button>
+
+            {/* v1.31.0: registrar paros técnicos (siempre visible para
+                descubrirlo; abre el mismo diálogo del panel). */}
+            {paros.length === 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setDialogoParos(true)}
+                disabled={mutandoParos}
+                title="Ciclones, falta de materiales, apagones… días que no consumen plazo"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Registrar paro técnico
+              </Button>
+            ) : null}
 
             {objeto.terminada ? (
               <Button
@@ -479,6 +536,16 @@ export function CronogramaObjetoSeccion({ objeto }: CronogramaObjetoSeccionProps
         finInicial={isoSoloFecha(objeto.fechaFin)}
         modalidad={modalidad}
         onGuardar={guardarPlazo}
+      />
+
+      {/* v1.31.0: diálogo de paros técnicos (mismo componente que el
+          panel del cronograma de actividades; sincronizado por evento). */}
+      <DialogoParosTecnicos
+        abierto={dialogoParos}
+        paros={paros}
+        ocupado={mutandoParos}
+        onCerrar={() => setDialogoParos(false)}
+        onGuardar={guardarParos}
       />
 
       {/* === Diálogo: marcar como terminado === */}

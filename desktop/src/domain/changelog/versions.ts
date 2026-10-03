@@ -24,10 +24,38 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.30.0'
+export const VERSION_ACTUAL = '1.31.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.30.0 — Actual ===
+  // === v1.31.0 — Actual ===
+  {
+    version: '1.31.0',
+    fecha: '2026-10-03',
+    titulo: 'Atraso honesto: paros técnicos, línea base y exportación de informes (paquete P1)',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'PAROS TÉCNICOS DEL OBJETO: registro de los días en que la obra estuvo detenida por causas ajenas al ritmo del ejecutor — ciclones, lluvias intensas, falta de materiales o transporte, apagones prolongados, roturas de equipo — como fecha suelta o rango con su motivo (con chips de motivos habituales del sector). Los días de paro NO CONSUMEN PLAZO en NINGUNA modalidad, incluida la de días calendario: el atraso del objeto y de cada actividad se cuenta SIN ellos. Un mes detenido por falta de cemento deja de contar como atraso del ejecutor. Se gestionan desde el cronograma de actividades (botón «Paros») y desde la propia sección del cronograma de ejecución; la sección muestra el chip «N días de paro técnico dentro del plazo no consumen plazo» y el estado del objeto se recalcula al instante en ambas secciones.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'LÍNEA BASE DEL CRONOGRAMA: la fotografía CONGELADA del plan aprobado. Un clic congela las actividades vivas y el plazo vigentes (snapshot del lado del servidor, con comentario opcional de la aprobación); el plan actual se compara contra ella en DIAS CONTABLES — qué actividad se CORRIÓ y cuántos días, cuáles son NUEVAS tras la base, cuáles ELIMINADAS, y cuánto se movió el FIN del plan contra el fin de la base. Distingue «el plan cambió» (replanificación) de «la obra se atrasó» (desempeño): la base de cualquier reclamación contractual. En el Gantt, el plan congelado se dibuja como contorno punteado bajo cada barra; la base se puede reemplazar (queda el historial) o eliminar, siempre con confirmación.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'EXPORTACIÓN DEL INFORME DEL CRONOGRAMA (PDF y Excel): el documento de la reunión se genera con un clic, con el membrete del objeto (obra, constructor, contrato, plazo, modalidad). El PDF (identidad corporativa del kit de diseño) trae siete secciones: resumen con KPIs y SPI/CPI, cronograma en mini-Gantt vectorial con línea de hoy, ruta crítica, línea base y franjas de paro técnico, informe de actividades y atrasos en días/semanas/meses, curva S (gráfico + tabla por período), físico-financiero mensual, paros técnicos registrados y desvíos contra la línea base. El Excel trae hojas de Resumen, Actividades (con atrasos y desfases vs base), Curva S, Físico-financiero y Paros. Si hay actividades marcadas, el informe exportado es el de las marcadas; si no, el del total.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'Motor de cálculo v1.31.0: TODAS las funciones que cuentan días del dominio (estado del plazo, red CPM, atrasos, curva S, físico-financiero, duración→fecha) aceptan el calendario de paros técnicos como parámetro opcional — sin paros, el comportamiento es el de siempre (92+24 pruebas pasando). La curva S y el físico-financiero ahora los calcula el PANEL (única fuente de verdad, misma instancia para las vistas y la exportación) y las vistas solo dibujan. Espejo de escritorio sincronizado con las tres funciones nuevas.',
+      },
+    ],
+  },
+  // === v1.30.0 ===
   {
     version: '1.30.0',
     fecha: '2026-10-01',
