@@ -1,9 +1,9 @@
 // ===================================================================
-// KIT DE DISEÑO PDF — Sistema visual compartido (v1.25.0)
+// KIT DE DISEÑO PDF — Sistema visual compartido (v1.25.0 · v1.36.0)
 // ===================================================================
 // Normaliza la identidad visual de TODAS las exportaciones PDF de
-// ConstrucHub: cabecera de marca con monograma, numeración de
-// secciones, tarjetas KPI con auto-ajuste de texto, gráfico de
+// ConstrucHub: cabecera de marca con el LOGO OFICINA ISLA, numeración
+// de secciones, tarjetas KPI con auto-ajuste de texto, gráfico de
 // barras vectorial, estilos de tabla homologados, estados vacíos
 // elegantes y pie de página con paginación en todas las hojas.
 //
@@ -18,6 +18,7 @@ import {
   formatNumero,
   formatPorcentaje,
 } from '@/lib/format'
+import { LOGO_OFICINA_ISLA } from './logo-marca'
 
 // === Paleta corporativa (RGB) ===
 export type RGB = [number, number, number]
@@ -134,10 +135,10 @@ export interface OpcionesCabecera {
 }
 
 /**
- * Dibuja la cabecera corporativa: banda oscura, monograma CH,
- * marca, título del reporte, subtítulo y metadatos. El título y el
- * subtítulo quedan SIEMPRE dentro de la banda oscura. Devuelve la
- * Y donde puede empezar el contenido.
+ * Dibuja la cabecera corporativa: banda oscura, LOGO OFICINA ISLA
+ * sobre chip blanco, marca, título del reporte, subtítulo y
+ * metadatos. El título y el subtítulo quedan SIEMPRE dentro de la
+ * banda oscura. Devuelve la Y donde puede empezar el contenido.
  */
 export function cabeceraPDF(doc: jsPDF, opts: OpcionesCabecera): number {
   const { pageW } = metricasPagina(doc)
@@ -152,29 +153,35 @@ export function cabeceraPDF(doc: jsPDF, opts: OpcionesCabecera): number {
   doc.setFillColor(...PDF_C.primary)
   doc.rect(0, alto + 1.6, pageW, 0.7, 'F')
 
-  // Monograma: cuadrado redondeado cian con "CH"
+  // Logo de la Oficina Isla en chip blanco (v1.36.0)
   const mx = MARGEN
   const my = 9
   const ms = 15
-  doc.setFillColor(...PDF_C.accent)
-  doc.roundedRect(mx, my, ms, ms, 2.5, 2.5, 'F')
-  doc.setTextColor(...PDF_C.dark)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.text('CH', mx + ms / 2, my + ms / 2 + 1.8, { align: 'center' })
-  // Punto violeta decorativo (esquina inferior derecha del monograma)
-  doc.setFillColor(...PDF_C.primary)
-  doc.circle(mx + ms - 1.2, my + ms - 1.2, 1.4, 'F')
+  doc.setFillColor(...PDF_C.white)
+  doc.roundedRect(mx - 1.2, my - 1.2, ms + 2.4, ms + 2.4, 2.2, 2.2, 'F')
+  let marcaX = mx + ms + 5.2
+  try {
+    doc.addImage(LOGO_OFICINA_ISLA, 'JPEG', mx, my, ms, ms)
+  } catch {
+    // Salvaguarda: monograma CH si el entorno no puede embeber la imagen
+    doc.setFillColor(...PDF_C.accent)
+    doc.roundedRect(mx, my, ms, ms, 2.5, 2.5, 'F')
+    doc.setTextColor(...PDF_C.dark)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(12)
+    doc.text('CH', mx + ms / 2, my + ms / 2 + 1.8, { align: 'center' })
+    marcaX = mx + ms + 4
+  }
 
   // Marca
   doc.setTextColor(...PDF_C.white)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(15)
-  doc.text('ConstrucHub', mx + ms + 4, my + 6.5)
+  doc.text('ConstrucHub', marcaX, my + 6.5)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(6.5)
   doc.setTextColor(...PDF_C.accent)
-  doc.text('GESTIÓN DE CONSTRUCCIÓN', mx + ms + 4, my + 10.5)
+  doc.text('GESTIÓN DE CONSTRUCCIÓN', marcaX, my + 10.5)
 
   // Título del reporte (izquierda, bajo la marca, DENTRO de la banda)
   doc.setTextColor(...PDF_C.white)

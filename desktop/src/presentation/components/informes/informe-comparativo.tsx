@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft, TrendingUp, TrendingDown, Minus, Building2, HardHat,
-  Wallet, Calculator, Trophy, Loader2, GitCompare,
+  Wallet, Calculator, Trophy, Loader2,
 } from 'lucide-react'
 import {
   Card, CardContent, CardHeader, CardTitle, CardDescription,
@@ -32,6 +32,7 @@ import {
   type InformeComparativoData,
 } from '@/presentation/viewmodels/informes.viewmodel'
 import { GradientText } from '@/presentation/components/ui-futurista'
+import { LogoMarcaChip } from '@/presentation/components/compartidos/logo-marca-chip'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -89,9 +90,7 @@ export function InformeComparativoEjercicios({ onVolver }: InformeComparativoEje
           Volver
         </Button>
         <div className="flex items-center gap-3 flex-1">
-          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 border border-violet-500/30 flex items-center justify-center">
-            <GitCompare className="h-6 w-6 text-violet-500" />
-          </div>
+          <LogoMarcaChip />
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
               Comparativo de <GradientText variant="neon">Ejercicios</GradientText>

@@ -6,8 +6,8 @@
 // network-first para navegación.
 // ===================================================================
 
-const CACHE_NAME = 'construchub-v0.1.0'
-const PRECACHE_URLS = ['/', '/manifest.json', '/icons/icon-192.svg', '/icons/icon-512.svg']
+const CACHE_NAME = 'construchub-v1.36.0'
+const PRECACHE_URLS = ['/', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png']
 
 // Instalación: pre-cachea recursos críticos.
 self.addEventListener('install', (event) => {

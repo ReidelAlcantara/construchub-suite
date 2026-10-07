@@ -31,6 +31,7 @@ import {
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { exportarInformeFactorCalculadoPDF } from './export-factor-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
+import { LogoMarcaChip } from '@/presentation/components/compartidos/logo-marca-chip'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatFechaUTC as formatDate } from '@/lib/format'
@@ -99,6 +100,7 @@ export function InformeFactorCalculado({ onVolver }: InformeFactorCalculadoProps
         <Button variant="ghost" size="icon" onClick={onVolver} className="h-10 w-10">
           <ArrowLeft className="h-5 w-5" />
         </Button>
+        <LogoMarcaChip className="h-11 w-11" />
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             Factor <GradientText>Calculado</GradientText>

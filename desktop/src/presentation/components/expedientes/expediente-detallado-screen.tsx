@@ -6,7 +6,6 @@
 // inversionista cubano (Decreto 327/2014) en 5 FASES:
 //
 //   FASE 1 — SELECCIÓN DEL CONTRATISTA
-//     · Solicitud de Servicio
 //     · Solicitudes de Oferta a constructores (mín. 3, una ACEPTADA,
 //       el resto NEGATIVAS, todas con documento anexo)
 //     · Comunicaciones del inversionista (aceptación/negación)
@@ -37,7 +36,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  FolderOpen, Loader2, ArrowLeft, ClipboardList, FileText, ScrollText, HardHat,
+  FolderOpen, Loader2, ArrowLeft, FileText, ScrollText, HardHat,
   Camera, Warehouse, FileCheck2, Settings2, Building2, Calendar, Printer,
   Handshake, Gavel, UserCog, BookOpen, SearchCheck, Eye, Award, Building,
 } from 'lucide-react'
@@ -60,7 +59,7 @@ import {
   type ExpedienteItem,
   type ExpedienteDetalladoData,
 } from '@/presentation/viewmodels/expedientes.viewmodel'
-import { SolicitudServicioSeccion, ContratoEjecucionSeccion } from './expediente-secciones'
+import { ContratoEjecucionSeccion } from './expediente-secciones'
 import { SolicitudesOfertaSeccion } from './solicitudes-oferta-seccion'
 import { ActasDocumentosSeccion } from './actas-documentos-seccion'
 import { RepresentantesSeccion } from './representantes-seccion'
@@ -114,8 +113,9 @@ export function ExpedienteDetalladoScreen({
   const fin = detallado?.finanzas
 
   // === Conformación del expediente (checklist por fases) ===
+  // v1.36.0: sin "Solicitud de Servicio" — es la misma Solicitud de
+  // Oferta al constructor (Fase 1).
   const conformacion = calcularConformacionExpediente({
-    solicitudServicioRegistrada: !!expediente?.solFechaSolicitud,
     ofertas: (expediente?.solicitudesOferta ?? []).map((o) => ({
       id: o.id,
       estado: o.estado,
@@ -329,27 +329,16 @@ export function ExpedienteDetalladoScreen({
             <FaseCard
               numero={1}
               titulo="Selección del Contratista"
-              descripcion="Solicitud de oferta a mínimo 3 constructores; una ACEPTADA, las demás NEGATIVAS. A partir de la oferta aceptada comienza la conformación del expediente."
+              descripcion="Solicitud de Oferta a mínimo 3 constructores; una ACEPTADA, las demás NEGATIVAS. A partir de la oferta aceptada comienza la conformación del expediente."
               legalRef="Decreto 327/2014 — Reglamento del Proceso Inversionista"
               estado={estadoFase(conformacion, 'SELECCION_CONTRATISTA')}
               detalle={detalleFase(conformacion, 'SELECCION_CONTRATISTA')}
             >
               <SeccionTimeline
-                icon={ClipboardList}
-                color="text-blue-500 bg-blue-500/10 border-blue-500/30"
-                label="Solicitud de Servicio"
-                descripcion="El inversionista solicita al constructor la ejecución de la obra."
-                estado={estadoReq('SOLICITUD_SERVICIO')}
-                detalle={detalleReq('SOLICITUD_SERVICIO')}
-              >
-                {expediente ? <SolicitudServicioSeccion expediente={expediente} /> : <CargandoSeccion />}
-              </SeccionTimeline>
-
-              <SeccionTimeline
                 icon={Building}
                 color="text-cyan-500 bg-cyan-500/10 border-cyan-500/30"
                 label="Solicitudes de Oferta a Constructores"
-                descripcion="Cada constructor presenta su oferta (se anexa como imagen o PDF); el inversionista selecciona una."
+                descripcion="Cada constructor presenta su oferta (se anexa como imagen o PDF); el inversionista selecciona una. La antigua 'Solicitud de Servicio' es este mismo documento."
                 estado={estadoReq('SOLICITUDES_OFERTA')}
                 detalle={detalleReq('SOLICITUDES_OFERTA')}
               >
@@ -398,15 +387,27 @@ export function ExpedienteDetalladoScreen({
                 icon={FileText}
                 color="text-violet-500 bg-violet-500/10 border-violet-500/30"
                 label="Contrato de Ejecución de Obra"
-                descripcion="Contrato anexado, con valor, plazo y fechas — vinculado al constructor del objeto."
+                descripcion="Contrato anexado (PDF o foto). Su valor, plazo y fechas son los MISMOS registrados en el objeto de obra — vinculados, sin duplicar."
                 estado={estadoReq('CONTRATO_EJECUCION')}
                 detalle={detalleReq('CONTRATO_EJECUCION')}
               >
                 {expediente ? (
                   <ContratoEjecucionSeccion
                     expediente={expediente}
-                    constructorContratado={constructorContratado}
-                    numeroContrato={numeroContrato}
+                    valores={
+                      detallado
+                        ? {
+                            constructorContratado,
+                            numeroContrato,
+                            constructorNit: detallado.objeto.constructorNit,
+                            valorContratoInicial: detallado.finanzas.valorContratoInicial,
+                            suplementos: detallado.finanzas.suplementos,
+                            valorTotalContratado: detallado.finanzas.valorTotalContratado,
+                            fechaInicio: detallado.objeto.fechaInicio,
+                            fechaFin: detallado.objeto.fechaFin,
+                          }
+                        : undefined
+                    }
                   />
                 ) : (
                   <CargandoSeccion />

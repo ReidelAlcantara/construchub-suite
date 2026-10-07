@@ -24,10 +24,38 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.35.0'
+export const VERSION_ACTUAL = '1.36.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.35.0 — Actual ===
+  // === v1.36.0 — Actual ===
+  {
+    version: '1.36.0',
+    fecha: '2026-10-07',
+    titulo: 'Identidad de marca en todos los informes, expediente simplificado y contrato vinculado al objeto de obra',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'LOGO DE LA OFICINA ISLA EN TODOS LOS INFORMES: el logo oficial aportado por el dueño encabeza ahora la cabecera corporativa de TODAS las exportaciones PDF de la app — informe del objeto, comparativa de objetos, certificaciones, factor calculado, cartas límites, informe del ejercicio, cronograma de actividades, atrasos y expediente impreso — sobre un chip blanco en la banda oscura de cada reporte, en todos los módulos. Los informes en pantalla (Informe de Objeto, Comparativa, Estado de Certificaciones, Factor Calculado y Comparativo de Ejercicios) también muestran el logo en su encabezado. El logo va embebido en la app: funciona sin conexión, igual en web y escritorio.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'NUEVO ICONO DE LA APLICACIÓN: el icono oficial sustituye al anterior en el favicon del navegador, en la instalación como PWA (móvil y escritorio), en el icono de la app de escritorio (Windows/macOS/Linux) y en el splash y el logo lateral de la aplicación. En escritorio se regeneró el juego completo de iconos (32 a 1024 px, .ico y .icns).',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'LA SOLICITUD DE SERVICIO DESAPARECE DEL EXPEDIENTE: es el MISMO documento que la Solicitud de Oferta al constructor, y queda SOLO esta última (Fase 1 — Selección del Contratista). El checklist de conformación pasa de 11 a 10 requisitos obligatorios y el porcentaje se recalcula en todas las vistas (tarjetas del panel, detalle del objeto y expediente impreso). El tipo de documento «Solicitud de trabajo» deja de ofrecerse al anexar documentos; los históricos registrados siguen mostrándose.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'CONTRATACIÓN CON VÍNCULO AL REGISTRO DEL OBJETO DE OBRA: el contrato de ejecución y sus valores ya NO se duplican en el expediente — la Fase 2 muestra el constructor (con NIT), el número de contrato, el VALOR TOTAL CONTRATADO (contrato inicial + suplementos) y el PLAZO (inicio y fin) tal como fueron registrados en el objeto de obra, etiquetados como «Vinculado al registro del objeto de obra — misma información, sin duplicar». En el expediente solo se registran la fecha de firma y el contrato anexo (PDF o foto). El expediente impreso refleja los mismos valores vinculados con su nota explicativa; cualquier cambio de valor o plazo se hace en el módulo Obras y se refleja aquí automáticamente.',
+      },
+    ],
+  },
+  // === v1.35.0 ===
   {
     version: '1.35.0',
     fecha: '2026-10-07',

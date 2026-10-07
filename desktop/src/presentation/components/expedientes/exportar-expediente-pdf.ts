@@ -81,8 +81,8 @@ export function generarPDFExpediente({ detallado, expediente }: DatosExpedienteP
   y = finalY(doc) + 6
 
   // ===================== CONFORMACIÓN =====================
+  // v1.36.0: sin solicitud de servicio (es la Solicitud de Oferta, F1)
   const conformacion = calcularConformacionExpediente({
-    solicitudServicioRegistrada: !!expediente.solFechaSolicitud,
     ofertas: expediente.solicitudesOferta.map((o) => ({ id: o.id, estado: o.estado })),
     comunicaciones: {
       aceptacion: expediente.documentos.some((d) => d.tipo === 'COMUNICACION_ACEPTACION_OFERTA'),
@@ -202,15 +202,22 @@ export function generarPDFExpediente({ detallado, expediente }: DatosExpedienteP
       head: [['Dato', 'Valor']],
       body: [
         ['Fecha de firma', formatDate(expediente.conFechaFirma)],
-        ['Valor del contrato', expediente.conValorContrato != null ? formatCUP2(expediente.conValorContrato) : '—'],
-        ['Plazo de ejecución', expediente.conPlazoEjecucion != null ? `${expediente.conPlazoEjecucion} días` : '—'],
-        ['Fecha de inicio', expediente.conFechaInicio ? formatDate(expediente.conFechaInicio) : '—'],
-        ['Fecha de fin prevista', expediente.conFechaFin ? formatDate(expediente.conFechaFin) : '—'],
+        ['Constructor contratado', `${detallado.objeto.constructorContratado}${detallado.objeto.constructorNit ? ` · NIT ${detallado.objeto.constructorNit}` : ''}`],
+        ['No. de contrato', detallado.objeto.numeroContrato],
+        ['Valor del contrato', formatCUP2(detallado.finanzas.valorTotalContratado)],
+        ['Inicio del plazo', detallado.objeto.fechaInicio ? formatDate(detallado.objeto.fechaInicio) : '—'],
+        ['Fin del plazo', detallado.objeto.fechaFin ? formatDate(detallado.objeto.fechaFin) : '—'],
         ['Contrato anexo', expediente.conDocNombre ?? 'Sin anexo'],
       ],
       columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' }, 1: { cellWidth: contentW - 55 } },
     })
-    y = finalY(doc) + 5
+    y = finalY(doc) + 3
+    y = nota(
+      doc,
+      y,
+      'Valor y plazo del contrato: los MISMOS registrados en el objeto de obra ' +
+        '(contrato inicial + suplementos, módulo Obras) — vinculados, sin duplicar datos.',
+    )
   } else {
     y = bloqueVacio(doc, y, 'Contrato de ejecución de obra sin registrar')
   }

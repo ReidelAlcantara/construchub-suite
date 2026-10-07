@@ -40,8 +40,8 @@ export function ExpedienteEstadoCard({ objetoId }: { objetoId: string }) {
   }
 
   const documentos = expediente?.documentos ?? []
+  // v1.36.0: sin "Solicitud de Servicio" (es la Solicitud de Oferta, F1)
   const conformacion = calcularConformacionExpediente({
-    solicitudServicioRegistrada: !!expediente?.solFechaSolicitud,
     ofertas: (expediente?.solicitudesOferta ?? []).map((o) => ({
       id: o.id,
       estado: o.estado,

@@ -25,7 +25,9 @@ export const metadata: Metadata = {
   description: "Plataforma de gestión para el sector de la construcción en turismo.",
   manifest: "/manifest.json",
   applicationName: "ConstrucHub",
-  icons: { icon: "/icons/icon-192.svg", apple: "/icons/icon-192.svg" },
+  // v1.36.0: icono de la app (favicon + apple-touch) servido desde
+  // src/app/icon.png y src/app/apple-icon.png (App Router los inyecta
+  // automáticamente en el <head> con todos sus tamaños).
 }
 
 export const viewport: Viewport = {

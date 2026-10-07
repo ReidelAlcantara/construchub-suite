@@ -316,8 +316,7 @@ export async function GET(request: NextRequest) {
             observaciones: objeto.expediente.observaciones,
             fechaApertura: objeto.expediente.fechaApertura.toISOString(),
             fechaCierre: objeto.expediente.fechaCierre?.toISOString() ?? null,
-            // v1.35.0: campos de la solicitud de servicio y contrato
-            solFechaSolicitud: objeto.expediente.solFechaSolicitud?.toISOString() ?? null,
+            // v1.36.0: contrato del expediente (los valores viven en el objeto)
             conFechaFirma: objeto.expediente.conFechaFirma?.toISOString() ?? null,
             conDocUrl: objeto.expediente.conDocUrl,
             documentos: objeto.expediente.documentos.map((d) => ({

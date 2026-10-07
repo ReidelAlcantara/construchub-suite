@@ -43,7 +43,6 @@ function igual<T>(a: T, b: T, mensaje: string) {
 }
 
 const entradaVacia: EntradaConformacion = {
-  solicitudServicioRegistrada: false,
   ofertas: [],
   comunicaciones: { aceptacion: false, negaciones: 0 },
   contratoFirmado: false,
@@ -237,7 +236,7 @@ console.log('\n--- Conformación del expediente ---')
 
 const confVacia = calcularConformacionExpediente(entradaVacia)
 igual(confVacia.porcentaje, 0, 'expediente vacío → 0% de conformación')
-igual(confVacia.obligatoriosTotal, 11, 'hay 11 requisitos obligatorios')
+igual(confVacia.obligatoriosTotal, 10, 'hay 10 requisitos obligatorios')
 igual(confVacia.fases.length, 5, 'la conformación evalúa las 5 fases')
 ok(
   confVacia.fases.every((f) => f.estado === 'PENDIENTE'),
@@ -248,10 +247,10 @@ ok(
   'todos los obligatorios están pendientes en el vacío',
 )
 
-// Fase 1 completa: solicitud + 3 ofertas (1 aceptada) + comunicaciones
+// Fase 1 completa: 3 ofertas (1 aceptada) + comunicaciones
+// (v1.36.0: la solicitud de servicio ya no es un requisito aparte)
 const fase1 = calcularConformacionExpediente({
   ...entradaVacia,
-  solicitudServicioRegistrada: true,
   ofertas: [
     { id: 'a', estado: 'ACEPTADA' },
     { id: 'b', estado: 'NEGATIVA' },
@@ -260,9 +259,9 @@ const fase1 = calcularConformacionExpediente({
   comunicaciones: { aceptacion: true, negaciones: 2 },
 })
 const f1 = fase1.fases.find((f) => f.clave === 'SELECCION_CONTRATISTA')
-igual(f1?.estado, 'COMPLETO', 'Fase 1 completa con solicitud + licitación + comunicaciones')
+igual(f1?.estado, 'COMPLETO', 'Fase 1 completa con licitación + comunicaciones')
 igual(f1?.pendientesObligatorios, 0, 'Fase 1 sin pendientes obligatorios')
-igual(fase1.porcentaje, 27, '3 de 11 obligatorios → 27%')
+igual(fase1.porcentaje, 20, '2 de 10 obligatorios → 20%')
 
 // Fase 2: contrato + dictamen aprobatorio (tras 2 negativos)
 const fase2 = calcularConformacionExpediente({
@@ -312,7 +311,6 @@ igual(f5?.estado, 'COMPLETO', 'Fase 5 completa con ambas actas')
 
 // Expediente 100%
 const todo: EntradaConformacion = {
-  solicitudServicioRegistrada: true,
   ofertas: [
     { id: 'a', estado: 'ACEPTADA' },
     { id: 'b', estado: 'NEGATIVA' },

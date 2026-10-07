@@ -214,8 +214,8 @@ export function ExpedientesPanel() {
                             {/* Conformación del expediente (5 fases, v1.35.0) */}
                             {(() => {
                               const docs = exp?.documentos ?? []
+                              // v1.36.0: sin solicitud de servicio (es la oferta, F1)
                               const conf = calcularConformacionExpediente({
-                                solicitudServicioRegistrada: !!exp?.solFechaSolicitud,
                                 ofertas: (exp?.solicitudesOferta ?? []).map((o) => ({
                                   id: o.id,
                                   estado: o.estado,

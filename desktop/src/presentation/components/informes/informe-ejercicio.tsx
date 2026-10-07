@@ -32,6 +32,7 @@ import {
 import { useInformeEjercicio } from '@/presentation/viewmodels/informes.viewmodel'
 import { exportarInformeEjercicioPDF } from './export-ejercicio-pdf'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
+import { LogoMarcaChip } from '@/presentation/components/compartidos/logo-marca-chip'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -170,6 +171,7 @@ export function InformeEjercicio({ onVolver, onVerObjeto }: InformeEjercicioProp
           <Button variant="ghost" size="icon" onClick={onVolver} className="h-10 w-10">
             <ArrowLeft className="h-5 w-5" />
           </Button>
+          <LogoMarcaChip className="h-11 w-11" />
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
               Comparativa de <GradientText>Objetos</GradientText>

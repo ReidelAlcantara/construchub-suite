@@ -18,10 +18,11 @@
 //     Construcción (marco general de la actividad constructiva).
 //
 // El expediente se organiza en 5 FASES:
-//   F1 SELECCIÓN DEL CONTRATISTA: solicitud de servicio, solicitudes
-//      de oferta a mínimo 3 constructores (una ACEPTADA, el resto
-//      NEGATIVAS, todas con su documento anexo) y comunicaciones
-//      de aceptación/negación del inversionista.
+//   F1 SELECCIÓN DEL CONTRATISTA: solicitudes de oferta a mínimo 3
+//      constructores (una ACEPTADA, el resto NEGATIVAS, todas con su
+//      documento anexo) y comunicaciones de aceptación/negación del
+//      inversionista. (v1.36.0: la antigua "Solicitud de Servicio"
+//      desaparece — es el mismo documento que la Solicitud de Oferta.)
 //   F2 CONTRATACIÓN: contrato de ejecución de obra (anexo PDF/foto)
 //      y dictámenes técnicos (negativos repetibles hasta el
 //      aprobatorio que cierra el ciclo).
@@ -142,7 +143,7 @@ export const CATALOGO_TIPOS_DOCUMENTO: Record<TipoDocumentoExpediente, InfoTipoD
   },
   SOLICITUD_TRABAJO: {
     etiqueta: 'Solicitud de trabajo',
-    descripcion: 'Solicitud de servicio o trabajo vinculada al objeto (histórico).',
+    descripcion: 'Histórico: reemplazado por las Solicitudes de Oferta de la Fase 1 (v1.36.0).',
     fase: 'SELECCION_CONTRATISTA', evaluativo: false, conformacion: false,
   },
   CERTIFICACION: {
@@ -425,8 +426,6 @@ export function calcularFolioSiguiente(foliosExistentes: number[]): number {
 export type EstadoRequisito = 'COMPLETO' | 'PARCIAL' | 'PENDIENTE'
 
 export interface EntradaConformacion {
-  /** Solicitud de servicio registrada (sección existente). */
-  solicitudServicioRegistrada: boolean
   /** Solicitudes de oferta a constructores. */
   ofertas: OfertaResumen[]
   /** Comunicaciones del inversionista sobre las ofertas. */
@@ -506,14 +505,8 @@ export function calcularConformacionExpediente(
 
   const requisitos: RequisitoEvaluado[] = [
     // === FASE 1: SELECCIÓN DEL CONTRATISTA ===
-    {
-      clave: 'SOLICITUD_SERVICIO',
-      titulo: 'Solicitud de Servicio',
-      descripcion: 'El inversionista solicita al constructor la ejecución de la obra.',
-      obligatorio: true,
-      estado: entrada.solicitudServicioRegistrada ? 'COMPLETO' : 'PENDIENTE',
-      detalle: entrada.solicitudServicioRegistrada ? 'Registrada' : 'Sin registrar',
-    },
+    // (v1.36.0: la Solicitud de Servicio se elimina del checklist —
+    //  es el mismo documento que la Solicitud de Oferta al constructor.)
     {
       clave: 'SOLICITUDES_OFERTA',
       titulo: 'Solicitudes de Oferta a Constructores',
@@ -546,7 +539,9 @@ export function calcularConformacionExpediente(
     {
       clave: 'CONTRATO_EJECUCION',
       titulo: 'Contrato de Ejecución de Obra',
-      descripcion: 'Contrato anexado en PDF o foto, con valor, plazo y fechas.',
+      descripcion:
+        'Contrato anexado en PDF o foto. Su valor, plazo y fechas son los MISMOS registrados ' +
+        'en el objeto de obra (v1.36.0: vínculo directo, sin duplicar datos).',
       obligatorio: true,
       estado: entrada.contratoFirmado ? 'COMPLETO' : 'PENDIENTE',
       detalle: entrada.contratoFirmado ? 'Firmado' : 'Sin registrar',
@@ -673,7 +668,6 @@ export function calcularConformacionExpediente(
   const fases: FaseEvaluada[] = FASES_EXPEDIENTE.map((fase) => {
     const requisitosFase = requisitos.filter((r) => {
       const claveAFase: Record<string, FaseExpediente> = {
-        SOLICITUD_SERVICIO: 'SELECCION_CONTRATISTA',
         SOLICITUDES_OFERTA: 'SELECCION_CONTRATISTA',
         COMUNICACIONES_OFERTA: 'SELECCION_CONTRATISTA',
         CONTRATO_EJECUCION: 'CONTRATACION',

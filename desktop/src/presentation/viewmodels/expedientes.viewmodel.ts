@@ -50,21 +50,10 @@ export interface ExpedienteItem {
   fechaCierre: string | null
   createdAt: string
   updatedAt: string
-  // === Solicitud de Servicio ===
-  solFechaSolicitud: string | null
-  solAlcanceTrabajos: string | null
-  solDescripcionObra: string | null
-  solFechaRespuesta: string | null
-  solAceptada: boolean | null
-  solObservacionesResp: string | null
-  solDocUrl: string | null
-  solDocNombre: string | null
-  // === Contrato de Ejecución ===
+  // v1.36.0: la Solicitud de Servicio desaparece — es el mismo
+  // documento que la Solicitud de Oferta al constructor (Fase 1).
+  // === Contrato de Ejecución (valores vinculados al objeto de obra) ===
   conFechaFirma: string | null
-  conValorContrato: number | null
-  conPlazoEjecucion: number | null
-  conFechaInicio: string | null
-  conFechaFin: string | null
   conDocUrl: string | null
   conDocNombre: string | null
   // v1.35.0: elementos de la conformación del expediente
@@ -315,8 +304,7 @@ export interface ExpedienteDetalladoData {
     observaciones: string | null
     fechaApertura: string
     fechaCierre: string | null
-    // v1.35.0: resumen de solicitud/contrato para la conformación
-    solFechaSolicitud: string | null
+    // v1.36.0: contrato del expediente (los valores viven en el objeto)
     conFechaFirma: string | null
     conDocUrl: string | null
     documentos: Array<{
@@ -361,47 +349,14 @@ export function useExpedienteDetallado(objetoObraId: string | null) {
 }
 
 // ===================================================================
-// HOOKS: Solicitud de Servicio y Contrato
+// HOOKS: Contrato de Ejecución (fecha de firma + documento anexo;
+// los valores del contrato viven vinculados al objeto de obra)
 // ===================================================================
 
 /**
- * Guarda la Solicitud de Servicio (con o sin archivo).
- * Usa multipart/form-data si hay archivo, JSON si no.
- */
-export function useGuardarSolicitud() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (input: {
-      expedienteId: string
-      fechaSolicitud?: string | null
-      alcanceTrabajos?: string | null
-      descripcionObra?: string | null
-      archivo?: File | null
-    }) => {
-      const formData = new FormData()
-      formData.append('fechaSolicitud', input.fechaSolicitud ?? '')
-      formData.append('alcanceTrabajos', input.alcanceTrabajos ?? '')
-      formData.append('descripcionObra', input.descripcionObra ?? '')
-      if (input.archivo) formData.append('archivo', input.archivo)
-
-      const res = await fetch(`/api/expedientes/${input.expedienteId}/solicitud`, {
-        method: 'PATCH',
-        body: formData,
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al guardar solicitud')
-      return data.expediente
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: EXP_KEY, refetchType: 'active' })
-      qc.invalidateQueries({ queryKey: ['expediente'] })
-      qc.invalidateQueries({ queryKey: ['expediente-detallado'] })
-    },
-  })
-}
-
-/**
  * Guarda el Contrato de Ejecución de Obra (con o sin archivo).
+ * v1.36.0: valor, plazo y fechas ya NO se registran aquí — son los
+ * mismos del registro del objeto de obra (única fuente de verdad).
  */
 export function useGuardarContrato() {
   const qc = useQueryClient()
@@ -409,18 +364,10 @@ export function useGuardarContrato() {
     mutationFn: async (input: {
       expedienteId: string
       fechaFirma?: string | null
-      valorContrato?: string | null
-      plazoEjecucion?: string | null
-      fechaInicio?: string | null
-      fechaFin?: string | null
       archivo?: File | null
     }) => {
       const formData = new FormData()
       formData.append('fechaFirma', input.fechaFirma ?? '')
-      formData.append('valorContrato', input.valorContrato ?? '')
-      formData.append('plazoEjecucion', input.plazoEjecucion ?? '')
-      formData.append('fechaInicio', input.fechaInicio ?? '')
-      formData.append('fechaFin', input.fechaFin ?? '')
       if (input.archivo) formData.append('archivo', input.archivo)
 
       const res = await fetch(`/api/expedientes/${input.expedienteId}/contrato`, {

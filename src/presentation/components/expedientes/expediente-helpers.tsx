@@ -11,7 +11,7 @@
 import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import {
-  Check, FileText, ClipboardList, ScrollText, HardHat, Calendar, FileCheck2,
+  Check, FileText, ScrollText, HardHat, Calendar, FileCheck2,
   Gavel, Ban, BookOpen, Eye, ShieldCheck, Flag, Handshake, Landmark,
   PauseCircle, SearchCheck, Award, Building2, type LucideIcon,
 } from 'lucide-react'
@@ -23,7 +23,10 @@ import type { TipoDocumentoExpediente } from '@/domain/types'
 // === Catálogo de tipos de documento del expediente ===
 const TIPOS_DOCUMENTO: { value: TipoDocumentoExpediente; label: string; icon: LucideIcon }[] = [
   { value: 'CONTRATO', label: 'Contrato', icon: FileText },
-  { value: 'SOLICITUD_TRABAJO', label: 'Solicitud de trabajo', icon: ClipboardList },
+  // v1.36.0: 'Solicitud de trabajo' fuera del selector — la solicitud
+  // de servicio/trabajo es el mismo documento que la Solicitud de
+  // Oferta al constructor (Fase 1). El tipo se conserva en BD para
+  // mostrar documentos históricos ya registrados.
   { value: 'CERTIFICACION', label: 'Certificación', icon: FileCheck2 },
   { value: 'ACTA_INICIO', label: 'Acta de inicio', icon: Flag },
   { value: 'ACTA_INSPECCION', label: 'Acta de inspección', icon: SearchCheck },

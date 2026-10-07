@@ -2,8 +2,12 @@
 // API ROUTE: PATCH /api/expedientes/[id]/contrato
 // ===================================================================
 // Guarda o actualiza el Contrato de Ejecución de Obra del expediente.
-// El constructor y número de contrato se toman automáticamente del
-// ObjetoObra vinculado (no se pueden cambiar aquí).
+// v1.36.0: VALOR, PLAZO Y FECHAS YA NO SE REGISTRAN AQUÍ — son los
+// mismos del registro del OBJETO DE OBRA (constructor, Nº de contrato,
+// valor total contratado con suplementos y plazo del cronograma), que
+// se muestran vinculados en la Fase 2. Aquí solo se registran:
+//   - fechaFirma: fecha de firma del contrato
+//   - archivo: el contrato anexo (PDF o foto, a Cloudinary)
 // Acepta multipart/form-data (con archivo) o JSON (sin archivo).
 // ===================================================================
 
@@ -11,7 +15,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { subirArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
-import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
 
 const MIME_PERMITIDOS = [
@@ -43,17 +46,9 @@ export async function PATCH(
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData()
       const fechaFirma = formData.get('fechaFirma') as string | null
-      const valorContrato = formData.get('valorContrato') as string | null
-      const plazoEjecucion = formData.get('plazoEjecucion') as string | null
-      const fechaInicio = formData.get('fechaInicio') as string | null
-      const fechaFin = formData.get('fechaFin') as string | null
       const archivo = formData.get('archivo') as File | null
 
       input.fechaFirma = fechaFirma ? new Date(fechaFirma) : null
-      input.valorContrato = valorContrato ? parseFloat(valorContrato.replace(/[,\s]/g, '')) : null
-      input.plazoEjecucion = plazoEjecucion ? parseInt(plazoEjecucion, 10) : null
-      input.fechaInicio = fechaInicio ? new Date(fechaInicio) : null
-      input.fechaFin = fechaFin ? new Date(fechaFin) : null
 
       // Subir archivo a Cloudinary si viene
       if (archivo && archivo instanceof File) {
@@ -85,10 +80,6 @@ export async function PATCH(
       const body = await request.json()
       input = {
         fechaFirma: body.fechaFirma ? new Date(body.fechaFirma) : null,
-        valorContrato: body.valorContrato ?? null,
-        plazoEjecucion: body.plazoEjecucion ?? null,
-        fechaInicio: body.fechaInicio ? new Date(body.fechaInicio) : null,
-        fechaFin: body.fechaFin ? new Date(body.fechaFin) : null,
         docUrl: body.docUrl ?? null,
         docNombre: body.docNombre ?? null,
         docPublicId: body.docPublicId ?? undefined,

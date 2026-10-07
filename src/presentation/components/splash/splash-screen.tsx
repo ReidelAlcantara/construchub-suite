@@ -111,7 +111,7 @@ export function SplashScreen({
               {/* Logo real */}
               <div className="relative h-24 w-24 rounded-3xl glass-strong border-glow flex items-center justify-center overflow-hidden">
                 <Image
-                  src="/icons/icon-192.svg"
+                  src="/icons/icon-192.png"
                   alt="ConstrucHub"
                   width={72}
                   height={72}

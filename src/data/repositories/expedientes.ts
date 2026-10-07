@@ -23,21 +23,10 @@ export interface ExpedienteConDatos {
   fechaCierre: Date | null
   createdAt: Date
   updatedAt: Date
-  // === Solicitud de Servicio ===
-  solFechaSolicitud: Date | null
-  solAlcanceTrabajos: string | null
-  solDescripcionObra: string | null
-  solFechaRespuesta: Date | null
-  solAceptada: boolean | null
-  solObservacionesResp: string | null
-  solDocUrl: string | null
-  solDocNombre: string | null
-  // === Contrato de Ejecución ===
+  // v1.36.0: la Solicitud de Servicio desaparece (es la Solicitud de
+  // Oferta de la Fase 1); las columnas legadas quedan en BD sin uso.
+  // === Contrato de Ejecución (valores vinculados al objeto de obra) ===
   conFechaFirma: Date | null
-  conValorContrato: number | null
-  conPlazoEjecucion: number | null
-  conFechaInicio: Date | null
-  conFechaFin: Date | null
   conDocUrl: string | null
   conDocNombre: string | null
   // v1.35.0: elementos de la conformación del expediente
@@ -125,21 +114,8 @@ function mapExpediente(p: any): ExpedienteConDatos {
     fechaCierre: p.fechaCierre,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
-    // Solicitud de Servicio
-    solFechaSolicitud: p.solFechaSolicitud ?? null,
-    solAlcanceTrabajos: p.solAlcanceTrabajos ?? null,
-    solDescripcionObra: p.solDescripcionObra ?? null,
-    solFechaRespuesta: p.solFechaRespuesta ?? null,
-    solAceptada: p.solAceptada ?? null,
-    solObservacionesResp: p.solObservacionesResp ?? null,
-    solDocUrl: p.solDocUrl ?? null,
-    solDocNombre: p.solDocNombre ?? null,
-    // Contrato de Ejecución
+    // Contrato de Ejecución (v1.36.0: valor/plazo/fechas viven en el objeto)
     conFechaFirma: p.conFechaFirma ?? null,
-    conValorContrato: p.conValorContrato ? Number(p.conValorContrato) : null,
-    conPlazoEjecucion: p.conPlazoEjecucion ?? null,
-    conFechaInicio: p.conFechaInicio ?? null,
-    conFechaFin: p.conFechaFin ?? null,
     conDocUrl: p.conDocUrl ?? null,
     conDocNombre: p.conDocNombre ?? null,
     objetoObra: {
@@ -285,53 +261,9 @@ export const expedienteRepository = {
     await db.expedienteObra.delete({ where: { id } })
   },
 
-  // === Solicitud de Servicio ===
-
-  async guardarSolicitud(
-    expedienteId: string,
-    input: {
-      fechaSolicitud?: Date | null
-      alcanceTrabajos?: string | null
-      descripcionObra?: string | null
-      docUrl?: string | null
-      docNombre?: string | null
-      docPublicId?: string | null
-    },
-  ): Promise<ExpedienteConDatos | null> {
-    await db.expedienteObra.update({
-      where: { id: expedienteId },
-      data: {
-        solFechaSolicitud: input.fechaSolicitud ?? null,
-        solAlcanceTrabajos: input.alcanceTrabajos ?? null,
-        solDescripcionObra: input.descripcionObra ?? null,
-        solDocUrl: input.docUrl ?? null,
-        solDocNombre: input.docNombre ?? null,
-        ...(input.docPublicId !== undefined ? { solDocPublicId: input.docPublicId } : {}),
-      },
-      include: expedienteInclude,
-    })
-    return this.obtenerPorId(expedienteId)
-  },
-
-  async guardarRespuestaSolicitud(
-    expedienteId: string,
-    input: {
-      fechaRespuesta?: Date | null
-      aceptada?: boolean | null
-      observacionesResp?: string | null
-    },
-  ): Promise<ExpedienteConDatos | null> {
-    await db.expedienteObra.update({
-      where: { id: expedienteId },
-      data: {
-        solFechaRespuesta: input.fechaRespuesta ?? null,
-        solAceptada: input.aceptada ?? null,
-        solObservacionesResp: input.observacionesResp ?? null,
-      },
-      include: expedienteInclude,
-    })
-    return this.obtenerPorId(expedienteId)
-  },
+  // v1.36.0: guardarSolicitud y guardarRespuestaSolicitud ELIMINADOS —
+  // la Solicitud de Servicio es el mismo documento que la Solicitud
+  // de Oferta al constructor (Fase 1, solicitudesOferta).
 
   // === Contrato de Ejecución de Obra ===
 
@@ -339,10 +271,6 @@ export const expedienteRepository = {
     expedienteId: string,
     input: {
       fechaFirma?: Date | null
-      valorContrato?: number | null
-      plazoEjecucion?: number | null
-      fechaInicio?: Date | null
-      fechaFin?: Date | null
       docUrl?: string | null
       docNombre?: string | null
       docPublicId?: string | null
@@ -352,10 +280,6 @@ export const expedienteRepository = {
       where: { id: expedienteId },
       data: {
         conFechaFirma: input.fechaFirma ?? null,
-        conValorContrato: input.valorContrato ?? null,
-        conPlazoEjecucion: input.plazoEjecucion ?? null,
-        conFechaInicio: input.fechaInicio ?? null,
-        conFechaFin: input.fechaFin ?? null,
         conDocUrl: input.docUrl ?? null,
         conDocNombre: input.docNombre ?? null,
         ...(input.docPublicId !== undefined ? { conDocPublicId: input.docPublicId } : {}),

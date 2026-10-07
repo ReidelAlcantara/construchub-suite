@@ -31,6 +31,7 @@ import { useInformeCertificaciones } from '@/presentation/viewmodels/informes.vi
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { exportarInformeCertificacionesPDF } from './export-certificaciones-pdf'
 import { GradientText } from '@/presentation/components/ui-futurista'
+import { LogoMarcaChip } from '@/presentation/components/compartidos/logo-marca-chip'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -121,6 +122,7 @@ export function InformeCertificaciones({ onVolver }: InformeCertificacionesProps
         <Button variant="ghost" size="icon" onClick={onVolver} className="h-10 w-10">
           <ArrowLeft className="h-5 w-5" />
         </Button>
+        <LogoMarcaChip className="h-11 w-11" />
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
             Estado de <GradientText>Certificaciones</GradientText>
