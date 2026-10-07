@@ -21,6 +21,7 @@ import { motion } from 'framer-motion'
 import {
   FolderOpen, Search, Loader2, HardHat, Check, Minus, FileText, ClipboardList,
 } from 'lucide-react'
+import { calcularConformacionExpediente, FASES_EXPEDIENTE } from '@/domain/expediente-obra'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -210,15 +211,93 @@ export function ExpedientesPanel() {
                                 )}
                               </div>
                             </div>
-                            {/* Progreso del expediente (en la medida que se crea) */}
-                            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                              <MiniProgreso activo={!!exp?.solFechaSolicitud} label="Solicitud" />
-                              <MiniProgreso activo={!!exp?.conFechaFirma} label="Contrato" />
-                              <MiniProgreso
-                                activo={(exp?.totalDocumentos ?? 0) > 0}
-                                label={`${exp?.totalDocumentos ?? 0} doc.`}
-                              />
-                            </div>
+                            {/* Conformación del expediente (5 fases, v1.35.0) */}
+                            {(() => {
+                              const docs = exp?.documentos ?? []
+                              const conf = calcularConformacionExpediente({
+                                solicitudServicioRegistrada: !!exp?.solFechaSolicitud,
+                                ofertas: (exp?.solicitudesOferta ?? []).map((o) => ({
+                                  id: o.id,
+                                  estado: o.estado,
+                                })),
+                                comunicaciones: {
+                                  aceptacion: docs.some(
+                                    (d) => d.tipo === 'COMUNICACION_ACEPTACION_OFERTA',
+                                  ),
+                                  negaciones: docs.filter(
+                                    (d) => d.tipo === 'COMUNICACION_NEGACION_OFERTA',
+                                  ).length,
+                                },
+                                contratoFirmado: !!exp?.conFechaFirma,
+                                dictamenes: docs
+                                  .filter((d) => d.tipo === 'DICTAMEN_TECNICO')
+                                  .map((d) => ({ resultado: d.resultado })),
+                                representantes: {
+                                  inversionista: (exp?.representantesDesignados ?? []).some(
+                                    (r) => r.rol === 'INVERSIONISTA',
+                                  ),
+                                  constructor: (exp?.representantesDesignados ?? []).some(
+                                    (r) => r.rol === 'CONSTRUCTOR',
+                                  ),
+                                },
+                                actaInicioRegistrada: docs.some((d) => d.tipo === 'ACTA_INICIO'),
+                                anotacionesLibroObra: exp?.anotacionesLibroObra.length ?? 0,
+                                certificaciones: 0,
+                                actasRevisionCertificacion: docs.filter(
+                                  (d) => d.tipo === 'ACTA_REVISION_CERTIFICACION',
+                                ).length,
+                                actasTrabajosOcultos: docs.filter(
+                                  (d) => d.tipo === 'ACTA_TRABAJOS_OCULTOS',
+                                ).length,
+                                actasParalizacion: docs.filter(
+                                  (d) => d.tipo === 'ACTA_PARALIZACION',
+                                ).length,
+                                actaTerminacionObra: docs.some(
+                                  (d) => d.tipo === 'ACTA_TERMINACION_OBRA',
+                                ),
+                                actaEntregaExplotador: docs.some(
+                                  (d) => d.tipo === 'ACTA_ENTREGA_EXPLOTADOR',
+                                ),
+                              })
+                              return (
+                                <div className="mt-2 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground font-semibold">
+                                      Conformación
+                                    </span>
+                                    <span className="text-[10px] font-mono font-bold text-primary">
+                                      {conf.porcentaje}%
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                                    <div
+                                      className={
+                                        conf.porcentaje === 100
+                                          ? 'h-full rounded-full bg-emerald-500'
+                                          : 'h-full rounded-full bg-gradient-to-r from-primary to-accent'
+                                      }
+                                      style={{ width: `${conf.porcentaje}%` }}
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-1 flex-wrap">
+                                    {FASES_EXPEDIENTE.map((fase) => {
+                                      const est = conf.fases.find((f) => f.clave === fase.clave)?.estado
+                                      return (
+                                        <MiniProgreso
+                                          key={fase.clave}
+                                          activo={est === 'COMPLETO'}
+                                          label={`F${fase.numero}`}
+                                        />
+                                      )
+                                    })}
+                                    <MiniProgreso
+                                      activo={(exp?.totalDocumentos ?? 0) > 0}
+                                      label={`${exp?.totalDocumentos ?? 0} doc.`}
+                                    />
+                                  </div>
+                                </div>
+                              )
+                            })()}
                           </button>
                         )
                       })}

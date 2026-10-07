@@ -67,6 +67,7 @@ import { AreasEstructuraPanel } from './areas-estructura-panel'
 import { CronogramaObjetoSeccion } from './cronograma-seccion'
 import { PanelCronogramaActividades } from './cronograma-actividades/panel-cronograma-actividades'
 import { InformeEjecucionPanel } from './informe-ejecucion-panel'
+import { ExpedienteEstadoCard } from './expediente-estado-card'
 import { PorcentajeCertificado } from '@/presentation/components/compartidos/porcentaje-certificado'
 import { exportarObjetoPDF } from './export-pdf'
 import { toast } from 'sonner'
@@ -381,6 +382,12 @@ export function ObjetoDetalle({
           consolida automáticamente estas fechas con las de sus demás
           objetos. */}
       <CronogramaObjetoSeccion objeto={objeto} />
+
+      {/* === Expediente de Obra (v1.35.0) ===
+          Resumen de conformación del expediente digital del objeto
+          (5 fases del proceso inversionista cubano). La gestión
+          documental completa vive en el módulo Expedientes. */}
+      <ExpedienteEstadoCard objetoId={objeto.id} />
 
       {/* === Cronograma de actividades constructivas (v1.28.0) ===
           Desglose del plazo en actividades: Gantt, físico-financiero

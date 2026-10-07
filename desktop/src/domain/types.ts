@@ -498,6 +498,24 @@ export type TipoDocumentoExpediente =
   | 'PRESUPUESTO'
   | 'LIQUIDACION'
   | 'OTRO'
+  // === v1.35.0: conformación del expediente (proceso inversionista) ===
+  | 'COMUNICACION_ACEPTACION_OFERTA'
+  | 'COMUNICACION_NEGACION_OFERTA'
+  | 'DICTAMEN_TECNICO'
+  | 'ACTA_TRABAJOS_OCULTOS'
+  | 'ACTA_PARALIZACION'
+  | 'ACTA_REVISION_CERTIFICACION'
+  | 'ACTA_TERMINACION_OBRA'
+  | 'ACTA_ENTREGA_EXPLOTADOR'
+
+/** Resultado de documentos evaluativos (dictámenes, actas de revisión). */
+export type ResultadoDocumento = 'N_A' | 'APROBATORIO' | 'NEGATIVO'
+
+/** Estado de una solicitud de oferta a un constructor (licitación). */
+export type EstadoOferta = 'EN_EVALUACION' | 'ACEPTADA' | 'NEGATIVA'
+
+/** Rol de la entidad que designa un representante para la obra. */
+export type RolRepresentante = 'INVERSIONISTA' | 'CONSTRUCTOR'
 
 export interface DocumentoExpediente {
   id: string
@@ -508,7 +526,58 @@ export interface DocumentoExpediente {
   fecha: Date
   url: string | null
   nombreArchivo: string | null
+  // v1.35.0: conformación del expediente
+  resultado: ResultadoDocumento
+  numero: string | null
+  refCertificacionId: string | null
   createdAt: Date
+}
+
+/** Solicitud de Oferta presentada a un constructor (v1.35.0). */
+export interface SolicitudOfertaItem {
+  id: string
+  expedienteId: string
+  constructorItemId: string | null
+  constructorNombre: string
+  constructorNit: string | null
+  fechaSolicitud: string | null
+  fechaOferta: string | null
+  valorOfertado: number | null
+  plazoOfertado: number | null
+  estado: EstadoOferta
+  observaciones: string | null
+  docUrl: string | null
+  docNombre: string | null
+  createdAt: string
+}
+
+/** Representante designado por inversionista o constructor (v1.35.0). */
+export interface RepresentanteDesignadoItem {
+  id: string
+  expedienteId: string
+  rol: RolRepresentante
+  entidadItemId: string | null
+  entidadNombre: string
+  representanteNombre: string
+  cargo: string | null
+  fechaDesignacion: string | null
+  docUrl: string | null
+  docNombre: string | null
+  observaciones: string | null
+  createdAt: string
+}
+
+/** Anotación del Libro de Obra (v1.35.0 — Res. 742/2000 MICONS). */
+export interface AnotacionLibroObraItem {
+  id: string
+  expedienteId: string
+  folio: number
+  fecha: string
+  descripcion: string
+  realizadaPorNombre: string
+  adjuntoUrl: string | null
+  adjuntoNombre: string | null
+  createdAt: string
 }
 
 /**

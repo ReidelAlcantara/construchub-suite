@@ -97,7 +97,13 @@ export async function GET(request: NextRequest) {
           include: {
             documentos: {
               orderBy: { fecha: 'desc' },
+              // v1.35.0: certificación revisada (actas de revisión)
+              include: { certificacion: { select: { mes: true, numeroFactura: true } } },
             },
+            // v1.35.0: elementos de la conformación del expediente
+            solicitudesOferta: { orderBy: { createdAt: 'asc' } },
+            representantesDesignados: { orderBy: { createdAt: 'asc' } },
+            anotacionesLibroObra: { orderBy: { folio: 'asc' } },
           },
         },
       },
@@ -275,6 +281,11 @@ export async function GET(request: NextRequest) {
         obra: objeto.obra,
         nombreResponsable: objeto.usuario.nombre,
         ejercicioAnio: objeto.ejercicio.anio,
+        // v1.35.0: vínculos del expediente con el cronograma del objeto
+        fechaInicio: objeto.fechaInicio?.toISOString() ?? null,
+        fechaFin: objeto.fechaFin?.toISOString() ?? null,
+        terminada: objeto.terminada,
+        fechaFinReal: objeto.fechaFinReal?.toISOString() ?? null,
       },
       finanzas: {
         valorContratoInicial,
@@ -305,6 +316,10 @@ export async function GET(request: NextRequest) {
             observaciones: objeto.expediente.observaciones,
             fechaApertura: objeto.expediente.fechaApertura.toISOString(),
             fechaCierre: objeto.expediente.fechaCierre?.toISOString() ?? null,
+            // v1.35.0: campos de la solicitud de servicio y contrato
+            solFechaSolicitud: objeto.expediente.solFechaSolicitud?.toISOString() ?? null,
+            conFechaFirma: objeto.expediente.conFechaFirma?.toISOString() ?? null,
+            conDocUrl: objeto.expediente.conDocUrl,
             documentos: objeto.expediente.documentos.map((d) => ({
               id: d.id,
               tipo: d.tipo,
@@ -313,6 +328,56 @@ export async function GET(request: NextRequest) {
               fecha: d.fecha.toISOString(),
               url: d.url,
               nombreArchivo: d.nombreArchivo,
+              // v1.35.0: conformación
+              resultado: d.resultado ?? 'N_A',
+              numero: d.numero,
+              refCertificacionId: d.refCertificacionId,
+              certificacionMes: d.certificacion?.mes ?? null,
+              certificacionNumeroFactura: d.certificacion?.numeroFactura ?? null,
+            })),
+            // v1.35.0: solicitudes de oferta (licitación)
+            solicitudesOferta: objeto.expediente.solicitudesOferta.map((o) => ({
+              id: o.id,
+              expedienteId: o.expedienteId,
+              constructorItemId: o.constructorItemId,
+              constructorNombre: o.constructorNombre,
+              constructorNit: o.constructorNit,
+              fechaSolicitud: o.fechaSolicitud?.toISOString() ?? null,
+              fechaOferta: o.fechaOferta?.toISOString() ?? null,
+              valorOfertado: o.valorOfertado ? Number(o.valorOfertado) : null,
+              plazoOfertado: o.plazoOfertado,
+              estado: o.estado,
+              observaciones: o.observaciones,
+              docUrl: o.docUrl,
+              docNombre: o.docNombre,
+              createdAt: o.createdAt.toISOString(),
+            })),
+            // v1.35.0: representantes designados
+            representantesDesignados: objeto.expediente.representantesDesignados.map((r) => ({
+              id: r.id,
+              expedienteId: r.expedienteId,
+              rol: r.rol,
+              entidadItemId: r.entidadItemId,
+              entidadNombre: r.entidadNombre,
+              representanteNombre: r.representanteNombre,
+              cargo: r.cargo,
+              fechaDesignacion: r.fechaDesignacion?.toISOString() ?? null,
+              docUrl: r.docUrl,
+              docNombre: r.docNombre,
+              observaciones: r.observaciones,
+              createdAt: r.createdAt.toISOString(),
+            })),
+            // v1.35.0: anotaciones del Libro de Obra
+            anotacionesLibroObra: objeto.expediente.anotacionesLibroObra.map((a) => ({
+              id: a.id,
+              expedienteId: a.expedienteId,
+              folio: a.folio,
+              fecha: a.fecha.toISOString(),
+              descripcion: a.descripcion,
+              realizadaPorNombre: a.realizadaPorNombre,
+              adjuntoUrl: a.adjuntoUrl,
+              adjuntoNombre: a.adjuntoNombre,
+              createdAt: a.createdAt.toISOString(),
             })),
           }
         : null,

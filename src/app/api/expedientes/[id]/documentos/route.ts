@@ -9,12 +9,14 @@
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { subirArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
 import type { TipoDocumentoExpediente } from '@/domain/types'
+import type { ResultadoDocumento as TipoResultadoDocumento } from '@/domain/types'
 
 const MIME_PERMITIDOS = [
   'application/pdf',
@@ -47,6 +49,10 @@ export async function POST(
     let fecha: Date | undefined
     let url: string | null = null
     let nombreArchivo: string | null = null
+    // v1.35.0: campos de la conformación del expediente
+    let resultado: string | null = null
+    let numero: string | null = null
+    let refCertificacionId: string | null = null
 
     if (contentType.includes('multipart/form-data')) {
       // === Flujo con archivo: subir a Cloudinary ===
@@ -56,6 +62,10 @@ export async function POST(
       descripcion = (formData.get('descripcion') as string | null)?.trim() || null
       const fechaStr = formData.get('fecha') as string | null
       fecha = fechaStr ? new Date(fechaStr) : undefined
+      resultado = (formData.get('resultado') as string | null) || null
+      numero = (formData.get('numero') as string | null)?.trim() || null
+      refCertificacionId =
+        (formData.get('refCertificacionId') as string | null) || null
 
       const archivo = formData.get('archivo') as File | null
       if (archivo && archivo instanceof File && archivo.size > 0) {
@@ -90,6 +100,9 @@ export async function POST(
       fecha = body.fecha ? new Date(body.fecha) : undefined
       url = body.url || null
       nombreArchivo = body.nombreArchivo || null
+      resultado = body.resultado ?? null
+      numero = body.numero ?? null
+      refCertificacionId = body.refCertificacionId ?? null
     }
 
     if (!tipo || !titulo) {
@@ -97,6 +110,26 @@ export async function POST(
         { error: 'Tipo y título son obligatorios' },
         { status: 400 },
       )
+    }
+
+    // v1.35.0: si el documento revisa una certificación (acta de
+    // revisión), validar que la certificación pertenezca al mismo
+    // OBJETO DE OBRA del expediente (vínculo real, no colado).
+    if (refCertificacionId) {
+      const certificacion = await db.certificacionObra.findUnique({
+        where: { id: refCertificacionId },
+        select: { objetoObraId: true },
+      })
+      const expediente = await db.expedienteObra.findUnique({
+        where: { id: expedienteId },
+        select: { objetoObraId: true },
+      })
+      if (!certificacion || !expediente || certificacion.objetoObraId !== expediente.objetoObraId) {
+        return NextResponse.json(
+          { error: 'La certificación indicada no pertenece al objeto de obra del expediente' },
+          { status: 400 },
+        )
+      }
     }
 
     const nuevo = await expedienteRepository.agregarDocumento({
@@ -107,6 +140,9 @@ export async function POST(
       fecha,
       url,
       nombreArchivo,
+      resultado: (resultado ?? 'N_A') as TipoResultadoDocumento,
+      numero,
+      refCertificacionId,
       ejercicioId: sesion.ejercicioId,
       usuarioId: sesion.usuarioId,
     })

@@ -1,36 +1,45 @@
 // ===================================================================
 // COMPONENTE: ExpedienteDetalladoScreen — Pantalla de expediente
-// detallado de un objeto de obra.
+// detallado de un objeto de obra (v1.35.0).
 // ===================================================================
-// Muestra TODO el expediente del objeto en una sola pantalla, que se
-// va construyendo progresivamente a medida que se van creando los
-// elementos. Estructura en cronología:
+// El EXPEDIENTE DIGITAL del objeto, reorganizado según el proceso
+// inversionista cubano (Decreto 327/2014) en 5 FASES:
 //
-//   PASOS EDITABLES (se completan aquí):
-//     1. Solicitud de Servicio
-//     2. Contrato de Ejecución de Obra
-//     3. Documentos del Expediente (15 tipos, con archivo opcional)
+//   FASE 1 — SELECCIÓN DEL CONTRATISTA
+//     · Solicitud de Servicio
+//     · Solicitudes de Oferta a constructores (mín. 3, una ACEPTADA,
+//       el resto NEGATIVAS, todas con documento anexo)
+//     · Comunicaciones del inversionista (aceptación/negación)
+//   FASE 2 — CONTRATACIÓN
+//     · Contrato de Ejecución de Obra (PDF/foto)
+//     · Dictámenes técnicos (negativos repetibles + aprobatorio)
+//   FASE 3 — DESIGNACIÓN E INICIO
+//     · Representantes designados (inversionista + constructor)
+//     · Acta de inicio de los trabajos (vínculo fechaInicio del objeto)
+//     · Libro de Obra (Res. 742/2000 MICONS)
+//     · Cartas límites y áreas de ejecución (módulos vinculados)
+//   FASE 4 — EJECUCIÓN
+//     · Certificaciones de obra (módulo vinculado)
+//     · Actas de revisión de certificaciones (aprobatorias/negativas)
+//     · Actas de trabajos ocultos y de paralización
+//     · Registro fotográfico y almacén vinculado
+//   FASE 5 — TERMINACIÓN Y ENTREGA
+//     · Acta de terminación de la obra (constructor)
+//     · Acta de terminación y entrega al explotador (inversionista)
 //
-//   RESUMEN DEL EJERCICIO (gestionados en sus módulos):
-//     4. Cartas Límites por Especialidad (gestión embebida)
-//     5. Áreas de Ejecución
-//     6. Certificaciones
-//     7. Registro Fotográfico
-//     8. Almacén Vinculado (vales + facturas comerciales)
-//
-// Cada paso muestra su estado (Completo / En progreso / Pendiente)
-// para reflejar visualmente cómo avanza el expediente.
+// El encabezado muestra el PORCENTAJE DE CONFORMACIÓN del expediente
+// (checklist de requisitos obligatorios) y el botón del EXPEDIENTE
+// IMPRESO (exportación PDF completa).
 // ===================================================================
 
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  FolderOpen, Loader2, ArrowLeft, Check, ChevronRight, Plus, Trash2,
-  FileText, ClipboardList, ScrollText, HardHat, Camera, Warehouse,
-  FileCheck2, ExternalLink, Settings2, Building2, Calendar, Eye,
-  type LucideIcon,
+  FolderOpen, Loader2, ArrowLeft, ClipboardList, FileText, ScrollText, HardHat,
+  Camera, Warehouse, FileCheck2, Settings2, Building2, Calendar, Printer,
+  Handshake, Gavel, UserCog, BookOpen, SearchCheck, Eye, Award, Building,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -47,74 +56,32 @@ import {
 import {
   useExpedientePorObjeto,
   useExpedienteDetallado,
-  useAgregarDocumento,
-  useEliminarDocumento,
   useActualizarExpediente,
   type ExpedienteItem,
   type ExpedienteDetalladoData,
 } from '@/presentation/viewmodels/expedientes.viewmodel'
-import { SolicitudServicioSeccion, ContratoEjecucionSeccion, formatCUP } from './expediente-secciones'
-import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
-import { CartasLimitesPanel } from '@/presentation/components/obras/cartas-limites-panel'
+import { SolicitudServicioSeccion, ContratoEjecucionSeccion } from './expediente-secciones'
+import { SolicitudesOfertaSeccion } from './solicitudes-oferta-seccion'
+import { ActasDocumentosSeccion } from './actas-documentos-seccion'
+import { RepresentantesSeccion } from './representantes-seccion'
+import { LibroObraSeccion } from './libro-obra-seccion'
+import {
+  DocumentosSeccion,
+  CartasLimitesSeccion,
+  AreasSeccion,
+  CertificacionesSeccion,
+  FotosSeccion,
+  AlmacenSeccion,
+} from './secciones-vinculadas'
+import { descargarPDFExpediente } from './exportar-expediente-pdf'
+import { FaseCard, SeccionTimeline, CargandoSeccion, type EstadoSeccion } from './expediente-helpers'
+import { calcularConformacionExpediente, etiquetaEstadoExpediente } from '@/domain/expediente-obra'
+import type { ConformacionExpediente, RequisitoEvaluado } from '@/domain/expediente-obra'
 import { GradientText } from '@/presentation/components/ui-futurista'
-import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import type { EstadoExpediente, TipoDocumentoExpediente } from '@/domain/types'
+import type { EstadoExpediente } from '@/domain/types'
 import { formatFechaUTC } from '@/lib/format'
-
-// === Catálogo de tipos de documento del expediente ===
-const TIPOS_DOCUMENTO: { value: TipoDocumentoExpediente; label: string; icon: LucideIcon }[] = [
-  { value: 'CONTRATO', label: 'Contrato', icon: FileText },
-  { value: 'SOLICITUD_TRABAJO', label: 'Solicitud de trabajo', icon: ClipboardList },
-  { value: 'CERTIFICACION', label: 'Certificación', icon: FileCheck2 },
-  { value: 'ACTA_INICIO', label: 'Acta de inicio', icon: FileCheck2 },
-  { value: 'ACTA_INSPECCION', label: 'Acta de inspección', icon: FileCheck2 },
-  { value: 'ACTA_ENTREGA_RECEPCION', label: 'Acta de entrega y recepción', icon: FileCheck2 },
-  { value: 'PLANO', label: 'Plano', icon: HardHat },
-  { value: 'LICENCIA', label: 'Licencia', icon: FileText },
-  { value: 'ESPECIFICACION_TECNICA', label: 'Especificación técnica', icon: FileText },
-  { value: 'CRONOGRAMA', label: 'Cronograma', icon: Calendar },
-  { value: 'CONTROL_CALIDAD', label: 'Control de calidad', icon: FileCheck2 },
-  { value: 'LIBRO_OBRA', label: 'Libro de obra', icon: FileText },
-  { value: 'PRESUPUESTO', label: 'Presupuesto', icon: FileText },
-  { value: 'LIQUIDACION', label: 'Liquidación', icon: FileText },
-  { value: 'OTRO', label: 'Otro', icon: FileText },
-]
-
-function labelTipoDoc(tipo: string): string {
-  return TIPOS_DOCUMENTO.find((t) => t.value === tipo)?.label ?? tipo
-}
-
-function iconTipoDoc(tipo: string): LucideIcon {
-  return TIPOS_DOCUMENTO.find((t) => t.value === tipo)?.icon ?? FileText
-}
-
-// === Estados de progreso de una sección ===
-type EstadoSeccion = 'completo' | 'parcial' | 'pendiente'
-
-function BadgeEstado({ estado, detalle }: { estado: EstadoSeccion; detalle?: string }) {
-  if (estado === 'completo') {
-    return (
-      <Badge className="text-[9px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-        <Check className="h-2.5 w-2.5 mr-0.5" />
-        {detalle ?? 'Completo'}
-      </Badge>
-    )
-  }
-  if (estado === 'parcial') {
-    return (
-      <Badge className="text-[9px] bg-amber-500/10 text-amber-500 border-amber-500/20">
-        {detalle ?? 'En progreso'}
-      </Badge>
-    )
-  }
-  return (
-    <Badge variant="outline" className="text-[9px] text-muted-foreground">
-      Pendiente
-    </Badge>
-  )
-}
 
 // ===================================================================
 // COMPONENTE PRINCIPAL
@@ -146,11 +113,65 @@ export function ExpedienteDetalladoScreen({
   const documentos = expediente?.documentos ?? []
   const fin = detallado?.finanzas
 
-  // === Estados de las secciones cronológicas ===
-  const estadoSolicitud: EstadoSeccion = expediente?.solFechaSolicitud ? 'completo' : 'pendiente'
-  const estadoContrato: EstadoSeccion = expediente?.conFechaFirma ? 'completo' : 'pendiente'
-  const estadoDocumentos: EstadoSeccion =
-    documentos.length === 0 ? 'pendiente' : 'parcial'
+  // === Conformación del expediente (checklist por fases) ===
+  const conformacion = calcularConformacionExpediente({
+    solicitudServicioRegistrada: !!expediente?.solFechaSolicitud,
+    ofertas: (expediente?.solicitudesOferta ?? []).map((o) => ({
+      id: o.id,
+      estado: o.estado,
+    })),
+    comunicaciones: {
+      aceptacion: documentos.some((d) => d.tipo === 'COMUNICACION_ACEPTACION_OFERTA'),
+      negaciones: documentos.filter((d) => d.tipo === 'COMUNICACION_NEGACION_OFERTA').length,
+    },
+    contratoFirmado: !!expediente?.conFechaFirma,
+    dictamenes: documentos
+      .filter((d) => d.tipo === 'DICTAMEN_TECNICO')
+      .map((d) => ({ resultado: d.resultado })),
+    representantes: {
+      inversionista: (expediente?.representantesDesignados ?? []).some(
+        (r) => r.rol === 'INVERSIONISTA',
+      ),
+      constructor: (expediente?.representantesDesignados ?? []).some(
+        (r) => r.rol === 'CONSTRUCTOR',
+      ),
+    },
+    actaInicioRegistrada: documentos.some((d) => d.tipo === 'ACTA_INICIO'),
+    anotacionesLibroObra: expediente?.anotacionesLibroObra.length ?? 0,
+    certificaciones: detallado?.certificaciones.length ?? 0,
+    actasRevisionCertificacion: documentos.filter(
+      (d) => d.tipo === 'ACTA_REVISION_CERTIFICACION',
+    ).length,
+    actasTrabajosOcultos: documentos.filter((d) => d.tipo === 'ACTA_TRABAJOS_OCULTOS').length,
+    actasParalizacion: documentos.filter((d) => d.tipo === 'ACTA_PARALIZACION').length,
+    actaTerminacionObra: documentos.some((d) => d.tipo === 'ACTA_TERMINACION_OBRA'),
+    actaEntregaExplotador: documentos.some((d) => d.tipo === 'ACTA_ENTREGA_EXPLOTADOR'),
+  })
+
+  /** Estado de un requisito del checklist (por clave). */
+  const requisito = (clave: string): RequisitoEvaluado | undefined => {
+    for (const fase of conformacion.fases) {
+      const r = fase.requisitos.find((x) => x.clave === clave)
+      if (r) return r
+    }
+    return undefined
+  }
+  const estadoReq = (clave: string): EstadoSeccion =>
+    (requisito(clave)?.estado.toLowerCase() ?? 'pendiente') as EstadoSeccion
+  const detalleReq = (clave: string): string | undefined => requisito(clave)?.detalle
+
+  const handleExportarPDF = () => {
+    if (!expediente || !detallado) {
+      toast.error('El expediente aún se está cargando')
+      return
+    }
+    try {
+      descargarPDFExpediente({ detallado, expediente })
+      toast.success('Expediente impreso generado (PDF)')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al generar el PDF')
+    }
+  }
 
   return (
     <motion.div
@@ -183,39 +204,81 @@ export function ExpedienteDetalladoScreen({
                 {nombreObra} · {constructorContratado} · Contrato {numeroContrato}
               </p>
             </div>
-            <button
-              onClick={() => setDialogEstado(true)}
-              className="flex-shrink-0"
-              aria-label="Gestionar estado del expediente"
-            >
-              <Badge
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button
+                size="sm"
                 variant="outline"
-                className={cn(
-                  'text-[10px] cursor-pointer hover:bg-muted/50 transition-colors',
-                  expediente?.estado === 'ABIERTO' && 'bg-green-500/10 text-green-500 border-green-500/20',
-                  expediente?.estado === 'EN_REVISION' && 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-                  expediente?.estado === 'CERRADO' && 'bg-red-500/10 text-red-500 border-red-500/20',
-                )}
+                onClick={handleExportarPDF}
+                disabled={!expediente || !detallado}
+                title="Expediente impreso (PDF)"
               >
-                <Settings2 className="h-2.5 w-2.5 mr-1" />
-                {expediente?.estado ?? 'ABIERTO'}
-              </Badge>
-            </button>
+                <Printer className="h-3.5 w-3.5 mr-1.5" />
+                <span className="hidden sm:inline">Expediente impreso</span>
+              </Button>
+              <button
+                onClick={() => setDialogEstado(true)}
+                aria-label="Gestionar estado del expediente"
+              >
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[10px] cursor-pointer hover:bg-muted/50 transition-colors',
+                    expediente?.estado === 'ABIERTO' && 'bg-green-500/10 text-green-500 border-green-500/20',
+                    expediente?.estado === 'EN_REVISION' && 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+                    expediente?.estado === 'CERRADO' && 'bg-red-500/10 text-red-500 border-red-500/20',
+                  )}
+                >
+                  <Settings2 className="h-2.5 w-2.5 mr-1" />
+                  {etiquetaEstadoExpediente(expediente?.estado ?? 'ABIERTO')}
+                </Badge>
+              </button>
+            </div>
           </div>
 
-          {/* Metadatos del expediente */}
+          {/* Conformación + metadatos */}
           {expediente && (
-            <div className="flex items-center gap-4 text-[10px] text-muted-foreground flex-wrap pl-12">
-              <span className="flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                Apertura: {new Date(expediente.fechaApertura).toLocaleDateString('es-CU', { day: '2-digit', month: 'short', year: 'numeric' })}
-              </span>
-              {detallado && (
-                <span className="flex items-center gap-1">
-                  <Building2 className="h-3 w-3" />
-                  Ejercicio {detallado.objeto.ejercicioAnio}
-                </span>
-              )}
+            <div className="space-y-2 pl-12">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex-1 min-w-[180px] max-w-sm">
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
+                    <span className="font-semibold uppercase tracking-wide">
+                      Conformación del expediente
+                    </span>
+                    <span className="font-mono font-bold text-primary">
+                      {conformacion.porcentaje}%
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${conformacion.porcentaje}%` }}
+                      transition={{ duration: 0.6, ease: 'easeOut' }}
+                      className={cn(
+                        'h-full rounded-full',
+                        conformacion.porcentaje === 100
+                          ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
+                          : 'bg-gradient-to-r from-primary to-accent',
+                      )}
+                    />
+                  </div>
+                  <p className="text-[9px] text-muted-foreground mt-0.5">
+                    {conformacion.obligatoriosCompletos} de {conformacion.obligatoriosTotal} requisitos
+                    obligatorios · Decreto 327/2014
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-[10px] text-muted-foreground flex-wrap">
+                  <span className="flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    Apertura: {formatFechaUTC(expediente.fechaApertura)}
+                  </span>
+                  {detallado && (
+                    <span className="flex items-center gap-1">
+                      <Building2 className="h-3 w-3" />
+                      Ejercicio {detallado.objeto.ejercicioAnio}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </CardContent>
@@ -235,175 +298,443 @@ export function ExpedienteDetalladoScreen({
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <KPIFinanciero
                 titulo="Total contratado"
-                valor={formatCUP(fin.valorTotalContratado)}
-                detalle={fin.suplementos > 0 ? `Incluye ${formatCUP(fin.suplementos)} en suplementos` : undefined}
+                valor={formatoMoneda(fin.valorTotalContratado)}
+                detalle={fin.suplementos > 0 ? `Incluye ${formatoMoneda(fin.suplementos)} en suplementos` : undefined}
               />
               <KPIFinanciero
                 titulo="Total certificado"
-                valor={formatCUP(fin.totalCertificado)}
+                valor={formatoMoneda(fin.totalCertificado)}
                 detalle={`${fin.cantidadCertificaciones} certificación(es)`}
               />
               <KPIFinanciero
                 titulo="Pendiente por facturar"
-                valor={formatCUP(fin.pendientePorFacturar)}
+                valor={formatoMoneda(fin.pendientePorFacturar)}
                 detalle={fin.pendientePorFacturar < 0 ? 'Objeto sobregirado' : 'Dentro de presupuesto'}
                 alerta={fin.pendientePorFacturar < 0}
               />
               <KPIFinanciero
                 titulo="Pagado / Pendiente de pago"
-                valor={formatCUP(fin.totalPagado)}
-                detalle={`${formatCUP(fin.totalPendientePago)} por cobrar`}
+                valor={formatoMoneda(fin.totalPagado)}
+                detalle={`${formatoMoneda(fin.totalPendientePago)} por cobrar`}
               />
             </div>
           )}
 
-          {/* === Cronología del expediente === */}
-          <div className="relative space-y-4">
-            {/* Línea vertical de la cronología (desktop) */}
-            <div className="absolute left-[27px] top-6 bottom-6 w-px bg-gradient-to-b from-primary/40 via-border to-transparent hidden sm:block" />
+          {/* ================================================
+              FASES DEL EXPEDIENTE (proceso inversionista)
+              ================================================ */}
+          <div className="space-y-6">
 
-            {/* PASO 1: Solicitud de Servicio */}
-            <SeccionTimeline
+            {/* ---------- FASE 1: SELECCIÓN DEL CONTRATISTA ---------- */}
+            <FaseCard
               numero={1}
-              icon={ClipboardList}
-              color="text-blue-500 bg-blue-500/10 border-blue-500/30"
-              label="Solicitud de Servicio"
-              descripcion="El inversionista solicita al constructor la ejecución de la obra."
-              estado={estadoSolicitud}
+              titulo="Selección del Contratista"
+              descripcion="Solicitud de oferta a mínimo 3 constructores; una ACEPTADA, las demás NEGATIVAS. A partir de la oferta aceptada comienza la conformación del expediente."
+              legalRef="Decreto 327/2014 — Reglamento del Proceso Inversionista"
+              estado={estadoFase(conformacion, 'SELECCION_CONTRATISTA')}
+              detalle={detalleFase(conformacion, 'SELECCION_CONTRATISTA')}
             >
-              {expediente ? (
-                <SolicitudServicioSeccion expediente={expediente} />
-              ) : (
-                <CargandoSeccion />
-              )}
-            </SeccionTimeline>
+              <SeccionTimeline
+                icon={ClipboardList}
+                color="text-blue-500 bg-blue-500/10 border-blue-500/30"
+                label="Solicitud de Servicio"
+                descripcion="El inversionista solicita al constructor la ejecución de la obra."
+                estado={estadoReq('SOLICITUD_SERVICIO')}
+                detalle={detalleReq('SOLICITUD_SERVICIO')}
+              >
+                {expediente ? <SolicitudServicioSeccion expediente={expediente} /> : <CargandoSeccion />}
+              </SeccionTimeline>
 
-            {/* PASO 2: Contrato de Ejecución */}
-            <SeccionTimeline
+              <SeccionTimeline
+                icon={Building}
+                color="text-cyan-500 bg-cyan-500/10 border-cyan-500/30"
+                label="Solicitudes de Oferta a Constructores"
+                descripcion="Cada constructor presenta su oferta (se anexa como imagen o PDF); el inversionista selecciona una."
+                estado={estadoReq('SOLICITUDES_OFERTA')}
+                detalle={detalleReq('SOLICITUDES_OFERTA')}
+              >
+                {expediente ? (
+                  <SolicitudesOfertaSeccion
+                    expedienteId={expediente.id}
+                    ofertas={expediente.solicitudesOferta}
+                    constructorObjeto={constructorContratado}
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={FileCheck2}
+                color="text-teal-500 bg-teal-500/10 border-teal-500/30"
+                label="Comunicaciones del Inversionista"
+                descripcion="Documentos de aceptación y negación por parte del inversionista a los constructores sobre las ofertas presentadas."
+                estado={estadoReq('COMUNICACIONES_OFERTA')}
+                detalle={detalleReq('COMUNICACIONES_OFERTA')}
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['COMUNICACION_ACEPTACION_OFERTA', 'COMUNICACION_NEGACION_OFERTA']}
+                    etiquetaAnadir="Añadir comunicación"
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+            </FaseCard>
+
+            {/* ---------- FASE 2: CONTRATACIÓN ---------- */}
+            <FaseCard
               numero={2}
-              icon={FileText}
-              color="text-violet-500 bg-violet-500/10 border-violet-500/30"
-              label="Contrato de Ejecución de Obra"
-              descripcion="Contrato presentado por el constructor tras aceptar la solicitud."
-              estado={estadoContrato}
+              titulo="Contratación"
+              descripcion="Contrato de ejecución de obra (PDF o foto) y dictámenes técnicos de la oferta de contrato."
+              legalRef="Decreto 327/2014 · Res. 240/2023 MICONS"
+              estado={estadoFase(conformacion, 'CONTRATACION')}
+              detalle={detalleFase(conformacion, 'CONTRATACION')}
             >
-              {expediente ? (
-                <ContratoEjecucionSeccion
-                  expediente={expediente}
-                  constructorContratado={constructorContratado}
-                  numeroContrato={numeroContrato}
-                />
-              ) : (
-                <CargandoSeccion />
-              )}
-            </SeccionTimeline>
+              <SeccionTimeline
+                icon={FileText}
+                color="text-violet-500 bg-violet-500/10 border-violet-500/30"
+                label="Contrato de Ejecución de Obra"
+                descripcion="Contrato anexado, con valor, plazo y fechas — vinculado al constructor del objeto."
+                estado={estadoReq('CONTRATO_EJECUCION')}
+                detalle={detalleReq('CONTRATO_EJECUCION')}
+              >
+                {expediente ? (
+                  <ContratoEjecucionSeccion
+                    expediente={expediente}
+                    constructorContratado={constructorContratado}
+                    numeroContrato={numeroContrato}
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
 
-            {/* PASO 3: Documentos del Expediente */}
-            <SeccionTimeline
+              <SeccionTimeline
+                icon={Gavel}
+                color="text-fuchsia-500 bg-fuchsia-500/10 border-fuchsia-500/30"
+                label="Dictámenes Técnicos de la Oferta de Contrato"
+                descripcion="Negativos (varios, hasta solventar los problemas detectados) y el aprobatorio que cierra el ciclo."
+                estado={estadoReq('DICTAMENES_TECNICOS')}
+                detalle={detalleReq('DICTAMENES_TECNICOS')}
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['DICTAMEN_TECNICO']}
+                    etiquetaAnadir="Añadir dictamen"
+                    requiereResultado
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+            </FaseCard>
+
+            {/* ---------- FASE 3: DESIGNACIÓN E INICIO ---------- */}
+            <FaseCard
               numero={3}
-              icon={FileCheck2}
-              color="text-emerald-500 bg-emerald-500/10 border-emerald-500/30"
-              label="Documentos del Expediente"
-              descripcion="Actas, planos, licencias, cronogramas y demás documentos del objeto."
-              estado={estadoDocumentos}
-              detalle={documentos.length > 0 ? `${documentos.length} documento(s)` : undefined}
+              titulo="Designación e Inicio"
+              descripcion="Representantes designados, acta de inicio de los trabajos y Libro de Obra para las anotaciones de la ejecución."
+              legalRef="Res. 742/2000 MICONS — Reglamento del Libro de Obra"
+              estado={estadoFase(conformacion, 'DESIGNACION_INICIO')}
+              detalle={detalleFase(conformacion, 'DESIGNACION_INICIO')}
             >
-              <DocumentosSeccion expediente={expediente} />
-            </SeccionTimeline>
+              <SeccionTimeline
+                icon={UserCog}
+                color="text-sky-500 bg-sky-500/10 border-sky-500/30"
+                label="Representantes Designados"
+                descripcion="Un documento por el inversionista y otro por el constructor, para la atención y control del objeto."
+                estado={estadoReq('REPRESENTANTES')}
+                detalle={detalleReq('REPRESENTANTES')}
+              >
+                {expediente ? (
+                  <RepresentantesSeccion
+                    expedienteId={expediente.id}
+                    representantes={expediente.representantesDesignados}
+                    entidadInversionista={detallado?.objeto.entidadInversionistaNombre}
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
 
-            {/* PASO 4: Cartas Límites */}
-            <SeccionTimeline
+              <SeccionTimeline
+                icon={FileCheck2}
+                color="text-emerald-500 bg-emerald-500/10 border-emerald-500/30"
+                label="Acta de Inicio de los Trabajos"
+                descripcion={
+                  detallado?.objeto.fechaInicio
+                    ? `Vinculada al cronograma del objeto: inicio ${formatFechaUTC(detallado.objeto.fechaInicio)}.`
+                    : 'Sin fecha de inicio registrada en el cronograma del objeto.'
+                }
+                estado={estadoReq('ACTA_INICIO')}
+                detalle={detalleReq('ACTA_INICIO')}
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['ACTA_INICIO']}
+                    etiquetaAnadir="Añadir acta de inicio"
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={BookOpen}
+                color="text-amber-500 bg-amber-500/10 border-amber-500/30"
+                label="Libro de Obra — Registro de Anotaciones"
+                descripcion="Modelo de libro de obra para realizar anotaciones, con folio consecutivo."
+                legalRef="Res. 742/2000 MICONS (GOC-2000-850-O61)"
+                estado={estadoReq('LIBRO_OBRA')}
+                detalle={detalleReq('LIBRO_OBRA')}
+              >
+                {expediente ? (
+                  <LibroObraSeccion
+                    expedienteId={expediente.id}
+                    anotaciones={expediente.anotacionesLibroObra}
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={ScrollText}
+                color="text-yellow-500 bg-yellow-500/10 border-yellow-500/30"
+                label="Cartas Límites por Especialidad"
+                descripcion="Documentos técnico-normativos (NC 1134:2012) con el valor límite por especialidad."
+                estado={detallado && detallado.cartasLimites.length > 0 ? 'parcial' : 'pendiente'}
+                detalle={
+                  detallado && detallado.cartasLimites.length > 0
+                    ? `${detallado.cartasLimites.length} carta(s)`
+                    : undefined
+                }
+              >
+                <CartasLimitesSeccion
+                  objetoId={objetoId}
+                  nombreObjeto={nombreObjeto}
+                  nombreObra={nombreObra}
+                  detallado={detallado}
+                />
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={HardHat}
+                color="text-cyan-500 bg-cyan-500/10 border-cyan-500/30"
+                label="Áreas de Ejecución"
+                descripcion="Estructura de áreas y cantidades ejecutadas por tipo de trabajo."
+                estado={detallado && detallado.areasEjecucion.cantidadAreas > 0 ? 'parcial' : 'pendiente'}
+                detalle={
+                  detallado && detallado.areasEjecucion.cantidadAreas > 0
+                    ? `${detallado.areasEjecucion.cantidadAreas} área(s)`
+                    : undefined
+                }
+              >
+                <AreasSeccion detallado={detallado} />
+              </SeccionTimeline>
+            </FaseCard>
+
+            {/* ---------- FASE 4: EJECUCIÓN ---------- */}
+            <FaseCard
               numero={4}
-              icon={ScrollText}
-              color="text-amber-500 bg-amber-500/10 border-amber-500/30"
-              label="Cartas Límites por Especialidad"
-              descripcion="Documentos técnico-normativos (NC 1134:2012) con el valor límite por especialidad."
-              estado={detallado && detallado.cartasLimites.length > 0 ? 'parcial' : 'pendiente'}
-              detalle={
-                detallado && detallado.cartasLimites.length > 0
-                  ? `${detallado.cartasLimites.length} carta(s)`
-                  : undefined
-              }
+              titulo="Ejecución"
+              descripcion="Certificaciones, actas de revisión, trabajos ocultos, paralizaciones, registro fotográfico y almacén."
+              legalRef="Decreto 327/2014 · Res. 742/2000 MICONS"
+              estado={estadoFase(conformacion, 'EJECUCION')}
+              detalle={detalleFase(conformacion, 'EJECUCION')}
             >
-              <CartasLimitesSeccion
-                objetoId={objetoId}
-                nombreObjeto={nombreObjeto}
-                nombreObra={nombreObra}
-                detallado={detallado}
-              />
-            </SeccionTimeline>
+              <SeccionTimeline
+                icon={FileText}
+                color="text-indigo-500 bg-indigo-500/10 border-indigo-500/30"
+                label="Certificaciones de Obra"
+                descripcion="Certificaciones de obra registradas para este objeto (módulo Certificaciones)."
+                estado={estadoReq('CERTIFICACIONES')}
+                detalle={detalleReq('CERTIFICACIONES')}
+              >
+                <CertificacionesSeccion detallado={detallado} />
+              </SeccionTimeline>
 
-            {/* PASO 5: Áreas de Ejecución */}
-            <SeccionTimeline
+              <SeccionTimeline
+                icon={SearchCheck}
+                color="text-blue-500 bg-blue-500/10 border-blue-500/30"
+                label="Actas de Revisión de Certificaciones"
+                descripcion="Aprobatorias o negativas como proceda, vinculadas a cada certificación revisada."
+                estado={estadoReq('ACTAS_REVISION_CERTIFICACION')}
+                detalle={detalleReq('ACTAS_REVISION_CERTIFICACION')}
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['ACTA_REVISION_CERTIFICACION']}
+                    etiquetaAnadir="Añadir acta de revisión"
+                    requiereResultado
+                    permiteRefCertificacion
+                    certificaciones={(detallado?.certificaciones ?? []).map((c) => ({
+                      id: c.id,
+                      mes: c.mes,
+                      numeroFactura: c.numeroFactura,
+                      totalFactura: c.totalFactura,
+                    }))}
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={Eye}
+                color="text-orange-500 bg-orange-500/10 border-orange-500/30"
+                label="Actas de Trabajos Ocultos y Paralización"
+                descripcion="Trabajos ocultos (según se ejecuten) y paralizaciones de la obra — relacionadas con los paros técnicos del cronograma."
+                estado={
+                  (detallado?.objeto.terminada ?? false) ||
+                  documentos.some((d) => d.tipo === 'ACTA_TRABAJOS_OCULTOS' || d.tipo === 'ACTA_PARALIZACION')
+                    ? 'parcial'
+                    : 'pendiente'
+                }
+                detalle={
+                  documentos.filter(
+                    (d) => d.tipo === 'ACTA_TRABAJOS_OCULTOS' || d.tipo === 'ACTA_PARALIZACION',
+                  ).length > 0
+                    ? `${documentos.filter((d) => d.tipo === 'ACTA_TRABAJOS_OCULTOS').length} ocultos · ${documentos.filter((d) => d.tipo === 'ACTA_PARALIZACION').length} paralización`
+                    : undefined
+                }
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['ACTA_TRABAJOS_OCULTOS', 'ACTA_PARALIZACION']}
+                    etiquetaAnadir="Añadir acta"
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={Camera}
+                color="text-pink-500 bg-pink-500/10 border-pink-500/30"
+                label="Registro Fotográfico"
+                descripcion="Fotos del avance de la obra asociadas al objeto."
+                estado={detallado && detallado.fotos.length > 0 ? 'parcial' : 'pendiente'}
+                detalle={
+                  detallado && detallado.fotos.length > 0
+                    ? `${detallado.fotos.length} foto(s)`
+                    : undefined
+                }
+              >
+                <FotosSeccion detallado={detallado} />
+              </SeccionTimeline>
+
+              <SeccionTimeline
+                icon={Warehouse}
+                color="text-orange-500 bg-orange-500/10 border-orange-500/30"
+                label="Almacén Vinculado"
+                descripcion="Vales de salida y facturas comerciales asociados al objeto."
+                estado={
+                  detallado && (detallado.vales.length > 0 || detallado.facturasComerciales.length > 0)
+                    ? 'parcial'
+                    : 'pendiente'
+                }
+                detalle={
+                  detallado && (detallado.vales.length > 0 || detallado.facturasComerciales.length > 0)
+                    ? `${detallado.vales.length} vale(s) · ${detallado.facturasComerciales.length} factura(s)`
+                    : undefined
+                }
+              >
+                <AlmacenSeccion detallado={detallado} />
+              </SeccionTimeline>
+            </FaseCard>
+
+            {/* ---------- FASE 5: TERMINACIÓN Y ENTREGA ---------- */}
+            <FaseCard
               numero={5}
-              icon={HardHat}
-              color="text-cyan-500 bg-cyan-500/10 border-cyan-500/30"
-              label="Áreas de Ejecución"
-              descripcion="Estructura de áreas y cantidades ejecutadas por tipo de trabajo."
-              estado={detallado && detallado.areasEjecucion.cantidadAreas > 0 ? 'parcial' : 'pendiente'}
-              detalle={
-                detallado && detallado.areasEjecucion.cantidadAreas > 0
-                  ? `${detallado.areasEjecucion.cantidadAreas} área(s)`
-                  : undefined
-              }
+              titulo="Terminación y Entrega"
+              descripcion="Acta de terminación del constructor y acta de terminación y entrega del inversionista al explotador."
+              legalRef="Decreto 327/2014 — Reglamento del Proceso Inversionista"
+              estado={estadoFase(conformacion, 'TERMINACION_ENTREGA')}
+              detalle={detalleFase(conformacion, 'TERMINACION_ENTREGA')}
             >
-              <AreasSeccion detallado={detallado} />
-            </SeccionTimeline>
+              <SeccionTimeline
+                icon={Award}
+                color="text-emerald-500 bg-emerald-500/10 border-emerald-500/30"
+                label="Acta de Terminación de la Obra (Constructor)"
+                descripcion={
+                  detallado?.objeto.terminada
+                    ? `Objeto marcado como terminado${detallado.objeto.fechaFinReal ? ` el ${formatFechaUTC(detallado.objeto.fechaFinReal)}` : ''} — márquelo desde el detalle del objeto.`
+                    : 'Emitida por el constructor al concluir la obra. El objeto aún no está marcado como terminado.'
+                }
+                estado={estadoReq('ACTA_TERMINACION_OBRA')}
+                detalle={detalleReq('ACTA_TERMINACION_OBRA')}
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['ACTA_TERMINACION_OBRA']}
+                    etiquetaAnadir="Añadir acta de terminación"
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
 
-            {/* PASO 6: Certificaciones */}
-            <SeccionTimeline
+              <SeccionTimeline
+                icon={Handshake}
+                color="text-rose-500 bg-rose-500/10 border-rose-500/30"
+                label="Acta de Terminación y Entrega (Inversionista → Explotador)"
+                descripcion={`Emitida por el inversionista hacia el explotador: ${detallado?.objeto.obra.cadenaHotelera ?? 'cadena hotelera'}.`}
+                estado={estadoReq('ACTA_ENTREGA_EXPLOTADOR')}
+                detalle={detalleReq('ACTA_ENTREGA_EXPLOTADOR')}
+              >
+                {expediente ? (
+                  <ActasDocumentosSeccion
+                    expedienteId={expediente.id}
+                    documentos={documentos}
+                    tipos={['ACTA_ENTREGA_EXPLOTADOR']}
+                    etiquetaAnadir="Añadir acta de entrega"
+                  />
+                ) : (
+                  <CargandoSeccion />
+                )}
+              </SeccionTimeline>
+            </FaseCard>
+
+            {/* ---------- DOCUMENTACIÓN COMPLEMENTARIA ---------- */}
+            <FaseCard
               numero={6}
-              icon={FileText}
-              color="text-indigo-500 bg-indigo-500/10 border-indigo-500/30"
-              label="Certificaciones"
-              descripcion="Certificaciones de obra registradas para este objeto."
-              estado={detallado && detallado.certificaciones.length > 0 ? 'parcial' : 'pendiente'}
-              detalle={
-                detallado && detallado.certificaciones.length > 0
-                  ? `${detallado.certificaciones.length} certificación(es)`
-                  : undefined
-              }
+              titulo="Documentación Complementaria"
+              descripcion="Planos, licencias, especificaciones técnicas, cronogramas históricos y otros documentos de apoyo del expediente."
+              estado={documentos.some(
+                (d) => d.tipo === 'PLANO' || d.tipo === 'LICENCIA' || d.tipo === 'OTRO',
+              ) ? 'parcial' : 'pendiente'}
+              detalle={`${documentos.length} documento(s) en total`}
             >
-              <CertificacionesSeccion detallado={detallado} />
-            </SeccionTimeline>
-
-            {/* PASO 7: Registro Fotográfico */}
-            <SeccionTimeline
-              numero={7}
-              icon={Camera}
-              color="text-pink-500 bg-pink-500/10 border-pink-500/30"
-              label="Registro Fotográfico"
-              descripcion="Fotos del avance de la obra asociadas al objeto."
-              estado={detallado && detallado.fotos.length > 0 ? 'parcial' : 'pendiente'}
-              detalle={
-                detallado && detallado.fotos.length > 0
-                  ? `${detallado.fotos.length} foto(s)`
-                  : undefined
-              }
-            >
-              <FotosSeccion detallado={detallado} />
-            </SeccionTimeline>
-
-            {/* PASO 8: Almacén Vinculado */}
-            <SeccionTimeline
-              numero={8}
-              icon={Warehouse}
-              color="text-orange-500 bg-orange-500/10 border-orange-500/30"
-              label="Almacén Vinculado"
-              descripcion="Vales de salida y facturas comerciales asociados al objeto."
-              estado={
-                detallado && (detallado.vales.length > 0 || detallado.facturasComerciales.length > 0)
-                  ? 'parcial'
-                  : 'pendiente'
-              }
-              detalle={
-                detallado && (detallado.vales.length > 0 || detallado.facturasComerciales.length > 0)
-                  ? `${detallado.vales.length} vale(s) · ${detallado.facturasComerciales.length} factura(s)`
-                  : undefined
-              }
-            >
-              <AlmacenSeccion detallado={detallado} />
-            </SeccionTimeline>
+              <SeccionTimeline
+                icon={FileCheck2}
+                color="text-muted-foreground bg-muted/20 border-border"
+                label="Documentos del Expediente"
+                descripcion="Documentos complementarios del objeto de obra (no evaluativos)."
+                estado={
+                  documentos.length === 0
+                    ? 'pendiente'
+                    : 'parcial'
+                }
+                detalle={documentos.length > 0 ? `${documentos.length} documento(s)` : undefined}
+              >
+                <DocumentosSeccion expediente={expediente} />
+              </SeccionTimeline>
+            </FaseCard>
           </div>
         </>
       )}
@@ -421,15 +752,30 @@ export function ExpedienteDetalladoScreen({
 }
 
 // ===================================================================
+// Helpers de fase
+// ===================================================================
+
+function estadoFase(conf: ConformacionExpediente, clave: string): EstadoSeccion {
+  const fase = conf.fases.find((f) => f.clave === clave)
+  return (fase?.estado.toLowerCase() ?? 'pendiente') as EstadoSeccion
+}
+
+function detalleFase(conf: ConformacionExpediente, clave: string): string | undefined {
+  const fase = conf.fases.find((f) => f.clave === clave)
+  if (!fase) return undefined
+  if (fase.pendientesObligatorios > 0) {
+    return `${fase.pendientesObligatorios} pendiente(s)`
+  }
+  return 'Completa'
+}
+
+// ===================================================================
 // Subcomponentes de apoyo
 // ===================================================================
 
-function CargandoSeccion() {
-  return (
-    <div className="py-4 text-center">
-      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground mx-auto" />
-    </div>
-  )
+function formatoMoneda(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—'
+  return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' CUP'
 }
 
 function KPIFinanciero({
@@ -459,651 +805,6 @@ function KPIFinanciero({
         )}
       </CardContent>
     </Card>
-  )
-}
-
-// === Envoltorio visual de cada paso de la cronología ===
-function SeccionTimeline({
-  numero,
-  icon: Icon,
-  color,
-  label,
-  descripcion,
-  estado,
-  detalle,
-  children,
-}: {
-  numero: number
-  icon: LucideIcon
-  color: string
-  label: string
-  descripcion: string
-  estado: EstadoSeccion
-  detalle?: string
-  children: ReactNode
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="relative sm:pl-16"
-    >
-      {/* Nodo numerado sobre la línea */}
-      <div
-        className={cn(
-          'hidden sm:flex absolute left-0 top-4 h-14 w-14 rounded-2xl border items-center justify-center z-10 font-display text-lg font-bold bg-background',
-          color,
-        )}
-        aria-hidden
-      >
-        {numero}
-      </div>
-
-      <Card className="glass border-border/50 overflow-hidden">
-        <div className="flex items-start gap-3 p-4 pb-3">
-          <div className={cn('h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0 sm:hidden', color)}>
-            <Icon className="h-4.5 w-4.5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-mono text-muted-foreground">
-                Paso {numero}
-              </span>
-              <BadgeEstado estado={estado} detalle={detalle} />
-            </div>
-            <p className="font-medium text-sm mt-0.5">{label}</p>
-            <p className="text-[10px] text-muted-foreground/70">
-              {descripcion}
-            </p>
-          </div>
-        </div>
-        <div className="px-4 pb-4 border-t border-border/30 pt-4 bg-muted/5">
-          {children}
-        </div>
-      </Card>
-    </motion.div>
-  )
-}
-
-// ===================================================================
-// Sección PASO 3: Documentos del Expediente
-// ===================================================================
-
-function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem | null | undefined }) {
-  const { offline } = usePuedeEscribir()
-  const agregar = useAgregarDocumento()
-  const eliminar = useEliminarDocumento()
-  const [dialogOpen, setDialogOpen] = useState(false)
-  // Visor in-app: índice del documento visible (null = cerrado)
-  const [visorIdx, setVisorIdx] = useState<number | null>(null)
-
-  const [tipo, setTipo] = useState<TipoDocumentoExpediente>('ACTA_INICIO')
-  const [titulo, setTitulo] = useState('')
-  const [descripcion, setDescripcion] = useState('')
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0])
-  const [archivo, setArchivo] = useState<File | null>(null)
-
-  const documentos = (expediente?.documentos ?? [])
-    .slice()
-    .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
-
-  // Documentos con archivo adjunto, para el visor in-app (con
-  // navegación ←/→ entre todos los archivos del expediente).
-  const docsConArchivo = documentos.filter((d) => d.url)
-
-  const limpiarFormulario = () => {
-    setTipo('ACTA_INICIO')
-    setTitulo('')
-    setDescripcion('')
-    setFecha(new Date().toISOString().split('T')[0])
-    setArchivo(null)
-  }
-
-  const handleAgregar = async () => {
-    if (!expediente || !titulo.trim()) {
-      toast.error('El título del documento es obligatorio')
-      return
-    }
-    try {
-      await agregar.mutateAsync({
-        expedienteId: expediente.id,
-        tipo,
-        titulo: titulo.trim(),
-        descripcion: descripcion || undefined,
-        fecha,
-        archivo,
-      })
-      toast.success('Documento agregado al expediente')
-      setDialogOpen(false)
-      limpiarFormulario()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Error al agregar documento')
-    }
-  }
-
-  const handleEliminar = async (docId: string, docTitulo: string) => {
-    if (!expediente) return
-    try {
-      await eliminar.mutateAsync({ expedienteId: expediente.id, docId })
-      toast.success(`Documento "${docTitulo}" eliminado`)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Error al eliminar')
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          {documentos.length === 0
-            ? 'Aún no hay documentos. Agregue actas, planos, licencias, etc.'
-            : `${documentos.length} documento(s) archivado(s) en el expediente.`}
-        </p>
-        {!offline && expediente && (
-          <Button size="sm" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            Añadir documento
-          </Button>
-        )}
-      </div>
-
-      {documentos.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/60 p-5 text-center">
-          <FileCheck2 className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
-          <p className="text-xs text-muted-foreground">
-            Los documentos aparecerán aquí a medida que se vayan creando.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-          {documentos.map((doc) => {
-            const Icon = iconTipoDoc(doc.tipo)
-            return (
-              <div
-                key={doc.id}
-                className="flex items-start gap-3 rounded-lg border border-border/50 bg-card/60 p-3"
-              >
-                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <Icon className="h-4 w-4 text-primary" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-medium truncate">{doc.titulo}</p>
-                    <Badge variant="outline" className="text-[9px] shrink-0">
-                      {labelTipoDoc(doc.tipo)}
-                    </Badge>
-                  </div>
-                  {doc.descripcion && (
-                    <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
-                      {doc.descripcion}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-3 mt-1 flex-wrap">
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      {formatFechaUTC(doc.fecha)}
-                    </span>
-                    {doc.url && (
-                      <>
-                        <a
-                          href={doc.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] text-primary hover:underline flex items-center gap-1"
-                        >
-                          {doc.nombreArchivo ?? 'Ver archivo'}
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                        <button
-                          type="button"
-                          className="text-[10px] text-primary hover:text-primary/70 flex items-center gap-0.5"
-                          onClick={() => setVisorIdx(docsConArchivo.findIndex((d) => d.id === doc.id))}
-                          title="Ver en la aplicación"
-                        >
-                          <Eye className="h-3 w-3" />
-                          Ver
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-                {!offline && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500 flex-shrink-0"
-                    onClick={() => handleEliminar(doc.id, doc.titulo)}
-                    disabled={eliminar.isPending}
-                    aria-label={`Eliminar documento ${doc.titulo}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Visor in-app de los archivos del expediente (PDF/imagen) */}
-      <VisorAdjuntos
-        adjuntos={docsConArchivo.map((d) => ({
-          id: d.id,
-          url: d.url!,
-          nombre: d.nombreArchivo ?? d.titulo,
-          mimeType: adivinarMimeType(d.nombreArchivo ?? d.url!),
-          createdAt: d.fecha,
-        }))}
-        indice={visorIdx}
-        onIndiceChange={setVisorIdx}
-      />
-
-      {/* Diálogo: añadir documento */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Añadir documento al expediente</DialogTitle>
-            <DialogDescription>
-              Registra un documento del objeto (acta, plano, licencia, etc.) con archivo opcional.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="doc-tipo">Tipo de documento</Label>
-              <Select value={tipo} onValueChange={(v) => setTipo(v as TipoDocumentoExpediente)}>
-                <SelectTrigger id="doc-tipo" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TIPOS_DOCUMENTO.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      {t.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="doc-titulo">Título *</Label>
-              <Input
-                id="doc-titulo"
-                value={titulo}
-                onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Ej: Acta de inicio de obra"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="doc-descripcion">Descripción</Label>
-              <Textarea
-                id="doc-descripcion"
-                value={descripcion}
-                onChange={(e) => setDescripcion(e.target.value)}
-                placeholder="Detalles del documento (opcional)"
-                rows={2}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="doc-fecha">Fecha del documento</Label>
-              <Input
-                id="doc-fecha"
-                type="date"
-                value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="doc-archivo">Archivo (PDF o imagen, opcional)</Label>
-              <Input
-                id="doc-archivo"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp,image/gif"
-                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-              />
-              {archivo && (
-                <p className="text-[10px] text-muted-foreground">
-                  {archivo.name} ({(archivo.size / 1024).toFixed(0)} KB) — se subirá a la nube al guardar.
-                </p>
-              )}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDialogOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleAgregar} disabled={agregar.isPending || !titulo.trim()}>
-              {agregar.isPending ? (
-                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
-              ) : (
-                <><Plus className="h-3.5 w-3.5 mr-1.5" /> Añadir documento</>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-// ===================================================================
-// Sección PASO 4: Cartas Límites (resumen + gestión embebida)
-// ===================================================================
-
-function CartasLimitesSeccion({
-  objetoId,
-  nombreObjeto,
-  nombreObra,
-  detallado,
-}: {
-  objetoId: string
-  nombreObjeto: string
-  nombreObra: string
-  detallado: ExpedienteDetalladoData | undefined
-}) {
-  const [gestionando, setGestionando] = useState(false)
-  const cartas = detallado?.cartasLimites ?? []
-
-  if (!detallado) return <CargandoSeccion />
-
-  if (cartas.length === 0 && !gestionando) {
-    return (
-      <div className="space-y-3">
-        <div className="rounded-lg border border-dashed border-border/60 p-5 text-center">
-          <ScrollText className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
-          <p className="text-xs text-muted-foreground">
-            Sin cartas límites registradas. Créelas para controlar el gasto por especialidad.
-          </p>
-          <Button size="sm" variant="outline" className="mt-3" onClick={() => setGestionando(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            Crear cartas límites
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  if (!gestionando) {
-    return (
-      <div className="space-y-3">
-        {/* Resumen por especialidad */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {cartas.map((c) => (
-            <div
-              key={c.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-card/60 px-3 py-2"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-medium truncate">{c.titulo}</p>
-                <p className="text-[10px] text-muted-foreground">
-                  {c.especialidad} · {c.cantidadItems} partida(s) · {c.moneda}
-                </p>
-              </div>
-              <p className="text-xs font-mono font-bold flex-shrink-0">
-                {new Intl.NumberFormat('es-CU', { maximumFractionDigits: 2 }).format(c.valorTotal)}
-              </p>
-            </div>
-          ))}
-        </div>
-        <Button size="sm" variant="outline" onClick={() => setGestionando(true)}>
-          <ChevronRight className="h-3.5 w-3.5 mr-1" />
-          Gestionar cartas límites
-        </Button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      <CartasLimitesPanel
-        objetoObraId={objetoId}
-        nombreObjeto={nombreObjeto}
-        nombreObra={nombreObra}
-      />
-      <Button size="sm" variant="ghost" onClick={() => setGestionando(false)}>
-        Ocultar gestión
-      </Button>
-    </div>
-  )
-}
-
-// ===================================================================
-// Sección PASO 5: Áreas de Ejecución (resumen)
-// ===================================================================
-
-function AreasSeccion({ detallado }: { detallado: ExpedienteDetalladoData | undefined }) {
-  if (!detallado) return <CargandoSeccion />
-  const { cantidadAreas, valorTotal, tiposTrabajo } = detallado.areasEjecucion
-
-  if (cantidadAreas === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border/60 p-5 text-center">
-        <HardHat className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
-        <p className="text-xs text-muted-foreground">
-          Sin áreas de ejecución. Se crean desde el detalle del objeto de obra.
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        <div className="rounded-lg border border-border/50 bg-card/60 px-3 py-2">
-          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Áreas raíz</p>
-          <p className="text-sm font-mono font-bold">{cantidadAreas}</p>
-        </div>
-        <div className="rounded-lg border border-border/50 bg-card/60 px-3 py-2">
-          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Valor ejecutado</p>
-          <p className="text-sm font-mono font-bold">{formatCUP(valorTotal)}</p>
-        </div>
-        <div className="rounded-lg border border-border/50 bg-card/60 px-3 py-2 col-span-2 sm:col-span-1">
-          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Tipos de trabajo</p>
-          <p className="text-sm font-mono font-bold">{tiposTrabajo.length}</p>
-        </div>
-      </div>
-      {tiposTrabajo.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {tiposTrabajo.map((t) => (
-            <Badge key={t} variant="outline" className="text-[10px]">
-              {t}
-            </Badge>
-          ))}
-        </div>
-      )}
-      <p className="text-[10px] text-muted-foreground">
-        Gestione el árbol de áreas y cantidades desde el detalle del objeto de obra (módulo Obras).
-      </p>
-    </div>
-  )
-}
-
-// ===================================================================
-// Sección PASO 6: Certificaciones (resumen)
-// ===================================================================
-
-function CertificacionesSeccion({ detallado }: { detallado: ExpedienteDetalladoData | undefined }) {
-  if (!detallado) return <CargandoSeccion />
-  const certificaciones = detallado.certificaciones
-
-  if (certificaciones.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border/60 p-5 text-center">
-        <FileText className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
-        <p className="text-xs text-muted-foreground">
-          Sin certificaciones registradas. Se crean desde el módulo Presupuestos → Certificaciones.
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-      {certificaciones.map((c) => (
-        <div
-          key={c.id}
-          className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-card/60 px-3 py-2"
-        >
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-xs font-medium">{c.mes}</p>
-              {c.numeroFactura && (
-                <span className="text-[10px] text-muted-foreground">Factura {c.numeroFactura}</span>
-              )}
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              {formatFechaUTC(c.fecha)}
-              {c.constructorNombre ? ` · ${c.constructorNombre}` : ''}
-            </p>
-          </div>
-          <div className="text-right flex-shrink-0">
-            <p className="text-xs font-mono font-bold">{formatCUP(c.totalFactura)}</p>
-            <Badge
-              variant="outline"
-              className={cn(
-                'text-[9px]',
-                c.pagada
-                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                  : 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-              )}
-            >
-              {c.pagada ? 'Pagada' : 'Pendiente'}
-            </Badge>
-          </div>
-        </div>
-      ))}
-      <p className="text-[10px] text-muted-foreground">
-        Gestione certificaciones y pagos desde el módulo Presupuestos → Certificaciones.
-      </p>
-    </div>
-  )
-}
-
-// ===================================================================
-// Sección PASO 7: Registro Fotográfico (resumen)
-// ===================================================================
-
-function FotosSeccion({ detallado }: { detallado: ExpedienteDetalladoData | undefined }) {
-  if (!detallado) return <CargandoSeccion />
-  const fotos = detallado.fotos
-
-  if (fotos.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border/60 p-5 text-center">
-        <Camera className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
-        <p className="text-xs text-muted-foreground">
-          Sin fotos registradas. Suba fotos desde el módulo Fotos de Obras.
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-        {fotos.map((f) => (
-          <a
-            key={f.id}
-            href={f.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative aspect-square rounded-lg overflow-hidden border border-border/50"
-            title={f.descripcion ?? f.nombre}
-          >
-            <img
-              src={f.url}
-              alt={f.descripcion ?? f.nombre}
-              className="h-full w-full object-cover transition-transform group-hover:scale-105"
-              loading="lazy"
-            />
-            <span className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[8px] px-1 py-0.5 truncate">
-              {f.periodo}
-            </span>
-          </a>
-        ))}
-      </div>
-      <p className="text-[10px] text-muted-foreground">
-        Mostrando las últimas {fotos.length} foto(s). Suba más desde el módulo Fotos de Obras.
-      </p>
-    </div>
-  )
-}
-
-// ===================================================================
-// Sección PASO 8: Almacén Vinculado (vales + facturas comerciales)
-// ===================================================================
-
-function AlmacenSeccion({ detallado }: { detallado: ExpedienteDetalladoData | undefined }) {
-  if (!detallado) return <CargandoSeccion />
-  const { vales, facturasComerciales } = detallado
-
-  if (vales.length === 0 && facturasComerciales.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border/60 p-5 text-center">
-        <Warehouse className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
-        <p className="text-xs text-muted-foreground">
-          Sin vales ni facturas comerciales asociados. Se crean desde el módulo Almacén.
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-4">
-      {vales.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
-            Vales de salida ({vales.length})
-          </p>
-          {vales.map((v) => (
-            <div
-              key={v.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-card/60 px-3 py-2"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-medium">
-                  {formatFechaUTC(v.fecha)}
-                  {v.clienteNombre ? ` · ${v.clienteNombre}` : ''}
-                </p>
-                {v.observaciones && (
-                  <p className="text-[10px] text-muted-foreground truncate">{v.observaciones}</p>
-                )}
-              </div>
-              <Badge variant="outline" className="text-[9px] flex-shrink-0">
-                {v.estado}
-              </Badge>
-            </div>
-          ))}
-        </div>
-      )}
-      {facturasComerciales.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
-            Facturas comerciales ({facturasComerciales.length})
-          </p>
-          {facturasComerciales.map((f) => (
-            <div
-              key={f.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-card/60 px-3 py-2"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-medium">
-                  {formatFechaUTC(f.fecha)}
-                  {f.clienteNombre ? ` · ${f.clienteNombre}` : ''}
-                </p>
-                {f.observaciones && (
-                  <p className="text-[10px] text-muted-foreground truncate">{f.observaciones}</p>
-                )}
-              </div>
-              <Badge variant="outline" className="text-[9px] flex-shrink-0">
-                {f.estado}
-              </Badge>
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="text-[10px] text-muted-foreground">
-        Gestione la cadena vale → oferta → factura desde el módulo Almacén.
-      </p>
-    </div>
   )
 }
 

@@ -24,9 +24,47 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.34.0'
+export const VERSION_ACTUAL = '1.35.0'
 
 export const VERSIONES: VersionInfo[] = [
+  // === v1.35.0 — Actual ===
+  {
+    version: '1.35.0',
+    fecha: '2026-10-07',
+    titulo: 'Expediente digital e impreso del objeto de obra: conformación completa por fases',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'EL EXPEDIENTE SE ORGANIZA POR FASES DEL PROCESO INVERSIONISTA CUBANO (Decreto 327/2014). La pantalla de expediente detallado se reestructura en 5 fases: F1 SELECCIÓN DEL CONTRATISTA (solicitud de servicio, solicitudes de oferta y comunicaciones del inversionista), F2 CONTRATACIÓN (contrato de ejecución y dictámenes técnicos), F3 DESIGNACIÓN E INICIO (representantes designados, acta de inicio, libro de obra, cartas límites y áreas), F4 EJECUCIÓN (certificaciones, actas de revisión, trabajos ocultos, paralización, fotos y almacén) y F5 TERMINACIÓN Y ENTREGA (acta del constructor y acta de entrega al explotador). Cada fase muestra su marco normativo y su estado; la cabecera muestra el PORCENTAJE DE CONFORMACIÓN con barra de progreso sobre los requisitos obligatorios.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SOLICITUDES DE OFERTA (licitación): el inversionista presenta la solicitud a un MÍNIMO DE 3 CONSTRUCTORES; cada oferta se registra con constructor vinculado al módulo Configuración (o manual con NIT), fechas de solicitud y de oferta, valor y plazo ofertados, observaciones y su documento anexo (imagen o PDF). El inversionista ACEPTA una — con la opción de propagar el constructor (y su NIT) al objeto de obra — y marca las demás como NEGATIVAS, bien identificadas con su color y estado. Regla de negocio garantizada en servidor: SOLO UNA OFERTA ACEPTADA por expediente. A partir de la aceptada comienza la conformación del expediente.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'NUEVOS DOCUMENTOS DE CONFORMACIÓN: comunicaciones de aceptación y negación de ofertas; DICTAMENES TÉCNICOS de la oferta de contrato con resultado APROBATORIO/NEGATIVO (varios negativos hasta solventar los problemas, el aprobatorio cierra el ciclo); actas de TRABAJOS OCULTOS; actas de PARALIZACIÓN (relacionadas con los paros técnicos del cronograma); actas de REVISIÓN DE CERTIFICACIONES con resultado y VÍNCULO directo a la certificación revisada del módulo Certificaciones; ACTA DE TERMINACIÓN de la obra emitida por el constructor (vinculada al marcador de terminado y fechaFinReal del objeto); y ACTA DE TERMINACIÓN Y ENTREGA del inversionista hacia el explotador (muestra la cadena hotelera de la obra). Todos anexan imagen o PDF con número y fecha.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'REPRESENTANTES DESIGNADOS: un documento por el INVERSIONISTA y otro por el CONSTRUCTOR para la atención y control del objeto de obra, cada uno con entidad vinculada a Configuración, representante, cargo, fecha y su documento anexo. LIBRO DE OBRA (Resolución No. 742 de 2000 del MICONS, Reglamento del Libro de Obra, GOC-2000-850-O61): registro de anotaciones con FOLIO consecutivo automático asignado en servidor, fecha, texto y responsable, con foto opcional de la página del libro físico; la sección muestra el marco legal cubano que lo ampara.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'EXPEDIENTE IMPRESO: botón «Expediente impreso» que genera el PDF completo del expediente — identificación del objeto, checklist de conformación por fases con marco normativo, ofertas de la licitación con sus estados, contrato y dictámenes, representantes, libro de obra con todas sus anotaciones, certificaciones y actas, actas de terminación/entrega e inventario de documentos anexos. VÍNCULOS CRUZADOS: el detalle del objeto de obra (módulo Obras) ahora muestra la tarjeta «Expediente de Obra» con la conformación por fases; las tarjetas del panel de expedientes muestran el % de conformación y el estado de cada fase; aceptar una oferta actualiza el constructor del objeto; el acta de inicio se vincula a la fecha de inicio del cronograma y la de terminación al estado de terminado.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'DOMINIO PURO expediente-obra.ts compartido web + escritorio: catálogo de documentos con etiquetas/fases/evaluativos, 5 fases con marco normativo cubano, calcularConformacionExpediente() (checklist y % sobre obligatorios), reglas de ofertas (una aceptada, mínimo 3), evaluación de dictámenes (negativos → aprobatorio) y folios consecutivos del libro de obra. Esquema: 3 modelos nuevos (SolicitudOferta, RepresentanteDesignado, AnotacionLibroObra con folio único por expediente), DocumentoExpediente extendido (resultado, número, vínculo a certificación) y 8 tipos de documento nuevos. 6 rutas API nuevas con SEC-02 y subida a Cloudinary; tests de dominio incluidos.',
+      },
+    ],
+  },
   // === v1.34.0 — Actual ===
   {
     version: '1.34.0',

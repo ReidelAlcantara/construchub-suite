@@ -58,6 +58,9 @@ model Usuario {
   actividadesCronograma  ActividadCronograma[]
   importacionesCronograma ImportacionCronograma[]
   lineasBaseCronograma    LineaBaseCronograma[]
+  solicitudesOferta       SolicitudOferta[]
+  representantesDesignados RepresentanteDesignado[]
+  anotacionesLibroObra    AnotacionLibroObra[]
 
   @@index([rol])
   @@index([activo])
@@ -99,6 +102,9 @@ model EjercicioContable {
   actividadesCronograma    ActividadCronograma[]
   importacionesCronograma  ImportacionCronograma[]
   lineasBaseCronograma    LineaBaseCronograma[]
+  solicitudesOferta       SolicitudOferta[]
+  representantesDesignados RepresentanteDesignado[]
+  anotacionesLibroObra    AnotacionLibroObra[]
 
   @@index([activo])
 }
@@ -1374,6 +1380,9 @@ model CertificacionObra {
   constructorItem     ConfiguracionItem? @relation("CertificacionConstructor", fields: [constructorId], references: [id], onDelete: SetNull)
   elaboradoPor        ConfiguracionItem? @relation("CertificacionElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
   aprobadoPor         ConfiguracionItem? @relation("CertificacionAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  // v1.35.0: actas de revisión de certificación del expediente que
+  // revisan esta certificación (resultado aprobatorio/negativo).
+  actasRevision       DocumentoExpediente[]
   ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
@@ -1455,6 +1464,13 @@ enum EstadoExpediente {
   CERRADO
 }
 
+/** Resultado de un documento evaluativo (dictámenes, actas de revisión). */
+enum ResultadoDocumento {
+  N_A
+  APROBATORIO
+  NEGATIVO
+}
+
 enum TipoDocumentoExpediente {
   CONTRATO
   SOLICITUD_TRABAJO
@@ -1471,6 +1487,30 @@ enum TipoDocumentoExpediente {
   PRESUPUESTO
   LIQUIDACION
   OTRO
+
+  // === v1.35.0: conformación completa del expediente de obra ===
+  // (proceso inversionista cubano — Decreto 327/2014)
+  COMUNICACION_ACEPTACION_OFERTA // Inversionista → constructor: oferta aceptada
+  COMUNICACION_NEGACION_OFERTA   // Inversionista → constructor: oferta negada
+  DICTAMEN_TECNICO               // Dictamen técnico de la oferta de contrato (aprobatorio/negativo)
+  ACTA_TRABAJOS_OCULTOS          // Acta de trabajos ocultos (enterrados antes de inspección)
+  ACTA_PARALIZACION              // Acta de paralización de la obra
+  ACTA_REVISION_CERTIFICACION    // Acta de revisión de certificación (aprobatoria/negativa)
+  ACTA_TERMINACION_OBRA          // Acta de terminación emitida por el constructor
+  ACTA_ENTREGA_EXPLOTADOR        // Acta de terminación y entrega del inversionista al explotador
+}
+
+/** Estado de una solicitud de oferta a un constructor (licitación). */
+enum EstadoOferta {
+  EN_EVALUACION // Presentada, pendiente de decisión del inversionista
+  ACEPTADA      // La seleccionada (solo puede haber UNA por expediente)
+  NEGATIVA      // No seleccionada por el inversionista
+}
+
+/** Rol de la entidad que designa un representante para la obra. */
+enum RolRepresentante {
+  INVERSIONISTA // Representante del inversionista (atención y control)
+  CONSTRUCTOR   // Representante del constructor (atención y control)
 }
 
 model ExpedienteObra {
@@ -1510,6 +1550,9 @@ model ExpedienteObra {
 
   objetoObra      ObjetoObra          @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
   documentos      DocumentoExpediente[]
+  solicitudesOferta       SolicitudOferta[]
+  representantesDesignados RepresentanteDesignado[]
+  anotacionesLibroObra    AnotacionLibroObra[]
 
   @@index([estado])
 }
@@ -1528,12 +1571,154 @@ model DocumentoExpediente {
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
 
+  // === v1.35.0: campos de la conformación del expediente ===
+  // resultado: para documentos evaluativos — DICTAMEN_TECNICO y
+  // ACTA_REVISION_CERTIFICACION pueden ser NEGATIVOS (repetibles hasta
+  // solventar los problemas) o APROBATORIOS (el que cierra el ciclo).
+  // N_A para el resto de los documentos.
+  resultado       ResultadoDocumento @default(N_A)
+  // numero: número del acta/dictamen según el consecutivo del documento
+  // físico anexado (ej. "Dictamen Técnico No. 2").
+  numero          String?
+  // refCertificacionId: vínculo del ACTA_REVISION_CERTIFICACION con la
+  // certificación de obra que revisa (módulo Certificaciones).
+  refCertificacionId String?
+
   expediente      ExpedienteObra    @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
   ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  certificacion   CertificacionObra? @relation(fields: [refCertificacionId], references: [id], onDelete: SetNull)
 
   @@index([expedienteId])
   @@index([tipo, expedienteId])
+  @@index([ejercicioId])
+  @@index([refCertificacionId])
+}
+
+// ===================================================================
+// v1.35.0: SOLICITUD DE OFERTA (licitación de constructores)
+// ===================================================================
+// El inversionista presenta la Solicitud de Oferta a un mínimo de
+// TRES constructores; cada uno presenta su oferta (se anexa como
+// imagen o PDF). El inversionista selecciona UNA (ACEPTADA) y las
+// demás quedan como NEGATIVA, bien identificadas. A partir de la
+// oferta aceptada comienza la conformación del expediente.
+// El constructor se vincula con el módulo Configuración
+// (ConfiguracionItem tipo CONSTRUCTOR) para trazabilidad total.
+// ===================================================================
+
+model SolicitudOferta {
+  id              String       @id @default(cuid())
+  expedienteId    String
+  // Vínculo con Configuración (constructores registrados). Nullable:
+  // se permite un constructor no registrado aún (queda el nombre).
+  constructorItemId String?
+  constructorNombre String     // Nombre del constructor en el momento
+  constructorNit    String?    // NIT del constructor (identificación tributaria)
+
+  fechaSolicitud  DateTime?    // Fecha en que el inversionista emite la solicitud
+  fechaOferta     DateTime?    // Fecha en que el constructor presenta la oferta
+  valorOfertado   Decimal?     @db.Decimal(14, 2) // Valor ofertado (CUP)
+  plazoOfertado   Int?         // Plazo ofertado en días
+  estado          EstadoOferta @default(EN_EVALUACION)
+  observaciones   String?
+
+  // Documento anexado (oferta presentada — PDF o foto)
+  docUrl          String?
+  docNombre       String?
+  docPublicId     String?
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  expediente  ExpedienteObra   @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([expedienteId])
+  @@index([ejercicioId])
+  @@index([estado, expedienteId])
+}
+
+// ===================================================================
+// v1.35.0: REPRESENTANTE DESIGNADO (atención y control de la obra)
+// ===================================================================
+// Documento de designación de representantes: uno presentado por el
+// INVERSIONISTA y otro por el CONSTRUCTOR, para la atención y
+// control del objeto de obra. Cada designación anexa su documento
+// (PDF o foto) y se vincula con la entidad de Configuración.
+// ===================================================================
+
+model RepresentanteDesignado {
+  id              String           @id @default(cuid())
+  expedienteId    String
+  rol             RolRepresentante
+  // Vínculo con Configuración: ENTIDAD_INVERSIONISTA/CLIENTE para el
+  // inversionista; CONSTRUCTOR para el constructor. Nullable.
+  entidadItemId   String?
+  entidadNombre   String           // Nombre de la entidad que designa
+  representanteNombre String       // Nombre del representante designado
+  cargo           String?          // Cargo del representante
+  fechaDesignacion DateTime?       // Fecha del documento de designación
+
+  // Documento de designación anexado (PDF o foto)
+  docUrl          String?
+  docNombre       String?
+  docPublicId     String?
+
+  observaciones   String?
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  expediente  ExpedienteObra   @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([expedienteId])
+  @@index([ejercicioId])
+  @@index([rol, expedienteId])
+}
+
+// ===================================================================
+// v1.35.0: LIBRO DE OBRA — registro de anotaciones
+// ===================================================================
+// Modelo de Libro de Obra cubano: Resolución No. 742 de 2000 del
+// MICONS (Reglamento del Libro de Obra, GOC-2000-850-O61), que
+// establece los procedimientos que aseguran el registro de la
+// actividad que se desarrolla en la ejecución de una obra. Cada
+// anotación lleva su FOLIO consecutivo dentro del expediente, la
+// fecha, el texto de la anotación y quién la realiza; puede anexar
+// una foto de la página del libro físico.
+// ===================================================================
+
+model AnotacionLibroObra {
+  id              String   @id @default(cuid())
+  expedienteId    String
+  folio           Int      // Consecutivo dentro del expediente (asignado al crear)
+  fecha           DateTime // Fecha de la anotación
+  descripcion     String   // Texto de la anotación
+  realizadaPorNombre String // Quién realiza la anotación (usuario de la app)
+
+  // Foto/escaneo opcional de la página del libro físico
+  adjuntoUrl      String?
+  adjuntoNombre   String?
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  expediente  ExpedienteObra   @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([expedienteId, folio])
+  @@index([expedienteId])
   @@index([ejercicioId])
 }
 
