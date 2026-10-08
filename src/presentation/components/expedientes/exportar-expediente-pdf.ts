@@ -6,7 +6,9 @@
 //   - Cabecera de marca + datos del objeto/obra/constructor/inversionista
 //   - Estado de CONFORMACIÓN por fases del proceso inversionista
 //     (checklist con estado de cada requisito y su marco normativo)
-//   - Fase 1: solicitudes de oferta (licitación) con estados
+//   - Fase 1: solicitudes de oferta (licitación) con estados y
+//     COMPARACIÓN LADO A LADO (v1.37.0): matriz constructor contra
+//     constructor con mejor precio y menor plazo destacados
 //   - Fase 2: contrato y dictámenes técnicos (aprobatorios/negativos)
 //   - Fase 3: representantes designados, acta de inicio y Libro de
 //     Obra (Res. 742/2000 MICONS) con sus anotaciones
@@ -15,6 +17,12 @@
 //   - Fase 5: actas de terminación y entrega al explotador
 //   - Inventario completo de documentos anexos (con su URL de
 //     Cloudinary para descargar el original)
+//   - GALERÍA DE MINIATURAS (v1.37.0): todos los anexos del
+//     expediente (ofertas, contrato, dictámenes, actas,
+//     representantes, libro de obra) embebidos como miniaturas en el
+//     PDF — las imágenes se cargan de Cloudinary en versión reducida
+//     (w_480, JPEG) y los PDF muestran un icono vectorial — para
+//     verificar visualmente la documentación sin abrir la app
 //   - Pie corporativo con paginación
 // ===================================================================
 
@@ -28,6 +36,7 @@ import type { ExpedienteDetalladoData } from '@/presentation/viewmodels/expedien
 import type { ExpedienteItem } from '@/presentation/viewmodels/expedientes.viewmodel'
 import {
   calcularConformacionExpediente,
+  compararOfertas,
   MARCO_LEGAL_LIBRO_OBRA,
   etiquetaEstadoOferta,
   etiquetaRolRepresentante,
@@ -41,7 +50,193 @@ export interface DatosExpedientePDF {
   expediente: ExpedienteItem
 }
 
-export function generarPDFExpediente({ detallado, expediente }: DatosExpedientePDF): jsPDF {
+// ===================================================================
+// v1.37.0 — MINIATURAS DE ANEXOS (carga previa a la generación)
+// ===================================================================
+
+/** Un anexo del expediente representable en la galería del PDF. */
+interface AdjuntoGaleria {
+  id: string
+  url: string
+  nombre: string
+  subtitulo: string
+  esPdf: boolean
+}
+
+/** Miniatura lista para embeber (dataURL + dimensiones naturales). */
+interface Miniatura {
+  dataUrl: string
+  formato: 'JPEG' | 'PNG'
+  w: number
+  h: number
+}
+
+/** Máximo de miniaturas embebidas (evita PDFs gigantes). */
+const MAX_MINIATURAS_PDF = 48
+
+/**
+ * Detecta si un anexo es PDF: por nombre de archivo, por extensión
+ * de la URL o porque Cloudinary lo subió como recurso raw (en esta
+ * app los PDF van a raw/upload y las imágenes a image/upload).
+ */
+function esAnexoPdf(nombre: string | null | undefined, url: string): boolean {
+  const n = (nombre ?? '').toLowerCase()
+  if (n.endsWith('.pdf')) return true
+  const u = url.toLowerCase().split('?')[0]
+  if (u.endsWith('.pdf')) return true
+  return u.includes('/raw/upload/')
+}
+
+/**
+ * URL de miniatura de Cloudinary: versión reducida (w_480, limitada,
+ * JPEG auto-calidad). Las imágenes se suben como image/upload, así
+ * que admiten transformaciones; si no es Cloudinary, va tal cual.
+ */
+function urlMiniaturaCloudinary(url: string): string {
+  if (!url.includes('/image/upload/')) return url
+  return url.replace('/image/upload/', '/image/upload/w_480,c_limit,q_auto,f_jpg/')
+}
+
+/** Descarga una imagen y la convierte a dataURL (null si falla). */
+async function descargarComoDataUrl(url: string, timeoutMs = 12000): Promise<string | null> {
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' })
+    clearTimeout(timer)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    if (!blob.type.startsWith('image/')) return null
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
+/** Mide el tamaño natural de una imagen a partir de su dataURL. */
+function medirImagen(dataUrl: string): Promise<{ w: number; h: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight })
+    img.onerror = () => resolve(null)
+    img.src = dataUrl
+  })
+}
+
+/**
+ * Recolecta TODOS los anexos del expediente para la galería:
+ * ofertas de la licitación, contrato, documentos de la conformación,
+ * representantes y anotaciones del libro de obra.
+ */
+function recolectarAnexos({ expediente }: DatosExpedientePDF): AdjuntoGaleria[] {
+  const anexos: AdjuntoGaleria[] = []
+
+  // 1) Ofertas de la licitación (Fase 1)
+  for (const o of expediente.solicitudesOferta) {
+    if (!o.docUrl) continue
+    anexos.push({
+      id: `oferta-${o.id}`,
+      url: o.docUrl,
+      nombre: o.docNombre ?? `Oferta — ${o.constructorNombre}`,
+      subtitulo: `Solicitud de Oferta · ${o.constructorNombre} · ${etiquetaEstadoOferta(o.estado)}`,
+      esPdf: esAnexoPdf(o.docNombre, o.docUrl),
+    })
+  }
+
+  // 2) Contrato de ejecución (Fase 2)
+  if (expediente.conDocUrl) {
+    anexos.push({
+      id: 'contrato',
+      url: expediente.conDocUrl,
+      nombre: expediente.conDocNombre ?? 'Contrato de ejecución de obra',
+      subtitulo: 'Contrato de Ejecución de Obra',
+      esPdf: esAnexoPdf(expediente.conDocNombre, expediente.conDocUrl),
+    })
+  }
+
+  // 3) Documentos de la conformación (ordenados por fecha)
+  const docs = expediente.documentos
+    .filter((d) => d.url)
+    .slice()
+    .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime())
+  for (const d of docs) {
+    anexos.push({
+      id: `doc-${d.id}`,
+      url: d.url!,
+      nombre: d.nombreArchivo ?? d.titulo,
+      subtitulo: `${etiquetaTipoDocumento(d.tipo)} · ${formatDate(d.fecha)}`,
+      esPdf: esAnexoPdf(d.nombreArchivo, d.url!),
+    })
+  }
+
+  // 4) Representantes designados (Fase 3)
+  for (const r of expediente.representantesDesignados) {
+    if (!r.docUrl) continue
+    anexos.push({
+      id: `rep-${r.id}`,
+      url: r.docUrl,
+      nombre: r.docNombre ?? `Designación — ${r.representanteNombre}`,
+      subtitulo: `Representante (${etiquetaRolRepresentante(r.rol)}) · ${r.representanteNombre}`,
+      esPdf: esAnexoPdf(r.docNombre, r.docUrl),
+    })
+  }
+
+  // 5) Anotaciones del Libro de Obra (Fase 3)
+  for (const a of expediente.anotacionesLibroObra) {
+    if (!a.adjuntoUrl) continue
+    anexos.push({
+      id: `libro-${a.id}`,
+      url: a.adjuntoUrl,
+      nombre: a.adjuntoNombre ?? `Folio ${a.folio}`,
+      subtitulo: `Libro de Obra · Folio ${a.folio} · ${formatDate(a.fecha)}`,
+      esPdf: esAnexoPdf(a.adjuntoNombre, a.adjuntoUrl),
+    })
+  }
+
+  return anexos
+}
+
+/**
+ * Carga las miniaturas de los anexos de imagen (concurrencia 6,
+ * timeout individual, fallos silenciosos: esos anexos pasan a
+ * marcador de posición). Devuelve mapa id → Miniatura.
+ */
+async function cargarMiniaturas(
+  anexos: AdjuntoGaleria[],
+): Promise<Map<string, Miniatura>> {
+  const imagenes = anexos.filter((a) => !a.esPdf).slice(0, MAX_MINIATURAS_PDF)
+  const mapa = new Map<string, Miniatura>()
+  const CONCURRENCIA = 6
+  for (let i = 0; i < imagenes.length; i += CONCURRENCIA) {
+    const lote = imagenes.slice(i, i + CONCURRENCIA)
+    const resultados = await Promise.all(
+      lote.map(async (a) => {
+        const dataUrl = await descargarComoDataUrl(urlMiniaturaCloudinary(a.url))
+        if (!dataUrl) return null
+        const dims = await medirImagen(dataUrl)
+        if (!dims || dims.w === 0 || dims.h === 0) return null
+        const prefijo = dataUrl.slice(0, 30).toLowerCase()
+        const formato: 'JPEG' | 'PNG' = prefijo.includes('image/png') ? 'PNG' : 'JPEG'
+        if (!prefijo.includes('image/jpeg') && !prefijo.includes('image/png')) return null
+        return { id: a.id, miniatura: { dataUrl, formato, w: dims.w, h: dims.h } }
+      }),
+    )
+    for (const r of resultados) {
+      if (r) mapa.set(r.id, r.miniatura)
+    }
+  }
+  return mapa
+}
+
+export function generarPDFExpediente(
+  { detallado, expediente }: DatosExpedientePDF,
+  miniaturas: Map<string, Miniatura> = new Map(),
+): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const { contentW, margin } = metricasPagina(doc)
 
@@ -192,6 +387,110 @@ export function generarPDFExpediente({ detallado, expediente }: DatosExpedienteP
   )
   if (comunicaciones.length > 0) {
     y = nota(doc, y, `Comunicaciones del inversionista: ${comunicaciones.length} (aceptaciones y negaciones sobre las ofertas presentadas).`)
+  }
+
+  // --- v1.37.0: COMPARACIÓN DE OFERTAS LADO A LADO (matriz) ---
+  if (ofertas.length >= 2) {
+    const cmp = compararOfertas(
+      ofertas.map((o) => ({
+        id: o.id,
+        estado: o.estado,
+        valorOfertado: o.valorOfertado,
+        plazoOfertado: o.plazoOfertado,
+      })),
+    )
+    y = asegurarEspacio(doc, y, 40)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...PDF_C.dark)
+    doc.text('Comparación de ofertas (lado a lado)', margin, y)
+    y += 4.5
+
+    const truncar = (s: string, n: number) =>
+      s.length > n ? s.slice(0, n - 1) + '…' : s
+    const celdaResto = contentW - 34
+    tablaPDF(doc, {
+      startY: y,
+      head: [
+        ['Criterio', ...ofertas.map((o) => truncar(o.constructorNombre, 18))],
+      ],
+      body: [
+        [
+          'Estado',
+          ...ofertas.map((o) => {
+            const c = cmp.porId[o.id]
+            const etiqueta = etiquetaEstadoOferta(o.estado)
+            return c?.esMejorValor && o.estado !== 'ACEPTADA'
+              ? `${etiqueta} · mejor precio`
+              : etiqueta
+          }),
+        ],
+        [
+          'Valor ofertado',
+          ...ofertas.map((o) => {
+            const c = cmp.porId[o.id]
+            const v = o.valorOfertado != null ? formatCUP2(o.valorOfertado) : '—'
+            return c?.esMejorValor ? `${v} *` : v
+          }),
+        ],
+        [
+          'Δ vs. mejor precio',
+          ...ofertas.map((o) => {
+            const c = cmp.porId[o.id]
+            if (c?.esMejorValor) return 'mejor precio'
+            if (c?.deltaValor == null) return '—'
+            return `+${formatCUP2(c.deltaValor)}${c.deltaValorPct != null ? ` (+${c.deltaValorPct}%)` : ''}`
+          }),
+        ],
+        [
+          'Plazo ofertado',
+          ...ofertas.map((o) => {
+            const c = cmp.porId[o.id]
+            const p = o.plazoOfertado != null ? `${o.plazoOfertado} días` : '—'
+            return c?.esMejorPlazo ? `${p} *` : p
+          }),
+        ],
+        [
+          'Δ vs. menor plazo',
+          ...ofertas.map((o) => {
+            const c = cmp.porId[o.id]
+            if (c?.esMejorPlazo) return 'menor plazo'
+            if (c?.deltaPlazo == null) return '—'
+            return `+${c.deltaPlazo} días`
+          }),
+        ],
+        [
+          'Fechas (sol. → ofer.)',
+          ...ofertas.map((o) => {
+            const fs = o.fechaSolicitud ? formatDate(o.fechaSolicitud) : '—'
+            const fo = o.fechaOferta ? formatDate(o.fechaOferta) : '—'
+            return `${fs} → ${fo}`
+          }),
+        ],
+        [
+          'Documento anexo',
+          ...ofertas.map((o) => (o.docNombre ? truncar(o.docNombre, 20) : 'Sin anexo')),
+        ],
+      ],
+      columnStyles: {
+        0: { cellWidth: 34, fontStyle: 'bold' },
+        ...Object.fromEntries(
+          ofertas.map((_, i) => [i + 1, { cellWidth: celdaResto / ofertas.length }]),
+        ),
+      },
+      styles: { fontSize: 6.5, cellPadding: 1.4 },
+      headStyles: { fontSize: 6.5 },
+    })
+    y = finalY(doc) + 3
+    const partesNota: string[] = ['* mejor precio / menor plazo de la licitación.']
+    if (cmp.ahorroPotencial != null && cmp.ahorroPotencial > 0) {
+      partesNota.push(
+        `Ahorro potencial entre la más cara y la más económica: ${formatCUP2(cmp.ahorroPotencial)}` +
+          (cmp.ahorroPotencialPct != null ? ` (${cmp.ahorroPotencialPct}%)` : '') +
+          '. La selección final corresponde al inversionista.',
+      )
+    }
+    y = nota(doc, y, partesNota.join(' '))
   }
 
   // ===================== FASE 2: CONTRATO Y DICTÁMENES =====================
@@ -429,6 +728,28 @@ export function generarPDFExpediente({ detallado, expediente }: DatosExpedienteP
     )
   }
 
+  // ===================== GALERÍA DE MINIATURAS (v1.37.0) =====================
+  const anexosGaleria = recolectarAnexos({ detallado, expediente })
+  if (anexosGaleria.length > 0) {
+    y = tituloSeccion(doc, y, 9, 'Galería de Anexos (Miniaturas)')
+    y = nota(
+      doc,
+      y,
+      'Miniaturas de los anexos del expediente para su verificación visual. Los anexos en PDF se ' +
+        'muestran como icono; el original se descarga desde la aplicación.',
+    )
+    y += 1
+    y = dibujarGaleriaMiniaturas(doc, y, anexosGaleria, miniaturas)
+    const restantes = anexosGaleria.length - Math.min(anexosGaleria.length, MAX_MINIATURAS_PDF)
+    if (restantes > 0) {
+      y = nota(
+        doc,
+        y,
+        `Se muestran las primeras ${MAX_MINIATURAS_PDF} miniaturas; ${restantes} anexo(s) adicional(es) están disponibles en la aplicación.`,
+      )
+    }
+  }
+
   // ===================== PIE =====================
   pieDePagina(doc, {
     informe: 'Expediente de Obra',
@@ -438,8 +759,129 @@ export function generarPDFExpediente({ detallado, expediente }: DatosExpedienteP
   return doc
 }
 
-export function descargarPDFExpediente(datos: DatosExpedientePDF): void {
-  const doc = generarPDFExpediente(datos)
+// ===================================================================
+// v1.37.0 — DIBUJO DE LA GALERÍA DE MINIATURAS
+// ===================================================================
+
+/**
+ * Rejilla de miniaturas: 4 celdas por fila (marco suave, imagen
+ * centrada con su proporción natural, pie con nombre y tipo).
+ * Los anexos PDF llevan un icono vectorial de documento.
+ * Devuelve la Y tras la última fila.
+ */
+function dibujarGaleriaMiniaturas(
+  doc: jsPDF,
+  y: number,
+  anexos: AdjuntoGaleria[],
+  miniaturas: Map<string, Miniatura>,
+): number {
+  const { margin, contentW } = metricasPagina(doc)
+  const porFila = 4
+  const gap = 2.5
+  const celdaW = (contentW - gap * (porFila - 1)) / porFila
+  const imgMaxW = celdaW - 3
+  const imgMaxH = 27
+  const pieH = 9
+  const celdaH = imgMaxH + pieH + 3
+
+  const visibles = anexos.slice(0, MAX_MINIATURAS_PDF)
+  for (let i = 0; i < visibles.length; i += porFila) {
+    const fila = visibles.slice(i, i + porFila)
+    y = asegurarEspacio(doc, y, celdaH + 2)
+
+    fila.forEach((anexo, j) => {
+      const x = margin + j * (celdaW + gap)
+
+      // Marco de la celda
+      doc.setFillColor(...PDF_C.lighter)
+      doc.setDrawColor(...PDF_C.line)
+      doc.setLineWidth(0.2)
+      doc.roundedRect(x, y, celdaW, celdaH, 1.5, 1.5, 'FD')
+
+      const mini = miniaturas.get(anexo.id)
+      if (mini) {
+        // Imagen centrada, proporción natural
+        const escala = Math.min(imgMaxW / mini.w, imgMaxH / mini.h)
+        const w = mini.w * escala
+        const h = mini.h * escala
+        const cx = x + celdaW / 2
+        const cy = y + 1.5 + imgMaxH / 2
+        try {
+          doc.addImage(mini.dataUrl, mini.formato, cx - w / 2, cy - h / 2, w, h)
+        } catch {
+          dibujarIconoPdf(doc, x + celdaW / 2, y + 1.5 + imgMaxH / 2)
+        }
+      } else {
+        // Anexo PDF (o imagen no cargada): icono vectorial de documento
+        dibujarIconoPdf(doc, x + celdaW / 2, y + 1.5 + imgMaxH / 2)
+      }
+
+      // Pie: nombre + subtítulo (una línea cada uno, truncado)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(5.5)
+      doc.setTextColor(...PDF_C.dark)
+      const nombre = truncarTexto(doc, anexo.nombre, celdaW - 4)
+      doc.text(nombre, x + 2, y + celdaH - 5.4)
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(5)
+      doc.setTextColor(...PDF_C.muted)
+      const sub = truncarTexto(doc, anexo.subtitulo, celdaW - 4)
+      doc.text(sub, x + 2, y + celdaH - 2.2)
+    })
+
+    y += celdaH + gap
+  }
+  return y
+}
+
+/** Icono vectorial de documento PDF (hoja con esquina doblada). */
+function dibujarIconoPdf(doc: jsPDF, cx: number, cy: number): void {
+  const w = 13
+  const h = 16
+  doc.setFillColor(...PDF_C.white)
+  doc.setDrawColor(...PDF_C.muted)
+  doc.setLineWidth(0.3)
+  doc.rect(cx - w / 2, cy - h / 2, w, h, 'FD')
+  // Esquina doblada (triángulo)
+  const pl = 4
+  const xD = cx + w / 2 - pl
+  const yT = cy - h / 2
+  doc.setFillColor(...PDF_C.light)
+  doc.setDrawColor(...PDF_C.muted)
+  doc.moveTo(xD, yT)
+  doc.lineTo(cx + w / 2, yT + pl)
+  doc.lineTo(xD, yT + pl)
+  doc.close()
+  doc.fill()
+  doc.line(xD, yT, cx + w / 2, yT + pl)
+  doc.line(cx + w / 2, yT + pl, xD, yT + pl)
+  // Etiqueta PDF
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.5)
+  doc.setTextColor(...PDF_C.red)
+  doc.text('PDF', cx, cy + 3.4, { align: 'center' })
+}
+
+/** Trunca un texto para que quepa en un ancho (con elipsis). */
+function truncarTexto(doc: jsPDF, texto: string, anchoMax: number): string {
+  let t = texto
+  while (doc.getTextWidth(t) > anchoMax && t.length > 1) {
+    t = t.slice(0, -1)
+  }
+  return t === texto ? t : t.slice(0, -1) + '…'
+}
+
+/**
+ * v1.37.0: genera y descarga el expediente impreso. ASÍNCRONA:
+ * primero carga las miniaturas de los anexos de imagen (Cloudinary,
+ * versión reducida, concurrencia limitada y fallos tolerantes) y
+ * después compone el PDF completo con la galería embebida.
+ */
+export async function descargarPDFExpediente(datos: DatosExpedientePDF): Promise<void> {
+  const anexos = recolectarAnexos(datos)
+  const miniaturas = await cargarMiniaturas(anexos)
+  const doc = generarPDFExpediente(datos, miniaturas)
   const nombre = `Expediente_${detalladoNombre(datos)}.pdf`
   doc.save(nombre)
 }

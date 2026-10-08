@@ -24,10 +24,32 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.36.0'
+export const VERSION_ACTUAL = '1.37.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.36.0 — Actual ===
+  // === v1.37.0 — Actual ===
+  {
+    version: '1.37.0',
+    fecha: '2026-10-09',
+    titulo: 'Expediente con visión: miniaturas de anexos en el PDF impreso y comparación de ofertas lado a lado',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'MINIATURAS DE ANEXOS EN EL EXPEDIENTE IMPRESO: el PDF del expediente incluye ahora la nueva sección «Galería de Anexos (Miniaturas)» con todos los anexos del expediente embebidos como miniaturas — ofertas de la licitación, contrato, dictámenes, comunicaciones, actas, representantes y anotaciones del libro de obra — en una rejilla de 4 por fila con su nombre y tipo. Las imágenes se cargan de Cloudinary en versión reducida (480 px, JPEG automático) para mantener el PDF ligero, manteniendo su proporción natural; los anexos en PDF (y cualquier imagen que no pueda cargarse) muestran un icono vectorial de documento. La exportación es ahora asíncrona con indicador de carga en el botón («Generando…»), tolerante a fallos y con tope de 48 miniaturas para documentos muy voluminosos.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'COMPARACIÓN DE OFERTAS LADO A LADO EN PANTALLA: la Fase 1 — Selección del Contratista incorpora la vista «Comparación» (conmutador Lista/Comparación): las ofertas se enfrentan constructor contra constructor en columnas — valor ofertado con la insignia «Mejor precio» y su desviación frente a la mejor (+CUP y +%), plazo ofertado con «Menor plazo» y sus días de más, fechas, observaciones y documento anexo — con acciones rápidas de Aceptar/Negativa/Reevaluar sin salir de la comparación. Una franja resume el AHORRO POTENCIAL de la licitación (diferencia y % entre la más cara y la más económica) para apoyar la decisión del inversionista.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'COMPARACIÓN LADO A LADO EN EL EXPEDIENTE IMPRESO: el PDF añade, tras la tabla de ofertas, la matriz «Comparación de ofertas (lado a lado)» — criterios en filas (estado, valor, delta frente al mejor precio, plazo, delta frente al menor plazo, fechas y documento) y constructores en columnas, con asteriscos marcando el mejor precio y el menor plazo y la nota del ahorro potencial. Motor puro compararOfertas() en el dominio compartido web + escritorio (mejor precio, menor plazo, deltas absolutos y porcentuales, ofertas sin datos excluidas del ranking correspondiente, empates compartidos), con 33 pruebas nuevas de dominio.',
+      },
+    ],
+  },
   {
     version: '1.36.0',
     fecha: '2026-10-07',

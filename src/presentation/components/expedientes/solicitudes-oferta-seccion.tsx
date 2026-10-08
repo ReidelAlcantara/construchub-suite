@@ -8,14 +8,21 @@
 // NEGATIVAS, bien identificadas. A partir de la oferta aceptada
 // comienza la conformación del expediente.
 // Constructores vinculados al módulo Configuración.
+//
+// v1.37.0 — VISTA DE COMPARACIÓN LADO A LADO: alternando entre Lista
+// y Comparación, las ofertas se muestran en columnas enfrentadas
+// constructor contra constructor (valor, plazo, fechas, documento),
+// con el MEJOR PRECIO y el MENOR PLAZO destacados y el ahorro
+// potencial de la licitación (motor compararOfertas del dominio).
 // ===================================================================
 
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Plus, Trash2, ExternalLink, Eye, Loader2, Save, X, Building2, Check,
-  Ban, Clock, FileCheck2, Pencil, AlertTriangle,
+  Ban, Clock, FileCheck2, Pencil, AlertTriangle, Columns2, List, TrendingDown,
+  CalendarDays, Hourglass, FileText, Trophy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,7 +45,11 @@ import {
   useEliminarOferta,
   type SolicitudOfertaItem,
 } from '@/presentation/viewmodels/expedientes.viewmodel'
-import { evaluarOfertas, MIN_CONSTRUCTORES_OFERTA } from '@/domain/expediente-obra'
+import {
+  evaluarOfertas,
+  compararOfertas,
+  MIN_CONSTRUCTORES_OFERTA,
+} from '@/domain/expediente-obra'
 import { formatFechaUTC } from '@/lib/format'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -111,6 +122,9 @@ export function SolicitudesOfertaSeccion({
   const [editandoOfertaId, setEditandoOfertaId] = useState<string | null>(null)
   const [form, setForm] = useState<FormularioOferta>(FORMULARIO_VACIO)
 
+  // v1.37.0: vista Lista / Comparación (lado a lado)
+  const [vistaComparar, setVistaComparar] = useState(false)
+
   // Diálogo de aceptación (confirmación + propagar constructor)
   const [ofertaAAceptar, setOfertaAAceptar] = useState<SolicitudOfertaItem | null>(null)
   const [propagar, setPropagar] = useState(true)
@@ -118,6 +132,20 @@ export function SolicitudesOfertaSeccion({
 
   const evaluacion = evaluarOfertas(ofertas)
   const docsConArchivo = ofertas.filter((o) => o.docUrl)
+
+  // v1.37.0: análisis de la licitación para la vista de comparación
+  const comparacion = useMemo(
+    () =>
+      compararOfertas(
+        ofertas.map((o) => ({
+          id: o.id,
+          estado: o.estado,
+          valorOfertado: o.valorOfertado,
+          plazoOfertado: o.plazoOfertado,
+        })),
+      ),
+    [ofertas],
+  )
 
   const abrirCrear = () => {
     setForm(FORMULARIO_VACIO)
@@ -242,15 +270,48 @@ export function SolicitudesOfertaSeccion({
 
   return (
     <div className="space-y-3">
-      {/* Resumen de la licitación */}
+      {/* Resumen de la licitación + conmutador de vista (v1.37.0) */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs text-muted-foreground">{evaluacion.detalle}</p>
-        {!offline && (
-          <Button size="sm" onClick={abrirCrear}>
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            Añadir oferta
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {ofertas.length >= 2 && (
+            <div className="flex items-center rounded-lg border border-border/60 p-0.5">
+              <button
+                type="button"
+                className={cn(
+                  'flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors',
+                  !vistaComparar
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                onClick={() => setVistaComparar(false)}
+                aria-pressed={!vistaComparar}
+              >
+                <List className="h-3 w-3" /> Lista
+              </button>
+              <button
+                type="button"
+                className={cn(
+                  'flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors',
+                  vistaComparar
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                onClick={() => setVistaComparar(true)}
+                aria-pressed={vistaComparar}
+                title="Ofertas enfrentadas constructor contra constructor"
+              >
+                <Columns2 className="h-3 w-3" /> Comparación
+              </button>
+            </div>
+          )}
+          {!offline && (
+            <Button size="sm" onClick={abrirCrear}>
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Añadir oferta
+            </Button>
+          )}
+        </div>
       </div>
 
       {ofertas.length < MIN_CONSTRUCTORES_OFERTA && (
@@ -272,7 +333,235 @@ export function SolicitudesOfertaSeccion({
             Sin solicitudes de oferta. Añada una por cada constructor invitado.
           </p>
         </div>
+      ) : vistaComparar ? (
+        /* ============ VISTA DE COMPARACIÓN LADO A LADO (v1.37.0) ============ */
+        <div className="space-y-3">
+          {/* Franja: ahorro potencial de la licitación */}
+          {comparacion.ahorroPotencial != null && comparacion.ahorroPotencial > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+              <TrendingDown className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                Ahorro potencial de la licitación:{' '}
+                <strong className="font-mono">{formatCUP(comparacion.ahorroPotencial)}</strong>
+                {comparacion.ahorroPotencialPct != null && (
+                  <> ({comparacion.ahorroPotencialPct}%)</>
+                )}{' '}
+                entre la oferta más económica y la más cara. El mejor precio y el menor plazo se
+                destacan en cada columna; la decisión final es del inversionista.
+              </p>
+            </div>
+          )}
+          {comparacion.cantidadConValor < ofertas.length && (
+            <p className="text-[10px] text-muted-foreground">
+              {ofertas.length - comparacion.cantidadConValor} oferta(s) sin valor ofertado no
+              participan en la comparación de precio. Complete sus datos en la vista Lista.
+            </p>
+          )}
+
+          {/* Columnas: una por constructor, enfrentadas */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(235px,1fr))] gap-2">
+            {ofertas.map((oferta) => {
+              const cmp = comparacion.porId[oferta.id]
+              return (
+                <div
+                  key={oferta.id}
+                  className={cn(
+                    'rounded-lg border bg-card/60 p-3 flex flex-col gap-2.5',
+                    oferta.estado === 'ACEPTADA' && 'border-emerald-500/50 bg-emerald-500/5',
+                    oferta.estado === 'NEGATIVA' && 'border-red-500/30 bg-red-500/5 opacity-90',
+                    oferta.estado === 'EN_EVALUACION' && 'border-amber-500/30',
+                    cmp?.esMejorValor &&
+                      oferta.estado !== 'ACEPTADA' &&
+                      'border-emerald-500/40 ring-1 ring-emerald-500/25',
+                  )}
+                >
+                  {/* Constructor + estado */}
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <p
+                        className="text-xs font-semibold leading-tight break-words flex items-center gap-1"
+                        title={oferta.constructorNombre}
+                      >
+                        <Building2 className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        {oferta.constructorNombre}
+                      </p>
+                      <BadgeEstadoOferta estado={oferta.estado} />
+                    </div>
+                    {oferta.constructorNit && (
+                      <p className="text-[9px] text-muted-foreground font-mono">
+                        NIT {oferta.constructorNit}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Valor ofertado */}
+                  <div className="rounded-md bg-background/70 border border-border/50 p-2 space-y-1">
+                    <p className="text-[9px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+                      <TrendingDown className="h-3 w-3" /> Valor ofertado
+                    </p>
+                    {oferta.valorOfertado != null ? (
+                      <>
+                        <p
+                          className={cn(
+                            'text-sm font-bold font-mono',
+                            cmp?.esMejorValor && 'text-emerald-600 dark:text-emerald-400',
+                          )}
+                        >
+                          {formatCUP(oferta.valorOfertado)}
+                        </p>
+                        {cmp?.esMejorValor ? (
+                          <Badge className="text-[8.5px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25">
+                            <Trophy className="h-2.5 w-2.5 mr-0.5" /> Mejor precio
+                          </Badge>
+                        ) : cmp?.deltaValor != null ? (
+                          <p className="text-[9.5px] text-muted-foreground font-mono">
+                            +{formatCUP(cmp.deltaValor)}
+                            {cmp.deltaValorPct != null && (
+                              <span className="text-red-500/80"> (+{cmp.deltaValorPct}%)</span>
+                            )}{' '}
+                            vs. mejor
+                          </p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground italic">Sin valor registrado</p>
+                    )}
+                  </div>
+
+                  {/* Plazo ofertado */}
+                  <div className="rounded-md bg-background/70 border border-border/50 p-2 space-y-1">
+                    <p className="text-[9px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+                      <Hourglass className="h-3 w-3" /> Plazo ofertado
+                    </p>
+                    {oferta.plazoOfertado != null ? (
+                      <>
+                        <p
+                          className={cn(
+                            'text-sm font-bold font-mono',
+                            cmp?.esMejorPlazo && 'text-blue-600 dark:text-blue-400',
+                          )}
+                        >
+                          {oferta.plazoOfertado} días
+                        </p>
+                        {cmp?.esMejorPlazo ? (
+                          <Badge className="text-[8.5px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25">
+                            <Trophy className="h-2.5 w-2.5 mr-0.5" /> Menor plazo
+                          </Badge>
+                        ) : cmp?.deltaPlazo != null ? (
+                          <p className="text-[9.5px] text-muted-foreground font-mono">
+                            +{cmp.deltaPlazo} días vs. menor
+                          </p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground italic">Sin plazo registrado</p>
+                    )}
+                  </div>
+
+                  {/* Fechas */}
+                  <div className="flex items-center gap-3 flex-wrap text-[9.5px] text-muted-foreground font-mono">
+                    {oferta.fechaSolicitud && (
+                      <span className="flex items-center gap-0.5" title="Fecha de solicitud">
+                        <CalendarDays className="h-2.5 w-2.5" /> {formatFechaUTC(oferta.fechaSolicitud)}
+                      </span>
+                    )}
+                    {oferta.fechaOferta && (
+                      <span className="flex items-center gap-0.5" title="Fecha de la oferta">
+                        <CalendarDays className="h-2.5 w-2.5" /> {formatFechaUTC(oferta.fechaOferta)}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Observaciones */}
+                  {oferta.observaciones && (
+                    <p className="text-[10px] text-muted-foreground line-clamp-3 leading-snug">
+                      {oferta.observaciones}
+                    </p>
+                  )}
+
+                  {/* Documento anexo */}
+                  {oferta.docUrl && (
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={oferta.docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] text-primary hover:underline flex items-center gap-1 min-w-0"
+                      >
+                        <FileText className="h-2.5 w-2.5 flex-shrink-0" />
+                        <span className="truncate">{oferta.docNombre ?? 'Ver oferta'}</span>
+                        <ExternalLink className="h-2.5 w-2.5 flex-shrink-0" />
+                      </a>
+                      <button
+                        type="button"
+                        className="text-[10px] text-primary hover:text-primary/70 flex items-center gap-0.5 flex-shrink-0"
+                        onClick={() =>
+                          setVisorIdx(docsConArchivo.findIndex((o) => o.id === oferta.id))
+                        }
+                        title="Ver en la aplicación"
+                      >
+                        <Eye className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Acciones rápidas (la gestión completa vive en Lista) */}
+                  {!offline && (
+                    <div className="flex items-center gap-1.5 mt-auto pt-1 flex-wrap">
+                      {oferta.estado !== 'ACEPTADA' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[10px] border-emerald-500/40 text-emerald-600 hover:text-emerald-500 hover:bg-emerald-500/10 flex-1"
+                          onClick={() => {
+                            setPropagar(true)
+                            setOfertaAAceptar(oferta)
+                          }}
+                          disabled={actualizar.isPending}
+                        >
+                          <Check className="h-3 w-3 mr-1" /> Aceptar
+                        </Button>
+                      )}
+                      {oferta.estado !== 'NEGATIVA' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[10px] border-red-500/40 text-red-600 hover:text-red-500 hover:bg-red-500/10 flex-1"
+                          onClick={() => handleCambiarEstado(oferta, 'NEGATIVA')}
+                          disabled={actualizar.isPending}
+                        >
+                          <Ban className="h-3 w-3 mr-1" /> Negativa
+                        </Button>
+                      )}
+                      {oferta.estado === 'NEGATIVA' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[10px] flex-1"
+                          onClick={() => handleCambiarEstado(oferta, 'EN_EVALUACION')}
+                          disabled={actualizar.isPending}
+                        >
+                          <Clock className="h-3 w-3 mr-1" /> Reevaluar
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        onClick={() => abrirEditar(oferta)}
+                        aria-label={`Editar oferta de ${oferta.constructorNombre}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
       ) : (
+        /* ============ VISTA LISTA (original) ============ */
         <div className="space-y-2">
           {ofertas.map((oferta) => (
             <div

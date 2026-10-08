@@ -108,6 +108,8 @@ export function ExpedienteDetalladoScreen({
   const { data: detallado, isLoading: cargandoDet } = useExpedienteDetallado(objetoId)
 
   const [dialogEstado, setDialogEstado] = useState(false)
+  // v1.37.0: exportación del PDF asíncrona (carga de miniaturas)
+  const [exportando, setExportando] = useState(false)
 
   const documentos = expediente?.documentos ?? []
   const fin = detallado?.finanzas
@@ -160,16 +162,22 @@ export function ExpedienteDetalladoScreen({
     (requisito(clave)?.estado.toLowerCase() ?? 'pendiente') as EstadoSeccion
   const detalleReq = (clave: string): string | undefined => requisito(clave)?.detalle
 
-  const handleExportarPDF = () => {
+  // v1.37.0: el expediente impreso embebe las miniaturas de los anexos
+  // (imágenes de Cloudinary en versión reducida) — carga previa asíncrona.
+  const handleExportarPDF = async () => {
     if (!expediente || !detallado) {
       toast.error('El expediente aún se está cargando')
       return
     }
+    if (exportando) return
+    setExportando(true)
     try {
-      descargarPDFExpediente({ detallado, expediente })
-      toast.success('Expediente impreso generado (PDF)')
+      await descargarPDFExpediente({ detallado, expediente })
+      toast.success('Expediente impreso generado (PDF con miniaturas de anexos)')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al generar el PDF')
+    } finally {
+      setExportando(false)
     }
   }
 
@@ -209,11 +217,20 @@ export function ExpedienteDetalladoScreen({
                 size="sm"
                 variant="outline"
                 onClick={handleExportarPDF}
-                disabled={!expediente || !detallado}
-                title="Expediente impreso (PDF)"
+                disabled={!expediente || !detallado || exportando}
+                title="Expediente impreso (PDF con miniaturas de anexos)"
               >
-                <Printer className="h-3.5 w-3.5 mr-1.5" />
-                <span className="hidden sm:inline">Expediente impreso</span>
+                {exportando ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    <span className="hidden sm:inline">Generando…</span>
+                  </>
+                ) : (
+                  <>
+                    <Printer className="h-3.5 w-3.5 mr-1.5" />
+                    <span className="hidden sm:inline">Expediente impreso</span>
+                  </>
+                )}
               </Button>
               <button
                 onClick={() => setDialogEstado(true)}

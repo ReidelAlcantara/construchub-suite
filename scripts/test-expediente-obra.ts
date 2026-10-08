@@ -16,6 +16,7 @@ import {
   evaluarOfertas,
   evaluarDictamenes,
   calcularFolioSiguiente,
+  compararOfertas,
   CATALOGO_TIPOS_DOCUMENTO,
   FASES_EXPEDIENTE,
   MARCO_LEGAL_LIBRO_OBRA,
@@ -26,6 +27,7 @@ import {
   etiquetaResultado,
   MIN_CONSTRUCTORES_OFERTA,
   type EntradaConformacion,
+  type OfertaComparable,
 } from '../src/domain/expediente-obra'
 import type { EstadoOferta, ResultadoDocumento, TipoDocumentoExpediente } from '../src/domain/types'
 
@@ -349,6 +351,66 @@ igual(
   100,
   'los requisitos no obligatorios no afectan el porcentaje',
 )
+
+// -------------------------------------------------------------------
+console.log('\n--- v1.37.0: Comparación de ofertas (lado a lado) ---')
+
+// Licitación clásica: 3 constructores con valores y plazos distintos
+const licitacion: OfertaComparable[] = [
+  { id: 'o1', estado: 'EN_EVALUACION', valorOfertado: 1_200_000, plazoOfertado: 240 },
+  { id: 'o2', estado: 'EN_EVALUACION', valorOfertado: 1_000_000, plazoOfertado: 180 },
+  { id: 'o3', estado: 'EN_EVALUACION', valorOfertado: 1_500_000, plazoOfertado: 300 },
+]
+const cmp = compararOfertas(licitacion)
+igual(cmp.valorMinimo, 1_000_000, 'valor mínimo de la licitación')
+igual(cmp.valorMaximo, 1_500_000, 'valor máximo de la licitación')
+igual(cmp.ahorroPotencial, 500_000, 'ahorro potencial = más cara − más económica')
+igual(cmp.ahorroPotencialPct, 33, 'ahorro potencial 33% sobre la más cara')
+igual(cmp.plazoMinimo, 180, 'plazo mínimo de la licitación')
+igual(cmp.plazoMaximo, 300, 'plazo máximo de la licitación')
+igual(cmp.cantidadConValor, 3, 'tres ofertas compiten en precio')
+igual(cmp.cantidadConPlazo, 3, 'tres ofertas compiten en plazo')
+
+ok(cmp.porId['o2'].esMejorValor, 'o2 tiene el MEJOR PRECIO')
+ok(cmp.porId['o2'].esMejorPlazo, 'o2 tiene el MENOR PLAZO')
+ok(!cmp.porId['o1'].esMejorValor, 'o1 no es el mejor precio')
+igual(cmp.porId['o1'].deltaValor, 200_000, 'o1 cuesta 200k más que la mejor')
+igual(cmp.porId['o1'].deltaValorPct, 20, 'o1 está +20% sobre la mejor')
+igual(cmp.porId['o1'].deltaPlazo, 60, 'o1 tarda 60 días más que el menor plazo')
+igual(cmp.porId['o2'].deltaValor, null, 'la mejor oferta no lleva delta')
+igual(cmp.porId['o3'].deltaPlazo, 120, 'o3 tarda 120 días más')
+
+// Ofertas con campos faltantes: no participan en ese ranking
+const parcial: OfertaComparable[] = [
+  { id: 'p1', estado: 'EN_EVALUACION', valorOfertado: 800_000, plazoOfertado: null },
+  { id: 'p2', estado: 'EN_EVALUACION', valorOfertado: null, plazoOfertado: 90 },
+]
+const cmpParcial = compararOfertas(parcial)
+ok(cmpParcial.porId['p1'].esMejorValor, 'p1 mejor precio (única con valor)')
+igual(cmpParcial.porId['p1'].deltaPlazo, null, 'p1 sin plazo → sin delta de plazo')
+ok(cmpParcial.porId['p2'].esMejorPlazo, 'p2 menor plazo (única con plazo)')
+igual(cmpParcial.porId['p2'].deltaValor, null, 'p2 sin valor → sin delta de precio')
+igual(cmpParcial.cantidadConValor, 1, 'solo 1 oferta en ranking de precio')
+igual(cmpParcial.cantidadConPlazo, 1, 'solo 1 oferta en ranking de plazo')
+
+// Vacío y sin datos comparables
+const cmpVacio = compararOfertas([])
+igual(cmpVacio.valorMinimo, null, 'sin ofertas → valor mínimo null')
+igual(cmpVacio.ahorroPotencial, null, 'sin ofertas → sin ahorro potencial')
+const sinDatos = compararOfertas([
+  { id: 's1', estado: 'EN_EVALUACION', valorOfertado: null, plazoOfertado: null },
+])
+igual(sinDatos.valorMinimo, null, 'oferta sin datos → sin valor mínimo')
+ok(!sinDatos.porId['s1'].esMejorValor, 'oferta sin datos no es mejor precio')
+
+// Empates: ambas comparten el mejor precio
+const empate = compararOfertas([
+  { id: 'e1', estado: 'EN_EVALUACION', valorOfertado: 500_000, plazoOfertado: 100 },
+  { id: 'e2', estado: 'EN_EVALUACION', valorOfertado: 500_000, plazoOfertado: 120 },
+])
+ok(empate.porId['e1'].esMejorValor, 'empate: e1 mejor precio')
+ok(empate.porId['e2'].esMejorValor, 'empate: e2 también mejor precio')
+igual(empate.ahorroPotencial, 0, 'empate → ahorro potencial 0')
 
 // -------------------------------------------------------------------
 console.log('\n--- Estados de oferta y sesiones de tipos ---')

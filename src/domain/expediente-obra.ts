@@ -393,6 +393,114 @@ export function evaluarDictamenes(dictamenes: DictamenResumen[]): {
   return { estado, detalle, aprobatorios, negativos }
 }
 
+/**
+ * COMPARACIÓN DE OFERTAS LADO A LADO (v1.37.0).
+ * Motor de análisis de la licitación: para cada oferta calcula si es
+ * la de MEJOR PRECIO (menor valor) y/o la de MENOR PLAZO, junto con
+ * su desviación frente a la mejor; y resume el rango de la licitación
+ * (ahorro potencial entre la más cara y la más económica).
+ * Solo comparan los campos informados: una oferta sin valor no
+ * participa en el ranking de precio (pero sí en el de plazo si lo
+ * trae). Pensado para la vista «Comparación» de la Fase 1 y para la
+ * matriz del expediente impreso.
+ */
+export interface OfertaComparable {
+  id: string
+  estado: EstadoOferta
+  valorOfertado: number | null
+  plazoOfertado: number | null
+}
+
+export interface OfertaComparada {
+  id: string
+  /** Mejor precio de la licitación (menor valor informado). */
+  esMejorValor: boolean
+  /** Menor plazo de la licitación. */
+  esMejorPlazo: boolean
+  /** Diferencia absoluta frente al mejor precio (null si no compara). */
+  deltaValor: number | null
+  /** Diferencia porcentual frente al mejor precio. */
+  deltaValorPct: number | null
+  /** Días de más frente al menor plazo (null si no compara). */
+  deltaPlazo: number | null
+}
+
+export interface ComparacionOfertas {
+  evaluadas: OfertaComparada[]
+  porId: Record<string, OfertaComparada>
+  /** Menor valor ofertado de la licitación. */
+  valorMinimo: number | null
+  /** Mayor valor ofertado. */
+  valorMaximo: number | null
+  /** Ahorro potencial: diferencia entre la más cara y la más económica. */
+  ahorroPotencial: number | null
+  /** Ahorro potencial en % sobre la más cara. */
+  ahorroPotencialPct: number | null
+  /** Menor plazo ofertado (días). */
+  plazoMinimo: number | null
+  /** Mayor plazo ofertado (días). */
+  plazoMaximo: number | null
+  /** Ofertas que participan en el ranking de precio. */
+  cantidadConValor: number
+  /** Ofertas que participan en el ranking de plazo. */
+  cantidadConPlazo: number
+}
+
+export function compararOfertas(ofertas: OfertaComparable[]): ComparacionOfertas {
+  const conValor = ofertas.filter((o) => o.valorOfertado != null)
+  const conPlazo = ofertas.filter((o) => o.plazoOfertado != null)
+
+  const valorMinimo = conValor.length > 0 ? Math.min(...conValor.map((o) => o.valorOfertado!)) : null
+  const valorMaximo = conValor.length > 0 ? Math.max(...conValor.map((o) => o.valorOfertado!)) : null
+  const plazoMinimo = conPlazo.length > 0 ? Math.min(...conPlazo.map((o) => o.plazoOfertado!)) : null
+  const plazoMaximo = conPlazo.length > 0 ? Math.max(...conPlazo.map((o) => o.plazoOfertado!)) : null
+
+  const ahorroPotencial =
+    valorMinimo != null && valorMaximo != null ? valorMaximo - valorMinimo : null
+  const ahorroPotencialPct =
+    ahorroPotencial != null && valorMaximo != null && valorMaximo > 0
+      ? Math.round((ahorroPotencial / valorMaximo) * 100)
+      : null
+
+  const evaluadas: OfertaComparada[] = ofertas.map((o) => {
+    const esMejorValor =
+      valorMinimo != null && o.valorOfertado != null && o.valorOfertado === valorMinimo
+    const esMejorPlazo =
+      plazoMinimo != null && o.plazoOfertado != null && o.plazoOfertado === plazoMinimo
+    const deltaValor =
+      o.valorOfertado != null && valorMinimo != null && !esMejorValor
+        ? o.valorOfertado - valorMinimo
+        : null
+    const deltaValorPct =
+      deltaValor != null && valorMinimo != null && valorMinimo > 0
+        ? Math.round((deltaValor / valorMinimo) * 100)
+        : null
+    const deltaPlazo =
+      o.plazoOfertado != null && plazoMinimo != null && !esMejorPlazo
+        ? o.plazoOfertado - plazoMinimo
+        : null
+    return { id: o.id, esMejorValor, esMejorPlazo, deltaValor, deltaValorPct, deltaPlazo }
+  })
+
+  const porId: Record<string, OfertaComparada> = {}
+  evaluadas.forEach((e) => {
+    porId[e.id] = e
+  })
+
+  return {
+    evaluadas,
+    porId,
+    valorMinimo,
+    valorMaximo,
+    ahorroPotencial,
+    ahorroPotencialPct,
+    plazoMinimo,
+    plazoMaximo,
+    cantidadConValor: conValor.length,
+    cantidadConPlazo: conPlazo.length,
+  }
+}
+
 // -------------------------------------------------------------------
 // Reglas del Libro de Obra (Res. 742/2000 MICONS)
 // -------------------------------------------------------------------
