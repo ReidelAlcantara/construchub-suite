@@ -502,6 +502,114 @@ export function compararOfertas(ofertas: OfertaComparable[]): ComparacionOfertas
 }
 
 // -------------------------------------------------------------------
+// v1.38.0 — TABULACIÓN DE LA COMPARACIÓN DE OFERTAS (exportar a Excel)
+// -------------------------------------------------------------------
+
+/**
+ * Una oferta con los datos de identidad que la vista de comparación
+ * y la exportación a Excel necesitan (extiende OfertaComparable con
+ * el constructor y las fechas/observaciones del expediente).
+ */
+export interface OfertaTabulable {
+  id: string
+  estado: EstadoOferta
+  constructorNombre: string
+  constructorNit?: string | null
+  fechaSolicitud?: string | null
+  fechaOferta?: string | null
+  valorOfertado: number | null
+  plazoOfertado: number | null
+  observaciones?: string | null
+}
+
+/** Una fila de la tabla comparativa (una por constructor invitado). */
+export interface FilaOfertaComparada {
+  constructor: string
+  nit: string | null
+  estado: string
+  valorOfertado: number | null
+  deltaValor: number | null
+  deltaValorPct: number | null
+  mejorPrecio: boolean
+  plazoOfertado: number | null
+  deltaPlazo: number | null
+  menorPlazo: boolean
+  fechaSolicitud: string | null
+  fechaOferta: string | null
+  observaciones: string | null
+}
+
+/** Par etiqueta–valor del bloque resumen de la licitación. */
+export interface ResumenComparacion {
+  etiqueta: string
+  valor: string | number | null
+}
+
+export interface TablaComparacionOfertas {
+  /** Filas en el MISMO orden de registro (trazabilidad con la UI). */
+  filas: FilaOfertaComparada[]
+  /** Métricas globales de la licitación (menor/mayor, ahorro…). */
+  resumen: ResumenComparacion[]
+}
+
+/**
+ * v1.38.0: tabula la comparación de ofertas de una licitación para su
+ * EXPORTACIÓN A EXCEL. Combina los datos de identidad de cada oferta
+ * (constructor, NIT, fechas, observaciones) con el análisis del motor
+ * compararOfertas() (deltas frente al mejor precio y al menor plazo,
+ * insignias de mejor precio / menor plazo). Las filas conservan el
+ * orden de registro y el resumen resume el rango de la licitación.
+ * Función pura: sin IO, fácil de testear y reutilizable (UI + Excel).
+ */
+export function tabularComparacionOfertas(ofertas: OfertaTabulable[]): TablaComparacionOfertas {
+  const comparacion = compararOfertas(
+    ofertas.map((o) => ({
+      id: o.id,
+      estado: o.estado,
+      valorOfertado: o.valorOfertado,
+      plazoOfertado: o.plazoOfertado,
+    })),
+  )
+
+  const filas: FilaOfertaComparada[] = ofertas.map((o) => {
+    const cmp = comparacion.porId[o.id]
+    return {
+      constructor: o.constructorNombre,
+      nit: o.constructorNit ?? null,
+      estado: etiquetaEstadoOferta(o.estado),
+      valorOfertado: o.valorOfertado,
+      deltaValor: cmp?.deltaValor ?? null,
+      deltaValorPct: cmp?.deltaValorPct ?? null,
+      mejorPrecio: cmp?.esMejorValor ?? false,
+      plazoOfertado: o.plazoOfertado,
+      deltaPlazo: cmp?.deltaPlazo ?? null,
+      menorPlazo: cmp?.esMejorPlazo ?? false,
+      fechaSolicitud: o.fechaSolicitud ?? null,
+      fechaOferta: o.fechaOferta ?? null,
+      observaciones: o.observaciones ?? null,
+    }
+  })
+
+  const resumen: ResumenComparacion[] = [
+    { etiqueta: 'Constructores invitados', valor: ofertas.length },
+    {
+      etiqueta: 'Ofertas aceptadas',
+      valor: ofertas.filter((o) => o.estado === 'ACEPTADA').length,
+    },
+    { etiqueta: 'Menor valor ofertado (CUP)', valor: comparacion.valorMinimo },
+    { etiqueta: 'Mayor valor ofertado (CUP)', valor: comparacion.valorMaximo },
+    { etiqueta: 'Ahorro potencial (CUP)', valor: comparacion.ahorroPotencial },
+    { etiqueta: 'Ahorro potencial (%)', valor: comparacion.ahorroPotencialPct },
+    { etiqueta: 'Menor plazo ofertado (días)', valor: comparacion.plazoMinimo },
+    { etiqueta: 'Mayor plazo ofertado (días)', valor: comparacion.plazoMaximo },
+    { etiqueta: 'Ofertas que comparan en precio', valor: comparacion.cantidadConValor },
+    { etiqueta: 'Ofertas que comparan en plazo', valor: comparacion.cantidadConPlazo },
+  ]
+
+  return { filas, resumen }
+}
+
+// -------------------------------------------------------------------
 // Reglas del Libro de Obra (Res. 742/2000 MICONS)
 // -------------------------------------------------------------------
 

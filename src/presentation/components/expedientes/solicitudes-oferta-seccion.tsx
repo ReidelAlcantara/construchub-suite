@@ -14,6 +14,12 @@
 // constructor contra constructor (valor, plazo, fechas, documento),
 // con el MEJOR PRECIO y el MENOR PLAZO destacados y el ahorro
 // potencial de la licitación (motor compararOfertas del dominio).
+//
+// v1.38.0 — (a) MINIATURAS de los documentos anexos en las columnas
+// de la comparación (imágenes en versión reducida y PRIMERA PÁGINA
+// de los PDF transformables de Cloudinary); (b) EXPORTACIÓN A EXCEL
+// de la comparación de ofertas (hoja «Comparación» con una fila por
+// constructor y hoja «Resumen» con las métricas de la licitación).
 // ===================================================================
 
 'use client'
@@ -22,7 +28,7 @@ import { useMemo, useState } from 'react'
 import {
   Plus, Trash2, ExternalLink, Eye, Loader2, Save, X, Building2, Check,
   Ban, Clock, FileCheck2, Pencil, AlertTriangle, Columns2, List, TrendingDown,
-  CalendarDays, Hourglass, FileText, Trophy,
+  CalendarDays, Hourglass, FileText, Trophy, FileSpreadsheet,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -48,9 +54,12 @@ import {
 import {
   evaluarOfertas,
   compararOfertas,
+  tabularComparacionOfertas,
   MIN_CONSTRUCTORES_OFERTA,
 } from '@/domain/expediente-obra'
 import { formatFechaUTC } from '@/lib/format'
+import { urlMiniaturaAnexo } from '@/lib/miniaturas'
+import { exportarExcel } from '@/lib/export-excel'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatCUP } from './expediente-secciones'
@@ -107,10 +116,13 @@ export function SolicitudesOfertaSeccion({
   expedienteId,
   ofertas,
   constructorObjeto,
+  nombreObjeto,
 }: {
   expedienteId: string
   ofertas: SolicitudOfertaItem[]
   constructorObjeto: string
+  /** Nombre del objeto de obra (para el nombre del archivo Excel). */
+  nombreObjeto?: string
 }) {
   const { offline } = usePuedeEscribir()
   const crear = useCrearOferta()
@@ -133,7 +145,7 @@ export function SolicitudesOfertaSeccion({
   const evaluacion = evaluarOfertas(ofertas)
   const docsConArchivo = ofertas.filter((o) => o.docUrl)
 
-  // v1.37.0: análisis de la licitación para la vista de comparación
+  // v1.38.0: análisis de la licitación para la vista de comparación
   const comparacion = useMemo(
     () =>
       compararOfertas(
@@ -146,6 +158,80 @@ export function SolicitudesOfertaSeccion({
       ),
     [ofertas],
   )
+
+  // v1.38.0: EXPORTA LA COMPARACIÓN DE OFERTAS A EXCEL — hoja
+  // «Comparación» (una fila por constructor con valor, deltas frente
+  // al mejor, plazo, fechas y observaciones) + hoja «Resumen» con
+  // las métricas de la licitación (menor/mayor, ahorro potencial).
+  const handleExportarExcel = () => {
+    if (ofertas.length === 0) {
+      toast.error('No hay ofertas que exportar')
+      return
+    }
+    try {
+      const tabla = tabularComparacionOfertas(
+        ofertas.map((o) => ({
+          id: o.id,
+          estado: o.estado,
+          constructorNombre: o.constructorNombre,
+          constructorNit: o.constructorNit,
+          fechaSolicitud: o.fechaSolicitud,
+          fechaOferta: o.fechaOferta,
+          valorOfertado: o.valorOfertado,
+          plazoOfertado: o.plazoOfertado,
+          observaciones: o.observaciones,
+        })),
+      )
+      const seguro = (s: string) =>
+        s
+          .trim()
+          .replaceAll(' ', '_')
+          .replace(/[^\w\-]/g, '')
+          .slice(0, 40)
+      // Hojas de formas distintas (fila-de-oferta vs etiqueta-valor):
+      // se tipan como registros genéricos para el exportador Excel.
+      const filasComparacion: Record<string, any>[] = tabla.filas.map((f) => ({ ...f }))
+      const filasResumen: Record<string, any>[] = tabla.resumen.map((r) => ({
+        indicador: r.etiqueta,
+        valor: r.valor,
+      }))
+      exportarExcel({
+        nombreArchivo: `Comparacion_Ofertas${nombreObjeto ? `_${seguro(nombreObjeto)}` : ''}`,
+        hojas: [
+          {
+            nombre: 'Comparación',
+            filas: filasComparacion,
+            columnas: [
+              { header: 'Constructor', key: 'constructor', width: 32 },
+              { header: 'NIT', key: 'nit', width: 14 },
+              { header: 'Estado', key: 'estado', width: 13 },
+              { header: 'Valor ofertado (CUP)', key: 'valorOfertado', format: 'number', width: 18 },
+              { header: 'Δ vs mejor (CUP)', key: 'deltaValor', format: 'number', width: 16 },
+              { header: 'Δ vs mejor (%)', key: 'deltaValorPct', format: 'number', width: 13 },
+              { header: 'Mejor precio', key: 'mejorPrecio', width: 12 },
+              { header: 'Plazo (días)', key: 'plazoOfertado', format: 'number', width: 12 },
+              { header: 'Δ días vs menor', key: 'deltaPlazo', format: 'number', width: 14 },
+              { header: 'Menor plazo', key: 'menorPlazo', width: 12 },
+              { header: 'Fecha solicitud', key: 'fechaSolicitud', format: 'date', width: 13 },
+              { header: 'Fecha oferta', key: 'fechaOferta', format: 'date', width: 13 },
+              { header: 'Observaciones', key: 'observaciones', width: 40 },
+            ],
+          },
+          {
+            nombre: 'Resumen',
+            filas: filasResumen,
+            columnas: [
+              { header: 'Indicador de la licitación', key: 'indicador', width: 32 },
+              { header: 'Valor', key: 'valor', width: 18 },
+            ],
+          },
+        ],
+      })
+      toast.success('Comparación de ofertas exportada a Excel')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al exportar a Excel')
+    }
+  }
 
   const abrirCrear = () => {
     setForm(FORMULARIO_VACIO)
@@ -304,6 +390,18 @@ export function SolicitudesOfertaSeccion({
                 <Columns2 className="h-3 w-3" /> Comparación
               </button>
             </div>
+          )}
+          {/* v1.38.0: exportar la comparación de ofertas a Excel */}
+          {ofertas.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[10px]"
+              onClick={handleExportarExcel}
+              title="Exportar la comparación de ofertas a Excel (Comparación + Resumen)"
+            >
+              <FileSpreadsheet className="h-3 w-3 mr-1" /> Excel
+            </Button>
           )}
           {!offline && (
             <Button size="sm" onClick={abrirCrear}>
@@ -478,6 +576,28 @@ export function SolicitudesOfertaSeccion({
                       {oferta.observaciones}
                     </p>
                   )}
+
+                  {/* v1.38.0: MINIATURA del anexo — imágenes en versión
+                      reducida y PRIMERA PÁGINA de los PDF transformables
+                      de Cloudinary (los PDF antiguos raw no la tienen) */}
+                  {oferta.docUrl &&
+                    urlMiniaturaAnexo(oferta.docUrl, 480, oferta.docNombre) != null && (
+                      <button
+                        type="button"
+                        className="block w-full rounded-md overflow-hidden border border-border/50 bg-background/70 group"
+                        onClick={() =>
+                          setVisorIdx(docsConArchivo.findIndex((o) => o.id === oferta.id))
+                        }
+                        title={`Ver ${oferta.docNombre ?? 'el documento de la oferta'} en la aplicación`}
+                      >
+                        <img
+                          src={urlMiniaturaAnexo(oferta.docUrl, 480, oferta.docNombre)!}
+                          alt={`Anexo de la oferta de ${oferta.constructorNombre}`}
+                          loading="lazy"
+                          className="w-full h-28 object-contain bg-muted/30 group-hover:bg-muted/60 transition-colors"
+                        />
+                      </button>
+                    )}
 
                   {/* Documento anexo */}
                   {oferta.docUrl && (

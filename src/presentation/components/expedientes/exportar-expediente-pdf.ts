@@ -17,11 +17,12 @@
 //   - Fase 5: actas de terminación y entrega al explotador
 //   - Inventario completo de documentos anexos (con su URL de
 //     Cloudinary para descargar el original)
-//   - GALERÍA DE MINIATURAS (v1.37.0): todos los anexos del
+//   - GALERÍA DE MINIATURAS (v1.37.0/v1.38.0): todos los anexos del
 //     expediente (ofertas, contrato, dictámenes, actas,
 //     representantes, libro de obra) embebidos como miniaturas en el
 //     PDF — las imágenes se cargan de Cloudinary en versión reducida
-//     (w_480, JPEG) y los PDF muestran un icono vectorial — para
+//     (w_480, JPEG) y los PDF subidos desde v1.38.0 muestran su
+//     PRIMERA PÁGINA (transformación pg_1 de Cloudinary) — para
 //     verificar visualmente la documentación sin abrir la app
 //   - Pie corporativo con paginación
 // ===================================================================
@@ -32,6 +33,7 @@ import {
   asegurarEspacio, tablaPDF, finalY, bloqueVacio, nota, formatCUP2,
 } from '@/presentation/components/compartidos/pdf-kit'
 import { formatFechaUTC as formatDate } from '@/lib/format'
+import { urlMiniaturaAnexo } from '@/lib/miniaturas'
 import type { ExpedienteDetalladoData } from '@/presentation/viewmodels/expedientes.viewmodel'
 import type { ExpedienteItem } from '@/presentation/viewmodels/expedientes.viewmodel'
 import {
@@ -76,8 +78,9 @@ const MAX_MINIATURAS_PDF = 48
 
 /**
  * Detecta si un anexo es PDF: por nombre de archivo, por extensión
- * de la URL o porque Cloudinary lo subió como recurso raw (en esta
- * app los PDF van a raw/upload y las imágenes a image/upload).
+ * de la URL o porque Cloudinary lo subió como recurso raw (los PDF
+ * subidos antes de v1.38.0 van a raw/upload; desde v1.38.0 los PDF
+ * van a image/upload y son transformables — miniatura 1ª página).
  */
 function esAnexoPdf(nombre: string | null | undefined, url: string): boolean {
   const n = (nombre ?? '').toLowerCase()
@@ -88,13 +91,14 @@ function esAnexoPdf(nombre: string | null | undefined, url: string): boolean {
 }
 
 /**
- * URL de miniatura de Cloudinary: versión reducida (w_480, limitada,
- * JPEG auto-calidad). Las imágenes se suben como image/upload, así
- * que admiten transformaciones; si no es Cloudinary, va tal cual.
+ * v1.37.0/v1.38.0 — URL de miniatura de Cloudinary: versión reducida
+ * (w_480, limitada, JPEG auto-calidad) para imágenes, y PRIMERA
+ * PÁGINA (pg_1, f_jpg) para los PDF subidos como recurso image
+ * (v1.38.0+). Los PDF antiguos (raw) y las URLs externas devuelven
+ * null → icono vectorial de documento.
  */
-function urlMiniaturaCloudinary(url: string): string {
-  if (!url.includes('/image/upload/')) return url
-  return url.replace('/image/upload/', '/image/upload/w_480,c_limit,q_auto,f_jpg/')
+function urlMiniatura(nombre: string | null | undefined, url: string): string | null {
+  return urlMiniaturaAnexo(url, 480, nombre)
 }
 
 /** Descarga una imagen y la convierte a dataURL (null si falla). */
@@ -202,21 +206,29 @@ function recolectarAnexos({ expediente }: DatosExpedientePDF): AdjuntoGaleria[] 
 }
 
 /**
- * Carga las miniaturas de los anexos de imagen (concurrencia 6,
- * timeout individual, fallos silenciosos: esos anexos pasan a
- * marcador de posición). Devuelve mapa id → Miniatura.
+ * Carga las miniaturas de los anexos (concurrencia 6, timeout
+ * individual, fallos silenciosos: esos anexos pasan a marcador de
+ * posición). Desde v1.38.0 incluye también los PDF transformables
+ * (los subidos como image/upload): se pide la PRIMERA PÁGINA como
+ * JPEG (pg_1) y, si Cloudinary la sirve, entra en la galería como
+ * una miniatura más. Devuelve mapa id → Miniatura.
  */
 async function cargarMiniaturas(
   anexos: AdjuntoGaleria[],
 ): Promise<Map<string, Miniatura>> {
-  const imagenes = anexos.filter((a) => !a.esPdf).slice(0, MAX_MINIATURAS_PDF)
+  // v1.38.0: imágenes + PDFs con URL de miniatura (image/upload)
+  const visibles = anexos.slice(0, MAX_MINIATURAS_PDF)
+  const cargables = visibles.filter(
+    (a) => !a.esPdf || urlMiniatura(a.nombre, a.url) != null,
+  )
   const mapa = new Map<string, Miniatura>()
   const CONCURRENCIA = 6
-  for (let i = 0; i < imagenes.length; i += CONCURRENCIA) {
-    const lote = imagenes.slice(i, i + CONCURRENCIA)
+  for (let i = 0; i < cargables.length; i += CONCURRENCIA) {
+    const lote = cargables.slice(i, i + CONCURRENCIA)
     const resultados = await Promise.all(
       lote.map(async (a) => {
-        const dataUrl = await descargarComoDataUrl(urlMiniaturaCloudinary(a.url))
+        const url = a.esPdf ? urlMiniatura(a.nombre, a.url)! : urlMiniatura(a.nombre, a.url) ?? a.url
+        const dataUrl = await descargarComoDataUrl(url)
         if (!dataUrl) return null
         const dims = await medirImagen(dataUrl)
         if (!dims || dims.w === 0 || dims.h === 0) return null
@@ -735,8 +747,9 @@ export function generarPDFExpediente(
     y = nota(
       doc,
       y,
-      'Miniaturas de los anexos del expediente para su verificación visual. Los anexos en PDF se ' +
-        'muestran como icono; el original se descarga desde la aplicación.',
+      'Miniaturas de los anexos del expediente para su verificación visual: las imágenes se ' +
+        'embeben en versión reducida y los PDF muestran su primera página (si el archivo fue ' +
+        'subido a partir de la v1.38.0); el original completo se descarga desde la aplicación.',
     )
     y += 1
     y = dibujarGaleriaMiniaturas(doc, y, anexosGaleria, miniaturas)
@@ -873,17 +886,47 @@ function truncarTexto(doc: jsPDF, texto: string, anchoMax: number): string {
 }
 
 /**
- * v1.37.0: genera y descarga el expediente impreso. ASÍNCRONA:
- * primero carga las miniaturas de los anexos de imagen (Cloudinary,
- * versión reducida, concurrencia limitada y fallos tolerantes) y
- * después compone el PDF completo con la galería embebida.
+ * v1.38.0: genera el PDF del expediente y lo devuelve como BLOB
+ * (sin descargarlo) para que la UI pueda PREVISUALIZARLO en un
+ * modal antes de guardarlo. Carga primero las miniaturas de los
+ * anexos (imágenes + primera página de los PDF transformables).
  */
-export async function descargarPDFExpediente(datos: DatosExpedientePDF): Promise<void> {
+export async function generarBlobExpediente(
+  datos: DatosExpedientePDF,
+): Promise<{ blob: Blob; nombre: string }> {
   const anexos = recolectarAnexos(datos)
   const miniaturas = await cargarMiniaturas(anexos)
   const doc = generarPDFExpediente(datos, miniaturas)
-  const nombre = `Expediente_${detalladoNombre(datos)}.pdf`
-  doc.save(nombre)
+  const blob = doc.output('blob') as Blob
+  return { blob, nombre: `Expediente_${detalladoNombre(datos)}.pdf` }
+}
+
+/**
+ * Descarga un blob ya generado como archivo (mismo mecanismo que
+ * jsPDF doc.save). Reutilizado por la PREVISUALIZACIÓN para no
+ * regenerar el PDF al confirmar la descarga.
+ */
+export function descargarBlobArchivo(blob: Blob, nombre: string): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombre
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+/**
+ * v1.37.0/v1.38.0: genera y descarga el expediente impreso. ASÍNCRONA:
+ * primero carga las miniaturas de los anexos (imágenes de Cloudinary
+ * en versión reducida + primera página de los PDF transformables,
+ * concurrencia limitada y fallos tolerantes) y después compone el
+ * PDF completo con la galería embebida.
+ */
+export async function descargarPDFExpediente(datos: DatosExpedientePDF): Promise<void> {
+  const { blob, nombre } = await generarBlobExpediente(datos)
+  descargarBlobArchivo(blob, nombre)
 }
 
 function detalladoNombre({ detallado }: DatosExpedientePDF): string {

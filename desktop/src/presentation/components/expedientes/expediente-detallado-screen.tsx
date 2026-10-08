@@ -39,6 +39,7 @@ import {
   FolderOpen, Loader2, ArrowLeft, FileText, ScrollText, HardHat,
   Camera, Warehouse, FileCheck2, Settings2, Building2, Calendar, Printer,
   Handshake, Gavel, UserCog, BookOpen, SearchCheck, Eye, Award, Building,
+  Download, ExternalLink,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -72,7 +73,7 @@ import {
   FotosSeccion,
   AlmacenSeccion,
 } from './secciones-vinculadas'
-import { descargarPDFExpediente } from './exportar-expediente-pdf'
+import { generarBlobExpediente, descargarBlobArchivo } from './exportar-expediente-pdf'
 import { FaseCard, SeccionTimeline, CargandoSeccion, type EstadoSeccion } from './expediente-helpers'
 import { calcularConformacionExpediente, etiquetaEstadoExpediente } from '@/domain/expediente-obra'
 import type { ConformacionExpediente, RequisitoEvaluado } from '@/domain/expediente-obra'
@@ -110,6 +111,14 @@ export function ExpedienteDetalladoScreen({
   const [dialogEstado, setDialogEstado] = useState(false)
   // v1.37.0: exportación del PDF asíncrona (carga de miniaturas)
   const [exportando, setExportando] = useState(false)
+  // v1.38.0: PREVISUALIZACIÓN del PDF antes de descargarlo — el PDF
+  // se genera como blob y se muestra embebido en un diálogo; la
+  // descarga se confirma desde el propio diálogo (mismo blob).
+  const [vistaPrevia, setVistaPrevia] = useState<{
+    url: string
+    blob: Blob
+    nombre: string
+  } | null>(null)
 
   const documentos = expediente?.documentos ?? []
   const fin = detallado?.finanzas
@@ -162,8 +171,9 @@ export function ExpedienteDetalladoScreen({
     (requisito(clave)?.estado.toLowerCase() ?? 'pendiente') as EstadoSeccion
   const detalleReq = (clave: string): string | undefined => requisito(clave)?.detalle
 
-  // v1.37.0: el expediente impreso embebe las miniaturas de los anexos
-  // (imágenes de Cloudinary en versión reducida) — carga previa asíncrona.
+  // v1.37.0/v1.38.0: el expediente impreso embebe las miniaturas de
+  // los anexos (imágenes + primera página de los PDF transformables)
+  // y se PREVISUALIZA en un diálogo antes de descargarse.
   const handleExportarPDF = async () => {
     if (!expediente || !detallado) {
       toast.error('El expediente aún se está cargando')
@@ -172,13 +182,32 @@ export function ExpedienteDetalladoScreen({
     if (exportando) return
     setExportando(true)
     try {
-      await descargarPDFExpediente({ detallado, expediente })
-      toast.success('Expediente impreso generado (PDF con miniaturas de anexos)')
+      const { blob, nombre } = await generarBlobExpediente({ detallado, expediente })
+      // Libera la URL del blob anterior (si había una previsualización abierta)
+      setVistaPrevia((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url)
+        return { url: URL.createObjectURL(blob), blob, nombre }
+      })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al generar el PDF')
     } finally {
       setExportando(false)
     }
+  }
+
+  // v1.38.0: cierra la previsualización liberando el blob URL
+  const cerrarVistaPrevia = () => {
+    setVistaPrevia((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url)
+      return null
+    })
+  }
+
+  // v1.38.0: descarga desde la previsualización (mismo blob, sin regenerar)
+  const descargarVistaPrevia = () => {
+    if (!vistaPrevia) return
+    descargarBlobArchivo(vistaPrevia.blob, vistaPrevia.nombre)
+    toast.success('Expediente impreso descargado')
   }
 
   return (
@@ -218,7 +247,7 @@ export function ExpedienteDetalladoScreen({
                 variant="outline"
                 onClick={handleExportarPDF}
                 disabled={!expediente || !detallado || exportando}
-                title="Expediente impreso (PDF con miniaturas de anexos)"
+                title="Previsualizar el expediente impreso (PDF con miniaturas de anexos)"
               >
                 {exportando ? (
                   <>
@@ -364,6 +393,7 @@ export function ExpedienteDetalladoScreen({
                     expedienteId={expediente.id}
                     ofertas={expediente.solicitudesOferta}
                     constructorObjeto={constructorContratado}
+                    nombreObjeto={nombreObjeto}
                   />
                 ) : (
                   <CargandoSeccion />
@@ -765,6 +795,66 @@ export function ExpedienteDetalladoScreen({
           onOpenChange={setDialogEstado}
         />
       )}
+
+      {/* === v1.38.0: Diálogo de PREVISUALIZACIÓN del expediente impreso === */}
+      <Dialog
+        open={!!vistaPrevia}
+        onOpenChange={(abierto) => {
+          if (!abierto) cerrarVistaPrevia()
+        }}
+      >
+        <DialogContent className="max-w-4xl w-[95vw] max-h-[92vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="p-4 pb-3 border-b border-border/60">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <FileText className="h-4 w-4 text-primary" />
+              <span className="truncate">{vistaPrevia?.nombre}</span>
+            </DialogTitle>
+            <DialogDescription className="text-[11px] flex items-center gap-2 flex-wrap">
+              <span>
+                Previsualización del expediente impreso ·{' '}
+                {vistaPrevia ? `${(vistaPrevia.blob.size / (1024 * 1024)).toFixed(2)} MB` : ''}
+              </span>
+              <span className="text-muted-foreground/70">(descargue o cierre sin guardar)</span>
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* PDF embebido (visor nativo del navegador/webview) */}
+          <div className="flex-1 min-h-0 bg-muted/40">
+            {vistaPrevia && (
+              <iframe
+                src={vistaPrevia.url}
+                title="Previsualización del expediente"
+                className="w-full h-[62vh] border-0"
+              />
+            )}
+          </div>
+
+          <DialogFooter className="p-3 border-t border-border/60 flex-row items-center justify-between gap-2 flex-wrap">
+            <p className="text-[10px] text-muted-foreground flex items-center gap-1 mr-auto">
+              <Eye className="h-3 w-3" />
+              Si el visor no carga, use «Descargar» o ábralo en una pestaña nueva.
+            </p>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={cerrarVistaPrevia}>
+                Cerrar
+              </Button>
+              {vistaPrevia && (
+                <a
+                  href={vistaPrevia.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center h-8 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground px-3 text-xs font-medium"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Abrir
+                </a>
+              )}
+              <Button size="sm" onClick={descargarVistaPrevia}>
+                <Download className="h-3.5 w-3.5 mr-1.5" /> Descargar
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   )
 }

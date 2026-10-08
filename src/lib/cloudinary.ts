@@ -65,7 +65,9 @@ export async function generarFirmaUpload(params: {
 
   const timestamp = Math.round(Date.now() / 1000)
   const folder = params.carpeta
-  const resourceType = params.tipoArchivo === 'pdf' ? 'raw' : 'image'
+  // v1.38.0: PDFs también como «image» para poder transformarlos
+  // (miniatura de la primera página). Ver subirArchivoCloudinary.
+  const resourceType: 'raw' | 'image' = 'image'
 
   const paramsToSign: Record<string, string> = {
     timestamp: String(timestamp),
@@ -111,7 +113,15 @@ export async function subirArchivoCloudinary(params: {
 }> {
   ensureConfigured()
   const { buffer, nombre, mimeType, carpeta } = params
-  const resourceType: 'raw' | 'image' = mimeType === 'application/pdf' ? 'raw' : 'image'
+  // v1.38.0: los PDF se suben como recurso «image» (no «raw»).
+  // Cloudinary trata los PDF como imagen y así admite
+  // TRANSFORMACIONES: la galería del expediente puede pedir la
+  // primera página del PDF como miniatura JPEG
+  // (w_480,c_limit,q_auto,f_jpg,pg_1). La URL original sirve igual
+  // para descargar/visualizar el PDF completo. Los PDF subidos antes
+  // de v1.38.0 quedaron como raw (no transformables): esos muestran
+  // el icono de documento en la galería.
+  const resourceType: 'raw' | 'image' = 'image'
 
   const resultado = await new Promise<{
     secure_url: string

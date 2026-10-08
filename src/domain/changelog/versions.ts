@@ -24,10 +24,33 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.37.0'
+export const VERSION_ACTUAL = '1.38.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.37.0 — Actual ===
+  // === v1.38.0 — Actual ===
+  {
+    version: '1.38.0',
+    fecha: '2026-10-09',
+    titulo: 'Previsualización del expediente impreso, miniaturas de la primera página de los PDF y comparación de ofertas exportable a Excel',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'PREVISUALIZACIÓN DEL PDF ANTES DE DESCARGARLO: el botón «Expediente impreso» ya no descarga directamente: genera el PDF y lo abre en un diálogo de previsualización con el documento embebido (visor nativo del navegador), su nombre y peso en MB. Desde el propio diálogo se puede DESCARGAR (reutiliza el PDF ya generado, sin recomponerlo), ABRIRLO en una pestaña nueva o cerrarlo sin guardar. Al cerrar se libera la memoria del archivo (blob URL), y si se regenera siendo uno abierto, el anterior se libera también. Incluye una ayuda para webviews que no renderizan PDF embebido (escritorio): «Descargar» o «Abrir» funcionan siempre.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'MINIATURAS DE LA PRIMERA PÁGINA DE LOS PDF: los PDF anexados desde esta versión se suben a Cloudinary como recurso de imagen, lo que permite transformarlos — la galería del expediente impreso pide la PRIMERA PÁGINA como JPEG reducido (pg_1, w_480) y la muestra junto a las miniaturas fotográficas, y la vista de comparación de ofertas muestra la miniatura del documento (imagen o primera página del PDF) en cada columna, pulsable para abrir el visor. La detección es automática por URL; los PDF subidos antes de v1.38.0 (recurso «raw», no transformable) mantienen el icono de documento como antes. La URL original sigue sirviendo el PDF completo para descarga y visionado.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'EXPORTAR LA COMPARACIÓN DE OFERTAS A EXCEL: nuevo botón «Excel» en la Fase 1 — Selección del Contratista que descarga la comparación de la licitación como .xlsx con DOS hojas: «Comparación», con una fila por constructor (NIT, estado, valor ofertado, delta absoluto y % frente al mejor precio, insignia de mejor precio, plazo y delta de días frente al menor, insignia de menor plazo, fechas y observaciones) y «Resumen», con 10 indicadores de la licitación (constructores invitados, aceptadas, menor/mayor valor, ahorro potencial en CUP y %, menor/mayor plazo, ofertas que comparan). El archivo se nombra con el objeto de obra y la fecha. Motor puro tabularComparacionOfertas() en el dominio compartido web + escritorio, con 35 pruebas nuevas de dominio.',
+      },
+    ],
+  },
+  // === v1.37.0 ===
   {
     version: '1.37.0',
     fecha: '2026-10-09',

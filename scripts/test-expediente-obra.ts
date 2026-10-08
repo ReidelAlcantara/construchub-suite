@@ -17,6 +17,7 @@ import {
   evaluarDictamenes,
   calcularFolioSiguiente,
   compararOfertas,
+  tabularComparacionOfertas,
   CATALOGO_TIPOS_DOCUMENTO,
   FASES_EXPEDIENTE,
   MARCO_LEGAL_LIBRO_OBRA,
@@ -28,6 +29,7 @@ import {
   MIN_CONSTRUCTORES_OFERTA,
   type EntradaConformacion,
   type OfertaComparable,
+  type OfertaTabulable,
 } from '../src/domain/expediente-obra'
 import type { EstadoOferta, ResultadoDocumento, TipoDocumentoExpediente } from '../src/domain/types'
 
@@ -411,6 +413,94 @@ const empate = compararOfertas([
 ok(empate.porId['e1'].esMejorValor, 'empate: e1 mejor precio')
 ok(empate.porId['e2'].esMejorValor, 'empate: e2 también mejor precio')
 igual(empate.ahorroPotencial, 0, 'empate → ahorro potencial 0')
+
+// -------------------------------------------------------------------
+console.log('\n--- v1.38.0: tabulación de la comparación (exportar a Excel) ---')
+
+// Licitación clásica de 3 constructores con la aceptada en 2º lugar
+const licitacionTab: OfertaTabulable[] = [
+  {
+    id: 't1',
+    estado: 'NEGATIVA',
+    constructorNombre: 'Constructor Almeda',
+    constructorNit: 'NIT-001',
+    fechaSolicitud: '2026-01-10T00:00:00.000Z',
+    fechaOferta: '2026-01-20T00:00:00.000Z',
+    valorOfertado: 1_200_000,
+    plazoOfertado: 180,
+    observaciones: 'Incluye acero importado',
+  },
+  {
+    id: 't2',
+    estado: 'ACEPTADA',
+    constructorNombre: 'Constructor Caribe',
+    constructorNit: 'NIT-002',
+    fechaSolicitud: '2026-01-10T00:00:00.000Z',
+    fechaOferta: '2026-01-22T00:00:00.000Z',
+    valorOfertado: 1_000_000,
+    plazoOfertado: 120,
+    observaciones: null,
+  },
+  {
+    id: 't3',
+    estado: 'EN_EVALUACION',
+    constructorNombre: 'Constructor Oriente',
+    constructorNit: null,
+    valorOfertado: 1_500_000,
+    plazoOfertado: 240,
+  },
+]
+const tabla = tabularComparacionOfertas(licitacionTab)
+
+igual(tabla.filas.length, 3, 'una fila por constructor invitado')
+igual(tabla.filas[0].constructor, 'Constructor Almeda', 'conserva el orden de registro (fila 1)')
+igual(tabla.filas[1].constructor, 'Constructor Caribe', 'conserva el orden de registro (fila 2)')
+igual(tabla.filas[0].nit, 'NIT-001', 'el NIT viaja en la fila')
+igual(tabla.filas[0].estado, 'Negativa', 'estado traducido a etiqueta legible')
+igual(tabla.filas[1].estado, 'Aceptada', 'estado aceptada traducido')
+igual(tabla.filas[1].valorOfertado, 1_000_000, 'valor ofertado en la fila')
+igual(tabla.filas[0].deltaValor, 200_000, 'delta de precio frente al mejor')
+igual(tabla.filas[0].deltaValorPct, 20, 'delta porcentual frente al mejor')
+igual(tabla.filas[0].deltaPlazo, 60, 'delta de plazo frente al menor')
+ok(tabla.filas[1].mejorPrecio, 'la aceptada marca mejor precio')
+ok(tabla.filas[1].menorPlazo, 'la aceptada marca menor plazo')
+ok(!tabla.filas[2].mejorPrecio, 'la tercera no es mejor precio')
+igual(tabla.filas[0].observaciones, 'Incluye acero importado', 'observaciones en la fila')
+igual(tabla.filas[1].fechaSolicitud, '2026-01-10T00:00:00.000Z', 'fecha de solicitud intacta (ISO)')
+igual(tabla.filas[2].fechaSolicitud, null, 'campo ausente → null (no undefined)')
+igual(tabla.filas[2].nit, null, 'NIT ausente → null')
+
+// Resumen de la licitación
+const resumenMap = new Map(tabla.resumen.map((r) => [r.etiqueta, r.valor]))
+igual(resumenMap.get('Constructores invitados'), 3, 'resumen: 3 constructores')
+igual(resumenMap.get('Ofertas aceptadas'), 1, 'resumen: 1 aceptada')
+igual(resumenMap.get('Menor valor ofertado (CUP)'), 1_000_000, 'resumen: menor valor')
+igual(resumenMap.get('Mayor valor ofertado (CUP)'), 1_500_000, 'resumen: mayor valor')
+igual(resumenMap.get('Ahorro potencial (CUP)'), 500_000, 'resumen: ahorro potencial')
+igual(resumenMap.get('Ahorro potencial (%)'), 33, 'resumen: ahorro en %')
+igual(resumenMap.get('Menor plazo ofertado (días)'), 120, 'resumen: menor plazo')
+igual(resumenMap.get('Mayor plazo ofertado (días)'), 240, 'resumen: mayor plazo')
+igual(resumenMap.get('Ofertas que comparan en precio'), 3, 'resumen: 3 con valor')
+igual(tabla.resumen.length, 10, 'resumen: 10 indicadores')
+
+// Casos límite
+const tablaVacia = tabularComparacionOfertas([])
+igual(tablaVacia.filas.length, 0, 'sin ofertas → sin filas')
+const resumenVacio = new Map(tablaVacia.resumen.map((r) => [r.etiqueta, r.valor]))
+igual(resumenVacio.get('Menor valor ofertado (CUP)'), null, 'sin ofertas → sin menor valor')
+
+const parcialTab = tabularComparacionOfertas([
+  {
+    id: 'x1',
+    estado: 'EN_EVALUACION',
+    constructorNombre: 'Sin Datos SA',
+    valorOfertado: null,
+    plazoOfertado: null,
+  },
+])
+igual(parcialTab.filas[0].valorOfertado, null, 'oferta sin valor → fila con null')
+igual(parcialTab.filas[0].mejorPrecio, false, 'oferta sin valor no marca mejor precio')
+igual(parcialTab.filas[0].deltaValor, null, 'oferta sin valor → sin delta')
 
 // -------------------------------------------------------------------
 console.log('\n--- Estados de oferta y sesiones de tipos ---')
