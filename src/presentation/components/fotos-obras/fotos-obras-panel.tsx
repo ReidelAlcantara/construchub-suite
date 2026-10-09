@@ -19,7 +19,7 @@ import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Camera, Upload, Loader2, Trash2, Search, X, Image as ImageIcon,
-  Calendar, Building2, Filter, ChevronLeft, ChevronRight, Pencil, Check,
+  Calendar, Building2, Filter, ChevronLeft, ChevronRight, Pencil, Check, History,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -44,7 +44,7 @@ import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { GradientText, GlowBadge } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
-import { fechaHoyLocal } from '@/lib/format'
+import { fechaHoyLocal, formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { formatFechaUTC as formatDate } from '@/lib/format'
 
@@ -208,6 +208,24 @@ export function FotosObrasPanel() {
     }
   }
 
+  // v1.41.0 — sello «Última edición» de una foto: nombre + tiempo
+  // relativo (con tooltip de fecha y hora exactas); fotos legadas sin
+  // sello caen al fallback (quien la subió + momento de subida).
+  const selloFoto = (foto: FotoObraItem) => {
+    const nombre = foto.nombreUltimaEdicion ?? foto.usuario.nombre
+    const fecha = foto.ultimaEdicionEn ?? foto.createdAt
+    return { nombre, fecha }
+  }
+
+  // v1.41.0 — abrir el lightbox de una foto estampa al usuario como
+  // último en verla (apertura, fire-and-forget). La navegación con
+  // flechas NO estampa (sería ruido: se estampa solo la apertura
+  // explícita desde la tarjeta).
+  const abrirLightbox = (foto: FotoObraItem, idx: number) => {
+    fetch(`/api/fotos-obra/${foto.id}/apertura`, { method: 'POST' }).catch(() => {})
+    setLightboxIdx(idx)
+  }
+
   const lightboxFoto = lightboxIdx !== null ? fotos[lightboxIdx] : null
 
   return (
@@ -318,7 +336,7 @@ export function FotosObrasPanel() {
                       <FotoCard
                         key={foto.id}
                         foto={foto}
-                        onClick={() => setLightboxIdx(idx)}
+                        onClick={() => abrirLightbox(foto, idx)}
                         onEditar={() => setFotoEditar(foto)}
                         onEliminar={() => setFotoEliminar(foto)}
                         disabled={offline}
@@ -519,6 +537,20 @@ export function FotosObrasPanel() {
                 <p className="text-[10px] text-muted-foreground/60">
                   Subida por {lightboxFoto.usuario.nombre} · {formatBytes(lightboxFoto.tamaño)}
                 </p>
+                {(() => {
+                  // v1.41.0 — sello «Última edición» de la foto.
+                  const { nombre, fecha } = selloFoto(lightboxFoto)
+                  return (
+                    <p
+                      className="flex items-center gap-1 text-[10px] text-muted-foreground/80"
+                      title={`Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`}
+                    >
+                      <History className="h-3 w-3 text-primary/70" />
+                      Última edición: <strong className="text-foreground">{nombre}</strong>
+                      <span>· {formatTiempoRelativo(fecha)}</span>
+                    </p>
+                  )
+                })()}
               </div>
             </div>
           )}
@@ -622,6 +654,21 @@ function FotoCard({
         {foto.descripcion && (
           <p className="text-[10px] text-white/80 truncate">{foto.descripcion}</p>
         )}
+        {(() => {
+          // v1.41.0 — sello compacto en la tarjeta (hover).
+          const nombre = foto.nombreUltimaEdicion ?? foto.usuario.nombre
+          const fecha = foto.ultimaEdicionEn ?? foto.createdAt
+          return (
+            <p
+              className="flex items-center gap-1 text-[9px] text-white/70"
+              title={`Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`}
+            >
+              <History className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">{nombre}</span>
+              <span className="shrink-0">· {formatTiempoRelativo(fecha)}</span>
+            </p>
+          )
+        })()}
       </div>
     </motion.div>
   )

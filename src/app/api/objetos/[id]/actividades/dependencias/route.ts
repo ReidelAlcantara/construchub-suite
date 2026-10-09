@@ -99,6 +99,12 @@ export async function POST(
       tipo: body.tipo,
       lagDias,
     })
+    // v1.41.0: sello «Última edición» — crear un vínculo edita AMBAS
+    // actividades (predecesora y sucesora).
+    await actividadCronogramaRepository.registrarUltimaEdicionLote(
+      [body.predecesoraId, body.sucesoraId],
+      sesion.usuarioId,
+    )
     return NextResponse.json({ dependencia }, { status: 201 })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al crear la dependencia'
@@ -129,10 +135,16 @@ export async function DELETE(
     if (body.id) {
       // Cortar por id: verificar que el vínculo pertenece al objeto.
       const { dependencias } = await actividadCronogramaRepository.listarPorObjeto(id)
-      if (!dependencias.some((d) => d.id === body.id)) {
+      const objetivo = dependencias.find((d) => d.id === body.id)
+      if (!objetivo) {
         return NextResponse.json({ error: 'Dependencia no encontrada en este objeto' }, { status: 404 })
       }
       await actividadCronogramaRepository.eliminarDependencia(body.id)
+      // v1.41.0: cortar el vínculo edita ambas actividades.
+      await actividadCronogramaRepository.registrarUltimaEdicionLote(
+        [objetivo.predecesoraId, objetivo.sucesoraId],
+        sesion.usuarioId,
+      )
       return NextResponse.json({ ok: true })
     }
     if (body.predecesoraId && body.sucesoraId) {
@@ -144,6 +156,11 @@ export async function DELETE(
         return NextResponse.json({ error: 'Dependencia no encontrada' }, { status: 404 })
       }
       await actividadCronogramaRepository.eliminarDependencia(objetivo.id)
+      // v1.41.0: cortar el vínculo edita ambas actividades.
+      await actividadCronogramaRepository.registrarUltimaEdicionLote(
+        [objetivo.predecesoraId, objetivo.sucesoraId],
+        sesion.usuarioId,
+      )
       return NextResponse.json({ ok: true })
     }
     return NextResponse.json({ error: 'Indique la dependencia a eliminar' }, { status: 400 })

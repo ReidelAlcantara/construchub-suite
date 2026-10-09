@@ -49,10 +49,22 @@ export async function DELETE(
     // Eliminar de la BD
     await adjuntoDocumentoRepository.eliminar(id)
 
-    // v1.40.0: eliminar el escáner de una certificación también cuenta
-    // como edición de la misma → refresca su sello «Última edición».
+    // v1.40.0/v1.41.0: eliminar el escáner de una certificación o de un
+    // vale también cuenta como edición del mismo → refresca su sello.
     if (adjunto.refTipo === 'CERTIFICACION_OBRA' && adjunto.refId) {
       await db.certificacionObra
+        .update({
+          where: { id: adjunto.refId },
+          data: {
+            ultimaEdicionUsuarioId: sesion.usuarioId,
+            ultimaEdicionEn: new Date(),
+          },
+        })
+        .catch(() => {
+          // Silencioso: el sello es informativo, jamás rompe el borrado.
+        })
+    } else if (adjunto.refTipo === 'VALE_SALIDA' && adjunto.refId) {
+      await db.valeSalida
         .update({
           where: { id: adjunto.refId },
           data: {

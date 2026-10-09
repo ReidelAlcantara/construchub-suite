@@ -67,6 +67,10 @@ model Usuario {
   // v1.40.0: certificaciones/expedientes cuya "última edición" es suya.
   certificacionesUltimaEdicion CertificacionObra[] @relation("CertificacionUltimaEdicion")
   expedientesUltimaEdicion     ExpedienteObra[]    @relation("ExpedienteUltimaEdicion")
+  // v1.41.0: actividades/vales/fotos cuya "última edición" es suya.
+  actividadesUltimaEdicion  ActividadCronograma[] @relation("ActividadUltimaEdicion")
+  valesUltimaEdicion        ValeSalida[]          @relation("ValeUltimaEdicion")
+  fotosUltimaEdicion        FotoObra[]            @relation("FotoUltimaEdicion")
 
   @@index([rol])
   @@index([activo])
@@ -219,12 +223,19 @@ model FotoObra {
   objetoObra      ObjetoObra?    @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
   ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario         Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  // v1.41.0: última EDICIÓN de la foto (sello «Última edición» en la
+  // galería). Se estampa al ABRIR (lightbox) y al MODIFICAR (subir,
+  // editar descripción/periodo).
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+  ultimaEdicionUsuario   Usuario? @relation("FotoUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
 
   @@index([ejercicioId])
   @@index([obraId])
   @@index([objetoObraId])
   @@index([periodo, ejercicioId])
   @@index([fecha])
+  @@index([ultimaEdicionUsuarioId])
 }
 
 // ===================================================================
@@ -407,6 +418,13 @@ model ActividadCronograma {
   // Responsable/ejecutor de la actividad (texto libre)
   responsable String?
 
+  // v1.41.0: última EDICIÓN/APERTURA de la actividad (sello «Última
+  // edición» en la tabla del cronograma). Se estampa al MODIFICAR la
+  // actividad (crear, editar, parte de avance, dependencias creadas
+  // o cortadas) — la fila queda con el nombre y momento de quien la tocó.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
   ejercicioId String
   usuarioId   String
   createdAt   DateTime  @default(now())
@@ -416,6 +434,7 @@ model ActividadCronograma {
   objetoObra ObjetoObra  @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
   ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario    Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ultimaEdicionUsuario Usuario? @relation("ActividadUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
 
   // Dependencias DONDE YO SOY PREDECESORA (yo → sucesora)
   dependenciasSalientes DependenciaActividad[] @relation("DependenciaSaliente")
@@ -429,6 +448,7 @@ model ActividadCronograma {
   @@index([fechaInicio])
   @@index([fechaFin])
   @@index([ejercicioId, deletedAt])
+  @@index([ultimaEdicionUsuarioId])
 }
 
 // -------------------------------------------------------------------
@@ -1044,6 +1064,13 @@ model ValeSalida {
   objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
   ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  // v1.41.0: última EDICIÓN/APERTURA del vale (sello «Última edición»
+  // en la lista de vales). Se estampa al ABRIR (edición/adjuntos) y al
+  // MODIFICAR (crear, editar, cambiar estado, tocar materiales o
+  // adjuntar/eliminar el escáner).
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+  ultimaEdicionUsuario   Usuario? @relation("ValeUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
   materiales          MaterialVale[]
   // OfertaComercial que tiene este vale asociado (si existe)
   ofertaAsociada      OfertaComercial?
@@ -1053,6 +1080,7 @@ model ValeSalida {
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
   @@index([asociadoAOferta, ejercicioId])
+  @@index([ultimaEdicionUsuarioId])
 }
 
 // -------------------------------------------------------------------

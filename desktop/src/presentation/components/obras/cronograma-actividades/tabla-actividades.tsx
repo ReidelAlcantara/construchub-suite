@@ -11,13 +11,15 @@
 //   - Avance real con barra de progreso.
 //   - Estado compacto (badge) con tooltip del atraso.
 //   - Costo planificado.
+//   - Últ. edición (v1.41.0): quién tocó la actividad por última
+//     vez y cuándo (nombre + tiempo relativo, tooltip exacto).
 //   - Acciones: editar / eliminar (confirmación).
 //   - Botón «Marcar atrasadas» (marca de un clic las que el sistema
 //     ya detectó como atrasadas).
 // ===================================================================
 
 import { useState } from 'react'
-import { Pencil, Trash2, CheckSquare, Square } from 'lucide-react'
+import { Pencil, Trash2, CheckSquare, Square, History } from 'lucide-react'
 import {
   type DatosActividad,
   type InfoAtrasoActividad,
@@ -37,6 +39,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
+import { formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
+
+/** Plantilla de columnas de la tabla (v1.41.0: +columna de sello). */
+const GRID_COLS =
+  'grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_8.5rem_4.25rem]'
 
 interface TablaActividadesProps {
   actividades: readonly DatosActividad[]
@@ -123,14 +130,14 @@ export function TablaActividades({
 
       {/* Filas */}
       <div className="overflow-x-auto">
-        <div className="flex min-w-[40rem] flex-col">
+        <div className="flex min-w-[47rem] flex-col">
           {/* Encabezados de columna.
               ⚠️ Cada encabezado lleva col-start EXPLÍCITO: el primero
               era <span className="sr-only">, y sr-only usa position:absolute,
               que NO ocupa pista de la grid — los demás encabezados se
               corrían una columna a la izquierda y «Actividad» quedaba
               superpuesto sobre «Plan» (fix v1.28.2). */}
-          <div className="grid grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_4.25rem] items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-[0.6875rem] font-medium text-muted-foreground">
+          <div className={cn('grid', GRID_COLS, 'items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-[0.6875rem] font-medium text-muted-foreground')}>
             <span className="col-start-1" aria-hidden />
             <span className="sr-only">Marcar</span>
             <span className="col-start-2 min-w-0 truncate">Actividad</span>
@@ -138,7 +145,8 @@ export function TablaActividades({
             <span className="col-start-4 text-right">Duración</span>
             <span className="col-start-5 text-right">Avance</span>
             <span className="col-start-6 text-center">Estado</span>
-            <span className="col-start-7 text-right">Acc.</span>
+            <span className="col-start-7">Últ. edición</span>
+            <span className="col-start-8 text-right">Acc.</span>
           </div>
 
           {actividades.map((a) => {
@@ -156,7 +164,9 @@ export function TablaActividades({
               <div
                 key={a.id}
                 className={cn(
-                  'grid grid-cols-[1.75rem_1fr_9.5rem_6.5rem_6rem_6.75rem_4.25rem] items-center gap-2 border-b border-border/40 px-3 py-1.5 text-xs',
+                  'grid',
+                  GRID_COLS,
+                  'items-center gap-2 border-b border-border/40 px-3 py-1.5 text-xs',
                   marcada && 'bg-primary/5',
                   info?.atrasada && !marcada && 'bg-destructive/5',
                 )}
@@ -271,6 +281,21 @@ export function TablaActividades({
                         {info ? etiquetaEstado(info) : '—'}
                       </span>
                     </GlowBadge>
+                  </span>
+                </span>
+
+                {/* Últ. edición (v1.41.0 — sello de la actividad;
+                    filas legadas caen al fallback del creador) */}
+                <span
+                  className="flex min-w-0 items-center gap-1"
+                  title={`Última edición: ${a.nombreUltimaEdicion ?? a.nombreResponsable ?? '—'} · ${formatFechaHoraLocal(a.ultimaEdicionEn ?? a.updatedAt)}`}
+                >
+                  <History className="size-3 shrink-0 text-primary/70" />
+                  <span className="max-w-[4.5rem] truncate font-medium">
+                    {a.nombreUltimaEdicion ?? a.nombreResponsable ?? '—'}
+                  </span>
+                  <span className="shrink-0 text-[0.625rem] text-muted-foreground">
+                    · {formatTiempoRelativo(a.ultimaEdicionEn ?? a.updatedAt)}
                   </span>
                 </span>
 

@@ -21,6 +21,7 @@ import {
   Link2,
   ChevronRight,
   Download,
+  History,
 } from 'lucide-react'
 import {
   Card,
@@ -50,7 +51,7 @@ import { DialogoAdjuntos } from '@/presentation/components/compartidos/dialogo-a
 import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import type { EstadoDocumento } from '@/domain/types'
-import { formatFechaUTC } from '@/lib/format'
+import { formatFechaUTC, formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
 
 interface ValesListProps {
   onSeleccionarVale: (id: string) => void
@@ -73,6 +74,15 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
   const [valeEditar, setValeEditar] = useState<ValeListaItem | null>(null)
   const [valeEliminar, setValeEliminar] = useState<ValeListaItem | null>(null)
   const [valeAdjuntos, setValeAdjuntos] = useState<ValeListaItem | null>(null)
+
+  // v1.41.0 — sello «Última edición»: estampa al usuario que ABRE el
+  // vale (diálogo de edición o visor de adjuntos/escáner),
+  // fire-and-forget, jamás bloquea la apertura.
+  const abrirVale = (v: ValeListaItem, modo: 'editar' | 'adjuntos') => {
+    fetch(`/api/almacen/vales/${v.id}/apertura`, { method: 'POST' }).catch(() => {})
+    if (modo === 'editar') setValeEditar(v)
+    else setValeAdjuntos(v)
+  }
 
   const valesFiltrados = vales.filter((v) => {
     const q = busqueda.toLowerCase()
@@ -239,9 +249,9 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
                 vale={vale}
                 idx={idx}
                 formatDate={formatDate}
-                onEditar={() => setValeEditar(vale)}
+                onEditar={() => abrirVale(vale, 'editar')}
                 onEliminar={() => setValeEliminar(vale)}
-                onAdjuntos={() => setValeAdjuntos(vale)}
+                onAdjuntos={() => abrirVale(vale, 'adjuntos')}
                 onAbrirDetalle={() => onSeleccionarVale(vale.id)}
               />
             ))}
@@ -416,6 +426,26 @@ function ValeCard({
             )}
           </div>
         )}
+
+        {/* v1.41.0 — sello «Última edición» del vale: nombre + tiempo
+            relativo; filas legadas sin sello caen al fallback (quien
+            lo registró + última actualización). */}
+        {(() => {
+          const nombre = vale.nombreUltimaEdicion ?? vale.nombreResponsable
+          const fecha = vale.ultimaEdicionEn ?? vale.updatedAt
+          return (
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border/50 text-xs text-muted-foreground"
+              title={`Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`}
+            >
+              <span className="flex items-center gap-1">
+                <History className="h-3 w-3 text-primary/70" />
+                Última edición: <strong className="text-foreground">{nombre}</strong>
+                <span>· {formatTiempoRelativo(fecha)}</span>
+              </span>
+            </div>
+          )
+        })()}
 
         {/* CTA ver detalle */}
         <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-end text-xs">

@@ -22,6 +22,7 @@ import {
   Link2,
   Download,
   Paperclip,
+  History,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,7 +39,7 @@ import { GlowBadge, GradientText } from '@/presentation/components/ui-futurista'
 import { EstadoBadge } from '@/presentation/components/compartidos/estado-badge'
 import { DataTable, type ColumnaTabla } from '@/presentation/components/compartidos/data-table'
 import { toast } from 'sonner'
-import { formatFechaUTC } from '@/lib/format'
+import { formatFechaUTC, formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
 
 interface ValesListProps {
   onSeleccionarVale: (id: string) => void
@@ -54,6 +55,15 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
   const [valeEditar, setValeEditar] = useState<ValeListaItem | null>(null)
   const [valeEliminar, setValeEliminar] = useState<ValeListaItem | null>(null)
   const [valeAdjuntos, setValeAdjuntos] = useState<ValeListaItem | null>(null)
+
+  // v1.41.0 — sello «Última edición»: estampa al usuario que ABRE el
+  // vale (diálogo de edición o visor de adjuntos/escáner),
+  // fire-and-forget, jamás bloquea la apertura.
+  const abrirVale = (v: ValeListaItem, modo: 'editar' | 'adjuntos') => {
+    fetch(`/api/almacen/vales/${v.id}/apertura`, { method: 'POST' }).catch(() => {})
+    if (modo === 'editar') setValeEditar(v)
+    else setValeAdjuntos(v)
+  }
 
   const valesFiltrados = vales.filter((v) => {
     const q = busqueda.toLowerCase()
@@ -109,6 +119,29 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
       valor: (v) => v.estado,
       celda: (v) => <EstadoBadge estado={v.estado} />,
       className: 'w-28',
+    },
+    {
+      // v1.41.0 — sello «Última edición»: nombre + tiempo relativo;
+      // filas legadas sin sello caen al fallback (quien lo registró +
+      // última actualización).
+      key: 'ultimaEdicion',
+      header: 'Últ. edición',
+      valor: (v) => v.nombreUltimaEdicion ?? v.nombreResponsable,
+      celda: (v) => {
+        const nombre = v.nombreUltimaEdicion ?? v.nombreResponsable
+        const fecha = v.ultimaEdicionEn ?? v.updatedAt
+        return (
+          <span
+            className="inline-flex items-center gap-1 text-xs"
+            title={`Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`}
+          >
+            <History className="h-3 w-3 shrink-0 text-primary/70" />
+            <span className="max-w-[6.5rem] truncate font-medium">{nombre}</span>
+            <span className="shrink-0 text-muted-foreground">· {formatTiempoRelativo(fecha)}</span>
+          </span>
+        )
+      },
+      className: 'w-48',
     },
   ]
 
@@ -249,7 +282,7 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
               size="icon"
               className="h-8 w-8"
               title="Adjuntar / ver escáner"
-              onClick={() => setValeAdjuntos(v)}
+              onClick={() => abrirVale(v, 'adjuntos')}
             >
               <Paperclip className="h-4 w-4" />
             </Button>
@@ -258,7 +291,7 @@ export function ValesList({ onSeleccionarVale }: ValesListProps) {
               size="icon"
               className="h-8 w-8"
               title="Editar vale"
-              onClick={() => setValeEditar(v)}
+              onClick={() => abrirVale(v, 'editar')}
             >
               <Pencil className="h-4 w-4" />
             </Button>

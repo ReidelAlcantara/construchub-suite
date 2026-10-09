@@ -23,6 +23,12 @@ export interface FotoObraItem {
   obra: { id: string; nombre: string }
   objetoObra?: { id: string; nombre: string } | null
   usuario: { id: string; nombre: string }
+  // v1.41.0: sello «Última edición» (nombre + momento ISO; null si la
+  // foto aún no ha sido abierta ni modificada con sello).
+  nombreUltimaEdicion?: string | null
+  ultimaEdicionEn?: string | null
+  // Fallback de fotos legadas: momento de subida (createdAt ISO).
+  createdAt?: string
 }
 
 export function useFotosObra(filtros?: { obraId?: string; periodo?: PeriodoFoto }) {

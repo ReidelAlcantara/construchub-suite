@@ -70,6 +70,8 @@ export async function POST(
       cantidad: Number(cantidad),
       observaciones: observaciones ?? null,
     })
+    // v1.41.0: sello «Última edición» — agregar material edita el vale.
+    await almacenValeRepository.registrarUltimaEdicion(id, sesion.usuarioId)
 
     return NextResponse.json({ material: nuevo }, { status: 201 })
   } catch (error) {

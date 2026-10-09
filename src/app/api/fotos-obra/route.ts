@@ -37,6 +37,8 @@ export async function GET(request: NextRequest) {
         obra: { select: { id: true, nombre: true } },
         objetoObra: { select: { id: true, nombre: true } },
         usuario: { select: { id: true, nombre: true } },
+        // v1.41.0: último editor de la foto (sello de la galería).
+        ultimaEdicionUsuario: { select: { nombre: true } },
       },
     })
 
@@ -52,6 +54,11 @@ export async function GET(request: NextRequest) {
       obra: f.obra,
       objetoObra: f.objetoObra,
       usuario: f.usuario,
+      // v1.41.0: sello «Última edición» + fallback (subidor + momento
+      // de subida para fotos legadas sin sello).
+      nombreUltimaEdicion: f.ultimaEdicionUsuario?.nombre ?? null,
+      ultimaEdicionEn: f.ultimaEdicionEn ? f.ultimaEdicionEn.toISOString() : null,
+      createdAt: f.createdAt.toISOString(),
     }))
 
     return NextResponse.json({ fotos: fotosMapeadas })
@@ -128,6 +135,9 @@ export async function POST(request: NextRequest) {
         objetoObraId,
         ejercicioId: sesion.ejercicioId,
         usuarioId: sesion.usuarioId,
+        // v1.41.0: quien sube la foto es su primera edición.
+        ultimaEdicionUsuarioId: sesion.usuarioId,
+        ultimaEdicionEn: new Date(),
       },
       include: {
         obra: { select: { id: true, nombre: true } },
@@ -149,6 +159,11 @@ export async function POST(request: NextRequest) {
         obra: nueva.obra,
         objetoObra: nueva.objetoObra,
         usuario: nueva.usuario,
+        // v1.41.0: sello de la foto recién subida.
+        nombreUltimaEdicion: nueva.usuario.nombre,
+        ultimaEdicionEn: nueva.ultimaEdicionEn
+          ? nueva.ultimaEdicionEn.toISOString()
+          : null,
       },
     }, { status: 201 })
   } catch (error) {

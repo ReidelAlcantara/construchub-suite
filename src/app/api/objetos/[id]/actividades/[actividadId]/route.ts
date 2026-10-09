@@ -129,6 +129,9 @@ export async function PATCH(
       ...(body.costoEjecutado !== undefined ? { costoEjecutado: body.costoEjecutado } : {}),
       ...(body.responsable !== undefined ? { responsable: body.responsable?.trim() || null } : {}),
     })
+    // v1.41.0: sello «Última edición» — quien edita la actividad
+    // (plan, avance, pesos, hito) queda estampado.
+    await actividadCronogramaRepository.registrarUltimaEdicion(actividadId, sesion.usuarioId)
     return NextResponse.json({ actividad: actualizada, plazoExtendido })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar la actividad'

@@ -219,6 +219,15 @@ export interface DatosActividad {
   costoPlanificado: number | null
   costoEjecutado: number | null
   responsable?: string | null
+  // v1.41.0: sello «Última edición» (nombre + momento; null si nunca
+  // se estampó — la UI cae al fallback del creador). Opcionales para
+  // no romper los mocks/DTOs antiguos.
+  nombreUltimaEdicion?: string | null
+  ultimaEdicionEn?: string | null
+  // v1.41.0: fallback de filas legadas — quien registró la actividad
+  // y su última actualización (nombre + ISO).
+  nombreResponsable?: string | null
+  updatedAt?: string | null
 }
 
 /** Dependencia tal como llega de la API / formularios. */

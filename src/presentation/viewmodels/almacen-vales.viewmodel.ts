@@ -29,6 +29,12 @@ export interface ValeListaItem {
   usuario: { id: string; nombre: string }
   nombreResponsable: string
   totalMateriales: number
+  // v1.41.0: sello «Última edición» (nombre + momento ISO; null si
+  // el vale aún no ha sido abierto ni modificado con sello).
+  nombreUltimaEdicion?: string | null
+  ultimaEdicionEn?: string | null
+  // Fallback de filas legadas: última actualización del vale.
+  updatedAt?: string
 }
 
 export interface ValeDetalle extends ValeListaItem {

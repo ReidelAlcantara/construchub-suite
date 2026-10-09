@@ -39,6 +39,10 @@ export async function PATCH(
     if (body.observaciones !== undefined) input.observaciones = body.observaciones
 
     const actualizado = await almacenValeRepository.actualizarMaterial(materialId, input)
+    // v1.41.0: sello «Última edición» — editar un material edita el vale
+    // (el id del vale llega en los params de la URL).
+    const { id } = await params
+    await almacenValeRepository.registrarUltimaEdicion(id, sesion.usuarioId)
     return NextResponse.json({ material: actualizado })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar material'
@@ -55,12 +59,14 @@ export async function DELETE(
     if (!sesion) {
       return NextResponse.json({ error: 'Debe iniciar sesión' }, { status: 401 })
     }
-    const { materialId } = await params
+    const { materialId, id } = await params
     // SEC-02: el recurso hijo se valida a través de su padre.
     const pertenencia = await validarPertenenciaHijo('materialVale', materialId, 'valeId', 'valeSalida', sesion)
     if (!pertenencia.ok) return pertenencia.response
     // BUG-02: devuelve la cantidad al inventario antes de borrar.
     await almacenValeRepository.eliminarMaterialYRestaurar(materialId)
+    // v1.41.0: sello «Última edición» — eliminar un material edita el vale.
+    await almacenValeRepository.registrarUltimaEdicion(id, sesion.usuarioId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al eliminar material'

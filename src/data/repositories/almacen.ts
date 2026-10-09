@@ -69,6 +69,9 @@ function mapVale(p: {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // v1.41.0: sello de última edición (puede faltar en filas sin include).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }): ValeSalida {
   return {
     id: p.id,
@@ -87,6 +90,8 @@ function mapVale(p: {
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
+    ultimaEdicionEn: p.ultimaEdicionEn ?? null,
   }
 }
 
@@ -179,6 +184,8 @@ const valeInclude = {
     },
   },
   usuario: { select: { id: true, nombre: true } },
+  // v1.41.0: último editor del vale (sello de la lista).
+  ultimaEdicionUsuario: { select: { nombre: true } },
   _count: { select: { materiales: true } },
   materiales: true,
 }
@@ -241,6 +248,8 @@ export const almacenValeRepository = {
         objetoObra: p.objetoObra,
         usuario: p.usuario,
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
+        ultimaEdicionEn: p.ultimaEdicionEn ?? null,
         materiales: p.materiales.map(mapMaterial),
         totalMateriales: p._count.materiales,
       }
@@ -265,6 +274,8 @@ export const almacenValeRepository = {
       objetoObra: item.objetoObra,
       usuario: item.usuario,
       nombreResponsable: item.usuario.nombre,
+      nombreUltimaEdicion: item.ultimaEdicionUsuario?.nombre ?? null,
+      ultimaEdicionEn: item.ultimaEdicionEn ?? null,
       materiales: item.materiales.map(mapMaterial),
       totalMateriales: item._count.materiales,
     }
@@ -290,6 +301,8 @@ export const almacenValeRepository = {
         objetoObra: p.objetoObra,
         usuario: p.usuario,
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
+        ultimaEdicionEn: p.ultimaEdicionEn ?? null,
         materiales: p.materiales.map(mapMaterial),
         totalMateriales: p._count.materiales,
       }
@@ -322,6 +335,9 @@ export const almacenValeRepository = {
         objetoObraId: input.objetoObraId ?? null,
         ejercicioId: input.ejercicioId,
         usuarioId: input.usuarioId,
+        // v1.41.0: el autor del vale es su primera edición.
+        ultimaEdicionUsuarioId: input.usuarioId,
+        ultimaEdicionEn: new Date(),
       },
     })
     return mapVale(nuevo)
@@ -350,6 +366,26 @@ export const almacenValeRepository = {
 
   async eliminar(id: string): Promise<void> {
     await db.valeSalida.delete({ where: { id } })
+  },
+
+  // -----------------------------------------------------------------
+  // Sello «Última edición» (v1.41.0)
+  // -----------------------------------------------------------------
+
+  /** Estampa usuario+momento como última edición del vale (apertura
+   *  o mutación). Silencioso: jamás rompe la operación que lo llama. */
+  async registrarUltimaEdicion(id: string, usuarioId: string): Promise<void> {
+    await db.valeSalida
+      .update({
+        where: { id },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
+      .catch(() => {
+        // Silencioso: el sello es informativo, jamás rompe la mutación.
+      })
   },
 
   /**
@@ -386,7 +422,14 @@ export const almacenValeRepository = {
     const { materiales, ...datosVale } = input
 
     return db.$transaction(async (tx) => {
-      const vale = await tx.valeSalida.create({ data: { ...datosVale } })
+      const vale = await tx.valeSalida.create({
+        data: {
+          ...datosVale,
+          // v1.41.0: el autor del vale es su primera edición.
+          ultimaEdicionUsuarioId: input.usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
 
       if (materiales.length > 0) {
         await tx.materialVale.createMany({

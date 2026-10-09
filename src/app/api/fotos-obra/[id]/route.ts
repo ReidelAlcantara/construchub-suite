@@ -78,6 +78,10 @@ export async function PATCH(
     const data: Record<string, unknown> = {}
     if (descripcion !== undefined) data.descripcion = descripcion || null
     if (periodo) data.periodo = periodo
+    // v1.41.0: sello «Última edición» — quien edita la foto
+    // (descripción/periodo) queda estampado.
+    data.ultimaEdicionUsuarioId = sesion.usuarioId
+    data.ultimaEdicionEn = new Date()
 
     const actualizada = await db.fotoObra.update({
       where: { id },

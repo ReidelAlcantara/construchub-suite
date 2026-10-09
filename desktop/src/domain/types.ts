@@ -304,6 +304,9 @@ export interface ValeSalida {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // v1.41.0: sello de última edición (puede faltar en mocks antiguos).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }
 
 export interface ValeSalidaConRelaciones extends ValeSalida {
@@ -318,6 +321,10 @@ export interface ValeSalidaConRelaciones extends ValeSalida {
   materiales: MaterialVale[]
   totalMateriales: number
   nombreResponsable: string
+  // v1.41.0: sello «Última edición» (nombre + momento; null si el
+  // vale aún no ha sido abierto ni modificado con sello).
+  nombreUltimaEdicion: string | null
+  ultimaEdicionEn: Date | null
 }
 
 export interface OfertaComercial {

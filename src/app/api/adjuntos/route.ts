@@ -256,10 +256,23 @@ export async function POST(request: NextRequest) {
       usuarioId: sesion.usuarioId,
     })
 
-    // v1.40.0: adjuntar el escáner de una certificación cuenta como
-    // edición de la misma → refresca su sello «Última edición».
+    // v1.40.0/v1.41.0: adjuntar el escáner de una certificación o de un
+    // vale cuenta como edición del mismo → refresca su sello «Última
+    // edición».
     if (refTipo === 'CERTIFICACION_OBRA') {
       await db.certificacionObra
+        .update({
+          where: { id: refId },
+          data: {
+            ultimaEdicionUsuarioId: sesion.usuarioId,
+            ultimaEdicionEn: new Date(),
+          },
+        })
+        .catch(() => {
+          // Silencioso: el sello es informativo, jamás rompe la subida.
+        })
+    } else if (refTipo === 'VALE_SALIDA') {
+      await db.valeSalida
         .update({
           where: { id: refId },
           data: {

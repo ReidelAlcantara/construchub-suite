@@ -211,6 +211,12 @@ export async function POST(
         ...(c.terminada !== undefined ? { terminada: c.terminada } : {}),
       })),
     )
+    // v1.41.0: sello «Última edición» — el parte de avance estampa a
+    // quien lo firma en cada actividad tocada.
+    await actividadCronogramaRepository.registrarUltimaEdicionLote(
+      cambios.map((c) => c.id),
+      sesion.usuarioId,
+    )
     return NextResponse.json({ actualizadas, plazoExtendido })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al guardar el parte de avance'

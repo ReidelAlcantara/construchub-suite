@@ -66,6 +66,9 @@ export async function PATCH(
     if (body.estado !== undefined) input.estado = body.estado as EstadoDocumento
 
     const actualizado = await almacenValeRepository.actualizar(id, input)
+    // v1.41.0: sello «Última edición» — quien modifica el vale
+    // (edición de datos, cambio de estado) queda estampado.
+    await almacenValeRepository.registrarUltimaEdicion(id, sesion.usuarioId)
     return NextResponse.json({ vale: actualizado })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar vale'

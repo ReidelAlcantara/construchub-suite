@@ -24,10 +24,33 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.40.0'
+export const VERSION_ACTUAL = '1.41.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.40.0 — Actual ===
+  // === v1.41.0 — Actual ===
+  {
+    version: '1.41.0',
+    fecha: '2026-10-09',
+    titulo: 'El sello «Última edición» se extiende a las Actividades del cronograma, los Vales y las Fotos',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELLO «ÚLTIMA EDICIÓN» EN ACTIVIDADES DEL CRONOGRAMA: la tabla de actividades de cada objeto de obra gana la columna «Últ. edición», que muestra el último usuario que tocó cada actividad y cuándo («Nombre · hace 5 min», con tooltip de fecha y hora exactas). Se estampa al crear la actividad (manual o importada desde Excel/imagen), al editar cualquiera de sus datos (plan, avance, pesos, hito), al aplicar el PARTE DE AVANCE en lote y al crear o cortar dependencias de la red CPM (estampa ambas actividades del vínculo). Actividades legadas sin sello muestran el fallback (quien la registró + su última actualización) hasta que alguien las toque. Web y escritorio.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELLO «ÚLTIMA EDICIÓN» EN VALES DE SALIDA: la lista de vales del módulo Almacén gana la columna «Últ. edición» con el último usuario que abrió o modificó cada vale y el tiempo transcurrido (tooltip exacto). Se estampa al ABRIR (diálogo de edición o visor del escáner) y al MODIFICAR: crear el vale con sus materiales, editar datos, cambiar de estado, agregar/editar/eliminar materiales y adjuntar o eliminar el escáner. Vales legados sin sello muestran el fallback (quien lo registró + su última actualización).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELLO «ÚLTIMA EDICIÓN» EN FOTOS DE OBRA: la galería fotográfica estampa quién fue el último usuario en abrir cada foto (lightbox) o modificarla (subirla, editar su descripción o periodo). La tarjeta de cada foto muestra el sello compacto al posar el puntero y el lightbox muestra la línea completa «Última edición: {usuario} · {tiempo}» junto a «Subida por». Fotos legadas sin sello caen al fallback (quien la subió + momento de la subida).',
+      },
+    ],
+  },
+  // === v1.40.0 ===
   {
     version: '1.40.0',
     fecha: '2026-10-09',

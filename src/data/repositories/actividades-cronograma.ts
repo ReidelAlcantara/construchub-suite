@@ -47,6 +47,13 @@ export interface ActividadCronogramaDTO {
   responsable: string | null
   createdAt: string
   updatedAt: string
+  // v1.41.0: sello «Última edición» (nombre + momento; null si nunca
+  // se estampó — la UI cae al fallback del creador).
+  nombreUltimaEdicion: string | null
+  ultimaEdicionEn: string | null
+  // v1.41.0: creador de la actividad (fallback del sello en filas
+  // legadas: quien la registró + updatedAt).
+  nombreResponsable: string | null
 }
 
 export interface DependenciaActividadDTO {
@@ -116,6 +123,11 @@ type ActividadFila = {
   responsable: string | null
   createdAt: Date
   updatedAt: Date
+  // v1.41.0: sello (opcional — consultas sin include llegan undefined).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
+  ultimaEdicionUsuario?: { nombre: string } | null
+  usuario?: { nombre: string } | null
 }
 
 function mapActividad(p: ActividadFila): ActividadCronogramaDTO {
@@ -139,6 +151,9 @@ function mapActividad(p: ActividadFila): ActividadCronogramaDTO {
     responsable: p.responsable,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
+    nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
+    ultimaEdicionEn: p.ultimaEdicionEn ? p.ultimaEdicionEn.toISOString() : null,
+    nombreResponsable: p.usuario?.nombre ?? null,
   }
 }
 
@@ -261,6 +276,18 @@ export interface CrearDependenciaDatos {
 }
 
 // -------------------------------------------------------------------
+// Sello «Última edición» (v1.41.0)
+// -------------------------------------------------------------------
+
+/** Include del sello y del creador en las consultas de actividades. */
+const actividadSelloInclude = {
+  // v1.41.0: último editor de la actividad (sello de la tabla).
+  ultimaEdicionUsuario: { select: { nombre: true } },
+  // Creador: fallback visual de filas legadas sin sello.
+  usuario: { select: { nombre: true } },
+}
+
+// -------------------------------------------------------------------
 // Repositorio
 // -------------------------------------------------------------------
 
@@ -274,6 +301,7 @@ export const actividadCronogramaRepository = {
     const actividades = await db.actividadCronograma.findMany({
       where: { objetoObraId, deletedAt: null },
       orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+      include: actividadSelloInclude,
     })
     const ids = actividades.map((a) => a.id)
     const dependencias =
@@ -429,6 +457,7 @@ export const actividadCronogramaRepository = {
       db.actividadCronograma.findMany({
         where: { objetoObraId, deletedAt: null },
         orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+        include: actividadSelloInclude,
       }),
       db.objetoObra.findUnique({
         where: { id: objetoObraId },
@@ -496,6 +525,9 @@ export const actividadCronogramaRepository = {
             ? datos.costoEjecutado
             : null,
         responsable: datos.responsable ?? null,
+        // v1.41.0: el autor de la actividad es su primera edición.
+        ultimaEdicionUsuarioId: datos.usuarioId,
+        ultimaEdicionEn: new Date(),
       },
     })
     return mapActividad(a)
@@ -546,6 +578,45 @@ export const actividadCronogramaRepository = {
     })
   },
 
+  // -----------------------------------------------------------------
+  // Sello «Última edición» (v1.41.0)
+  // -----------------------------------------------------------------
+
+  /** Estampa usuario+momento como última edición de UNA actividad. */
+  async registrarUltimaEdicion(id: string, usuarioId: string): Promise<void> {
+    await db.actividadCronograma
+      .update({
+        where: { id },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
+      .catch(() => {
+        // Silencioso: el sello es informativo, jamás rompe la mutación.
+      })
+  },
+
+  /** Estampa el sello en varias actividades de UNA vez (parte de
+   *  avance, dependencias — evita N updates individuales). */
+  async registrarUltimaEdicionLote(
+    ids: string[],
+    usuarioId: string,
+  ): Promise<void> {
+    if (ids.length === 0) return
+    await db.actividadCronograma
+      .updateMany({
+        where: { id: { in: ids } },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
+      .catch(() => {
+        // Silencioso: el sello es informativo, jamás rompe la mutación.
+      })
+  },
+
   /**
    * IMPORTACIÓN MASIVA (Excel o imagen asistida): crea todas las
    * filas válidas en orden contiguo y deja registro de auditoría.
@@ -583,6 +654,9 @@ export const actividadCronogramaRepository = {
             costoPlanificado: f.costoPlanificado ?? null,
             costoEjecutado: f.costoEjecutado ?? null,
             responsable: f.responsable ?? null,
+            // v1.41.0: quien importa es la primera edición de cada fila.
+            ultimaEdicionUsuarioId: usuarioId,
+            ultimaEdicionEn: new Date(),
           },
         })
         nuevas.push(a)
@@ -746,6 +820,7 @@ export const actividadCronogramaRepository = {
     const actividades = await db.actividadCronograma.findMany({
       where: { objetoObraId: { in: objetoIds }, deletedAt: null },
       orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+      include: actividadSelloInclude,
     })
     const actividadIds = actividades.map((a) => a.id)
     const dependencias =
