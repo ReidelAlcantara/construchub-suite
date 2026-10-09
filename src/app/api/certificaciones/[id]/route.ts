@@ -88,6 +88,9 @@ export async function PATCH(
       input.mes = calcularMes(fechaObj)
     }
     const actualizado = await certificacionRepository.actualizar(id, input)
+    // v1.40.0: sello «Última edición» — quien modifica la certificación
+    // (edición de datos, cambio de estado, marcar/desmarcar pagada).
+    await certificacionRepository.registrarUltimaEdicion(id, sesion.usuarioId)
     return NextResponse.json({ certificacion: actualizado })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error'

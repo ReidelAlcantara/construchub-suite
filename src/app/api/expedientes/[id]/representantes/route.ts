@@ -135,6 +135,9 @@ export async function POST(
       usuarioId: sesion.usuarioId,
     })
 
+    // v1.40.0: sello «Última edición» — quien designa representantes.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
+
     return NextResponse.json({ representante }, { status: 201 })
   } catch (error) {
     const mensaje =

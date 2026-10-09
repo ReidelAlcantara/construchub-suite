@@ -136,6 +136,11 @@ export interface CertificacionItem {
   presupuesto?: { id: string } | null
   usuario: { id: string; nombre: string }
   nombreResponsable: string
+  // v1.40.0: sello «Última edición» (ISO o null si aún sin sello).
+  nombreUltimaEdicion: string | null
+  ultimaEdicionEn: string | null
+  /** Última escritura en BD (fallback visual del sello). ISO. */
+  updatedAt: string
   totalFactura: number
   valorCalculado: number | null
 }

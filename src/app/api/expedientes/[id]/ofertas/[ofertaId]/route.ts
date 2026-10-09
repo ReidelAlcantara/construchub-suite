@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { expedienteRepository } from '@/data/repositories/expedientes'
+import { objetoObraRepository } from '@/data/repositories'
 import { subirArchivoCloudinary, eliminarArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
@@ -128,6 +129,17 @@ export async function PATCH(
       return NextResponse.json({ error: resultado.error }, { status: 409 })
     }
 
+    // v1.40.0: sello «Última edición» — quien evalúa/edita/acepta ofertas.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
+    // Si la oferta aceptada propagó el constructor al objeto de obra,
+    // el sello del objeto (v1.39.0) también se refresca.
+    if (input.estado === 'ACEPTADA' && input.propagarConstructor) {
+      const exp = await expedienteRepository.obtenerPorId(expedienteId)
+      if (exp) {
+        await objetoObraRepository.registrarUltimaEdicion(exp.objetoObraId, sesion.usuarioId)
+      }
+    }
+
     return NextResponse.json({ oferta: resultado.oferta })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar oferta'
@@ -164,6 +176,8 @@ export async function DELETE(
         console.warn('[API] No se pudo eliminar el archivo de la oferta en Cloudinary')
       }
     }
+    // v1.40.0: sello «Última edición» — quien elimina ofertas.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     return NextResponse.json({ error: 'Error al eliminar oferta' }, { status: 400 })

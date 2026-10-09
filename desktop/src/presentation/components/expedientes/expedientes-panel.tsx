@@ -19,7 +19,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  FolderOpen, Search, Loader2, HardHat, Check, Minus, FileText, ClipboardList,
+  FolderOpen, Search, Loader2, HardHat, Check, Minus, FileText, ClipboardList, History,
 } from 'lucide-react'
 import { calcularConformacionExpediente, FASES_EXPEDIENTE } from '@/domain/expediente-obra'
 import { Card, CardContent } from '@/components/ui/card'
@@ -34,6 +34,7 @@ import { useExpedientes } from '@/presentation/viewmodels/expedientes.viewmodel'
 import { ExpedienteDetalladoScreen } from './expediente-detallado-screen'
 import { GradientText } from '@/presentation/components/ui-futurista'
 import { cn } from '@/lib/utils'
+import { formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
 
 // === Helper de formato monetario ===
 function formatCUP(n: number | null | undefined): string {
@@ -195,7 +196,12 @@ export function ExpedientesPanel() {
                         return (
                           <button
                             key={o.id}
-                            onClick={() => setObjetoId(o.id)}
+                            onClick={() => {
+                              // v1.40.0 — estampa la apertura del expediente
+                              // (fire-and-forget) al entrar a su pantalla.
+                              fetch(`/api/expedientes/objeto/${o.id}/apertura`, { method: 'POST' }).catch(() => {})
+                              setObjetoId(o.id)
+                            }}
                             className="text-left rounded-lg border border-border/50 hover:border-primary/40 hover:bg-primary/5 transition-colors p-3"
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -209,6 +215,24 @@ export function ExpedientesPanel() {
                                     {formatCUP(o.valorContratoInicial)}
                                   </p>
                                 )}
+                                {(() => {
+                                  // v1.40.0 — sello «Última edición» (nombre +
+                                  // tiempo relativo, tooltip con fecha-hora).
+                                  const nombre =
+                                    exp?.nombreUltimaEdicion ?? o.nombreUltimaEdicion ?? o.nombreResponsable
+                                  const fecha =
+                                    exp?.ultimaEdicionEn ?? o.ultimaEdicionEn ?? o.updatedAt
+                                  return (
+                                    <p
+                                      className="flex items-center gap-1 text-[10px] text-muted-foreground mt-1 truncate"
+                                      title={`Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`}
+                                    >
+                                      <History className="h-3 w-3 flex-shrink-0 text-primary/70" />
+                                      <span className="truncate">{nombre}</span>
+                                      <span className="text-muted-foreground/70 flex-shrink-0">· {formatTiempoRelativo(fecha)}</span>
+                                    </p>
+                                  )
+                                })()}
                               </div>
                             </div>
                             {/* Conformación del expediente (5 fases, v1.35.0) */}

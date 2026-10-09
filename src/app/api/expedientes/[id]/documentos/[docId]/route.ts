@@ -31,6 +31,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'Documento no encontrado' }, { status: 404 })
     }
     await expedienteRepository.eliminarDocumento(docId)
+    // v1.40.0: sello «Última edición» — quien elimina documentos/actas.
+    await expedienteRepository.registrarUltimaEdicion(id, sesion.usuarioId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     return NextResponse.json({ error: 'Error al eliminar documento' }, { status: 400 })

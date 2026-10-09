@@ -23,6 +23,11 @@ export interface ExpedienteConDatos {
   fechaCierre: Date | null
   createdAt: Date
   updatedAt: Date
+  // v1.40.0: sello «Última edición» (quién abrió la pantalla detallada
+  // o modificó cualquier sección del expediente, y cuándo).
+  ultimaEdicionUsuarioId: string | null
+  ultimaEdicionEn: Date | null
+  nombreUltimaEdicion: string | null
   // v1.36.0: la Solicitud de Servicio desaparece (es la Solicitud de
   // Oferta de la Fase 1); las columnas legadas quedan en BD sin uso.
   // === Contrato de Ejecución (valores vinculados al objeto de obra) ===
@@ -70,6 +75,8 @@ export interface DocumentoExpedienteItem {
 // Includes
 // -------------------------------------------------------------------
 const expedienteInclude = {
+  // v1.40.0: último editor del expediente (sello de la tarjeta/header).
+  ultimaEdicionUsuario: { select: { nombre: true } },
   objetoObra: {
     select: {
       id: true,
@@ -114,6 +121,10 @@ function mapExpediente(p: any): ExpedienteConDatos {
     fechaCierre: p.fechaCierre,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    // v1.40.0: sello «Última edición»
+    ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
+    ultimaEdicionEn: p.ultimaEdicionEn ?? null,
+    nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
     // Contrato de Ejecución (v1.36.0: valor/plazo/fechas viven en el objeto)
     conFechaFirma: p.conFechaFirma ?? null,
     conDocUrl: p.conDocUrl ?? null,
@@ -244,6 +255,14 @@ export const expedienteRepository = {
     return mapExpediente(nuevo)
   },
 
+  /** Obtiene un expediente por objeto de obra estampando la apertura */
+  async abrirPorObjetoObra(objetoObraId: string, usuarioId: string): Promise<ExpedienteConDatos | null> {
+    const expediente = await this.obtenerPorObjetoObra(objetoObraId)
+    if (!expediente) return null
+    await this.registrarUltimaEdicion(expediente.id, usuarioId)
+    return this.obtenerPorId(expediente.id)
+  },
+
   /** Actualiza el estado del expediente */
   async actualizarEstado(
     id: string,
@@ -254,6 +273,27 @@ export const expedienteRepository = {
     if (observaciones !== undefined) data.observaciones = observaciones
     if (estado === 'CERRADO') data.fechaCierre = new Date()
     await db.expedienteObra.update({ where: { id }, data })
+  },
+
+  /**
+   * v1.40.0: estampa la "última edición" del expediente. Se llama al
+   * ABRIR la pantalla detallada (ruta /apertura) y tras cada mutación
+   * de cualquier sección (estado, contrato, documentos/actas, ofertas,
+   * representantes, libro de obra). Silencioso si el expediente no
+   * existe: el sello es informativo, jamás rompe la operación principal.
+   */
+  async registrarUltimaEdicion(expedienteId: string, usuarioId: string): Promise<void> {
+    await db.expedienteObra
+      .update({
+        where: { id: expedienteId },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
+      .catch(() => {
+        // Expediente inexistente: no hay nada que estampar.
+      })
   },
 
   /** Elimina un expediente (solo si no tiene documentos) */

@@ -50,6 +50,11 @@ export interface ExpedienteItem {
   fechaCierre: string | null
   createdAt: string
   updatedAt: string
+  // v1.40.0: sello «Última edición» del expediente (quién lo abrió o
+  // modificó por última vez y cuándo; null si aún sin sello).
+  ultimaEdicionUsuarioId: string | null
+  ultimaEdicionEn: string | null
+  nombreUltimaEdicion: string | null
   // v1.36.0: la Solicitud de Servicio desaparece — es el mismo
   // documento que la Solicitud de Oferta al constructor (Fase 1).
   // === Contrato de Ejecución (valores vinculados al objeto de obra) ===

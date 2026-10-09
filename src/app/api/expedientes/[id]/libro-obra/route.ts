@@ -99,6 +99,9 @@ export async function POST(
       usuarioId: sesion.usuarioId,
     })
 
+    // v1.40.0: sello «Última edición» — quien escribe en el Libro de Obra.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
+
     return NextResponse.json({ anotacion }, { status: 201 })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al crear anotación'

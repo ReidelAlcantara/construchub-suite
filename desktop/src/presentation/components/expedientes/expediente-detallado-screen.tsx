@@ -33,13 +33,13 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import {
   FolderOpen, Loader2, ArrowLeft, FileText, ScrollText, HardHat,
   Camera, Warehouse, FileCheck2, Settings2, Building2, Calendar, Printer,
   Handshake, Gavel, UserCog, BookOpen, SearchCheck, Eye, Award, Building,
-  Download, ExternalLink,
+  Download, ExternalLink, History,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -81,7 +81,7 @@ import { GradientText } from '@/presentation/components/ui-futurista'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import type { EstadoExpediente } from '@/domain/types'
-import { formatFechaUTC } from '@/lib/format'
+import { formatFechaUTC, formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
 
 // ===================================================================
 // COMPONENTE PRINCIPAL
@@ -119,6 +119,14 @@ export function ExpedienteDetalladoScreen({
     blob: Blob
     nombre: string
   } | null>(null)
+
+  // v1.40.0 — sello «Última edición»: al montar la pantalla detallada,
+  // estampa al usuario que ABRE el expediente (fire-and-forget; la
+  // ruta crea el expediente si aún no existe y refresca el sello).
+  useEffect(() => {
+    if (!objetoId) return
+    fetch(`/api/expedientes/objeto/${objetoId}/apertura`, { method: 'POST' }).catch(() => {})
+  }, [objetoId])
 
   const documentos = expediente?.documentos ?? []
   const fin = detallado?.finanzas
@@ -323,6 +331,26 @@ export function ExpedienteDetalladoScreen({
                       Ejercicio {detallado.objeto.ejercicioAnio}
                     </span>
                   )}
+                  {/* v1.40.0 — sello «Última edición» del expediente */}
+                  {(() => {
+                    const nombre = expediente.nombreUltimaEdicion
+                    const fecha = expediente.ultimaEdicionEn
+                    return (
+                      <span
+                        className="flex items-center gap-1"
+                        title={
+                          nombre
+                            ? `Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`
+                            : 'Aún sin ediciones registradas'
+                        }
+                      >
+                        <History className="h-3 w-3 text-primary/70" />
+                        Última edición:{' '}
+                        <strong className="text-foreground">{nombre ?? '—'}</strong>
+                        {fecha && <span>· {formatTiempoRelativo(fecha)}</span>}
+                      </span>
+                    )
+                  })()}
                 </div>
               </div>
             </div>

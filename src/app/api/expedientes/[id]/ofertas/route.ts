@@ -136,6 +136,9 @@ export async function POST(
       usuarioId: sesion.usuarioId,
     })
 
+    // v1.40.0: sello «Última edición» — quien presenta solicitudes de oferta.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
+
     return NextResponse.json({ oferta }, { status: 201 })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al crear oferta'

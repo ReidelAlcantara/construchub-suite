@@ -5,6 +5,7 @@
 // ===================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
 import { adjuntoDocumentoRepository } from '@/data/repositories/adjuntos'
 import { eliminarArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
@@ -47,6 +48,22 @@ export async function DELETE(
 
     // Eliminar de la BD
     await adjuntoDocumentoRepository.eliminar(id)
+
+    // v1.40.0: eliminar el escáner de una certificación también cuenta
+    // como edición de la misma → refresca su sello «Última edición».
+    if (adjunto.refTipo === 'CERTIFICACION_OBRA' && adjunto.refId) {
+      await db.certificacionObra
+        .update({
+          where: { id: adjunto.refId },
+          data: {
+            ultimaEdicionUsuarioId: sesion.usuarioId,
+            ultimaEdicionEn: new Date(),
+          },
+        })
+        .catch(() => {
+          // Silencioso: el sello es informativo, jamás rompe el borrado.
+        })
+    }
 
     return NextResponse.json({ ok: true })
   } catch (error) {

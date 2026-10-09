@@ -65,6 +65,8 @@ export async function PATCH(
     }
 
     await expedienteRepository.actualizarAnotacionLibroObra(anotacionId, input)
+    // v1.40.0: sello «Última edición» — quien corrige anotaciones del libro.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     return NextResponse.json({ error: 'Error al actualizar anotación' }, { status: 400 })
@@ -107,6 +109,8 @@ export async function DELETE(
         }
       }
     }
+    // v1.40.0: sello «Última edición» — quien elimina anotaciones del libro.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     return NextResponse.json({ error: 'Error al eliminar anotación' }, { status: 400 })

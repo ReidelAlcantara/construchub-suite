@@ -147,6 +147,9 @@ export async function POST(
       usuarioId: sesion.usuarioId,
     })
 
+    // v1.40.0: sello «Última edición» — quien agrega documentos/actas.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
+
     return NextResponse.json({ documento: nuevo }, { status: 201 })
   } catch (error) {
     console.error('[API] Error al agregar documento:', error)

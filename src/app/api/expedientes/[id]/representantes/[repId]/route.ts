@@ -43,6 +43,8 @@ export async function DELETE(
         console.warn('[API] No se pudo eliminar el documento del representante en Cloudinary')
       }
     }
+    // v1.40.0: sello «Última edición» — quien elimina representantes.
+    await expedienteRepository.registrarUltimaEdicion(expedienteId, sesion.usuarioId)
     return NextResponse.json({ ok: true })
   } catch (error) {
     return NextResponse.json({ error: 'Error al eliminar representante' }, { status: 400 })

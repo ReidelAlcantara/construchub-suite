@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock, TableProperties, Paperclip } from 'lucide-react'
+import { Calculator, FileText, TrendingUp, Plus, Search, Pencil, Trash2, Loader2, Calendar, Building2, HardHat, Wallet, ChevronRight, CheckCircle2, Clock, TableProperties, Paperclip, History } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,7 +47,7 @@ import { ModeloPrecons3Panel } from '@/presentation/components/precons3/modelo-p
 import { useObras } from '@/presentation/viewmodels/obras.viewmodel'
 import { useObjetosObra } from '@/presentation/viewmodels/objetos.viewmodel'
 import { cn } from '@/lib/utils'
-import { formatFechaUTC as formatDate, formatCUP } from '@/lib/format'
+import { formatFechaUTC as formatDate, formatCUP, formatTiempoRelativo, formatFechaHoraLocal } from '@/lib/format'
 
 
 type Tab = 'presupuestos' | 'certificaciones' | 'precons3'
@@ -368,6 +368,15 @@ function CertificacionesList() {
   const [certEditar, setCertEditar] = useState<CertificacionItem | null>(null)
   const [eliminarTarget, setEliminarTarget] = useState<CertificacionItem | null>(null)
   const [certAdjuntos, setCertAdjuntos] = useState<CertificacionItem | null>(null)
+
+  // v1.40.0 — sello «Última edición»: estampa al usuario que ABRE la
+  // certificación (diálogo de edición o visor de adjuntos/escáner),
+  // fire-and-forget, jamás bloquea la apertura.
+  const abrirCertificacion = (c: CertificacionItem, modo: 'editar' | 'adjuntos') => {
+    fetch(`/api/certificaciones/${c.id}/apertura`, { method: 'POST' }).catch(() => {})
+    if (modo === 'editar') setCertEditar(c)
+    else setCertAdjuntos(c)
+  }
   const [tabMes, setTabMes] = useState<TabMes>('TODAS')
 
   // Filtrar por mes (basado en la fecha de la certificación)
@@ -622,7 +631,7 @@ function CertificacionesList() {
                         size="icon"
                         className="h-8 w-8"
                         title="Adjuntar / ver escáner"
-                        onClick={() => setCertAdjuntos(c)}
+                        onClick={() => abrirCertificacion(c, 'adjuntos')}
                       >
                         <Paperclip className="h-4 w-4" />
                       </Button>
@@ -630,7 +639,7 @@ function CertificacionesList() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8"
-                        onClick={() => setCertEditar(c)}
+                        onClick={() => abrirCertificacion(c, 'editar')}
                         title="Editar certificación"
                       >
                         <Pencil className="h-4 w-4" />
@@ -667,6 +676,25 @@ function CertificacionesList() {
                       )}
                     </div>
                   )}
+                  {(() => {
+                    // v1.40.0 — sello «Última edición» de la certificación:
+                    // nombre + tiempo relativo; filas legadas sin sello caen
+                    // al fallback (quien la registró + última actualización).
+                    const nombre = c.nombreUltimaEdicion ?? c.nombreResponsable
+                    const fecha = c.ultimaEdicionEn ?? c.updatedAt
+                    return (
+                      <div
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border/50 text-xs text-muted-foreground"
+                        title={`Última edición: ${nombre} · ${formatFechaHoraLocal(fecha)}`}
+                      >
+                        <span className="flex items-center gap-1">
+                          <History className="h-3 w-3 text-primary/70" />
+                          Última edición: <strong className="text-foreground">{nombre}</strong>
+                          <span>· {formatTiempoRelativo(fecha)}</span>
+                        </span>
+                      </div>
+                    )
+                  })()}
                 </div>
               </motion.div>
             )

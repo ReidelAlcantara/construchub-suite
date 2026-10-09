@@ -76,6 +76,8 @@ export async function PATCH(
 
     if (estado) {
       await expedienteRepository.actualizarEstado(expediente.id, estado, observaciones)
+      // v1.40.0: sello «Última edición» — quien cambia estado/observaciones.
+      await expedienteRepository.registrarUltimaEdicion(expediente.id, sesion.usuarioId)
     }
 
     // Devolver el expediente actualizado

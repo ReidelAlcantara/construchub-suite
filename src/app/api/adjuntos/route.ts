@@ -256,6 +256,22 @@ export async function POST(request: NextRequest) {
       usuarioId: sesion.usuarioId,
     })
 
+    // v1.40.0: adjuntar el escáner de una certificación cuenta como
+    // edición de la misma → refresca su sello «Última edición».
+    if (refTipo === 'CERTIFICACION_OBRA') {
+      await db.certificacionObra
+        .update({
+          where: { id: refId },
+          data: {
+            ultimaEdicionUsuarioId: sesion.usuarioId,
+            ultimaEdicionEn: new Date(),
+          },
+        })
+        .catch(() => {
+          // Silencioso: el sello es informativo, jamás rompe la subida.
+        })
+    }
+
     return NextResponse.json({ adjunto: nuevo }, { status: 201 })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al subir archivo'

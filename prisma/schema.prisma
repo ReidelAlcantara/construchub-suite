@@ -64,6 +64,9 @@ model Usuario {
   // v1.39.0: obras/objetos cuya "última edición" corresponde a este usuario.
   obrasUltimaEdicion      Obra[]        @relation("ObraUltimaEdicion")
   objetosUltimaEdicion    ObjetoObra[]  @relation("ObjetoUltimaEdicion")
+  // v1.40.0: certificaciones/expedientes cuya "última edición" es suya.
+  certificacionesUltimaEdicion CertificacionObra[] @relation("CertificacionUltimaEdicion")
+  expedientesUltimaEdicion     ExpedienteObra[]    @relation("ExpedienteUltimaEdicion")
 
   @@index([rol])
   @@index([activo])
@@ -1384,6 +1387,13 @@ model CertificacionObra {
   // como string para evitar recálculos de zona horaria.
   mesPago             String?
 
+  // v1.40.0: última EDICIÓN/APERTURA de la certificación (sello
+  // "Última edición" en las tarjetas del módulo Certificaciones).
+  // Se estampa al ABRIR (editar/adjuntos escáner) y al MODIFICAR
+  // (crear, editar, marcar pagada, adjuntar/eliminar escáner).
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
   // Aprobadores
   elaboradoPorId      String?
   aprobadoPorId       String?
@@ -1402,6 +1412,7 @@ model CertificacionObra {
   constructorItem     ConfiguracionItem? @relation("CertificacionConstructor", fields: [constructorId], references: [id], onDelete: SetNull)
   elaboradoPor        ConfiguracionItem? @relation("CertificacionElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
   aprobadoPor         ConfiguracionItem? @relation("CertificacionAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  ultimaEdicionUsuario Usuario?          @relation("CertificacionUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
   // v1.35.0: actas de revisión de certificación del expediente que
   // revisan esta certificación (resultado aprobatorio/negativo).
   actasRevision       DocumentoExpediente[]
@@ -1545,6 +1556,14 @@ model ExpedienteObra {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
+  // v1.40.0: última EDICIÓN/APERTURA del expediente (sello "Última
+  // edición" en las tarjetas del selector de objetos y en el header
+  // del expediente detallado). Se estampa al ABRIR la pantalla
+  // detallada y al MODIFICAR cualquier sección: estado/observaciones,
+  // contrato, documentos/actas, ofertas, representantes y libro de obra.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
   // === v1.36.0: SECCIÓN "SOLICITUD DE SERVICIO" DEPRECADA ===
   // La solicitud de servicio es el MISMO documento que la Solicitud
   // de Oferta al constructor (Fase 1). Las columnas se conservan en
@@ -1575,6 +1594,7 @@ model ExpedienteObra {
   conDocPublicId        String?    // public_id en Cloudinary (para eliminar)
 
   objetoObra      ObjetoObra          @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ultimaEdicionUsuario Usuario?       @relation("ExpedienteUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
   documentos      DocumentoExpediente[]
   solicitudesOferta       SolicitudOferta[]
   representantesDesignados RepresentanteDesignado[]

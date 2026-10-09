@@ -87,6 +87,8 @@ export async function PATCH(
     }
 
     const actualizado = await expedienteRepository.guardarContrato(id, input)
+    // v1.40.0: sello «Última edición» — quien guarda el contrato firmado.
+    await expedienteRepository.registrarUltimaEdicion(id, sesion.usuarioId)
     return NextResponse.json({ expediente: actualizado })
   } catch (error) {
     const mensaje =

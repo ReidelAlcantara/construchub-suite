@@ -444,6 +444,9 @@ export interface CertificacionObra {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // v1.40.0: sello de última edición (puede faltar en mocks antiguos).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }
 
 export interface CertificacionObraConRelaciones extends CertificacionObra {
@@ -455,6 +458,10 @@ export interface CertificacionObraConRelaciones extends CertificacionObra {
   presupuesto?: { id: string } | null
   usuario: { id: string; nombre: string }
   nombreResponsable: string
+  // v1.40.0: sello «Última edición» (nombre + momento; null si la
+  // certificación aún no ha sido abierta ni modificada con sello).
+  nombreUltimaEdicion: string | null
+  ultimaEdicionEn: Date | null
   // Campo calculado
   totalFactura: number
   /** valorCalculado = totalFactura * (factor / 100), null si no hay factor */

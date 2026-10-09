@@ -93,6 +93,9 @@ function mapCertificacion(p: {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // v1.40.0: sello de última edición (puede faltar en mocks antiguos).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }): CertificacionObra {
   return {
     id: p.id,
@@ -118,6 +121,8 @@ function mapCertificacion(p: {
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
+    ultimaEdicionEn: p.ultimaEdicionEn ?? null,
   }
 }
 
@@ -161,6 +166,8 @@ const certificacionInclude = {
   },
   presupuesto: { select: { id: true } },
   usuario: { select: { id: true, nombre: true } },
+  // v1.40.0: último editor de la certificación (sello de la tarjeta).
+  ultimaEdicionUsuario: { select: { nombre: true } },
 }
 
 // ===================================================================
@@ -294,6 +301,8 @@ export const certificacionRepository = {
         presupuesto: p.presupuesto,
         usuario: p.usuario,
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
+        ultimaEdicionEn: p.ultimaEdicionEn ?? null,
         totalFactura: base.valorCertificado - base.descuentoMateriales,
         valorCalculado: base.factor !== null ? (base.valorCertificado - base.descuentoMateriales) * (base.factor / 100) : null,
       }
@@ -317,6 +326,8 @@ export const certificacionRepository = {
       presupuesto: item.presupuesto,
       usuario: item.usuario,
       nombreResponsable: item.usuario.nombre,
+      nombreUltimaEdicion: item.ultimaEdicionUsuario?.nombre ?? null,
+      ultimaEdicionEn: item.ultimaEdicionEn ?? null,
       totalFactura: base.valorCertificado - base.descuentoMateriales,
         valorCalculado: base.factor !== null ? (base.valorCertificado - base.descuentoMateriales) * (base.factor / 100) : null,
     }
@@ -344,6 +355,8 @@ export const certificacionRepository = {
         presupuesto: p.presupuesto,
         usuario: p.usuario,
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
+        ultimaEdicionEn: p.ultimaEdicionEn ?? null,
         totalFactura: base.valorCertificado - base.descuentoMateriales,
         valorCalculado: base.factor !== null ? (base.valorCertificado - base.descuentoMateriales) * (base.factor / 100) : null,
       }
@@ -372,6 +385,9 @@ export const certificacionRepository = {
       data: {
         ...input,
         descuentoMateriales: input.descuentoMateriales ?? 0,
+        // v1.40.0: el autor de la certificación es su primera edición.
+        ultimaEdicionUsuarioId: input.usuarioId,
+        ultimaEdicionEn: new Date(),
       },
     })
     return mapCertificacion(nuevo)
@@ -423,5 +439,26 @@ export const certificacionRepository = {
 
   async eliminar(id: string): Promise<void> {
     await db.certificacionObra.delete({ where: { id } })
+  },
+
+  /**
+   * v1.40.0: estampa la "última edición" de la certificación. Se llama
+   * al ABRIR (editar/adjuntos escáner) y tras cada mutación (editar,
+   * marcar pagada, adjuntar/eliminar escáner). Silencioso si la
+   * certificación no existe: el sello es informativo, jamás rompe la
+   * operación principal.
+   */
+  async registrarUltimaEdicion(id: string, usuarioId: string): Promise<void> {
+    await db.certificacionObra
+      .update({
+        where: { id },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
+      .catch(() => {
+        // Certificación inexistente o eliminada: nada que estampar.
+      })
   },
 }

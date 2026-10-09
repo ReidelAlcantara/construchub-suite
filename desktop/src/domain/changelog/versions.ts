@@ -24,10 +24,33 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.39.0'
+export const VERSION_ACTUAL = '1.40.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.39.0 — Actual ===
+  // === v1.40.0 — Actual ===
+  {
+    version: '1.40.0',
+    fecha: '2026-10-09',
+    titulo: 'El sello «Última edición» se extiende a Certificaciones y Expedientes + liberación de la app de escritorio',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELLO «ÚLTIMA EDICIÓN» EN CERTIFICACIONES: cada tarjeta de certificación del módulo Presupuestos y Certificaciones muestra ahora, junto al constructor y el contrato, quién fue el último usuario en abrir o modificar la certificación y cuándo («Nombre · hace 5 min», con tooltip de fecha y hora exactas). Se estampa al ABRIR (diálogo de edición o visor del escáner) y al MODIFICAR: crear, editar datos, cambiar de estado, marcar o desmarcar como pagada, y adjuntar o eliminar el escáner de la factura. Certificaciones legadas sin sello muestran el fallback (quien la registró + su última actualización) hasta que alguien las toque.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELLO «ÚLTIMA EDICIÓN» EN EXPEDIENTES: la tarjeta de cada objeto de obra del módulo Expedientes y el encabezado de su pantalla detallada muestran el último usuario que abrió el expediente o modificó cualquiera de sus secciones (estado y observaciones, contrato firmado, documentos y actas, solicitudes de oferta, representantes designados y Libro de Obra), con tiempo relativo y tooltip exacto. Al aceptar una oferta que propaga el constructor al objeto de obra, también se refresca el sello del objeto. Expedientes sin actividad propia heredan el sello de su objeto de obra.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'APP DE ESCRITORIO v1.0.2 LIBERADA: la versión de escritorio (Windows, instaladores NSIS .exe y MSI con auto-actualización firmada) se libera con todo lo incorporado a la plataforma desde la v1.0.1: expediente digital e impreso del objeto de obra con sus cinco fases del proceso inversionista, miniaturas de anexos en el PDF, previsualización del expediente antes de descargarlo, comparación de ofertas lado a lado exportable a Excel, identidad de marca en los informes y el sello «Última edición» en obras, objetos, certificaciones y expedientes. La auto-actualización llega sola a quienes ya tienen instalada la v1.0.1.',
+      },
+    ],
+  },
+  // === v1.39.0 ===
   {
     version: '1.39.0',
     fecha: '2026-10-09',
