@@ -25,6 +25,11 @@ export async function POST(
     }
     const { id } = await params
     await objetoObraRepository.restaurar(id)
+
+    // v1.39.0: restaurar también es una edición — queda registrado quién
+    // (el sello alcanza al objeto y a su obra madre).
+    await objetoObraRepository.registrarUltimaEdicion(id, sesion.usuarioId)
+
     return NextResponse.json({ ok: true })
   } catch (error) {
     const mensaje =

@@ -195,3 +195,60 @@ export const MESES_ES = [
 export function calcularMes(fecha: Date): string {
   return `${MESES_ES[fecha.getUTCMonth()]} ${fecha.getUTCFullYear()}`
 }
+
+// ===================================================================
+// TIEMPO RELATIVO (v1.39.0 — columna "Última edición")
+// ===================================================================
+// Para el sello de última edición de obras y objetos de obra:
+// "ahora", "hace 5 min", "hace 2 h", "ayer", "hace 3 días" y,
+// más allá de una semana, la fecha corta "12/09/2026" (que cualquier
+// usuario ubica sin calcular). Fechas futuras (reloj desincronizado)
+// se muestran como "ahora" para no confundir.
+// ===================================================================
+
+/**
+ * Formatea un instante como tiempo transcurrido legible.
+ * Ej: "ahora" | "hace 5 min" | "hace 2 h" | "ayer" | "hace 3 días" | "12/09/2026"
+ */
+export function formatTiempoRelativo(
+  iso: string | Date | null | undefined,
+): string {
+  if (!iso) return '—'
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  if (Number.isNaN(d.getTime())) return '—'
+
+  const diffMs = Date.now() - d.getTime()
+  if (diffMs < 60_000) return 'ahora' // Incluye fechas futuras por error de reloj
+
+  const minutos = Math.floor(diffMs / 60_000)
+  if (minutos < 60) return `hace ${minutos} min`
+
+  const horas = Math.floor(minutos / 60)
+  if (horas < 24) return `hace ${horas} h`
+
+  const dias = Math.floor(horas / 24)
+  if (dias === 1) return 'ayer'
+  if (dias < 7) return `hace ${dias} días`
+
+  // Más de una semana: la fecha corta es más útil que contar días.
+  return formatDateShort(d)
+}
+
+/**
+ * Tooltip completo para el tiempo relativo: fecha + hora exactas.
+ * Ej: "09/10/2026, 10:24"
+ */
+export function formatFechaHoraLocal(
+  iso: string | Date | null | undefined,
+): string {
+  if (!iso) return '—'
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString('es-CU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}

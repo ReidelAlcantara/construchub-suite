@@ -141,6 +141,13 @@ export interface IObraRepository {
     }>,
   ): Promise<Obra>
 
+  /**
+   * v1.39.0: estampa la "última edición" de la obra (usuario + momento).
+   * Lo llaman la ruta de APERTURA (al abrir la obra) y las rutas de
+   * mutación (editar obra, restaurar) tras completar la operación.
+   */
+  registrarUltimaEdicion(obraId: string, usuarioId: string): Promise<void>
+
   /** Elimina una obra (cascadea a sus objetos). */
   eliminar(id: string): Promise<void>
 }
@@ -214,6 +221,13 @@ export interface IObjetoObraRepository {
 
   /** Elimina un objeto de obra. */
   eliminar(id: string): Promise<void>
+
+  /**
+   * v1.39.0: estampa la "última edición" del objeto Y de su obra madre
+   * (usuario + momento). Lo llaman la ruta de APERTURA del objeto y las
+   * rutas de mutación (editar objeto, cronograma, restaurar, eliminar).
+   */
+  registrarUltimaEdicion(objetoId: string, usuarioId: string): Promise<void>
 }
 
 // ===================================================================

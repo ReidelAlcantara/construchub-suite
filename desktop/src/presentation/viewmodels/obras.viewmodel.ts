@@ -42,6 +42,11 @@ export interface ObraItem {
   totalObjetosEnEjercicio: number
   createdAt: string
   updatedAt: string
+  // v1.39.0 — columna "Última edición": último usuario que abrió o
+  // modificó la obra + momento. null en filas legadas (la UI cae al
+  // fallback: responsable + updatedAt).
+  nombreUltimaEdicion: string | null
+  ultimaEdicionEn: string | null
   // Cronograma consolidado desde los objetos de obra (v1.19.0).
   cronograma: CronogramaObraItem
 }
@@ -78,6 +83,8 @@ export function useObras() {
         totalObjetosEnEjercicio: number
         createdAt: string
         updatedAt: string
+        nombreUltimaEdicion: string | null
+        ultimaEdicionEn: string | null
         cronograma: CronogramaObraItem
       }>
     },

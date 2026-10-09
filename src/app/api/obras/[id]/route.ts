@@ -11,6 +11,7 @@ import {
   actualizarObraUseCase,
   eliminarObraUseCase,
 } from '@/infrastructure/container'
+import { obraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -50,6 +51,10 @@ export async function PATCH(
       input.habitacionesTotales = Number(habitacionesTotales)
 
     const actualizada = await actualizarObraUseCase.ejecutar(id, input, sesion)
+
+    // v1.39.0: sello de "última edición" — quién acaba de modificar la obra.
+    await obraRepository.registrarUltimaEdicion(id, sesion.usuarioId)
+
     return NextResponse.json({ obra: actualizada })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar obra'

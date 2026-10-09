@@ -61,6 +61,11 @@ import { ObraDetalle } from './obra-detalle'
 import { ObjetoDetalle } from './objeto-detalle'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
+import {
+  formatTiempoRelativo,
+  formatFechaHoraLocal,
+} from '@/lib/format'
+import { History } from 'lucide-react'
 
 interface ObrasListProps {
   /** Si se pasa, muestra el detalle de la obra seleccionada en vez de la lista. */
@@ -94,6 +99,9 @@ export function ObrasList({
 
   // Función para abrir una obra (sin bloquear — el bloqueo se hace al editar)
   const abrirObra = (obraId: string) => {
+    // v1.39.0 — columna "Última edición": estampa al usuario que ABRE
+    // la obra (fire-and-forget, jamás bloquea la navegación).
+    fetch(`/api/obras/${obraId}/apertura`, { method: 'POST' }).catch(() => {})
     onSeleccionarObra(obraId)
   }
 
@@ -148,6 +156,16 @@ export function ObrasList({
       window.removeEventListener('beforeunload', handleBeforeUnload)
     }
   }, [obraIdSeleccionada])
+  // === v1.39.0 — "Última edición" ===
+  // Al navegar al detalle de un objeto de obra, estampa al usuario que
+  // lo ABRE (la obra madre también queda estampada por el backend).
+  useEffect(() => {
+    if (obraIdSeleccionada && objetoIdSeleccionado) {
+      fetch(`/api/objetos/${objetoIdSeleccionado}/apertura`, { method: 'POST' }).catch(
+        () => {},
+      )
+    }
+  }, [obraIdSeleccionada, objetoIdSeleccionado])
   const [obraEditar, setObraEditar] = useState<{
     id: string
     nombre: string
@@ -241,16 +259,24 @@ export function ObrasList({
               className="h-11"
               onClick={() => {
                 import('@/lib/export-excel').then(({ exportarExcelSimple }) => {
+                  // v1.39.0 — "Última edición": nombre + tiempo relativo en
+                  // una sola celda de texto (mismo fallback que la tarjeta).
+                  const filas = obras.map((o) => ({
+                    ...o,
+                    ultimaEdicionTexto: `${o.nombreUltimaEdicion ?? o.nombreResponsable} · ${formatTiempoRelativo(
+                      o.ultimaEdicionEn ?? o.updatedAt,
+                    )}`,
+                  }))
                   exportarExcelSimple(
                     `obras-ejercicio-${sesion.ejercicioAnio}`,
                     'Obras',
-                    obras,
+                    filas,
                     [
                       { header: 'Nombre', key: 'nombre', width: 35 },
                       { header: 'Instalación', key: 'instalacionHotelera', width: 25 },
                       { header: 'Cadena', key: 'cadenaHotelera', width: 20 },
                       { header: 'Habitaciones', key: 'habitacionesTotales', format: 'number' },
-                      { header: 'Responsable', key: 'nombreResponsable', width: 25 },
+                      { header: 'Última edición', key: 'ultimaEdicionTexto', width: 30 },
                       { header: 'Objetos en ejercicio', key: 'totalObjetosEnEjercicio', format: 'number' },
                     ],
                   )
@@ -387,6 +413,22 @@ export function ObrasList({
                             <span className="flex items-center gap-1">
                               <BedDouble className="h-3 w-3" />
                               {obra.habitacionesTotales} hab.
+                            </span>
+                            <span className="text-border">·</span>
+                            {/* v1.39.0 — "Última edición": sustituye al antiguo
+                                "Responsable" de la lista web. Filas legadas sin
+                                sello muestran el fallback (responsable + fecha). */}
+                            <span
+                              className="flex items-center gap-1"
+                              title={`Última edición: ${
+                                obra.nombreUltimaEdicion ?? obra.nombreResponsable
+                              } · ${formatFechaHoraLocal(
+                                obra.ultimaEdicionEn ?? obra.updatedAt,
+                              )}`}
+                            >
+                              <History className="h-3 w-3" />
+                              {obra.nombreUltimaEdicion ?? obra.nombreResponsable} ·{' '}
+                              {formatTiempoRelativo(obra.ultimaEdicionEn ?? obra.updatedAt)}
                             </span>
                           </div>
                         </div>

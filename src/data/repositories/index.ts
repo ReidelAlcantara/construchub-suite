@@ -246,6 +246,9 @@ function mapObra(p: {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // v1.39.0: sello de última edición (puede faltar en mocks antiguos).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }): Obra {
   return {
     id: p.id,
@@ -256,6 +259,8 @@ function mapObra(p: {
     usuarioId: p.usuarioId,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
+    ultimaEdicionEn: p.ultimaEdicionEn ?? null,
   }
 }
 
@@ -279,6 +284,8 @@ export class PrismaObraRepository implements IObraRepository {
       orderBy: { createdAt: 'desc' },
       include: {
         usuario: { select: { nombre: true } },
+        // v1.39.0: nombre del último editor para la columna "Última edición".
+        ultimaEdicionUsuario: { select: { nombre: true } },
         objetosObra: {
           where: { ejercicioId, deletedAt: null },
           select: selectCronogramaObjetos,
@@ -288,6 +295,7 @@ export class PrismaObraRepository implements IObraRepository {
     return obras.map((p) => ({
       ...mapObra(p),
       nombreResponsable: p.usuario.nombre,
+      nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
       totalObjetosEnEjercicio: p.objetosObra.length,
       // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
       cronograma: consolidarCronograma(p.objetosObra),
@@ -300,6 +308,7 @@ export class PrismaObraRepository implements IObraRepository {
       orderBy: { createdAt: 'desc' },
       include: {
         usuario: { select: { nombre: true } },
+        ultimaEdicionUsuario: { select: { nombre: true } },
         objetosObra: {
           where: { ejercicioId, deletedAt: null },
           select: selectCronogramaObjetos,
@@ -309,6 +318,7 @@ export class PrismaObraRepository implements IObraRepository {
     return obras.map((p) => ({
       ...mapObra(p),
       nombreResponsable: p.usuario.nombre,
+      nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
       totalObjetosEnEjercicio: p.objetosObra.length,
       // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
       cronograma: consolidarCronograma(p.objetosObra),
@@ -354,6 +364,7 @@ export class PrismaObraRepository implements IObraRepository {
         take: pageSize,
         include: {
           usuario: { select: { nombre: true } },
+          ultimaEdicionUsuario: { select: { nombre: true } },
           objetosObra: {
             where: { ejercicioId, deletedAt: null },
             select: selectCronogramaObjetos,
@@ -367,6 +378,7 @@ export class PrismaObraRepository implements IObraRepository {
       items: obras.map((p) => ({
         ...mapObra(p),
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
         totalObjetosEnEjercicio: p.objetosObra.length,
         // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
         cronograma: consolidarCronograma(p.objetosObra),
@@ -394,7 +406,14 @@ export class PrismaObraRepository implements IObraRepository {
     usuarioId: string
     ejercicioId: string
   }): Promise<Obra> {
-    const nueva = await db.obra.create({ data: input })
+    // v1.39.0: quien crea la obra es su primera "última edición".
+    const nueva = await db.obra.create({
+      data: {
+        ...input,
+        ultimaEdicionUsuarioId: input.usuarioId,
+        ultimaEdicionEn: new Date(),
+      },
+    })
     return mapObra(nueva)
   }
 
@@ -412,6 +431,25 @@ export class PrismaObraRepository implements IObraRepository {
       data: input,
     })
     return mapObra(actualizada)
+  }
+
+  /**
+   * v1.39.0: estampa la "última edición" de la obra. Silencioso si la
+   * obra no existe (p. ej. apertura concurrente con su eliminación):
+   * el sello es informativo, jamás debe romper la operación principal.
+   */
+  async registrarUltimaEdicion(obraId: string, usuarioId: string): Promise<void> {
+    await db.obra
+      .update({
+        where: { id: obraId },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: new Date(),
+        },
+      })
+      .catch(() => {
+        // Obra inexistente o eliminada: no hay nada que estampar.
+      })
   }
 
   /**
@@ -474,6 +512,9 @@ function mapObjetoObra(p: {
   fechaFin: Date | null
   terminada: boolean
   fechaFinReal: Date | null
+  // v1.39.0: sello de última edición (puede faltar en mocks antiguos).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }): ObjetoObra {
   return {
     id: p.id,
@@ -497,6 +538,8 @@ function mapObjetoObra(p: {
     fechaFin: p.fechaFin,
     terminada: p.terminada,
     fechaFinReal: p.fechaFinReal,
+    ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
+    ultimaEdicionEn: p.ultimaEdicionEn ?? null,
   }
 }
 
@@ -514,6 +557,8 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       include: {
         obra: { select: { nombre: true } },
         usuario: { select: { nombre: true } },
+        // v1.39.0: último editor del objeto (tarjetas "Última edición").
+        ultimaEdicionUsuario: { select: { nombre: true } },
         ejercicio: { select: { anio: true } },
         // Incluir certificaciones asociadas para calcular totalCertificado.
         // Solo sumamos las que no están anuladas.
@@ -538,6 +583,7 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         ...base,
         nombreObra: p.obra.nombre,
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
         ejercicioAnio: p.ejercicio.anio,
         valorTotalContratado: derivados.valorTotalContratado,
         totalCertificado: derivados.totalCertificado,
@@ -588,6 +634,7 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         include: {
           obra: { select: { nombre: true } },
           usuario: { select: { nombre: true } },
+          ultimaEdicionUsuario: { select: { nombre: true } },
           ejercicio: { select: { anio: true } },
           certificacionesObra: {
             where: { estado: { not: 'ANULADO' } },
@@ -612,6 +659,7 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         ...base,
         nombreObra: p.obra.nombre,
         nombreResponsable: p.usuario.nombre,
+        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
         ejercicioAnio: p.ejercicio.anio,
         valorTotalContratado: derivados.valorTotalContratado,
         totalCertificado: derivados.totalCertificado,
@@ -651,12 +699,27 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
     // Separamos los valores financieros del resto para mapearlos
     // correctamente a las columnas de la BD.
     const { valoresFinancieros, ...datosBasicos } = input
+    const ahora = new Date()
     const nuevo = await db.objetoObra.create({
       data: {
         ...datosBasicos,
         ...valoresFinancieros,
+        // v1.39.0: quien registra el objeto es su primera "última edición".
+        ultimaEdicionUsuarioId: input.usuarioId,
+        ultimaEdicionEn: ahora,
       },
     })
+    // La obra madre también queda "editada" por el añadido (v1.39.0):
+    // alimenta la columna "Última edición" de la lista de obras.
+    await db.obra
+      .update({
+        where: { id: input.obraId },
+        data: {
+          ultimaEdicionUsuarioId: input.usuarioId,
+          ultimaEdicionEn: ahora,
+        },
+      })
+      .catch(() => {})
     return mapObjetoObra(nuevo)
   }
 
@@ -708,6 +771,35 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
       where: { id },
       data: { deletedAt: null },
     })
+  }
+
+  /**
+   * v1.39.0: estampa la "última edición" del objeto Y de su obra madre
+   * (al abrir el detalle o modificar cualquiera de sus datos).
+   * Silencioso si el objeto no existe: el sello es informativo.
+   */
+  async registrarUltimaEdicion(objetoId: string, usuarioId: string): Promise<void> {
+    const ahora = new Date()
+    const objeto = await db.objetoObra
+      .update({
+        where: { id: objetoId },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: ahora,
+        },
+        select: { obraId: true },
+      })
+      .catch(() => null)
+    if (!objeto) return
+    await db.obra
+      .update({
+        where: { id: objeto.obraId },
+        data: {
+          ultimaEdicionUsuarioId: usuarioId,
+          ultimaEdicionEn: ahora,
+        },
+      })
+      .catch(() => {})
   }
 
   /**

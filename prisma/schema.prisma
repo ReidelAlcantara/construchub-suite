@@ -61,6 +61,9 @@ model Usuario {
   solicitudesOferta       SolicitudOferta[]
   representantesDesignados RepresentanteDesignado[]
   anotacionesLibroObra    AnotacionLibroObra[]
+  // v1.39.0: obras/objetos cuya "última edición" corresponde a este usuario.
+  obrasUltimaEdicion      Obra[]        @relation("ObraUltimaEdicion")
+  objetosUltimaEdicion    ObjetoObra[]  @relation("ObjetoUltimaEdicion")
 
   @@index([rol])
   @@index([activo])
@@ -141,7 +144,17 @@ model Obra {
   // en runtime (fecha de inicio = la más antigua de sus objetos, fecha de
   // terminación = la más lejana). Ver domain/cronograma.ts (v1.19.0).
 
+  // v1.39.0: última EDICIÓN/APERTURA de la obra (columna "Última edición"
+  // en la lista de obras). Se estampa cuando un usuario ABRE la obra
+  // (ruta /apertura) o la MODIFICA (editar obra, crear/editar/eliminar
+  // sus objetos, actualizar cronograma, restaurar). No confundir con
+  // updatedAt (fecha de la última escritura en la tabla): esta pareja
+  // guarda QUIÉN tocó la obra por última vez.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
   usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ultimaEdicionUsuario Usuario?  @relation("ObraUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
   ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   objetosObra  ObjetoObra[]
   movimientos  Movimiento[]
@@ -285,7 +298,16 @@ model ObjetoObra {
   // Se gestionan desde el cronograma de actividades del objeto.
   parosTecnicos         String?
 
+  // v1.39.0: última EDICIÓN/APERTURA del objeto de obra (mismo mecanismo
+  // que Obra.ultimaEdicion*): se estampa al ABRIR el detalle del objeto
+  // (ruta /apertura) o al MODIFICARLO (editar datos, cronograma de
+  // ejecución, valores financieros, restaurar). Muestra en la tarjeta
+  // del objeto y alimenta la columna "Última edición" de la obra.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
   obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  ultimaEdicionUsuario Usuario? @relation("ObjetoUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
   ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario     Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   movimientos Movimiento[]

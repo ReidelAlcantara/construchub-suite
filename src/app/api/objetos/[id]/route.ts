@@ -11,6 +11,7 @@ import {
   actualizarObjetoObraUseCase,
   eliminarObjetoObraUseCase,
 } from '@/infrastructure/container'
+import { objetoObraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -90,6 +91,11 @@ export async function PATCH(
     }
 
     const actualizado = await actualizarObjetoObraUseCase.ejecutar(id, input, sesion)
+
+    // v1.39.0: sello de "última edición" — quién acaba de modificar el
+    // objeto (y su obra madre).
+    await objetoObraRepository.registrarUltimaEdicion(id, sesion.usuarioId)
+
     return NextResponse.json({ objeto: actualizado })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar objeto'
@@ -110,6 +116,11 @@ export async function DELETE(
 
     const { id } = await params
     await eliminarObjetoObraUseCase.ejecutar(id, sesion)
+
+    // v1.39.0: la obra madre queda "editada" por quien eliminó el objeto
+    // (el sello del objeto mismo lo conserva para auditoría). Silencioso.
+    await objetoObraRepository.registrarUltimaEdicion(id, sesion.usuarioId)
+
     return NextResponse.json({ ok: true })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al eliminar objeto'

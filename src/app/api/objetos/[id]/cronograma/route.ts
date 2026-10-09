@@ -27,6 +27,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actualizarCronogramaObjetoUseCase } from '@/infrastructure/container'
+import { objetoObraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
@@ -93,6 +94,11 @@ export async function PATCH(
       },
       sesion,
     )
+
+    // v1.39.0: sello de "última edición" — actualizar el cronograma de
+    // ejecución del objeto también edita el objeto (y su obra madre).
+    await objetoObraRepository.registrarUltimaEdicion(id, sesion.usuarioId)
+
     return NextResponse.json({ objeto })
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'Error al actualizar el cronograma'

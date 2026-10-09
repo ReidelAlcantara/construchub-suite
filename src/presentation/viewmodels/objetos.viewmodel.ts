@@ -65,6 +65,11 @@ export function useObjetosObra(obraId: string | null) {
         usuarioId: string
         nombreObra: string
         nombreResponsable: string
+        // v1.39.0 — "Última edición" en la tarjeta del objeto: último
+        // usuario que abrió o modificó el objeto + momento. null en
+        // filas legadas (la UI cae al fallback: responsable + updatedAt).
+        nombreUltimaEdicion: string | null
+        ultimaEdicionEn: string | null
         ejercicioAnio: number
         createdAt: string
         updatedAt: string

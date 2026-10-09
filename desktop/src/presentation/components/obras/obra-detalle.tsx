@@ -33,6 +33,7 @@ import {
   FileText,
   HardHat,
   CalendarRange,
+  History,
   TrendingUp,
   TrendingDown,
   Wallet,
@@ -66,6 +67,10 @@ import {
   useActualizarObjeto,
   useEliminarObjeto,
 } from '@/presentation/viewmodels/objetos.viewmodel'
+import {
+  formatTiempoRelativo,
+  formatFechaHoraLocal,
+} from '@/lib/format'
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CronogramaObraSeccion } from './cronograma-seccion'
 import { CronogramaRadarSeccion } from './cronograma-radar-seccion'
@@ -526,6 +531,11 @@ interface ObjetoCardProps {
     totalCertificado: number
     pendientePorFacturar: number | null
     nombreResponsable: string
+    // v1.39.0 — "Última edición" en la tarjeta del objeto (updatedAt
+    // es el fallback de fecha para filas legadas sin sello).
+    nombreUltimaEdicion: string | null
+    ultimaEdicionEn: string | null
+    updatedAt: string
     ejercicioAnio: number
     // Cronograma de ejecución (v1.19.0).
     fechaInicio: string | null
@@ -611,7 +621,19 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
                 {objeto.numeroContrato}
               </span>
               <span className="text-border">·</span>
-              <span>Por {objeto.nombreResponsable}</span>
+              {/* v1.39.0 — "Última edición": sustituye al antiguo
+                  "Por {responsable}". Filas legadas sin sello muestran el
+                  fallback (responsable + última actualización). */}
+              <span
+                className="flex items-center gap-1"
+                title={`Última edición: ${
+                  objeto.nombreUltimaEdicion ?? objeto.nombreResponsable
+                } · ${formatFechaHoraLocal(objeto.ultimaEdicionEn ?? objeto.updatedAt)}`}
+              >
+                <History className="h-3 w-3" />
+                {objeto.nombreUltimaEdicion ?? objeto.nombreResponsable} ·{' '}
+                {formatTiempoRelativo(objeto.ultimaEdicionEn ?? objeto.updatedAt)}
+              </span>
             </div>
           </div>
         </div>

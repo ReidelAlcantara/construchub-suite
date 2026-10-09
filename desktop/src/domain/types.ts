@@ -79,6 +79,12 @@ export interface Obra {
   usuarioId: string
   createdAt: Date
   updatedAt: Date
+  // === Última edición (v1.39.0) ===
+  // Último usuario que ABRIÓ o MODIFICÓ la obra + momento. Opcional
+  // para no romper constructores existentes (filas legadas sin sello
+  // caen al fallback visual de la UI).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
   // Nota: el cronograma de ejecución NO se guarda en la obra: se
   // registra en cada ObjetoObra y la obra lo CONSOLIDA en runtime
   // (ver ObraConStats.cronograma y domain/cronograma.ts · v1.19.0).
@@ -96,6 +102,12 @@ export interface ObraConStats extends Obra {
   totalObjetosEnEjercicio: number
   /** Cronograma consolidado desde los objetos del ejercicio activo. */
   cronograma: CronogramaConsolidado
+  /**
+   * v1.39.0: nombre del último usuario que abrió o modificó la obra
+   * (columna "Última edición" de la lista). null = fila legada sin
+   * sello: la UI muestra el fallback (responsable + updatedAt).
+   */
+  nombreUltimaEdicion: string | null
 }
 
 // ===================================================================
@@ -153,6 +165,11 @@ export interface ObjetoObra extends ValoresFinancierosObjeto {
   fechaFin: Date | null
   terminada: boolean
   fechaFinReal: Date | null
+  // === Última edición (v1.39.0) ===
+  // Mismo mecanismo que Obra: último usuario que abrió o modificó
+  // el objeto + momento. Opcional (filas legadas sin sello).
+  ultimaEdicionUsuarioId?: string | null
+  ultimaEdicionEn?: Date | null
 }
 
 /**
@@ -162,6 +179,8 @@ export interface ObjetoObra extends ValoresFinancierosObjeto {
 export interface ObjetoObraConStats extends ObjetoObra {
   nombreObra: string
   nombreResponsable: string
+  /** v1.39.0: último usuario que abrió/modificó el objeto (null = legado). */
+  nombreUltimaEdicion: string | null
   ejercicioAnio: number
   /** Valor Total Contratado = contrato inicial + suma de suplementos. */
   valorTotalContratado: number | null

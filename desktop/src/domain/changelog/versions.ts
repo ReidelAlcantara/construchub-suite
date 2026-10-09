@@ -24,10 +24,33 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.38.0'
+export const VERSION_ACTUAL = '1.39.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.38.0 — Actual ===
+  // === v1.39.0 — Actual ===
+  {
+    version: '1.39.0',
+    fecha: '2026-10-09',
+    titulo: '«Última edición» en la pantalla de Obras: quién y cuándo se tocó cada obra y objeto',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'COLUMNA «ÚLTIMA EDICIÓN» EN OBRAS: la columna «Responsable» de la lista de obras se transforma en «Última edición» y muestra dos líneas: el NOMBRE del último usuario que abrió o modificó la obra y el tiempo transcurrido («ahora», «hace 5 min», «hace 2 h», «ayer», «hace 3 días» o la fecha corta). Al posar el puntero sobre la celda, un tooltip muestra la fecha y hora exactas de esa edición. El orden de la columna también funciona: la obra más recientemente tocada queda primero. La exportación a Excel de la lista incorpora la misma información en una sola celda.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELLO DE ÚLTIMA EDICIÓN EN OBRA Y OBJETO: cada obra y objeto de obra guarda ahora quién lo abrió o modificó por última vez y cuándo. Se estampa al ABRIR el detalle de la obra o del objeto, y al MODIFICAR: crear obra, crear objeto, editar datos, valores financieros y cronograma de ejecución, eliminar objeto y restaurar. El sello del objeto alcanza también a su obra madre, así la lista de obras siempre refleja la actividad real del equipo. La tarjeta de cada objeto en el detalle de la obra sustituye el antiguo «Por {responsable}» por «{usuario} · hace {tiempo}» con icono de historial y tooltip con la fecha y hora exactas.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'DATOS LEGADOS SIN SELLO: las obras y objetos creados antes de esta versión no tienen sello todavía; en esos casos la columna y las tarjetas muestran el fallback (quien registró el registro + su última actualización de datos), de modo que la pantalla nunca queda vacía. En cuanto cualquier usuario abra o edite el registro, el sello real toma su lugar. Web y escritorio incluidos.',
+      },
+    ],
+  },
+  // === v1.38.0 ===
   {
     version: '1.38.0',
     fecha: '2026-10-09',
