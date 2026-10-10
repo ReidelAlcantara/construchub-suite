@@ -23,7 +23,7 @@ export function Logo({ size = 40, conTexto = true, className }: LogoProps) {
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       <img
-        src="/icons/icon-192.svg"
+        src="/icons/icon-192.png"
         alt="ConstrucHub"
         width={size}
         height={size}

@@ -24,10 +24,33 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.41.0'
+export const VERSION_ACTUAL = '1.41.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.41.0 — Actual ===
+  // === v1.41.1 — Actual (escritorio) ===
+  {
+    version: '1.41.1',
+    fecha: '2026-10-10',
+    titulo: 'Escritorio: icono de la app restaurado y compilación limpia (v1.0.3)',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'ICONO DE LA APP EN EL ESCRITORIO: el logo de ConstrucHub volvía a no mostrarse dentro de la propia app de escritorio — la pantalla de bienvenida (splash) y el encabezado del panel apuntaban a un archivo de icono que no existe en el paquete de escritorio (icon-192.svg, cuando el asset real es icon-192.png). Corregido en ambos puntos: ahora el isotipo se ve al arrancar la app, en el panel principal y en la página de acceso. La versión instalada v1.0.2 mostraba el hueco vacío con el marco brillante.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'COMPILACIÓN LIMPIA DEL CLIENTE DE ESCRITORIO: corregidos los 9 errores de TypeScript preexistentes que arrastraba el espejo de escritorio desde su traslado al repositorio. Los viewmodels de Cartas Límites y Áreas de Ejecución importaban tipos desde rutas que solo existen en la web (@/data/repositories/...): esos DTO (CartaLimiteDTO, AreaEjecucionDTO y compañía) ahora viven en la capa de dominio de escritorio (@/domain/types), y el generador del PDF de cartas límites usa los mismos. Además se añaden los tipos de Node (@types/node) para tipar correctamente process.env y node:url en la configuración de Vite. El chequeo de tipos pasa de 9 errores a 0, sin cambios de comportamiento en runtime.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'NOTAS DE LANZAMIENTO REALES EN LAS LIBERACIONES: el flujo de publicación de versiones de escritorio localizaba mal el archivo de notas dentro del artefacto del build (lo buscaba en la raíz cuando llega anidado) y publicaba las releases con un texto genérico. Corregido: cada liberación (desde esta v1.0.3) se publica con sus notas completas, tanto en la página de GitHub Releases como en el diálogo de auto-actualización de la app.',
+      },
+    ],
+  },
+  // === v1.41.0 ===
   {
     version: '1.41.0',
     fecha: '2026-10-09',

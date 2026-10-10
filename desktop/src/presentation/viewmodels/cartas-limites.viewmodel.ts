@@ -7,7 +7,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { EspecialidadCartaLimite, CartaLimiteDTO, CartaLimiteItemDTO } from '@/data/repositories/cartas-limites'
+import type { EspecialidadCartaLimite, CartaLimiteDTO, CartaLimiteItemDTO } from '@/domain/types'
 import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const CARTAS_KEY = ['cartas-limites'] as const

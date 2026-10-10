@@ -613,3 +613,106 @@ export interface AnotacionLibroObraItem {
 export type Resultado<T, E = string> =
   | { ok: true; valor: T }
   | { ok: false; error: E }
+
+// ===================================================================
+// CARTAS LÍMITES POR ESPECIALIDAD (v1.41.1 — tipos de dominio)
+// ===================================================================
+// Espejo de los DTO de la API (/api/cartas-limites). Antes vivían en
+// '@/data/repositories/cartas-limites' (ruta que solo existe en la
+// web): en escritorio se importan desde aquí, capa de dominio.
+// ===================================================================
+
+/** Especialidades normalizadas de una carta límite. */
+export type EspecialidadCartaLimite =
+  | 'ARQUITECTURA'
+  | 'ESTRUCTURAL'
+  | 'ELECTRICA'
+  | 'HIDROSANITARIA'
+  | 'CLIMATIZACION'
+  | 'VENTILACION'
+  | 'COMUNICACIONES'
+  | 'GAS'
+  | 'URBANISMO'
+  | 'ESPECIAL'
+
+/** Partida (ítem) de una carta límite. */
+export interface CartaLimiteItemDTO {
+  id: string
+  codigo: string
+  descripcion: string
+  unidad: string
+  cantidad: number
+  precioUnit: number
+  valorTotal: number
+  orden: number
+  observaciones: string | null
+}
+
+/** Carta límite por especialidad de un objeto de obra. */
+export interface CartaLimiteDTO {
+  id: string
+  objetoObraId: string
+  especialidad: EspecialidadCartaLimite
+  codigo: string
+  titulo: string
+  normaReferencia: string
+  valorTotal: number | null
+  moneda: string
+  fechaEmision: string | null
+  elaboradoPor: string | null
+  aprobadoPor: string | null
+  estado: string
+  observaciones: string | null
+  ejercicioId: string
+  usuarioId: string
+  createdAt: string
+  updatedAt: string
+  items: CartaLimiteItemDTO[]
+  valorTotalCalculado: number
+}
+
+// ===================================================================
+// ÁREAS DE EJECUCIÓN (v1.41.1 — tipos de dominio)
+// ===================================================================
+// Espejo de los DTO de la API (/api/areas-ejecucion). Antes vivían en
+// '@/data/repositories/areas-ejecucion' (ruta que solo existe en la
+// web): en escritorio se importan desde aquí, capa de dominio.
+// ===================================================================
+
+/** Cantidad de un tipo de trabajo dentro de un área. */
+export interface AreaCantidadDTO {
+  id: string
+  areaId: string
+  tipoTrabajo: string
+  unidad: string
+  cantidad: number
+  especialidad: string | null
+  partidaCodigo: string | null
+  precioUnit: number | null
+  valorTotal: number | null
+  observaciones: string | null
+  orden: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** Área o sub-área del árbol jerárquico de ejecución. */
+export interface AreaEjecucionDTO {
+  id: string
+  objetoObraId: string
+  padreId: string | null
+  nombre: string
+  tipo: string // 'AREA' | 'SUBAREA'
+  nivel: number
+  orden: number
+  descripcion: string | null
+  ejercicioId: string
+  usuarioId: string
+  createdAt: string
+  updatedAt: string
+  hijos: AreaEjecucionDTO[]
+  cantidades: AreaCantidadDTO[]
+  /** Calculado: suma de valorTotal de cantidades propias + hijos. */
+  valorPropio: number
+  valorAcumulado: number
+}

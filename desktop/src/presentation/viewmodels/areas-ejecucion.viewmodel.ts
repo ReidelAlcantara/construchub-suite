@@ -8,7 +8,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AreaEjecucionDTO, AreaCantidadDTO } from '@/data/repositories/areas-ejecucion'
+import type { AreaEjecucionDTO, AreaCantidadDTO } from '@/domain/types'
 import { ejecutarOEncolar } from '@/presentation/hooks/ejecutar-o-encolar'
 
 const AREAS_KEY = ['areas-ejecucion'] as const

@@ -14,7 +14,7 @@
 // ===================================================================
 
 import jsPDF from 'jspdf'
-import type { CartaLimiteDTO } from '@/data/repositories/cartas-limites'
+import type { CartaLimiteDTO } from '@/domain/types'
 import {
   PDF_C, metricasPagina, cabeceraPDF, pieDePagina, tituloSeccion,
   asegurarEspacio, tablaPDF, finalY, bloqueVacio, nota, formatMoneda,

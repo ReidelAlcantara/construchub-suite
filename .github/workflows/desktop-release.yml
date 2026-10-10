@@ -77,10 +77,17 @@ jobs:
           EXE_PATH=$(find . -name '*-setup.exe' | head -n1)
           MSI_PATH=$(find . -name '*.msi' | head -n1)
           CONF_PATH=$(find . -name 'tauri.conf.json' | head -n1)
+          NOTAS_PATH=$(find . -name 'RELEASE-NOTES.md' | head -n1)
           if [ -z "$EXE_PATH" ] || [ -z "$MSI_PATH" ] || [ -z "$CONF_PATH" ]; then
             echo "FALTA: exe='$EXE_PATH' msi='$MSI_PATH' conf='$CONF_PATH'"; exit 1
           fi
           cp "$EXE_PATH" "$EXE_PATH.sig" "$MSI_PATH" "$MSI_PATH.sig" "$CONF_PATH" .
+          # v1.0.3: el artefacto v4 conserva la estructura del repo, así que
+          # RELEASE-NOTES.md llega como desktop/RELEASE-NOTES.md — aplanarlo
+          # también para que las notas reales lleguen al release y a latest.json.
+          if [ -n "$NOTAS_PATH" ] && [ "$NOTAS_PATH" != "./RELEASE-NOTES.md" ]; then
+            cp "$NOTAS_PATH" ./RELEASE-NOTES.md
+          fi
           VERSION=$(python3 -c "import json; print(json.load(open('tauri.conf.json'))['version'])")
           EXE=$(basename "$EXE_PATH")
           MSI=$(basename "$MSI_PATH")
