@@ -508,7 +508,18 @@ function ObrasConfigSeccion() {
         onOpenChange={setModalCrear}
         cargando={crearObra.isPending}
         onGuardar={async (input) => {
-          await crearObra.mutateAsync(input)
+          // v1.43.0: mismos toasts que el módulo Obras — antes un error
+          // del servidor (p. ej. validación) quedaba en silencio total.
+          try {
+            await crearObra.mutateAsync(input)
+            toast.success(`Obra "${input.nombre}" creada correctamente`)
+            setModalCrear(false)
+          } catch (error) {
+            toast.error(
+              error instanceof Error ? error.message : 'Error al crear obra',
+              { duration: 8000 },
+            )
+          }
         }}
       />
 
@@ -520,8 +531,16 @@ function ObrasConfigSeccion() {
           cargando={actualizarObra.isPending}
           obraInicial={obraEditar}
           onGuardar={async (input) => {
-            await actualizarObra.mutateAsync({ id: obraEditar.id, ...input })
-            setObraEditar(null)
+            try {
+              await actualizarObra.mutateAsync({ id: obraEditar.id, ...input })
+              toast.success('Obra actualizada correctamente')
+              setObraEditar(null)
+            } catch (error) {
+              toast.error(
+                error instanceof Error ? error.message : 'Error al actualizar obra',
+                { duration: 8000 },
+              )
+            }
           }}
         />
       )}

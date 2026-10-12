@@ -11,16 +11,21 @@
 
 'use client'
 
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Wifi, WifiOff, Loader2, RefreshCw } from 'lucide-react'
 import { useConexionContext } from '@/presentation/contexts/conexion-context'
 import { useOperacionesPendientes, useSyncManager } from '@/presentation/hooks/use-sync-manager'
+import { ColaSincronizacionDialog } from '@/presentation/components/conexion/cola-sincronizacion-dialog'
 import { cn } from '@/lib/utils'
 
 export function ConexionIndicator() {
   const { estado, forzarVerificacion, online } = useConexionContext()
   const pendientes = useOperacionesPendientes()
   const { procesando, forzarSincronizacion } = useSyncManager(online)
+  // v1.43.0: el badge abre la cola VISIBLE (ver qué está atascado,
+  // reintentar o descartar) en vez de solo disparar la sincronización.
+  const [colaAbierta, setColaAbierta] = useState(false)
 
   const config = {
     online: {
@@ -57,31 +62,35 @@ export function ConexionIndicator() {
 
   return (
     <div className="flex items-center gap-1.5">
-      {/* Badge de operaciones pendientes */}
+      {/* Badge de operaciones pendientes → abre la cola de sincronización */}
       {pendientes > 0 && (
-        <button
-          onClick={forzarSincronizacion}
-          disabled={procesando || !online}
-          title={
-            online
-              ? `${pendientes} operación(es) pendiente(s). Clic para sincronizar.`
-              : `${pendientes} operación(es) en cola. Se sincronizarán al recuperar conexión.`
-          }
-          className={cn(
-            'flex items-center gap-1.5 h-9 px-2.5 rounded-lg border transition-colors text-xs font-medium',
-            online
-              ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-500'
-              : 'bg-amber-500/10 border-amber-500/20 text-amber-500/70 cursor-not-allowed',
-            procesando && 'animate-pulse',
-          )}
-        >
-          <RefreshCw className={cn('h-3.5 w-3.5', procesando && 'animate-spin')} />
-          <span className="hidden sm:inline">
-            {procesando
-              ? 'Sincronizando...'
-              : `${pendientes} pend.`}
-          </span>
-        </button>
+        <>
+          <button
+            onClick={() => setColaAbierta(true)}
+            title={
+              online
+                ? `${pendientes} operación(es) en la cola. Clic para ver la cola, reintentar o descartar.`
+                : `${pendientes} operación(es) en cola. Se sincronizarán al recuperar conexión.`
+            }
+            className={cn(
+              'flex items-center gap-1.5 h-9 px-2.5 rounded-lg border transition-colors text-xs font-medium',
+              online
+                ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-500'
+                : 'bg-amber-500/10 border-amber-500/20 text-amber-500/70 cursor-not-allowed',
+            )}
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', procesando && 'animate-spin')} />
+            <span className="hidden sm:inline">
+              {procesando ? 'Sincronizando...' : `${pendientes} en cola`}
+            </span>
+          </button>
+          <ColaSincronizacionDialog
+            open={colaAbierta}
+            onOpenChange={setColaAbierta}
+            onSincronizar={forzarSincronizacion}
+            sincronizando={procesando}
+          />
+        </>
       )}
 
       {/* Indicador de conexión */}

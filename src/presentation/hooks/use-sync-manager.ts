@@ -17,7 +17,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   listarOperacionesPendientes,
   eliminarOperacion,
+  actualizarOperacion,
   contarOperacionesPendientes,
+  clasificarFalloSync,
   type OperacionOffline,
 } from '@/lib/offline-store'
 import { toast } from 'sonner'
@@ -89,7 +91,12 @@ export function useSyncManager(online: boolean): {
     if (procesando) return
     setProcesando(true)
     try {
-      const ops = await listarOperacionesPendientes()
+      const todas = await listarOperacionesPendientes()
+      // v1.43.0: solo se envían las PENDIENTES — las marcadas con error
+      // quedan estacionadas hasta que el usuario las reintente o
+      // descarte desde el diálogo de la cola (antes se reintentaban
+      // en cada ciclo y el fallo era eterno e invisible).
+      const ops = todas.filter((o) => o.status !== 'error')
       if (ops.length === 0) {
         setProcesando(false)
         return
@@ -108,6 +115,23 @@ export function useSyncManager(online: boolean): {
             body: op.body,
           })
           if (!res.ok) {
+            // v1.43.0: distinguir rechazo permanente (4xx: el servidor
+            // NO la va a aceptar jamás — se estaciona con su error para
+            // decidir en el diálogo) del transitorio (5xx/red: se
+            // reintenta en el próximo ciclo).
+            if (clasificarFalloSync(res.status) === 'permanente') {
+              const data = await res.json().catch(() => ({}))
+              const mensaje =
+                (data as { error?: string }).error ?? `HTTP ${res.status}`
+              await actualizarOperacion(op.id, {
+                status: 'error',
+                lastError: mensaje,
+              })
+            } else {
+              await actualizarOperacion(op.id, {
+                attempts: (op.attempts ?? 0) + 1,
+              })
+            }
             throw new Error(`HTTP ${res.status}`)
           }
           await eliminarOperacion(op.id)
@@ -132,13 +156,20 @@ export function useSyncManager(online: boolean): {
         )
       } else if (exitosas > 0 && fallidas > 0) {
         toast.warning(
-          `${exitosas} sincronizadas, ${fallidas} fallaron (se mantienen en cola)`,
+          `${exitosas} sincronizadas, ${fallidas} con error`,
           {
-            description: 'Se reintentarán en la próxima sincronización.',
+            description:
+              'Las fallidas quedan en cola con el error del servidor. Ábrelas desde el botón «en cola» del encabezado para reintentarlas o descartarlas.',
           },
         )
       } else if (fallidas > 0 && exitosas === 0) {
-        toast.error(`No se pudo sincronizar ninguna operación (${fallidas} fallidas)`)
+        toast.error(
+          `No se pudo sincronizar ninguna operación (${fallidas} fallidas)`,
+          {
+            description:
+              'Ábrelas desde el botón «en cola» del encabezado para ver el error del servidor y reintentarlas o descartarlas.',
+          },
+        )
       }
     } catch (err) {
       console.error('[offline] Error al procesar cola:', err)

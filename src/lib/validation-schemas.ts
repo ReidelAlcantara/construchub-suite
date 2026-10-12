@@ -46,7 +46,10 @@ export const crearObraSchema = z.object({
   nombre: z.string().trim().min(3, 'Mínimo 3 caracteres').max(200, 'Máximo 200 caracteres'),
   instalacionHotelera: z.string().trim().min(2, 'Mínimo 2 caracteres').max(200),
   cadenaHotelera: z.string().trim().min(2, 'Mínimo 2 caracteres').max(200),
-  habitacionesTotales: z.number().int().positive('Debe ser positivo'),
+  // v1.43.0: 0 es válido («sin dato», campo opcional del formulario).
+  // Antes exigía .positive() y rechazaba el 0 que envía el formulario
+  // cuando «Habitaciones totales» queda vacío → error 400 invisible.
+  habitacionesTotales: z.number().int().nonnegative('Debe ser 0 o más'),
 })
 
 export type CrearObraInput = z.infer<typeof crearObraSchema>
@@ -55,7 +58,7 @@ export const actualizarObraSchema = z.object({
   nombre: z.string().trim().min(3).max(200).optional(),
   instalacionHotelera: z.string().trim().min(2).max(200).optional(),
   cadenaHotelera: z.string().trim().min(2).max(200).optional(),
-  habitacionesTotales: z.number().int().positive().optional(),
+  habitacionesTotales: z.number().int().nonnegative('Debe ser 0 o más').optional(),
 })
 
 // === Objetos de obra ===

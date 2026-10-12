@@ -52,6 +52,10 @@ pub struct EstadoSync {
     pub pulled: u32,
     pub exitosas: u32,
     pub fallidas: u32,
+    /// v1.43.0: operaciones descartadas automáticamente porque su
+    /// entidad de destino ya no existe en el servidor (404 / «no
+    /// encontrada») — p. ej. mutaciones sobre una obra eliminada.
+    pub descartadas: u32,
 }
 
 // ------------------------ Motor ------------------------

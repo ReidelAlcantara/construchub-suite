@@ -1,6 +1,6 @@
 [package]
 name = "construchub-desktop"
-version = "1.0.4"
+version = "1.0.5"
 description = "ConstrucHub — App de escritorio con persistencia local y sincronización bidireccional"
 authors = ["Reidel Alcantara"]
 edition = "2021"

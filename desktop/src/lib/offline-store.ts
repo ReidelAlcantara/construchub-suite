@@ -21,6 +21,10 @@ export interface OperacionOffline {
   createdAt: number
   descripcion: string
   modulo: string
+  // v1.43.0 — cola visible: estado, intentos y error del servidor.
+  status?: 'pendiente' | 'error'
+  attempts?: number
+  lastError?: string
 }
 
 /** Item tal como lo devuelve el motor Rust (camelCase vía serde). */
@@ -66,7 +70,8 @@ export async function encolarOperacion(
 
 /**
  * Lista todas las operaciones encoladas, ordenadas por fecha de
- * creación (primero pendientes, luego las marcadas con error).
+ * creación (v1.43.0: incluye las marcadas con error para el diálogo
+ * de la cola, con su estado/intentos/último error del servidor).
  */
 export async function listarOperacionesPendientes(): Promise<OperacionOffline[]> {
   const items = await invoke<OutboxItemRust[]>('outbox_list')
@@ -78,7 +83,31 @@ export async function listarOperacionesPendientes(): Promise<OperacionOffline[]>
     createdAt: o.createdAt,
     descripcion: o.descripcion,
     modulo: o.modulo,
+    status: o.status === 'error' ? 'error' : 'pendiente',
+    attempts: o.attempts,
+    lastError: o.lastError ?? undefined,
   }))
+}
+
+/**
+ * v1.43.0: devuelve una operación estacionada con error a 'pendiente'
+ * (botón «Reintentar» del diálogo de la cola).
+ */
+export async function reintentarOperacion(id: string): Promise<void> {
+  await invoke('outbox_retry', { id })
+}
+
+/**
+ * v1.43.0: descarta todas las operaciones marcadas con error.
+ * Devuelve cuántas se eliminaron.
+ */
+export async function descartarOperacionesFallidas(): Promise<number> {
+  const ops = await listarOperacionesPendientes()
+  const fallidas = ops.filter((o) => o.status === 'error')
+  for (const op of fallidas) {
+    await invoke('outbox_delete', { id: op.id })
+  }
+  return fallidas.length
 }
 
 /**

@@ -364,7 +364,8 @@ export class CrearObraUseCase {
       !Number.isInteger(input.habitacionesTotales) ||
       input.habitacionesTotales < 0
     ) {
-      throw new Error('El número de habitaciones debe ser un entero positivo')
+      // v1.43.0: 0 es válido (campo opcional en el formulario).
+      throw new Error('El número de habitaciones debe ser un entero de 0 o más')
     }
 
     return this.obraRepo.crear({
@@ -411,7 +412,7 @@ export class ActualizarObraUseCase {
       input.habitacionesTotales !== undefined &&
       (!Number.isInteger(input.habitacionesTotales) || input.habitacionesTotales < 0)
     ) {
-      throw new Error('El número de habitaciones debe ser un entero positivo')
+      throw new Error('El número de habitaciones debe ser un entero de 0 o más')
     }
 
     return this.obraRepo.actualizar(id, input)

@@ -24,10 +24,34 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.42.0'
+export const VERSION_ACTUAL = '1.43.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.42.0 — Actual ===
+  // === v1.43.0 — Actual ===
+  {
+    version: '1.43.0',
+    fecha: '2026-10-13',
+    titulo: 'Sincronización desatascada: cola visible, descarte de huérfanas y alta de obras arreglada',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'ALTA DE OBRAS ARREGLADA (VALIDACIÓN DE HABITACIONES): el servidor rechazaba con un error 400 la creación de obras cuando «Habitaciones totales» se dejaba vacío — el formulario envía 0 (el campo es opcional) pero la validación del servidor exigía un número POSITIVO (>0). El fallo además era INVISIBLE desde la nueva pestaña «Obras» de Configuración porque ese formulario no mostraba el error del servidor (el diálogo se quedaba abierto sin mensaje). Ahora 0 es válido en el alta y la edición, y la pestaña de Configuración muestra toasts de éxito y de error con el motivo exacto, igual que el módulo Obras. Esto también desatasca las creaciones de obra que hubieran quedado encoladas sin poder sincronizar: al reintentarse con el servidor corregido, se completan solas.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'COLA DE SINCRONIZACIÓN VISIBLE: el botón «N en cola» del encabezado ya no dispara la sincronización a ciegas — abre un diálogo con TODAS las operaciones pendientes y fallidas: qué son (descripción, módulo, tipo de operación), cuántas veces se han intentado y, en las fallidas, el ERROR EXACTO del servidor. Desde ahí se puede Sincronizar ahora, REINTENTAR una operación concreta o DESCARTARLA (individualmente o todas las fallidas de golpe). Antes, una operación rechazada quedaba atrapada para siempre en la cola («sincronización pendiente», «no se pudo sincronizar ninguna operación (1 fallida)») sin ninguna forma de verla ni de quitarla.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'DESCARTE AUTOMÁTICO DE HUÉRFANAS (ESCRITORIO): cuando una operación encolada depende de algo que YA NO EXISTE en el servidor — p. ej. una edición sobre una obra que fue eliminada — el servidor la rechaza para siempre. Ahora el motor de sincronización la detecta (404 / «no encontrada»), la descarta de la cola AUTOMÁTICAMENTE y lo registra en la auditoría, avisando al usuario con un toast informativo. Las que fallan por otros motivos (validación, ejercicio cerrado) no se descartan solas: quedan estacionadas con su error a la espera de decisión en el diálogo de la cola, y en la web tampoco se reintentan en bucle. En el escritorio, v1.0.5.',
+      },
+    ],
+  },
+
+  // === v1.42.0 ===
   {
     version: '1.42.0',
     fecha: '2026-10-12',

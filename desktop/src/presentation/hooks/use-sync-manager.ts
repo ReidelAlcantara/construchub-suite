@@ -41,6 +41,8 @@ interface EstadoSyncRust {
   pulled: number
   exitosas: number
   fallidas: number
+  /** v1.43.0: huérfanas descartadas automáticamente (404/no encontrada). */
+  descartadas: number
 }
 
 // === Hook para contar operaciones pendientes reactivamente ===
@@ -118,6 +120,7 @@ export function useSyncManager(online: boolean): {
         const resumen = await invoke<{
           exitosas: number
           fallidas: number
+          descartadas: number
           online: boolean
         }>('force_sync')
         await refreshContador()
@@ -131,12 +134,27 @@ export function useSyncManager(online: boolean): {
             `${resumen.exitosas} sincronizadas, ${resumen.fallidas} con error`,
             {
               description:
-                'Las fallidas quedan en cola con el error registrado del servidor.',
+                'Las fallidas quedan en cola con el error del servidor. Ábrelas desde el botón «en cola» del encabezado para reintentarlas o descartarlas.',
             },
           )
         } else if (resumen.fallidas > 0) {
           toast.error(
             `No se pudo sincronizar ninguna operación (${resumen.fallidas} fallidas)`,
+            {
+              description:
+                'Ábrelas desde el botón «en cola» del encabezado para ver el error del servidor y reintentarlas o descartarlas.',
+            },
+          )
+        }
+        // v1.43.0: huérfanas eliminadas (p. ej. su obra fue borrada) —
+        // aviso independiente del resultado de las demás.
+        if (resumen.descartadas > 0) {
+          toast.info(
+            `${resumen.descartadas} operación(es) descartada(s) automáticamente`,
+            {
+              description:
+                'Dependían de algo que ya no existe en el servidor (p. ej. una obra eliminada).',
+            },
           )
         }
         return

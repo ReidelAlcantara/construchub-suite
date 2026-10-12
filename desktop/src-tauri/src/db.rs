@@ -267,6 +267,18 @@ pub fn outbox_reencolar_errores(db: &Connection) -> Result<usize, String> {
     .map_err(|e| e.to_string())
 }
 
+/// v1.43.0: reintenta UNA operación estacionada con error (botón
+/// «Reintentar» del diálogo de la cola) — vuelve a 'pendiente' y
+/// limpia el último error del servidor.
+pub fn outbox_retry(db: &Connection, id: &str) -> Result<(), String> {
+    db.execute(
+        "UPDATE outbox SET status = 'pendiente', last_error = NULL WHERE id = ?1",
+        [id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn outbox_count(db: &Connection) -> i64 {
     db.query_row("SELECT COUNT(*) FROM outbox", [], |row| row.get(0))
         .unwrap_or(0)

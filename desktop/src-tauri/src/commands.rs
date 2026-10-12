@@ -105,6 +105,8 @@ pub struct ResumenSync {
     pub fallidas: u32,
     pub online: bool,
     pub pulled: u32,
+    /// v1.43.0: huérfanas eliminadas de la cola (entidad ya no existe).
+    pub descartadas: u32,
 }
 
 /// Fuerza un ciclo de sincronización inmediato (push + pull).
@@ -119,7 +121,7 @@ pub async fn force_sync(
     m.set_online(online);
 
     if !online {
-        return Ok(ResumenSync { exitosas: 0, fallidas: 0, online: false, pulled: 0 });
+        return Ok(ResumenSync { exitosas: 0, fallidas: 0, online: false, pulled: 0, descartadas: 0 });
     }
 
     let resumen = sync::ciclo(&m, &app).await;
@@ -128,6 +130,7 @@ pub async fn force_sync(
         fallidas: resumen.fallidas,
         online: resumen.online,
         pulled: resumen.pulled,
+        descartadas: resumen.descartadas,
     })
 }
 
@@ -215,6 +218,20 @@ pub fn outbox_delete(motor: tauri::State<'_, Arc<Motor>>, id: String) -> Result<
     let m = motor.inner();
     let db = m.db.lock().map_err(|e| e.to_string())?;
     db::outbox_remove(&db, &id)
+}
+
+/// v1.43.0: reintenta UNA operación estacionada con error (vuelve a
+/// 'pendiente' y limpia el último error) — botón «Reintentar» del
+/// diálogo de la cola de sincronización.
+#[tauri::command]
+pub fn outbox_retry(motor: tauri::State<'_, Arc<Motor>>, id: String) -> Result<(), String> {
+    let m = motor.inner();
+    let db = m.db.lock().map_err(|e| e.to_string())?;
+    db::outbox_retry(&db, &id)?;
+    // Despertar el bucle para que la reintente cuanto antes.
+    drop(db);
+    m.sync_trigger.notify_one();
+    Ok(())
 }
 
 #[tauri::command]

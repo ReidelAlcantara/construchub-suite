@@ -32,6 +32,7 @@ pub fn run() {
             commands::outbox_add,
             commands::outbox_list,
             commands::outbox_delete,
+            commands::outbox_retry,
             commands::outbox_clear,
             commands::outbox_count,
             commands::get_audit,
