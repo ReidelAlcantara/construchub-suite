@@ -216,6 +216,14 @@ export async function validarPertenenciaEjercicio(
     }
   }
 
+  // OBRA (v1.42.0): las obras son GLOBALES — se registran una vez y
+  // son visibles/editables desde cualquier ejercicio activo. Para
+  // ellas la validación es solo existencia; el ejercicio de origen
+  // (si lo hay) es una referencia histórica, no un aislamiento.
+  if (modelo === 'obra') {
+    return { ok: true, registro: { ejercicioId: registro.ejercicioId ?? '' } }
+  }
+
   // CONFIGURACION: los ítems GLOBALES (ejercicioId null) son válidos
   // para cualquier sesión (así funciona el resto del sistema).
   if (registro.ejercicioId !== null && registro.ejercicioId !== sesion.ejercicioId) {

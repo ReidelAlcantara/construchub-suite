@@ -373,7 +373,10 @@ export class CrearObraUseCase {
       cadenaHotelera: input.cadenaHotelera.trim(),
       habitacionesTotales: input.habitacionesTotales,
       usuarioId: solicitadoPor.usuarioId,
-      ejercicioId: solicitadoPor.ejercicioId!,
+      // v1.42.0: la obra se crea GLOBAL (visible en todos los
+      // ejercicios). El ejercicio activo solo se exige como contexto
+      // de escritura (SEC-03), no para aislar la obra.
+      ejercicioId: null,
     })
   }
 }

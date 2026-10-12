@@ -4,7 +4,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Receipt, Plus, Search, Trash2, Loader2, Pencil, Calendar, Wallet,
@@ -61,6 +61,23 @@ function formatCUP(valor: number): string {
   return new Intl.NumberFormat('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valor) + ' CUP'
 }
 
+const MESES_CORTOS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+]
+
+/** Clave de mes (YYYY-MM) de una factura. */
+function claveMes(fechaISO: string): string {
+  return fechaISO.slice(0, 7)
+}
+
+/** Etiqueta legible del mes («Octubre 2026»). */
+function etiquetaMes(clave: string): string {
+  const [anio, mes] = clave.split('-')
+  const idx = parseInt(mes, 10) - 1
+  return `${MESES_CORTOS[idx] ?? mes} ${anio}`
+}
+
 
 export function FacturasServicioPanel() {
   const [categoriaActiva, setCategoriaActiva] = useState<CategoriaFacturaServicio | 'TODAS'>('TODAS')
@@ -76,15 +93,51 @@ export function FacturasServicioPanel() {
   const [editarTarget, setEditarTarget] = useState<FacturaServicioItem | null>(null)
   const [eliminarTarget, setEliminarTarget] = useState<FacturaServicioItem | null>(null)
   const [facturaAdjuntos, setFacturaAdjuntos] = useState<FacturaServicioItem | null>(null)
+  // v1.42.0 — organización por meses: filtro de mes («TODOS» = agrupadas).
+  const [mesActivo, setMesActivo] = useState<string | 'TODOS'>('TODOS')
 
-  const filtradas = facturas.filter((f) => {
-    const q = busqueda.toLowerCase()
-    return (
-      f.numeroFactura.toLowerCase().includes(q) ||
-      f.servicio?.nombre.toLowerCase().includes(q) ||
-      f.observaciones?.toLowerCase().includes(q)
-    )
-  })
+  // Meses presentes en los datos (desc), para el filtro.
+  const mesesDisponibles = useMemo(() => {
+    const claves = new Set(facturas.map((f) => claveMes(f.fecha)))
+    return Array.from(claves).sort().reverse()
+  }, [facturas])
+
+  const filtradas = useMemo(
+    () =>
+      facturas
+        .filter((f) => {
+          const q = busqueda.toLowerCase()
+          const coincideBusqueda =
+            f.numeroFactura.toLowerCase().includes(q) ||
+            f.servicio?.nombre.toLowerCase().includes(q) ||
+            f.observaciones?.toLowerCase().includes(q)
+          const coincideMes =
+            mesActivo === 'TODOS' || claveMes(f.fecha) === mesActivo
+          return coincideBusqueda && coincideMes
+        })
+        // Más recientes primero (la organización por meses asume
+        // orden cronológico descendente).
+        .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0)),
+    [facturas, busqueda, mesActivo],
+  )
+
+  // Agrupación por mes (para «TODOS» o para el mes activo).
+  const grupos = useMemo(() => {
+    const mapa = new Map<string, FacturaServicioItem[]>()
+    for (const f of filtradas) {
+      const clave = claveMes(f.fecha)
+      if (!mapa.has(clave)) mapa.set(clave, [])
+      mapa.get(clave)!.push(f)
+    }
+    return Array.from(mapa.entries())
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([clave, items]) => ({
+        clave,
+        etiqueta: etiquetaMes(clave),
+        items,
+        total: items.reduce((sum, f) => sum + f.monto, 0),
+      }))
+  }, [filtradas])
 
   const totalMonto = filtradas.reduce((sum, f) => sum + f.monto, 0)
 
@@ -183,6 +236,43 @@ export function FacturasServicioPanel() {
         </div>
       )}
 
+      {/* v1.42.0 — Filtro y organización por meses: «Todos» agrupa las
+          facturas por mes con subtotales; un mes concreto filtra. */}
+      {mesesDisponibles.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-card/40 border border-border backdrop-blur-sm max-w-3xl">
+          <button
+            onClick={() => setMesActivo('TODOS')}
+            className={cn(
+              'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all',
+              mesActivo === 'TODOS'
+                ? 'bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+            )}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Todos los meses
+          </button>
+          {mesesDisponibles.map((clave) => {
+            const activo = mesActivo === clave
+            return (
+              <button
+                key={clave}
+                onClick={() => setMesActivo(clave)}
+                className={cn(
+                  'px-3 py-1.5 rounded-xl text-xs font-medium transition-all font-mono',
+                  activo
+                    ? 'bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+                )}
+                title={etiquetaMes(clave)}
+              >
+                {etiquetaMes(clave)}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -197,24 +287,41 @@ export function FacturasServicioPanel() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <AnimatePresence>
-            {filtradas.map((f, idx) => {
-              const estadoCfg = ESTADO_CONFIG[f.estado]
-              const catCfg = CATEGORIAS.find((c) => c.id === f.categoria)
-              const Icon = catCfg?.icon ?? Receipt
-              return (
-                <motion.div
-                  key={f.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.2, delay: idx * 0.03 }}
-                  whileHover={{ y: -3 }}
-                  className="group relative rounded-2xl border border-border bg-card/40 backdrop-blur-sm hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all overflow-hidden"
-                >
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-accent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <div className="p-4">
+        <div className="space-y-6">
+          {grupos.map((grupo) => (
+            <div key={grupo.clave} className="space-y-3">
+              {/* Cabecera del mes: etiqueta + total del mes */}
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary/15 to-accent/15 border border-primary/25 flex items-center justify-center flex-shrink-0">
+                  <Calendar className="h-4 w-4 text-primary" />
+                </div>
+                <h3 className="font-display text-base font-bold tracking-tight">
+                  {grupo.etiqueta}
+                </h3>
+                <span className="h-px flex-1 bg-border/60" />
+                <p className="text-xs text-muted-foreground flex-shrink-0">
+                  {grupo.items.length} factura{grupo.items.length !== 1 ? 's' : ''} ·{' '}
+                  <strong className="text-foreground">{formatCUP(grupo.total)}</strong>
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <AnimatePresence>
+                  {grupo.items.map((f, idx) => {
+                    const estadoCfg = ESTADO_CONFIG[f.estado]
+                    const catCfg = CATEGORIAS.find((c) => c.id === f.categoria)
+                    const Icon = catCfg?.icon ?? Receipt
+                    return (
+                      <motion.div
+                        key={f.id}
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        transition={{ duration: 0.2, delay: idx * 0.03 }}
+                        whileHover={{ y: -3 }}
+                        className="group relative rounded-2xl border border-border bg-card/40 backdrop-blur-sm hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all overflow-hidden"
+                      >
+                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-accent opacity-0 group-hover:opacity-100 transition-opacity" />
+                        <div className="p-4">
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div className={cn('h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0', catCfg?.color)}>
                         <Icon className="h-5 w-5" />
@@ -279,10 +386,13 @@ export function FacturasServicioPanel() {
                       <GlowBadge variant={estadoCfg.variant}>{estadoCfg.label}</GlowBadge>
                     </div>
                   </div>
-                </motion.div>
-              )
-            })}
-          </AnimatePresence>
+                      </motion.div>
+                    )
+                  })}
+                </AnimatePresence>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

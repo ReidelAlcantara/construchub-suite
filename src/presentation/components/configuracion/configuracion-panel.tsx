@@ -1,10 +1,11 @@
 // ===================================================================
 // COMPONENTE: Panel de Configuración — rediseñado por secciones
 // ===================================================================
-// Organizado en 3 secciones con pestañas:
+// Organizado en 4 secciones con pestañas:
 // 1. Listas desplegables (constructores, clientes, personas)
 // 2. Facturación (servicios, factor de certificación)
-// 3. Sistema (acceso rápido a usuarios y ejercicios)
+// 3. Obras (registro global: v1.42.0)
+// 4. Sistema (acceso rápido a usuarios y ejercicios)
 // ===================================================================
 
 'use client'
@@ -15,6 +16,7 @@ import {
   Plus, Pencil, Trash2, HardHat, Users, UserCog, CheckCircle,
   PackageOpen, Hand, Briefcase, Calculator, Settings, Search,
   Loader2, Building2, CalendarRange, GitBranch, ClipboardList,
+  BedDouble, Layers, Hotel, Globe2,
   type LucideIcon,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -37,6 +39,14 @@ import {
   useActualizarConfiguracion,
   useEliminarConfiguracion,
 } from '@/presentation/viewmodels/configuracion.viewmodel'
+import {
+  useObras,
+  useCrearObra,
+  useActualizarObra,
+  useEliminarObra,
+} from '@/presentation/viewmodels/obras.viewmodel'
+import { ObraFormDialog } from '@/presentation/components/obras/obra-form-dialog'
+import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
 import { toast } from 'sonner'
 import type { TipoConfiguracion } from '@/domain/types'
@@ -54,7 +64,7 @@ interface TipoCfg {
 }
 
 const SECCIONES: {
-  id: 'listas' | 'facturacion' | 'sistema'
+  id: 'listas' | 'facturacion' | 'obras' | 'sistema'
   label: string
   icon: LucideIcon
   tipos: TipoCfg[]
@@ -84,6 +94,12 @@ const SECCIONES: {
     ],
   },
   {
+    id: 'obras',
+    label: 'Obras',
+    icon: Building2,
+    tipos: [],
+  },
+  {
     id: 'sistema',
     label: 'Sistema',
     icon: Settings,
@@ -100,7 +116,7 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
   const actualizarItem = useActualizarConfiguracion()
   const eliminarItem = useEliminarConfiguracion()
 
-  const [seccion, setSeccion] = useState<'listas' | 'facturacion' | 'sistema'>('listas')
+  const [seccion, setSeccion] = useState<'listas' | 'facturacion' | 'obras' | 'sistema'>('listas')
   const [busqueda, setBusqueda] = useState('')
   const [modalForm, setModalForm] = useState<{ tipo: TipoConfiguracion; item: { id?: string; nombre: string; nit?: string | null; factor?: number | null; descripcion: string } | null } | null>(null)
   const [itemEliminar, setItemEliminar] = useState<{ id: string; nombre: string; tipo: TipoConfiguracion } | null>(null)
@@ -169,6 +185,8 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
               onNavegarEjercicios={() => onNavegar?.('ejercicios')}
               onVerChangelog={() => setMostrarChangelog(true)}
             />
+          ) : seccion === 'obras' ? (
+            <ObrasConfigSeccion />
           ) : (
             <div className="space-y-4">
               {tiposSeccion.map((tipoCfg) => {
@@ -304,6 +322,250 @@ export function ConfiguracionPanel({ onNavegar }: { onNavegar?: (vista: string) 
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  )
+}
+
+// ===================================================================
+// Sección Obras (v1.42.0) — registro global de obras
+// ===================================================================
+// Las obras son GLOBALES: se registran una sola vez y son visibles
+// en TODOS los ejercicios contables (los OBJETOS de obra son los que
+// se aíslan por año). Esta sección usa EXACTAMENTE los mismos
+// endpoints y registros que el módulo Obras (useObras / POST
+// /api/obras / PATCH /api/obras/[id]): lo que se registra aquí
+// aparece allí y viceversa — sin incompatibilidades.
+// ===================================================================
+
+function ObrasConfigSeccion() {
+  const { data: obras = [], isLoading } = useObras()
+  const crearObra = useCrearObra()
+  const actualizarObra = useActualizarObra()
+  const eliminarObra = useEliminarObra()
+  const { offline } = usePuedeEscribir()
+
+  const [busqueda, setBusqueda] = useState('')
+  const [modalCrear, setModalCrear] = useState(false)
+  const [obraEditar, setObraEditar] = useState<{
+    id: string
+    nombre: string
+    instalacionHotelera: string
+    cadenaHotelera: string
+    habitacionesTotales: number
+  } | null>(null)
+  const [obraEliminar, setObraEliminar] = useState<{
+    id: string
+    nombre: string
+    totalObjetos: number
+  } | null>(null)
+
+  const obrasFiltradas = obras.filter((o) => {
+    const q = busqueda.toLowerCase()
+    return (
+      o.nombre.toLowerCase().includes(q) ||
+      o.instalacionHotelera.toLowerCase().includes(q) ||
+      o.cadenaHotelera.toLowerCase().includes(q)
+    )
+  })
+
+  return (
+    <Card className="glass border-border/50">
+      <div className="p-5">
+        {/* Header de la sección */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Globe2 className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-display font-semibold text-base flex items-center gap-2">
+                Obras
+                <Badge variant="outline" className="text-[10px]">{obras.length}</Badge>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Registro global: las obras son válidas para todos los ejercicios
+                contables; los objetos de obra son específicos de cada año.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            className="h-8 bg-gradient-to-r from-primary to-accent text-primary-foreground"
+            onClick={() => setModalCrear(true)}
+            title={offline ? 'Se guardará cuando recuperes conexión' : undefined}
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" />
+            Agregar{offline ? ' (offline)' : ''}
+          </Button>
+        </div>
+
+        {/* Búsqueda */}
+        {obras.length > 0 && (
+          <div className="relative max-w-sm mb-4">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar obra, instalación, cadena..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+        )}
+
+        {/* Lista de obras */}
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : obrasFiltradas.length === 0 ? (
+          <p className="text-sm text-muted-foreground/60 py-4 text-center">
+            {obras.length === 0
+              ? 'No hay obras registradas. Las que registre aquí son las mismas del módulo Obras.'
+              : 'Ninguna obra coincide con la búsqueda.'}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+            {obrasFiltradas.map((obra) => (
+              <div
+                key={obra.id}
+                className="group rounded-lg border border-border hover:border-primary/30 px-3 py-2.5 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium text-sm truncate">{obra.nombre}</p>
+                      {obra.ejercicioAnio ? (
+                        <Badge variant="outline" className="text-[9px] font-mono flex-shrink-0">
+                          De {obra.ejercicioAnio}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[9px] flex-shrink-0 text-emerald-500">
+                          Global
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground/80 truncate mt-0.5">
+                      <Hotel className="inline h-3 w-3 mr-0.5 -mt-0.5" />
+                      {obra.instalacionHotelera} · {obra.cadenaHotelera} ·{' '}
+                      <BedDouble className="inline h-3 w-3 mr-0.5 -mt-0.5" />
+                      {obra.habitacionesTotales} hab.
+                      {obra.habitacionesFueraOrden > 0 && (
+                        <span className="text-destructive font-medium">
+                          {' '}({obra.habitacionesFueraOrden} fuera de orden)
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground/60 mt-0.5 flex items-center gap-2">
+                      <span className="flex items-center gap-0.5">
+                        <Layers className="h-3 w-3" />
+                        {obra.totalObjetosEnEjercicio} objeto(s) en el ejercicio activo
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() =>
+                        setObraEditar({
+                          id: obra.id,
+                          nombre: obra.nombre,
+                          instalacionHotelera: obra.instalacionHotelera,
+                          cadenaHotelera: obra.cadenaHotelera,
+                          habitacionesTotales: obra.habitacionesTotales,
+                        })
+                      }
+                      title="Editar obra"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:text-destructive"
+                      onClick={() =>
+                        setObraEliminar({
+                          id: obra.id,
+                          nombre: obra.nombre,
+                          totalObjetos: obra.totalObjetosEnEjercicio,
+                        })
+                      }
+                      title="Eliminar obra"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Modal: crear obra (mismo formulario del módulo Obras) */}
+      <ObraFormDialog
+        open={modalCrear}
+        onOpenChange={setModalCrear}
+        cargando={crearObra.isPending}
+        onGuardar={async (input) => {
+          await crearObra.mutateAsync(input)
+        }}
+      />
+
+      {/* Modal: editar obra */}
+      {obraEditar && (
+        <ObraFormDialog
+          open
+          onOpenChange={(open) => !open && setObraEditar(null)}
+          cargando={actualizarObra.isPending}
+          obraInicial={obraEditar}
+          onGuardar={async (input) => {
+            await actualizarObra.mutateAsync({ id: obraEditar.id, ...input })
+            setObraEditar(null)
+          }}
+        />
+      )}
+
+      {/* Confirmar eliminación (mismo flujo del módulo Obras) */}
+      <AlertDialog
+        open={!!obraEliminar}
+        onOpenChange={(open) => !open && setObraEliminar(null)}
+      >
+        <AlertDialogContent className="glass-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar la obra?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminará <strong>{obraEliminar?.nombre}</strong>
+              {obraEliminar && obraEliminar.totalObjetos > 0 && (
+                <>
+                  {' '}y sus {obraEliminar.totalObjetos} objeto(s) del ejercicio
+                  activo quedará(n) ocultos de las vistas
+                </>
+              )}
+              . Los datos se conservan para auditoría (borrado suave).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!obraEliminar) return
+                try {
+                  await eliminarObra.mutateAsync(obraEliminar.id)
+                  toast.success('Obra eliminada')
+                  setObraEliminar(null)
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : 'Error')
+                }
+              }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
   )
 }
 

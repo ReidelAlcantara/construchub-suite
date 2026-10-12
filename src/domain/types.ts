@@ -77,6 +77,13 @@ export interface Obra {
   cadenaHotelera: string
   habitacionesTotales: number
   usuarioId: string
+  /**
+   * v1.42.0: ejercicio de ORIGEN de la obra (referencia histórica de
+   * las obras legadas) o null si la obra se creó directamente como
+   * GLOBAL. Las obras son visibles en todos los ejercicios; los
+   * OBJETOS son los que se aíslan por año.
+   */
+  ejercicioId: string | null
   createdAt: Date
   updatedAt: Date
   // === Última edición (v1.39.0) ===
@@ -108,6 +115,10 @@ export interface ObraConStats extends Obra {
    * sello: la UI muestra el fallback (responsable + updatedAt).
    */
   nombreUltimaEdicion: string | null
+  /** v1.42.0: año del ejercicio de origen (null = global de nacimiento). */
+  ejercicioAnio: number | null
+  /** v1.42.0: habitaciones FUERA DE ORDEN ahora (Σ cantidad activas). */
+  habitacionesFueraOrden: number
 }
 
 // ===================================================================
@@ -170,6 +181,18 @@ export interface ObjetoObra extends ValoresFinancierosObjeto {
   // el objeto + momento. Opcional (filas legadas sin sello).
   ultimaEdicionUsuarioId?: string | null
   ultimaEdicionEn?: Date | null
+  // === Continuidad (v1.42.0) ===
+  // El objeto marcado a final de año pasa al siguiente ejercicio:
+  // en el original quedan estos campos; en la COPIA se rellena
+  // continuidadDeId (apunta al original).
+  /** true si este objeto fue pasado a un ejercicio posterior. */
+  continuidad?: boolean
+  /** Año del ejercicio al que se pasó (solo el original). */
+  pasoAEjercicioAnio?: number | null
+  /** Momento del pase (solo el original). */
+  pasadoEn?: Date | null
+  /** En la copia: id del objeto original del ejercicio anterior. */
+  continuidadDeId?: string | null
 }
 
 /**
@@ -182,6 +205,8 @@ export interface ObjetoObraConStats extends ObjetoObra {
   ejercicioAnio: number
   /** v1.39.0: último usuario que abrió/modificó el objeto (null = legado). */
   nombreUltimaEdicion: string | null
+  /** v1.42.0: año del objeto ORIGINAL del que este proviene (copias). */
+  continuidadDeAnio: number | null
   /** Valor Total Contratado = contrato inicial + suma de suplementos. */
   valorTotalContratado: number | null
   /**
@@ -239,6 +264,44 @@ export interface ConfiguracionItem {
 // ===================================================================
 
 export type EstadoDocumento = 'BORRADOR' | 'EMITIDO' | 'APROBADO' | 'ANULADO'
+
+// ===================================================================
+// ENTIDAD: HabitacionFueraOrden (v1.42.0)
+// ===================================================================
+// Habitaciones fuera de orden a nivel de OBRA. El total de
+// habitaciones vive en la propia obra (formulario de creación);
+// este registro detalla cuáles están fuera de servicio, por qué y
+// a quién le corresponde la reparación: la cadena hotelera que
+// opera el inmueble o la entidad inversionista (dueña del inmueble).
+// ===================================================================
+
+export type ResponsabilidadHabitacion =
+  | 'CADENA_HOTELERA'
+  | 'ENTIDAD_INVERSIONISTA'
+
+export interface HabitacionFueraOrden {
+  id: string
+  obraId: string
+  /** Etiqueta: "204", "204-A", "Bloque 300 — 301 a 312". */
+  habitacion: string
+  /** Habitaciones que representa el registro (rangos/bloques). */
+  cantidad: number
+  /** Nota / breve descripción de por qué está fuera de orden. */
+  motivo: string
+  responsable: ResponsabilidadHabitacion
+  /** Desde cuándo está fuera de orden. */
+  fechaFueraOrden: Date
+  /** null = sigue fuera de orden; con fecha = recuperada (historial). */
+  recuperadaEn: Date | null
+  usuarioId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+/** Registro con el nombre del usuario (para listados/UI). */
+export interface HabitacionFueraOrdenConUsuario extends HabitacionFueraOrden {
+  nombreUsuario: string
+}
 
 export interface InventarioItem {
   id: string

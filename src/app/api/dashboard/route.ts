@@ -30,7 +30,9 @@ export async function GET() {
       certificacionesData,
       certificacionesPagadas,
     ] = await Promise.all([
-      db.obra.count({ where: { ejercicioId: ejId, deletedAt: null } }),
+      // v1.42.0: las obras son GLOBALES — el total del dashboard cuenta
+      // todas las registradas (el resto de las entidades sigue por año).
+      db.obra.count({ where: { deletedAt: null } }),
       db.objetoObra.count({ where: { ejercicioId: ejId } }),
       db.valeSalida.count({ where: { ejercicioId: ejId } }),
       db.ofertaComercial.count({ where: { ejercicioId: ejId } }),

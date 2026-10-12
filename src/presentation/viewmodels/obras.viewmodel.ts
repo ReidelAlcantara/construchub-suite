@@ -47,6 +47,11 @@ export interface ObraItem {
   // fallback: responsable + updatedAt).
   nombreUltimaEdicion: string | null
   ultimaEdicionEn: string | null
+  // v1.42.0 — obras GLOBALES: año del ejercicio de origen (null =
+  // creada directamente como global) y habitaciones fuera de orden
+  // ahora (Σ cantidad de registros activos).
+  ejercicioAnio: number | null
+  habitacionesFueraOrden: number
   // Cronograma consolidado desde los objetos de obra (v1.19.0).
   cronograma: CronogramaObraItem
 }
@@ -85,6 +90,8 @@ export function useObras() {
         updatedAt: string
         nombreUltimaEdicion: string | null
         ultimaEdicionEn: string | null
+        ejercicioAnio: number | null
+        habitacionesFueraOrden: number
         cronograma: CronogramaObraItem
       }>
     },

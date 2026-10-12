@@ -332,7 +332,7 @@ export function ObrasList({
           <p className="text-muted-foreground">
             {obras.length === 0
               ? 'Cree su primera obra para comenzar.'
-              : `${obras.length} obra(s) registrada(s) · Ejercicio activo: ${sesion.ejercicioAnio}`}
+              : `${obras.length} obra(s) global(es) · Objetos del ejercicio: ${sesion.ejercicioAnio}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -351,7 +351,7 @@ export function ObrasList({
                     )}`,
                   }))
                   exportarExcelSimple(
-                    `obras-ejercicio-${sesion.ejercicioAnio}`,
+                    `obras-globales-${sesion.ejercicioAnio}`,
                     'Obras',
                     filas,
                     [

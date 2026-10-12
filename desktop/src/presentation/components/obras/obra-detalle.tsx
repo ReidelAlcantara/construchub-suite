@@ -39,6 +39,7 @@ import {
   Wallet,
   Calculator,
   ChevronDown,
+  Repeat,
 } from 'lucide-react'
 import {
   Card,
@@ -66,6 +67,7 @@ import {
   useCrearObjeto,
   useActualizarObjeto,
   useEliminarObjeto,
+  useMarcarContinuidad,
 } from '@/presentation/viewmodels/objetos.viewmodel'
 import {
   formatTiempoRelativo,
@@ -74,6 +76,8 @@ import {
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CronogramaObraSeccion } from './cronograma-seccion'
 import { CronogramaRadarSeccion } from './cronograma-radar-seccion'
+import { HabitacionesFueraOrdenSeccion } from './habitaciones-fuera-orden-seccion'
+import { DialogoContinuidad } from './dialogo-continuidad'
 import { GlowBadge } from '@/presentation/components/ui-futurista'
 import {
   calcularEstadoCronograma,
@@ -122,6 +126,12 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
   const crearObjeto = useCrearObjeto()
   const actualizarObjeto = useActualizarObjeto(obraId)
   const eliminarObjeto = useEliminarObjeto(obraId)
+  // v1.42.0 — pase de objeto de continuidad al siguiente ejercicio.
+  const marcarContinuidad = useMarcarContinuidad(obraId)
+  const [objetoContinuidad, setObjetoContinuidad] = useState<{
+    id: string
+    nombre: string
+  } | null>(null)
 
   const [modalCrear, setModalCrear] = useState(false)
   const [objetoEditar, setObjetoEditar] = useState<{
@@ -209,6 +219,14 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
                   <BedDouble className="h-3.5 w-3.5" />
                   {obra.habitacionesTotales} hab.
                 </span>
+                {/* v1.42.0: habitaciones fuera de orden ahora (chip
+                    informativo; el registro vive en la sección
+                    dedicada del detalle). */}
+                {obra.habitacionesFueraOrden > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">
+                    {obra.habitacionesFueraOrden} fuera de orden
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -236,14 +254,23 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
         <CalendarRange className="h-5 w-5 text-primary flex-shrink-0" />
         <div className="text-sm">
           <p className="font-medium">
-            Mostrando objetos del ejercicio <strong>{sesion.ejercicioAnio}</strong>
+            Obra global · objetos del ejercicio <strong>{sesion.ejercicioAnio}</strong>
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Los objetos son específicos de cada año. Cambie el ejercicio en la
-            barra superior para ver objetos de otros años.
+            La obra se registra una sola vez y es visible en todos los años;
+            los objetos de obra sí son específicos de cada ejercicio. Cambie
+            el ejercicio en la barra superior para ver objetos de otros años.
           </p>
         </div>
       </motion.div>
+
+      {/* === Habitaciones fuera de orden (v1.42.0) ===
+          Registro a nivel de obra: habitaciones (o grupos), motivo y
+          responsabilidad (cadena hotelera vs. entidad inversionista). */}
+      <HabitacionesFueraOrdenSeccion
+        obraId={obraId}
+        habitacionesTotales={obra.habitacionesTotales}
+      />
 
       {/* === Cronograma de la obra (v1.19.0) ===
           CONSOLIDADO en solo lectura a partir de las fechas
@@ -416,6 +443,16 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
                       nombre: objeto.nombre,
                     })
                   }}
+                  onMarcarContinuidad={async () => {
+                    if (onIntentarEditar) {
+                      const puede = await onIntentarEditar(obra.nombre)
+                      if (!puede) return
+                    }
+                    setObjetoContinuidad({
+                      id: objeto.id,
+                      nombre: objeto.nombre,
+                    })
+                  }}
                 />
               ))}
             </div>
@@ -469,6 +506,37 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
           }}
         />
       )}
+
+      {/* Diálogo: pasar objeto de continuidad al siguiente
+          ejercicio (v1.42.0) — copia tal como está creado con
+          estadísticas en cero; el original queda marcado. */}
+      <DialogoContinuidad
+        open={!!objetoContinuidad}
+        onOpenChange={(open) => !open && setObjetoContinuidad(null)}
+        objetoNombre={objetoContinuidad?.nombre ?? ''}
+        anioActual={sesion.ejercicioAnio ?? new Date().getFullYear()}
+        cargando={marcarContinuidad.isPending}
+        onConfirmar={async (ejercicioDestinoId) => {
+          if (!objetoContinuidad) return
+          try {
+            const resultado = await marcarContinuidad.mutateAsync({
+              objetoId: objetoContinuidad.id,
+              ejercicioDestinoId,
+            })
+            toast.success(`Objeto pasado al ejercicio ${resultado.anioDestino}`, {
+              description: resultado.mensaje,
+              duration: 8000,
+            })
+            setObjetoContinuidad(null)
+          } catch (error) {
+            toast.error(
+              error instanceof Error
+                ? error.message
+                : 'Error al pasar el objeto',
+            )
+          }
+        }}
+      />
 
       {/* Confirmar eliminación de objeto */}
       <AlertDialog
@@ -537,6 +605,10 @@ interface ObjetoCardProps {
     ultimaEdicionEn: string | null
     updatedAt: string
     ejercicioAnio: number
+    // v1.42.0 — continuidad: badges en la tarjeta + acción de pase.
+    continuidad: boolean
+    pasoAEjercicioAnio: number | null
+    continuidadDeAnio: number | null
     // Cronograma de ejecución (v1.19.0).
     fechaInicio: string | null
     fechaFin: string | null
@@ -546,9 +618,11 @@ interface ObjetoCardProps {
   onAbrirDetalle: () => void
   onEditar: () => void
   onEliminar: () => void
+  /** v1.42.0: abrir el diálogo de pase al siguiente ejercicio. */
+  onMarcarContinuidad?: () => void
 }
 
-const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar }: ObjetoCardProps) {
+const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, onEliminar, onMarcarContinuidad }: ObjetoCardProps) {
   // Estado local: ¿está la tarjeta expandida mostrando los datos financieros?
   const [expandido, setExpandido] = useState(false)
 
@@ -683,6 +757,30 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
             {objeto.ejercicioAnio}
           </Badge>
 
+          {/* v1.42.0 — badges de continuidad:
+              - original marcado: «De continuidad → {año}»
+              - copia: «Continuidad de {año}» */}
+          {objeto.continuidad && objeto.pasoAEjercicioAnio && (
+            <Badge
+              variant="outline"
+              className="text-[10px] border-primary/40 bg-primary/10 text-primary whitespace-nowrap"
+              title={`Pasado al ejercicio ${objeto.pasoAEjercicioAnio}: la copia nació con estadísticas en cero`}
+            >
+              <Repeat className="mr-1 h-3 w-3" />
+              → {objeto.pasoAEjercicioAnio}
+            </Badge>
+          )}
+          {!objeto.continuidad && objeto.continuidadDeAnio && (
+            <Badge
+              variant="outline"
+              className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-500 whitespace-nowrap"
+              title={`Objeto de continuidad proveniente de ${objeto.continuidadDeAnio}: las estadísticas de ese año quedaron en el original`}
+            >
+              <Repeat className="mr-1 h-3 w-3" />
+              Continuidad de {objeto.continuidadDeAnio}
+            </Badge>
+          )}
+
           {/* Botones de acción: data-action-buttons permite al onClick
               del header detectar que el clic fue aquí y no toggle. */}
           <div
@@ -711,6 +809,19 @@ const ObjetoCard = memo(function ObjetoCard({ objeto, onAbrirDetalle, onEditar, 
             >
               <Pencil className="h-4 w-4" />
             </Button>
+            {/* v1.42.0 — pasar el objeto de continuidad al siguiente
+                ejercicio (solo en el original aún no pasado). */}
+            {!objeto.continuidad && onMarcarContinuidad && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-primary hover:text-primary"
+                onClick={onMarcarContinuidad}
+                title="Marcar de continuidad y pasar al siguiente ejercicio (estadísticas en cero)"
+              >
+                <Repeat className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"

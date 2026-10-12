@@ -26,6 +26,78 @@ pub async fn api_request(
     proxy::proxy_request(&m, &method, &path, body.as_deref()).await
 }
 
+// ------------------------ Subida de adjuntos (v1.0.4) ------------------------
+// El webview trocea el archivo en base64 (chunk) y el motor lo envía
+// como multipart/form-data real. Ver proxy.rs para el detalle.
+
+/// Comienza una subida: registra el buffer y devuelve su id.
+#[tauri::command]
+pub fn upload_begin(
+    motor: tauri::State<'_, Arc<Motor>>,
+    nombre: String,
+    mime: String,
+    total_bytes: usize,
+) -> Result<u32, String> {
+    let m = motor.inner();
+    proxy::upload_begin(m, nombre, mime, total_bytes)
+}
+
+/// Añade un trozo (base64). Devuelve los bytes recibidos hasta ahora
+/// (para el progreso real de la subida).
+#[tauri::command]
+pub fn upload_chunk(
+    motor: tauri::State<'_, Arc<Motor>>,
+    upload_id: u32,
+    chunk_base64: String,
+) -> Result<u64, String> {
+    let m = motor.inner();
+    proxy::upload_chunk(m, upload_id, chunk_base64)
+}
+
+/// Envía el archivo acumulado a /api/adjuntos (documento existente).
+#[tauri::command]
+pub async fn upload_adjunto(
+    motor: tauri::State<'_, Arc<Motor>>,
+    upload_id: u32,
+    ref_tipo: String,
+    ref_id: String,
+) -> Result<ApiResult, String> {
+    let m = motor.inner().clone();
+    proxy::upload_send(
+        &m,
+        "/api/adjuntos",
+        upload_id,
+        vec![("refTipo".into(), ref_tipo), ("refId".into(), ref_id)],
+    )
+    .await
+}
+
+/// Envía el archivo acumulado a /api/adjuntos/temp (subida previa a
+/// la creación del documento; luego se commitea por JSON normal).
+#[tauri::command]
+pub async fn upload_adjunto_temp(
+    motor: tauri::State<'_, Arc<Motor>>,
+    upload_id: u32,
+    carpeta: Option<String>,
+) -> Result<ApiResult, String> {
+    let m = motor.inner().clone();
+    let mut campos: Vec<(String, String)> = Vec::new();
+    if let Some(carpeta) = carpeta {
+        campos.push(("carpeta".into(), carpeta));
+    }
+    proxy::upload_send(&m, "/api/adjuntos/temp", upload_id, campos).await
+}
+
+/// Descarta una subida en curso (cancelación/limpieza).
+#[tauri::command]
+pub fn upload_abort(
+    motor: tauri::State<'_, Arc<Motor>>,
+    upload_id: u32,
+) -> Result<(), String> {
+    let m = motor.inner();
+    proxy::upload_abort(m, upload_id)
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResumenSync {

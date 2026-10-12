@@ -127,7 +127,12 @@ export interface IObraRepository {
     cadenaHotelera: string
     habitacionesTotales: number
     usuarioId: string
-    ejercicioId: string
+    /**
+     * v1.42.0: ejercicio de origen (referencia) o null para crear la
+     * obra como GLOBAL. Las obras son globales: se registran una vez
+     * y son visibles en todos los ejercicios.
+     */
+    ejercicioId?: string | null
   }): Promise<Obra>
 
   /** Actualiza los datos de una obra (el cronograma se gestiona por objeto). */

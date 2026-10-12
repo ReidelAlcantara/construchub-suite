@@ -1,6 +1,6 @@
 [package]
 name = "construchub-desktop"
-version = "1.0.3"
+version = "1.0.4"
 description = "ConstrucHub — App de escritorio con persistencia local y sincronización bidireccional"
 authors = ["Reidel Alcantara"]
 edition = "2021"
@@ -34,8 +34,12 @@ tauri-plugin-dialog = "2.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# v1.0.4: subida de adjuntos — multipart (reqwest) y decodificación
+# base64 de los chunks enviados desde el webview.
+base64 = "0.22"
+
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 

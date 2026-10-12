@@ -19,12 +19,16 @@
 
 use crate::db;
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// URL del servidor de producción (la web desplegada en Vercel).
 pub const SERVIDOR_POR_DEFECTO: &str = "https://construc-hub-nine.vercel.app";
+
+/// Límite de tamaño de un adjunto (igual que la API web: 10 MB).
+const TAMANIO_MAX_ADJUNTO: usize = 10 * 1024 * 1024;
 
 // ------------------------ Resultados ------------------------
 
@@ -72,6 +76,23 @@ pub struct Motor {
     pub sync_trigger: tokio::sync::Notify,
     /// Serializa los ciclos push+pull (bucle vs force_sync).
     pub syncing: tokio::sync::Mutex<()>,
+    /// v1.0.4: subidas de adjuntos en curso (id → buffer).
+    pub uploads: Mutex<HashMap<u32, UploadBuffer>>,
+    /// v1.0.4: contador de ids de subida.
+    pub next_upload_id: AtomicU32,
+}
+
+/// Estado de una subida de archivo en curso (v1.0.4).
+/// El webview envía el archivo en TROZOS base64 (chunks) para no
+/// chocar con el límite de tamaño del IPC de Tauri; el motor los va
+/// acumulando aquí hasta el «commit» que lo envía como multipart.
+#[derive(Debug)]
+pub struct UploadBuffer {
+    pub nombre: String,
+    pub mime: String,
+    pub total_esperado: usize,
+    pub recibidos: usize,
+    pub datos: Vec<u8>,
 }
 
 impl Motor {
@@ -97,6 +118,9 @@ impl Motor {
             last_sync_ms: AtomicI64::new(0),
             sync_trigger: tokio::sync::Notify::new(),
             syncing: tokio::sync::Mutex::new(()),
+            // v1.0.4: subidas en curso (adjuntos).
+            uploads: Mutex::new(HashMap::new()),
+            next_upload_id: AtomicU32::new(1),
         })
     }
 
@@ -370,4 +394,165 @@ pub async fn ping_servidor(m: &Arc<Motor>) -> bool {
         Ok(resp) => resp.status().as_u16() < 500,
         Err(_) => false,
     }
+}
+
+// ------------------------ Subida de adjuntos (v1.0.4) ------------------------
+//
+// Los adjuntos (escáneres PDF/imagen) suben con XMLHTTPRequest +
+// FormData en la web. El interceptor de fetch del puente NO cubre
+// XHR, y el multipart no puede viajar como JSON: por eso el webview
+// envía el archivo en TROZOS base64 (chunks) a estos comandos y el
+// motor Rust lo recompone y lo envía como multipart/form-data real
+// contra la API, con la cookie de sesión y el cliente de escritorio
+// identificado. La lista/borrado de adjuntos sigue yendo por
+// api_request normal (JSON).
+
+use base64::Engine;
+
+/// Comienza una subida: registra el buffer y devuelve su id.
+pub fn upload_begin(m: &Arc<Motor>, nombre: String, mime: String, total: usize) -> Result<u32, String> {
+    if total == 0 {
+        return Err("El archivo está vacío".into());
+    }
+    if total > TAMANIO_MAX_ADJUNTO {
+        return Err(format!(
+            "El archivo supera el máximo de {} MB",
+            TAMANIO_MAX_ADJUNTO / (1024 * 1024)
+        ));
+    }
+    let id = m.next_upload_id.fetch_add(1, Ordering::Relaxed);
+    let mut uploads = m.uploads.lock().map_err(|e| e.to_string())?;
+    uploads.insert(
+        id,
+        UploadBuffer {
+            nombre,
+            mime,
+            total_esperado: total,
+            recibidos: 0,
+            datos: Vec::with_capacity(total.min(2 * 1024 * 1024)),
+        },
+    );
+    Ok(id)
+}
+
+/// Añade un trozo (base64) a la subida. Devuelve los bytes recibidos.
+pub fn upload_chunk(m: &Arc<Motor>, id: u32, chunk_b64: String) -> Result<u64, String> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(chunk_b64.trim())
+        .map_err(|e| format!("Trozo base64 inválido: {e}"))?;
+    if bytes.is_empty() {
+        return Err("Trozo vacío".into());
+    }
+    let mut uploads = m.uploads.lock().map_err(|e| e.to_string())?;
+    // Préstamo corto del buffer: mutar y soltar antes de tocar el mapa.
+    let excede = {
+        let buffer = uploads
+            .get_mut(&id)
+            .ok_or_else(|| format!("La subida {id} ya no existe (¿abortada?)"))?;
+        buffer.recibidos += bytes.len();
+        buffer.datos.extend_from_slice(&bytes);
+        buffer.recibidos > TAMANIO_MAX_ADJUNTO
+    };
+    if excede {
+        uploads.remove(&id);
+        return Err(format!(
+            "El archivo supera el máximo de {} MB",
+            TAMANIO_MAX_ADJUNTO / (1024 * 1024)
+        ));
+    }
+    let recibidos = uploads.get(&id).map(|b| b.recibidos).unwrap_or(0);
+    Ok(recibidos as u64)
+}
+
+/// Descarta una subida en curso (cancelación/limpieza).
+pub fn upload_abort(m: &Arc<Motor>, id: u32) -> Result<(), String> {
+    let mut uploads = m.uploads.lock().map_err(|e| e.to_string())?;
+    uploads.remove(&id);
+    Ok(())
+}
+
+/// Extrae el buffer COMPLETO de una subida (la saca del mapa).
+fn upload_take(m: &Arc<Motor>, id: u32) -> Result<UploadBuffer, String> {
+    let mut uploads = m.uploads.lock().map_err(|e| e.to_string())?;
+    let buffer = uploads.remove(&id).ok_or_else(|| {
+        format!("La subida {id} no existe (¿ya se envió o se abortó?)")
+    })?;
+    if buffer.datos.len() != buffer.total_esperado {
+        return Err(format!(
+            "Subida incompleta: {} de {} bytes",
+            buffer.datos.len(),
+            buffer.total_esperado
+        ));
+    }
+    Ok(buffer)
+}
+
+/// Envía el archivo acumulado como multipart/form-data.
+///
+/// - `path`: endpoint de la API (/api/adjuntos o /api/adjuntos/temp).
+/// - `campos`: campos de texto adicionales del formulario
+///   (refTipo, refId, carpeta…).
+pub async fn upload_send(
+    m: &Arc<Motor>,
+    path: &str,
+    id: u32,
+    campos: Vec<(String, String)>,
+) -> Result<ApiResult, String> {
+    let buffer = upload_take(m, id)?;
+    let url = format!("{}{}", m.url_servidor(), path);
+
+    // Construir el multipart: campos de texto + el archivo.
+    let mut form = reqwest::multipart::Form::new();
+    for (nombre, valor) in campos {
+        form = form.text(nombre, valor);
+    }
+    let parte = reqwest::multipart::Part::bytes(buffer.datos)
+        .file_name(buffer.nombre)
+        .mime_str(&buffer.mime)
+        .map_err(|e| format!("MIME inválido ({}): {e}", buffer.mime))?;
+    form = form.part("archivo", parte);
+
+    let mut req = m
+        .http
+        .post(&url)
+        .timeout(Duration::from_secs(120)) // subidas: margen generoso
+        .header("x-construchub-client", concat!("desktop/", env!("CARGO_PKG_VERSION")))
+        .multipart(form);
+    if let Some(cookie) = m.header_cookie() {
+        req = req.header(reqwest::header::COOKIE, cookie);
+    }
+
+    let resp = req.send().await.map_err(|e| {
+        // Marcar offline y comportarse como red caída (el webview
+        // mostrará «Error de red al subir archivo»).
+        m.set_online(false);
+        format!("red caída: {e}")
+    })?;
+
+    let estado = resp.status().as_u16();
+    let ct = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    let cuerpo = resp.text().await.map_err(|e| format!("leer respuesta: {e}"))?;
+
+    m.set_online(true);
+
+    // Efectos de mutación exitosa (misma semántica que proxy_request):
+    // invalidar el espejo local y despertar el pull.
+    if estado < 400 {
+        if let Ok(db) = m.db.lock() {
+            let _ = db::cache_clear(&db);
+        }
+        m.sync_trigger.notify_one();
+    }
+
+    Ok(ApiResult {
+        status: estado,
+        body: Some(cuerpo),
+        content_type: ct,
+        stale: false,
+        enqueued: false,
+    })
 }

@@ -70,6 +70,12 @@ export function useObjetosObra(obraId: string | null) {
         // filas legadas (la UI cae al fallback: responsable + updatedAt).
         nombreUltimaEdicion: string | null
         ultimaEdicionEn: string | null
+        // v1.42.0 — continuidad: el original marcado "de continuidad"
+        // (con el año al que se pasó) y la copia (con el año del
+        // original del que proviene).
+        continuidad: boolean
+        pasoAEjercicioAnio: number | null
+        continuidadDeAnio: number | null
         ejercicioAnio: number
         createdAt: string
         updatedAt: string
@@ -192,6 +198,48 @@ export function useActualizarCronogramaObjeto(obraId: string) {
       qc.invalidateQueries({ queryKey: objetosKey(obraId), refetchType: 'active' })
       qc.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
       qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+    },
+  })
+}
+
+/**
+ * v1.42.0 — Marca el objeto DE CONTINUIDAD y lo pasa al ejercicio
+ * destino: crea la copia "tal como está creado" (constructor,
+ * contrato, valores, cronograma planificado) con las estadísticas en
+ * cero, y marca el original (continuidad, pasoAEjercicioAnio).
+ */
+export function useMarcarContinuidad(obraId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      objetoId: string
+      ejercicioDestinoId: string
+    }) => {
+      // Pase de ejercicio: SIEMPRE online (transacción atómica en el
+      // servidor; no se puede encolar de forma segura).
+      const res = await fetch(`/api/objetos/${input.objetoId}/continuidad`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ejercicioDestinoId: input.ejercicioDestinoId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error ?? 'Error al pasar el objeto al siguiente ejercicio')
+      }
+      return data as {
+        ok: boolean
+        copiaId: string
+        anioDestino: number
+        actividadesCopiadas: number
+        mensaje: string
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: objetosKey(obraId), refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['obras'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['expedientes'], refetchType: 'active' })
+      qc.invalidateQueries({ queryKey: ['ejercicios'], refetchType: 'all' })
     },
   })
 }

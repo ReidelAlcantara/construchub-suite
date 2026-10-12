@@ -196,6 +196,22 @@ export function calcularMes(fecha: Date): string {
   return `${MESES_ES[fecha.getUTCMonth()]} ${fecha.getUTCFullYear()}`
 }
 
+/**
+ * BUG-18: fecha de HOY en la zona horaria LOCAL del usuario.
+ * `new Date().toISOString().slice(0, 10)` devuelve la fecha UTC: en
+ * Cuba (UTC-5/-4), a partir de las ~19:00-20:00 el formulario arrancaba
+ * en el día SIGUIENTE y los documentos se fechaban un día adelantados
+ * sin que el usuario lo notara. 'en-CA' produce YYYY-MM-DD.
+ */
+export function fechaHoyLocal(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Havana',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
 // ===================================================================
 // TIEMPO RELATIVO (v1.39.0 — columna "Última edición")
 // ===================================================================

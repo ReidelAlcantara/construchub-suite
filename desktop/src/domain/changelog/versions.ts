@@ -24,10 +24,43 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.41.1'
+export const VERSION_ACTUAL = '1.42.0'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.41.1 — Actual (escritorio) ===
+  // === v1.42.0 — Actual ===
+  {
+    version: '1.42.0',
+    fecha: '2026-10-12',
+    titulo: 'Habitaciones fuera de orden, obras globales, continuidad de objetos y subida de adjuntos en escritorio',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'HABITACIONES FUERA DE ORDEN (NIVEL DE OBRA): el detalle de cada obra gana una sección para registrar las habitaciones (o grupos/bloques) fuera de orden, con la cantidad que representan, el MOTIVO (nota breve de por qué están fuera de servicio), la FECHA desde la que están fuera de orden y la RESPONSABILIDAD de la reparación: la CADENA HOTELERA (opera el inmueble) o la ENTIDAD INVERSIONISTA (dueña del inmueble). La cabecera resume «X de N habitaciones fuera de orden · N disponibles · % de disponibilidad» con barra de progreso y desglose por responsabilidad. Función fácil de editar y actualizar: el mismo diálogo sirve para registrar y editar, y hay acciones rápidas para marcar RECUPERADA (volvió a servicio, queda como historial plegable) y REABRIR. En la web y en la app de escritorio.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'REGISTRO DE OBRAS EN CONFIGURACIÓN (OBRAS GLOBALES): nueva pestaña «Obras» en el panel de Configuración desde la que se registran, editan y eliminan las obras — las mismas del módulo Obras, con los mismos formularios y endpoints, sin incompatibilidad. Las obras pasan a ser GLOBALES de verdad: se registran una vez y son visibles en TODOS los ejercicios contables (cada una muestra los objetos del ejercicio activo); los OBJETOS de obra siguen aislados por año. Las obras legadas conservan el año de origen como referencia (badge «De 2026»); las nuevas nacen globales. Esto corrige la inconsistencia por la que una obra creada en un año «desaparecía» al cambiar de ejercicio.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'OBJETOS DE CONTINUIDAD (PASE AL SIGUIENTE EJERCICIO): al cierre de año, un objeto que no terminó se puede marcar DE CONTINUIDAD y pasar al ejercicio siguiente desde su tarjeta (icono de repetición). El pase —transaccional— crea la copia «tal como está creado»: constructor, contrato, NIT, entidad inversionista, valores financieros y cronograma planificado (actividades y red CPM), y crea su expediente. Las ESTADÍSTICAS NACEN EN CERO en el nuevo periodo: certificaciones, vales, movimientos, avance de actividades y paros técnicos NO se copian — quedan en el periodo que termina, en el objeto original, que queda marcado «De continuidad → {año}». La copia muestra «Continuidad de {año}». Si el ejercicio del año siguiente no existe, el propio diálogo permite crearlo (Dueño/Administrador). Mejora sobre lo propuesto: la red de dependencias CPM también se copia con el plan, para no rehacer la red a mano.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'SUBIDA DE ADJUNTOS EN LA APP DE ESCRITORIO (VERIFICACIÓN DE ADJUNTOS): los escáneres PDF/imagen NO podían subirse desde la app de escritorio — el upload viaja por XMLHTTPRequest con FormData y el puente de la app solo interceptaba fetch (los multipart caían contra el servidor local y fallaban). Ahora el puente intercepta también esos XHR: el archivo se trocea en base64 hacia el motor Rust, que lo recompone y lo envía como multipart/form-data real con la cookie de sesión y progreso de subida real por trozo. Aplica a TODOS los adjuntos (certificaciones de obra, vales, facturas, ofertas, presupuestos) tanto en subida directa como en la subida «pendiente» de los formularios de creación. La web no necesitaba cambios: se verificó su flujo completo (subida, previsualización in-app, miniaturas de PDF y descarga).',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'FACTURAS DE SERVICIOS ORGANIZADAS POR MESES: el módulo de facturas de servicios agrupa ahora las facturas por mes (cabecera «Octubre 2026» con cantidad y subtotal del mes, más recientes primero) y permite filtrar por un mes concreto con chips de los meses presentes en los datos. La búsqueda y el total general se mantienen. En la web y en la app de escritorio.',
+      },
+    ],
+  },
+  // === v1.41.1 (escritorio) ===
   {
     version: '1.41.1',
     fecha: '2026-10-10',

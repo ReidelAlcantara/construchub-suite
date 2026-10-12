@@ -244,6 +244,9 @@ function mapObra(p: {
   cadenaHotelera: string
   habitacionesTotales: number
   usuarioId: string
+  // v1.42.0: nullable — las obras son globales; el ejercicio es solo
+  // la referencia de origen de las obras legadas.
+  ejercicioId?: string | null
   createdAt: Date
   updatedAt: Date
   // v1.39.0: sello de última edición (puede faltar en mocks antiguos).
@@ -257,11 +260,73 @@ function mapObra(p: {
     cadenaHotelera: p.cadenaHotelera,
     habitacionesTotales: p.habitacionesTotales,
     usuarioId: p.usuarioId,
+    ejercicioId: p.ejercicioId ?? null,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
     ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
     ultimaEdicionEn: p.ultimaEdicionEn ?? null,
   }
+}
+
+/**
+ * v1.42.0: incluye de una obra:
+ *   - ejercicio: { anio } — año de origen (null = global de nacimiento)
+ *   - habitacionesFueraOrden: registros ACTIVOS (recuperadaEn: null,
+ *     deletedAt: null) para el contador de la lista/detalle de obra.
+ */
+const obraGlobalInclude = {
+  usuario: { select: { nombre: true } },
+  ultimaEdicionUsuario: { select: { nombre: true } },
+  ejercicio: { select: { anio: true } },
+  habitacionesFueraOrden: {
+    where: { recuperadaEn: null, deletedAt: null },
+    select: { cantidad: true },
+  },
+} as const
+
+/**
+ * v1.42.0: proyección común de ObraConStats para las consultas
+ * GLOBALES de obras (listar / listarPorUsuario / listarPaginado).
+ */
+function mapObraConStats<
+  T extends {
+    id: string
+    nombre: string
+    instalacionHotelera: string
+    cadenaHotelera: string
+    habitacionesTotales: number
+    usuarioId: string
+    ejercicioId: string | null
+    createdAt: Date
+    updatedAt: Date
+    ultimaEdicionUsuarioId: string | null
+    ultimaEdicionEn: Date | null
+    usuario: { nombre: string }
+    ultimaEdicionUsuario: { nombre: string } | null
+    ejercicio: { anio: number } | null
+    habitacionesFueraOrden: { cantidad: number }[]
+  },
+>(p: T, objetosEjercicio: CronogramaConsolidadoInput[]): ObraConStats {
+  return {
+    ...mapObra(p),
+    nombreResponsable: p.usuario.nombre,
+    nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
+    ejercicioAnio: p.ejercicio?.anio ?? null,
+    habitacionesFueraOrden: p.habitacionesFueraOrden.reduce(
+      (sum, h) => sum + h.cantidad,
+      0,
+    ),
+    totalObjetosEnEjercicio: objetosEjercicio.length,
+    cronograma: consolidarCronograma(objetosEjercicio),
+  }
+}
+
+type CronogramaConsolidadoInput = {
+  id: string
+  fechaInicio: Date | null
+  fechaFin: Date | null
+  terminada: boolean
+  fechaFinReal: Date | null
 }
 
 /**
@@ -278,28 +343,24 @@ const selectCronogramaObjetos = {
 
 export class PrismaObraRepository implements IObraRepository {
   async listar(ejercicioId: string): Promise<ObraConStats[]> {
-    // Filtrar obras por ejercicio contable, excluyendo las soft-deleted
+    // v1.42.0: las obras son GLOBALES — se listan TODAS (vengan de
+    // Configuración o del módulo Obras) y cada una muestra las stats
+    // de SUS objetos del ejercicio ACTIVO. El ejercicioId de la fila
+    // es solo referencia de origen (obras legadas). Excluye soft-
+    // deleted.
     const obras = await db.obra.findMany({
-      where: { ejercicioId, deletedAt: null },
+      where: { deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
-        usuario: { select: { nombre: true } },
-        // v1.39.0: nombre del último editor para la columna "Última edición".
-        ultimaEdicionUsuario: { select: { nombre: true } },
+        ...obraGlobalInclude,
+        // Stats del ejercicio ACTIVO (los objetos son por año).
         objetosObra: {
           where: { ejercicioId, deletedAt: null },
           select: selectCronogramaObjetos,
         },
       },
     })
-    return obras.map((p) => ({
-      ...mapObra(p),
-      nombreResponsable: p.usuario.nombre,
-      nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
-      totalObjetosEnEjercicio: p.objetosObra.length,
-      // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
-      cronograma: consolidarCronograma(p.objetosObra),
-    }))
+    return obras.map((p) => mapObraConStats(p, p.objetosObra))
   }
 
   async listarPorUsuario(usuarioId: string, ejercicioId: string): Promise<ObraConStats[]> {
@@ -307,22 +368,14 @@ export class PrismaObraRepository implements IObraRepository {
       where: { usuarioId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
-        usuario: { select: { nombre: true } },
-        ultimaEdicionUsuario: { select: { nombre: true } },
+        ...obraGlobalInclude,
         objetosObra: {
           where: { ejercicioId, deletedAt: null },
           select: selectCronogramaObjetos,
         },
       },
     })
-    return obras.map((p) => ({
-      ...mapObra(p),
-      nombreResponsable: p.usuario.nombre,
-      nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
-      totalObjetosEnEjercicio: p.objetosObra.length,
-      // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
-      cronograma: consolidarCronograma(p.objetosObra),
-    }))
+    return obras.map((p) => mapObraConStats(p, p.objetosObra))
   }
 
   async listarPaginado(
@@ -343,8 +396,8 @@ export class PrismaObraRepository implements IObraRepository {
     const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20))
     const skip = (page - 1) * pageSize
 
+    // v1.42.0: obras globales — sin filtro de ejercicio en la fila.
     const where = {
-      ejercicioId,
       deletedAt: null,
       ...(options?.busqueda
         ? {
@@ -363,8 +416,7 @@ export class PrismaObraRepository implements IObraRepository {
         skip,
         take: pageSize,
         include: {
-          usuario: { select: { nombre: true } },
-          ultimaEdicionUsuario: { select: { nombre: true } },
+          ...obraGlobalInclude,
           objetosObra: {
             where: { ejercicioId, deletedAt: null },
             select: selectCronogramaObjetos,
@@ -375,14 +427,7 @@ export class PrismaObraRepository implements IObraRepository {
     ])
 
     return {
-      items: obras.map((p) => ({
-        ...mapObra(p),
-        nombreResponsable: p.usuario.nombre,
-        nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
-        totalObjetosEnEjercicio: p.objetosObra.length,
-        // Cronograma consolidado de la obra desde sus objetos (v1.19.0).
-        cronograma: consolidarCronograma(p.objetosObra),
-      })),
+      items: obras.map((p) => mapObraConStats(p, p.objetosObra)),
       total,
       page,
       pageSize,
@@ -404,12 +449,19 @@ export class PrismaObraRepository implements IObraRepository {
     cadenaHotelera: string
     habitacionesTotales: number
     usuarioId: string
-    ejercicioId: string
+    ejercicioId?: string | null
   }): Promise<Obra> {
     // v1.39.0: quien crea la obra es su primera "última edición".
+    // v1.42.0: la obra se crea GLOBAL (ejercicioId null — referencia
+    // de origen opcional para las obras legadas migradas).
     const nueva = await db.obra.create({
       data: {
-        ...input,
+        nombre: input.nombre,
+        instalacionHotelera: input.instalacionHotelera,
+        cadenaHotelera: input.cadenaHotelera,
+        habitacionesTotales: input.habitacionesTotales,
+        usuarioId: input.usuarioId,
+        ejercicioId: input.ejercicioId ?? null,
         ultimaEdicionUsuarioId: input.usuarioId,
         ultimaEdicionEn: new Date(),
       },
@@ -515,6 +567,11 @@ function mapObjetoObra(p: {
   // v1.39.0: sello de última edición (puede faltar en mocks antiguos).
   ultimaEdicionUsuarioId?: string | null
   ultimaEdicionEn?: Date | null
+  // v1.42.0: continuidad (puede faltar en mocks antiguos).
+  continuidad?: boolean
+  pasoAEjercicioAnio?: number | null
+  pasadoEn?: Date | null
+  continuidadDeId?: string | null
 }): ObjetoObra {
   return {
     id: p.id,
@@ -540,6 +597,10 @@ function mapObjetoObra(p: {
     fechaFinReal: p.fechaFinReal,
     ultimaEdicionUsuarioId: p.ultimaEdicionUsuarioId ?? null,
     ultimaEdicionEn: p.ultimaEdicionEn ?? null,
+    continuidad: p.continuidad ?? false,
+    pasoAEjercicioAnio: p.pasoAEjercicioAnio ?? null,
+    pasadoEn: p.pasadoEn ?? null,
+    continuidadDeId: p.continuidadDeId ?? null,
   }
 }
 
@@ -560,6 +621,9 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         // v1.39.0: último editor del objeto (tarjetas "Última edición").
         ultimaEdicionUsuario: { select: { nombre: true } },
         ejercicio: { select: { anio: true } },
+        // v1.42.0: objeto original del que proviene (badge "Continuidad
+        // de {año}" en la copia).
+        continuidadDe: { select: { ejercicio: { select: { anio: true } } } },
         // Incluir certificaciones asociadas para calcular totalCertificado.
         // Solo sumamos las que no están anuladas.
         certificacionesObra: {
@@ -585,6 +649,7 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         nombreResponsable: p.usuario.nombre,
         nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
         ejercicioAnio: p.ejercicio.anio,
+        continuidadDeAnio: p.continuidadDe?.ejercicio?.anio ?? null,
         valorTotalContratado: derivados.valorTotalContratado,
         totalCertificado: derivados.totalCertificado,
         pendientePorFacturar: derivados.pendientePorFacturar,
@@ -636,6 +701,7 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
           usuario: { select: { nombre: true } },
           ultimaEdicionUsuario: { select: { nombre: true } },
           ejercicio: { select: { anio: true } },
+          continuidadDe: { select: { ejercicio: { select: { anio: true } } } },
           certificacionesObra: {
             where: { estado: { not: 'ANULADO' } },
             select: {
@@ -661,6 +727,7 @@ export class PrismaObjetoObraRepository implements IObjetoObraRepository {
         nombreResponsable: p.usuario.nombre,
         nombreUltimaEdicion: p.ultimaEdicionUsuario?.nombre ?? null,
         ejercicioAnio: p.ejercicio.anio,
+        continuidadDeAnio: p.continuidadDe?.ejercicio?.anio ?? null,
         valorTotalContratado: derivados.valorTotalContratado,
         totalCertificado: derivados.totalCertificado,
         pendientePorFacturar: derivados.pendientePorFacturar,

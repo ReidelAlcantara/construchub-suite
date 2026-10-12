@@ -38,6 +38,12 @@ pub fn run() {
             commands::get_settings,
             commands::set_server_url,
             commands::logout_local,
+            // v1.0.4: subida de adjuntos (multipart por trozos base64).
+            commands::upload_begin,
+            commands::upload_chunk,
+            commands::upload_adjunto,
+            commands::upload_adjunto_temp,
+            commands::upload_abort,
         ])
         .setup(|app| {
             // 1) Base de datos local en el directorio de datos de la app.

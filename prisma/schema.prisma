@@ -71,6 +71,8 @@ model Usuario {
   actividadesUltimaEdicion  ActividadCronograma[] @relation("ActividadUltimaEdicion")
   valesUltimaEdicion        ValeSalida[]          @relation("ValeUltimaEdicion")
   fotosUltimaEdicion        FotoObra[]            @relation("FotoUltimaEdicion")
+  // v1.42.0: habitaciones fuera de orden registradas por este usuario.
+  habitacionesFueraOrden    HabitacionFueraOrden[]
 
   @@index([rol])
   @@index([activo])
@@ -140,7 +142,12 @@ model Obra {
   cadenaHotelera       String
   habitacionesTotales  Int
   usuarioId            String   // Responsable de la obra
-  ejercicioId          String   // Aislamiento por ejercicio contable
+  // v1.42.0: la obra es GLOBAL (se registra una sola vez y es visible
+  // en TODOS los ejercicios contables). El campo queda como referencia
+  // del ejercicio donde se originó (las obras legadas lo conservan);
+  // null = obra global creada con la nueva semántica. Los OBJETOS de
+  // obra son los que sí se aíslan por ejercicio.
+  ejercicioId          String?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
   // Soft-delete: si tiene fecha, la obra está "eliminada" pero se conserva
@@ -162,7 +169,7 @@ model Obra {
 
   usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   ultimaEdicionUsuario Usuario?  @relation("ObraUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
-  ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  ejercicio    EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: SetNull)
   objetosObra  ObjetoObra[]
   movimientos  Movimiento[]
   valesSalida  ValeSalida[]
@@ -172,6 +179,8 @@ model Obra {
   certificacionesObra CertificacionObra[]
   bloqueo          BloqueoObra?
   fotosObra        FotoObra[]
+  // v1.42.0: habitaciones fuera de orden registradas a nivel de obra
+  habitacionesFueraOrden HabitacionFueraOrden[]
 
   @@index([usuarioId])
   @@index([ejercicioId])
@@ -239,6 +248,60 @@ model FotoObra {
 }
 
 // ===================================================================
+// MODELO: HabitacionFueraOrden (v1.42.0)
+// ===================================================================
+// Registro de habitaciones FUERA DE ORDEN a nivel de OBRA (el total
+// de habitaciones ya existe en el formulario de creación de obra).
+//
+// Cada registro describe:
+//   - habitacion: identificación de la habitación o grupo (ej. "204",
+//     "204-A", "Bloque 300 — 301 a 312"). Etiqueta libre y editable.
+//   - cantidad: número de habitaciones que representa el registro
+//     (1 por defecto; útil para rangos o bloques).
+//   - motivo: nota/breve descripción de POR QUÉ está fuera de orden.
+//   - responsable: a quién corresponde la reparación — la CADENA
+//     HOTELERA que opera el inmueble o la ENTIDAD INVERSIONISTA
+//     (dueña del inmueble).
+//   - fechaFueraOrden: desde cuándo está fuera de orden.
+//   - recuperadaEn: si tiene fecha, la habitación volvió a servicio
+//     (se conserva el registro para historial; null = fuera de orden
+//     AHORA).
+//
+// Función pensada para ser fácil de editar y actualizar: el diálogo
+// de alta es el mismo que el de edición, y hay acciones rápidas para
+// marcar recuperada / reabrir y para eliminar.
+// ===================================================================
+
+enum ResponsabilidadHabitacion {
+  CADENA_HOTELERA
+  ENTIDAD_INVERSIONISTA
+}
+
+model HabitacionFueraOrden {
+  id              String   @id @default(cuid())
+  obraId          String   // Obra (nivel de obra, global)
+  habitacion      String   // Etiqueta: "204", "204-A", "Bloque 300 — 301 a 312"
+  cantidad        Int      @default(1)  // Habitaciones que representa
+  motivo          String   // Por qué está fuera de orden (nota breve)
+  responsable     ResponsabilidadHabitacion
+  fechaFueraOrden DateTime @default(now())
+  // null = sigue fuera de orden; con fecha = recuperada (historial)
+  recuperadaEn    DateTime?
+
+  usuarioId       String   // Quién registró/actualizó
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime? // Soft-delete (auditoría, restauración)
+
+  obra            Obra      @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  usuario         Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([obraId])
+  @@index([obraId, recuperadaEn])
+  @@index([responsable, recuperadaEn])
+}
+
+// ===================================================================
 // MODELO: ObjetoObra
 // Es donde se llevan las ESTADÍSTICAS de la obra. SÍ se aísla
 // por ejercicio contable: cada año tiene sus propios objetos.
@@ -290,7 +353,6 @@ model ObjetoObra {
   updatedAt             DateTime @updatedAt
   // Soft-delete: si tiene fecha, el objeto está "eliminado" pero se conserva.
   deletedAt             DateTime?
-
   // === Cronograma de ejecución (v1.19.0) ===
   // fechaInicio / fechaFin: plazo planificado del objeto, registrado en
   // su detalle. terminada: marcador de objeto terminado. fechaFinReal:
@@ -319,6 +381,27 @@ model ObjetoObra {
   // del objeto y alimenta la columna "Última edición" de la obra.
   ultimaEdicionUsuarioId String?
   ultimaEdicionEn        DateTime?
+
+  // === Continuidad (v1.42.0) ===
+  // A final de año, un objeto que NO terminó se marca DE CONTINUIDAD y
+  // pasa al siguiente ejercicio: se crea una copia "tal como está"
+  // (constructor, contrato, valores, cronograma planificado) en el
+  // ejercicio destino, con las ESTADÍSTICAS EN CERO (certificaciones,
+  // vales, movimientos y avance NO se copian: quedan en su periodo).
+  //   - continuidad: el ORIGINAL quedó marcado de continuidad (se pasó
+  //     al ejercicio siguiente). Solo se marca en el original.
+  //   - pasoAEjercicioAnio: año del ejercicio al que se pasó (badge
+  //     "De continuidad → 2027" en la tarjeta del original).
+  //   - pasadoEn: momento exacto del pase.
+  //   - continuidadDeId: en la COPIA, apunta al objeto original del
+  //     ejercicio anterior (badge "Continuidad de 2026"). Si el
+  //     original se borra, el vínculo se suelta pero la copia sigue.
+  continuidad           Boolean  @default(false)
+  pasoAEjercicioAnio    Int?
+  pasadoEn              DateTime?
+  continuidadDeId       String?
+  continuidadDe         ObjetoObra?  @relation("ObjetoContinuidad", fields: [continuidadDeId], references: [id], onDelete: SetNull)
+  continuidades         ObjetoObra[] @relation("ObjetoContinuidad")
 
   obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
   ultimaEdicionUsuario Usuario? @relation("ObjetoUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
