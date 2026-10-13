@@ -222,3 +222,6 @@ if (fallos === 0) {
   console.log(`RESULTADO: ${fallos} FALLOS — revisar arriba`)
   process.exit(1)
 }
+
+// (módulo: evita colisión de ámbito global con otros scripts de prueba)
+export {}

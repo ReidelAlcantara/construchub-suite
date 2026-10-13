@@ -560,3 +560,73 @@ pub async fn upload_send(
         enqueued: false,
     })
 }
+
+// ------------------------ Proxy binario (v1.0.7) ------------------------
+//
+// Variante de proxy_request para cuerpos que NO son texto JSON: el
+// interceptor JS (fetch-multipart-bridge.ts) serializa un FormData a
+// los bytes multipart REALES (boundary incluida) y los sube al motor
+// por trozos (upload_begin/upload_chunk) como si fuera un adjunto;
+// este comando hace el proxy con el content-type del buffer (que
+// transporta el multipart real con su boundary) y los bytes intactos.
+// El buffer se consume SIEMPRE (remove) → sin fugas de memoria.
+
+/// Proxy de una petición /api/* con cuerpo BINARIO ya acumulado en un
+/// buffer de subida. `upload_send` reenvía como multipart «archivo»;
+/// este envía los bytes como el CUERPO de la petición tal cual (con el
+/// content-type del buffer: multipart, octet-stream…).
+pub async fn upload_api_request(
+    m: &Arc<Motor>,
+    method: &str,
+    path: &str,
+    upload_id: u32,
+) -> Result<ApiResult, String> {
+    let buffer = upload_take(m, upload_id)?;
+    let url = format!("{}{}", m.url_servidor(), path);
+
+    let metodo = reqwest::Method::from_bytes(method.to_uppercase().as_bytes())
+        .map_err(|e| format!("método HTTP inválido: {e}"))?;
+
+    let mut req = m
+        .http
+        .request(metodo, &url)
+        .timeout(Duration::from_secs(120)) // subidas: margen generoso
+        .header("x-construchub-client", concat!("desktop/", env!("CARGO_PKG_VERSION")))
+        .header(reqwest::header::CONTENT_TYPE, buffer.mime.clone())
+        .body(buffer.datos);
+    if let Some(cookie) = m.header_cookie() {
+        req = req.header(reqwest::header::COOKIE, cookie);
+    }
+
+    let resp = req.send().await.map_err(|e| {
+        m.set_online(false);
+        format!("red caída: {e}")
+    })?;
+
+    let estado = resp.status().as_u16();
+    let ct = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    let cuerpo = resp.text().await.map_err(|e| format!("leer respuesta: {e}"))?;
+
+    m.set_online(true);
+
+    // Efectos de mutación exitosa: invalidar espejo + despertar pull
+    // (misma semántica que proxy_request y upload_send).
+    if estado < 400 {
+        if let Ok(db) = m.db.lock() {
+            let _ = db::cache_clear(&db);
+        }
+        m.sync_trigger.notify_one();
+    }
+
+    Ok(ApiResult {
+        status: estado,
+        body: Some(cuerpo),
+        content_type: ct,
+        stale: false,
+        enqueued: false,
+    })
+}

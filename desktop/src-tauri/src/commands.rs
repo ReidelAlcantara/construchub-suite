@@ -98,6 +98,22 @@ pub fn upload_abort(
     proxy::upload_abort(m, upload_id)
 }
 
+// ------------------------ Proxy binario (v1.0.7) ------------------------
+
+/// Proxy de una petición /api/* con el cuerpo multipart/binario ya
+/// acumulado en un buffer de subida (fetch-multipart-bridge.ts). El
+/// content-type del buffer viaja intacto (multipart con boundary).
+#[tauri::command]
+pub async fn upload_api_request(
+    motor: tauri::State<'_, Arc<Motor>>,
+    method: String,
+    path: String,
+    upload_id: u32,
+) -> Result<ApiResult, String> {
+    let m = motor.inner().clone();
+    proxy::upload_api_request(&m, &method, &path, upload_id).await
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResumenSync {

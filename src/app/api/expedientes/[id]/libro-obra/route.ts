@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { subirArchivoCloudinary } from '@/lib/cloudinary'
+import { urlAnexoValida, ERROR_URL_ANEXO } from '@/lib/validar-url-anexo'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
@@ -79,6 +80,15 @@ export async function POST(
       const body = await request.json()
       fecha = body.fecha ? new Date(body.fecha) : undefined
       descripcion = body.descripcion
+      // v1.43.2: subida directa del cliente — el archivo ya está en
+      // Cloudinary; solo se registra la URL resultante.
+      adjuntoUrl = body.adjuntoUrl ?? null
+      adjuntoNombre = body.adjuntoNombre ?? null
+    }
+
+    // v1.43.2: la URL por JSON (subida directa) debe ser de Cloudinary.
+    if (!urlAnexoValida(adjuntoUrl)) {
+      return NextResponse.json({ error: ERROR_URL_ANEXO }, { status: 400 })
     }
 
     if (!descripcion?.trim()) {

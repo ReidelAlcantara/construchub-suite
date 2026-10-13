@@ -24,6 +24,7 @@
 // ===================================================================
 
 import { invoke } from '@tauri-apps/api/core'
+import { apiRequestMultipart, esFetchMultipart } from './fetch-multipart-bridge'
 
 /** Resultado del proxy del motor Rust. */
 interface ApiProxyResult {
@@ -91,6 +92,31 @@ export function installDesktopBridge(): void {
     // Solo interceptamos rutas de la API propia (relativas al origen local).
     if (!url.startsWith('/api/')) {
       return fetchOriginal(input as RequestInfo, init)
+    }
+
+    // v1.0.7: cuerpos FormData (importaciones de inventario/Precons3,
+    // y cualquier multipart residual) se serializan a bytes REALES y
+    // van por el motor con su content-type intacto — antes String()
+    // los destruía («[object FormData]» → 400 del servidor). Ver
+    // fetch-multipart-bridge.ts.
+    if (esFetchMultipart(input, init)) {
+      try {
+        const resultado = await apiRequestMultipart(url, method, init.body as FormData)
+        const headers = new Headers()
+        if (resultado.contentType) {
+          headers.set('content-type', resultado.contentType)
+        }
+        if (resultado.stale) headers.set('x-construchub-cache', 'stale')
+        if (resultado.enqueued) headers.set('x-construchub-outbox', 'enqueued')
+        return new Response(resultado.body ?? '', {
+          status: resultado.status,
+          headers,
+        })
+      } catch {
+        // Red caída: mismo contrato que un fetch caído (la capa OFF-01
+        // del frontend encola la operación).
+        throw new TypeError('Failed to fetch')
+      }
     }
 
     // Ruta API → motor Rust

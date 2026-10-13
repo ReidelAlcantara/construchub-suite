@@ -46,7 +46,12 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'; " +
               "img-src 'self' data: blob: https://res.cloudinary.com; " +
               "font-src 'self' data:; " +
-              "connect-src 'self' https://res.cloudinary.com; " +
+              // v1.43.2: connect-src incluye api.cloudinary.com — la
+              // subida DIRECTA de anexos del expediente (acta de inicio,
+              // contrato, ofertas…) va por XHR del navegador a la API de
+              // Cloudinary con firma del servidor (burla el límite ~4.5
+              // MB del cuerpo en Vercel para PDF escaneados grandes).
+              "connect-src 'self' https://res.cloudinary.com https://api.cloudinary.com; " +
               // SEC-24 (v1.26.1): frame-src es obligatorio para el visor de
               // adjuntos — sin él, default-src 'self' bloqueaba el iframe de
               // Cloudinary («Este contenido está bloqueado…»). blob: permite

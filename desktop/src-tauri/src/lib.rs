@@ -45,6 +45,7 @@ pub fn run() {
             commands::upload_adjunto,
             commands::upload_adjunto_temp,
             commands::upload_abort,
+            commands::upload_api_request,
         ])
         .setup(|app| {
             // 1) Base de datos local en el directorio de datos de la app.

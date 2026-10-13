@@ -5,6 +5,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { subirArchivoDirectoCloudinary } from '@/lib/subida-directa'
 import type {
   AnotacionLibroObraItem,
   EstadoExpediente,
@@ -24,6 +25,31 @@ export type {
 } from '@/domain/types'
 
 const EXP_KEY = ['expedientes'] as const
+
+// ===================================================================
+// v1.43.2 — SUBIDA DIRECTA DE ANEXOS (Cloudinary firmado)
+// ===================================================================
+// Los anexos del expediente (acta de inicio, dictámenes, contrato,
+// ofertas, representantes, libro de obra) ya NO viajan como multipart
+// al servidor: Vercel limita el CUERPO de las funciones a ~4.5 MB y
+// los PDF escaneados típicos (5-15 MB) morían con 413
+// FUNCTION_PAYLOAD_TOO_LARGE aunque la app declarara 10 MB. Ahora el
+// archivo sube DIRECTO a Cloudinary con una firma del servidor
+// (/api/uploads/sign + XHR con progreso real) y el documento se
+// guarda por JSON con la URL pública resultante. Compartido por la
+// web y la app de escritorio (misma vista/mismo código).
+// ===================================================================
+
+/** Sube el anexo (si viene) directo a Cloudinary y devuelve los
+ *  campos listos para el JSON del documento. */
+async function subirAnexo(
+  archivo: File | null | undefined,
+  carpeta: string,
+): Promise<{ url: string; nombreArchivo: string; publicId: string } | null> {
+  if (!archivo) return null
+  const subida = await subirArchivoDirectoCloudinary(archivo, carpeta)
+  return { url: subida.url, nombreArchivo: archivo.name, publicId: subida.publicId }
+}
 
 export interface DocumentoItem {
   id: string
@@ -150,31 +176,27 @@ export function useAgregarDocumento() {
       refCertificacionId?: string
       archivo?: File | null
     }) => {
-      let res: Response
-      if (input.archivo) {
-        // Con archivo: multipart/form-data (la API lo sube a Cloudinary)
-        const formData = new FormData()
-        formData.append('tipo', input.tipo)
-        formData.append('titulo', input.titulo)
-        if (input.descripcion) formData.append('descripcion', input.descripcion)
-        if (input.fecha) formData.append('fecha', input.fecha)
-        if (input.resultado) formData.append('resultado', input.resultado)
-        if (input.numero) formData.append('numero', input.numero)
-        if (input.refCertificacionId) formData.append('refCertificacionId', input.refCertificacionId)
-        formData.append('archivo', input.archivo)
-        res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, {
-          cache: 'no-store',
-          method: 'POST',
-          body: formData,
-        })
-      } else {
-        // Sin archivo: JSON con url opcional
-        res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, { cache: 'no-store',
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(input),
-        })
-      }
+      // v1.43.2: subida directa a Cloudinary (burla el límite ~4.5 MB
+      // del cuerpo en Vercel) y registro del documento por JSON.
+      const anexo = await subirAnexo(
+        input.archivo,
+        'construchub/expedientes/documentos',
+      )
+      const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, { cache: 'no-store',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: input.tipo,
+          titulo: input.titulo,
+          descripcion: input.descripcion,
+          fecha: input.fecha,
+          resultado: input.resultado,
+          numero: input.numero,
+          refCertificacionId: input.refCertificacionId,
+          url: anexo?.url ?? input.url,
+          nombreArchivo: anexo?.nombreArchivo ?? input.nombreArchivo,
+        }),
+      })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error')
       return data.documento
@@ -371,13 +393,20 @@ export function useGuardarContrato() {
       fechaFirma?: string | null
       archivo?: File | null
     }) => {
-      const formData = new FormData()
-      formData.append('fechaFirma', input.fechaFirma ?? '')
-      if (input.archivo) formData.append('archivo', input.archivo)
-
+      // v1.43.2: subida directa del contrato a Cloudinary + JSON.
+      const anexo = await subirAnexo(
+        input.archivo,
+        'construchub/expedientes/contratos',
+      )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/contrato`, {
         method: 'PATCH',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fechaFirma: input.fechaFirma ?? null,
+          docUrl: anexo?.url,
+          docNombre: anexo?.nombreArchivo,
+          docPublicId: anexo?.publicId,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al guardar contrato')
@@ -411,20 +440,27 @@ export function useCrearOferta() {
       observaciones?: string | null
       archivo?: File | null
     }) => {
-      const formData = new FormData()
-      formData.append('constructorNombre', input.constructorNombre)
-      if (input.constructorItemId) formData.append('constructorItemId', input.constructorItemId)
-      if (input.constructorNit) formData.append('constructorNit', input.constructorNit)
-      if (input.fechaSolicitud) formData.append('fechaSolicitud', input.fechaSolicitud)
-      if (input.fechaOferta) formData.append('fechaOferta', input.fechaOferta)
-      if (input.valorOfertado) formData.append('valorOfertado', input.valorOfertado)
-      if (input.plazoOfertado) formData.append('plazoOfertado', input.plazoOfertado)
-      if (input.observaciones) formData.append('observaciones', input.observaciones)
-      if (input.archivo) formData.append('archivo', input.archivo)
-
+      // v1.43.2: subida directa de la oferta a Cloudinary + JSON.
+      const anexo = await subirAnexo(
+        input.archivo,
+        'construchub/expedientes/ofertas',
+      )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/ofertas`, {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          constructorItemId: input.constructorItemId,
+          constructorNombre: input.constructorNombre,
+          constructorNit: input.constructorNit,
+          fechaSolicitud: input.fechaSolicitud,
+          fechaOferta: input.fechaOferta,
+          valorOfertado: input.valorOfertado,
+          plazoOfertado: input.plazoOfertado,
+          observaciones: input.observaciones,
+          docUrl: anexo?.url,
+          docNombre: anexo?.nombreArchivo,
+          docPublicId: anexo?.publicId,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al crear oferta')
@@ -455,19 +491,29 @@ export function useActualizarOferta() {
       propagarConstructor?: boolean
       archivo?: File | null
     }) => {
-      const formData = new FormData()
-      if (input.estado) formData.append('estado', input.estado)
-      if (input.fechaSolicitud !== undefined) formData.append('fechaSolicitud', input.fechaSolicitud ?? '')
-      if (input.fechaOferta !== undefined) formData.append('fechaOferta', input.fechaOferta ?? '')
-      if (input.valorOfertado !== undefined) formData.append('valorOfertado', input.valorOfertado ?? '')
-      if (input.plazoOfertado !== undefined) formData.append('plazoOfertado', input.plazoOfertado ?? '')
-      if (input.observaciones !== undefined) formData.append('observaciones', input.observaciones ?? '')
-      if (input.propagarConstructor) formData.append('propagarConstructor', 'true')
-      if (input.archivo) formData.append('archivo', input.archivo)
-
+      // v1.43.2: subida directa del documento de la oferta + JSON.
+      const anexo = await subirAnexo(
+        input.archivo,
+        'construchub/expedientes/ofertas',
+      )
       const res = await fetch(
         `/api/expedientes/${input.expedienteId}/ofertas/${input.ofertaId}`,
-        { method: 'PATCH', body: formData },
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            estado: input.estado,
+            fechaSolicitud: input.fechaSolicitud,
+            fechaOferta: input.fechaOferta,
+            valorOfertado: input.valorOfertado,
+            plazoOfertado: input.plazoOfertado,
+            observaciones: input.observaciones,
+            propagarConstructor: input.propagarConstructor,
+            docUrl: anexo?.url,
+            docNombre: anexo?.nombreArchivo,
+            docPublicId: anexo?.publicId,
+          }),
+        },
       )
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al actualizar oferta')
@@ -523,19 +569,26 @@ export function useCrearRepresentante() {
       observaciones?: string | null
       archivo?: File | null
     }) => {
-      const formData = new FormData()
-      formData.append('rol', input.rol)
-      formData.append('entidadNombre', input.entidadNombre)
-      formData.append('representanteNombre', input.representanteNombre)
-      if (input.entidadItemId) formData.append('entidadItemId', input.entidadItemId)
-      if (input.cargo) formData.append('cargo', input.cargo)
-      if (input.fechaDesignacion) formData.append('fechaDesignacion', input.fechaDesignacion)
-      if (input.observaciones) formData.append('observaciones', input.observaciones)
-      if (input.archivo) formData.append('archivo', input.archivo)
-
+      // v1.43.2: subida directa del documento de designación + JSON.
+      const anexo = await subirAnexo(
+        input.archivo,
+        'construchub/expedientes/representantes',
+      )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/representantes`, {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rol: input.rol,
+          entidadItemId: input.entidadItemId,
+          entidadNombre: input.entidadNombre,
+          representanteNombre: input.representanteNombre,
+          cargo: input.cargo,
+          fechaDesignacion: input.fechaDesignacion,
+          observaciones: input.observaciones,
+          docUrl: anexo?.url,
+          docNombre: anexo?.nombreArchivo,
+          docPublicId: anexo?.publicId,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al crear designación')
@@ -584,14 +637,20 @@ export function useAgregarAnotacionLibro() {
       descripcion: string
       archivo?: File | null
     }) => {
-      const formData = new FormData()
-      formData.append('fecha', input.fecha)
-      formData.append('descripcion', input.descripcion)
-      if (input.archivo) formData.append('archivo', input.archivo)
-
+      // v1.43.2: subida directa de la foto del libro + JSON.
+      const anexo = await subirAnexo(
+        input.archivo,
+        'construchub/expedientes/libro-obra',
+      )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/libro-obra`, {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fecha: input.fecha,
+          descripcion: input.descripcion,
+          adjuntoUrl: anexo?.url,
+          adjuntoNombre: anexo?.nombreArchivo,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al agregar anotación')

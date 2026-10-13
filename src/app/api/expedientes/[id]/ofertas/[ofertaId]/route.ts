@@ -14,6 +14,7 @@ import { db } from '@/lib/db'
 import { expedienteRepository } from '@/data/repositories/expedientes'
 import { objetoObraRepository } from '@/data/repositories'
 import { subirArchivoCloudinary, eliminarArchivoCloudinary } from '@/lib/cloudinary'
+import { urlAnexoValida, ERROR_URL_ANEXO } from '@/lib/validar-url-anexo'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
@@ -122,6 +123,16 @@ export async function PATCH(
       if (body.propagarConstructor !== undefined) {
         input.propagarConstructor = body.propagarConstructor === true
       }
+      // v1.43.2: subida directa del cliente — el archivo ya está en
+      // Cloudinary; solo se registra la URL resultante.
+      if (body.docUrl !== undefined) input.docUrl = body.docUrl
+      if (body.docNombre !== undefined) input.docNombre = body.docNombre
+      if (body.docPublicId !== undefined) input.docPublicId = body.docPublicId
+    }
+
+    // v1.43.2: la URL por JSON (subida directa) debe ser de Cloudinary.
+    if (!urlAnexoValida((input.docUrl as string | null | undefined) ?? null)) {
+      return NextResponse.json({ error: ERROR_URL_ANEXO }, { status: 400 })
     }
 
     const resultado = await expedienteRepository.actualizarOferta(ofertaId, input)

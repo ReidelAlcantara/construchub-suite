@@ -24,11 +24,35 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.43.1'
+export const VERSION_ACTUAL = '1.43.2'
 
 export const VERSIONES: VersionInfo[] = [
 
-  // === v1.43.1 — Actual ===
+  // === v1.43.2 — Actual ===
+  {
+    version: '1.43.2',
+    fecha: '2026-10-14',
+    titulo: 'Anexos del expediente que sí suben: acta de inicio y PDF grandes por subida directa',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'ANEXOS DEL EXPEDIENTE ARREGLADOS (ACTA DE INICIO Y DEMÁS PDF): al insertar el PDF escaneado del acta de inicio — o cualquier anexo del expediente: actas, dictámenes, comunicaciones, contrato de ejecución, ofertas, representantes y libro de obra — la subida fallaba con un error críptico. Causa raíz: el archivo viajaba como multipart AL SERVIDOR, y Vercel limita el cuerpo de las funciones a ~4.5 MB (FUNCTION_PAYLOAD_TOO_LARGE), aunque la app declarara 10 MB de máximo. Los escaneos típicos de un acta de inicio (5-15 MB) morían en la plataforma ANTES de que la lógica de la app corriera: por eso el tipo de anexo «no dejaba subir el archivo». SOLUCIÓN: subida DIRECTA a Cloudinary firmada por el servidor — el navegador pide una firma (nueva ruta /api/uploads/sign, solo sesión + carpeta del proyecto) y sube el archivo por XHR con progreso real DIRECTO al almacenamiento, sin pasar por Vercel; luego el documento se registra por JSON con la URL pública resultante. Aplica por igual en web y escritorio, para los 6 formularios de anexos del expediente (hasta 10 MB reales), con mensajes claros de tipo/tamaño ANTES de intentar subir.',
+      },
+      {
+        tipo: 'fix',
+        descripcion:
+          'ESCRITORIO: FETCH CON FORMDATA DESTRUIDO («[object FormData]»): en la app de escritorio, el interceptor de fetch convertía cualquier cuerpo no-texto con String() — un FormData se volvía literalmente «[object FormData]» y el servidor respondía 400. Por eso NINGÚN fetch+FormData funcionaba en el escritorio (los anexos del expediente en versiones previas y, todavía hoy, las importaciones de inventario de almacén y de Precons3). Ahora el puente detecta los cuerpos FormData, los serializa a bytes multipart REALES (boundary y content-type intactos) y los envía por el motor Rust por trozos con el comando nuevo upload_api_request. Las importaciones de Excel vuelven a funcionar offline-bridge incluido.',
+      },
+      {
+        tipo: 'refactor',
+        descripcion:
+          'POLÍTICA DE SEGURIDAD AMPLIADA (CSP): connect-src ahora permite api.cloudinary.com tanto en la web como en el escritorio — necesario para que el XHR de subida directa (firmado, sin secretos en el cliente) llegue al almacenamiento desde el navegador. La firma solo cubre (timestamp, carpeta): nunca expone el API secret y caduca en segundos.',
+      },
+    ],
+  },
+
+  // === v1.43.1 ===
   {
     version: '1.43.1',
     fecha: '2026-10-13',
