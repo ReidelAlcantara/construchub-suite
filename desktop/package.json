@@ -1,7 +1,7 @@
 {
   "name": "construchub-desktop",
   "private": true,
-  "version": "1.43.0",
+  "version": "1.43.1",
   "description": "ConstrucHub Desktop \u2014 App de escritorio con persistencia local y sincronizaci\u00f3n bidireccional",
   "type": "module",
   "scripts": {

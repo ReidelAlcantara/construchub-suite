@@ -24,10 +24,30 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.43.0'
+export const VERSION_ACTUAL = '1.43.1'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.43.0 — Actual ===
+
+  // === v1.43.1 — Actual ===
+  {
+    version: '1.43.1',
+    fecha: '2026-10-13',
+    titulo: 'Apertura de obras nuevas arreglada y pantalla de error propia',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'APERTURA DE OBRAS NUEVAS ARREGLADA («THIS PAGE COULDN’T LOAD»): abrir una obra recién creada (sin objetos de obra todavía) tumbaba la página entera con la pantalla de error de Next.js en inglés. Causa raíz: el «radar del cronograma» del detalle de obra tenía dos useMemo DESPUÉS de retornos condicionales — al resolver la consulta con cero objetos, el componente saltaba esos hooks y React lanzaba «Rendered fewer hooks than expected», desmontando toda la app. Era invisible en obras con objetos (el camino normal) y solo explotaba en obras vacías: justo el caso de una obra global recién registrada. Los hooks ahora corren siempre en el mismo orden; se verificó reproduciendo el flujo completo (lista → apertura) antes y después del fix.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'PANTALLA DE ERROR PROPIA EN ESPAÑOL: la web no tenía error.tsx, así que cualquier excepción de render mostraba el críptico «This page couldn’t load. Reload to try again, or go back.» de Next.js. Ahora existe una pantalla propia: mensaje claro (los datos y la cola de sincronización están a salvo), detalle técnico plegado para reportar el fallo con contexto y botones «Reintentar» (reinicia la vista sin recargar) y «Recargar la app». El escritorio gana lo equivalente (ErrorBoundary): antes dejaba la ventana en blanco para siempre; ahora ofrece reintentar o recargar sin perder la cola local.',
+      },
+    ],
+  },
+
+  // === v1.43.0 ===
   {
     version: '1.43.0',
     fecha: '2026-10-13',

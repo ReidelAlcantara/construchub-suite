@@ -107,9 +107,12 @@ export function CronogramaRadarSeccion({ obraId, onAbrirObjeto }: CronogramaRada
   const { modalidad } = useModalidadDias()
   const { data, cargando, error } = useCronogramaConsolidado(obraId, modalidad)
 
-  // Sin objetos o fallando (el radar es un PLUS, nunca un estorbo).
-  if (error) return null
-  if (!cargando && data && data.objetos.length === 0) return null
+  // v1.43.1 — FIX de hooks: los useMemo van ANTES de cualquier return
+  // condicional. Antes, una obra sin objetos (p. ej. una obra global
+  // recién creada) tomaba el `return null` de abajo tras el primer
+  // render (cargando) y React lanzaba «Rendered fewer hooks than
+  // expected», desmontando la página entera («This page couldn't
+  // load» en producción). Los dos useMemo ya toleran data null.
 
   // Objetos por gravedad (conservando el orden de alta entre iguales).
   const ordenados = useMemo(
@@ -141,6 +144,10 @@ export function CronogramaRadarSeccion({ obraId, onAbrirObjeto }: CronogramaRada
     }
     return { min, max, pos, hoy }
   }, [data])
+
+  // Sin objetos o fallando (el radar es un PLUS, nunca un estorbo).
+  if (error) return null
+  if (!cargando && data && data.objetos.length === 0) return null
 
   if (cargando || !data || !escala) {
     return (

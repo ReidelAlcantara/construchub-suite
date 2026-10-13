@@ -27,6 +27,7 @@ import { QueryProvider } from './presentation/providers'
 import { ThemeProvider } from './presentation/components/theme-provider'
 import { ConexionProvider } from './presentation/contexts/conexion-context'
 import { InterceptorSesion401 } from './presentation/components/interceptor-sesion'
+import { ErrorBoundary } from './presentation/components/error-boundary'
 import { Toaster } from './components/ui/toaster'
 import { Toaster as SonnerToaster } from './components/ui/sonner'
 import { DesktopUpdater } from './desktop/desktop-updater'
@@ -35,20 +36,22 @@ const contenedor = document.getElementById('root')
 if (!contenedor) throw new Error('No se encontró el elemento #root')
 
 createRoot(contenedor).render(
-  <ThemeProvider
-    attribute="class"
-    defaultTheme="light"
-    enableSystem
-    disableTransitionOnChange
-  >
-    <QueryProvider>
-      <ConexionProvider>
-        <InterceptorSesion401 />
-        <App />
-        <Toaster />
-        <SonnerToaster position="top-right" richColors />
-        <DesktopUpdater />
-      </ConexionProvider>
-    </QueryProvider>
-  </ThemeProvider>,
+  <ErrorBoundary>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      enableSystem
+      disableTransitionOnChange
+    >
+      <QueryProvider>
+        <ConexionProvider>
+          <InterceptorSesion401 />
+          <App />
+          <Toaster />
+          <SonnerToaster position="top-right" richColors />
+          <DesktopUpdater />
+        </ConexionProvider>
+      </QueryProvider>
+    </ThemeProvider>
+  </ErrorBoundary>,
 )
