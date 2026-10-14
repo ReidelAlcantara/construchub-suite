@@ -23,6 +23,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
+import { SelectorArchivo } from '@/presentation/components/compartidos/selector-archivo'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import {
   useAgregarAnotacionLibro,
@@ -49,6 +50,8 @@ export function LibroObraSeccion({
   const [descripcion, setDescripcion] = useState('')
   const [archivo, setArchivo] = useState<File | null>(null)
   const [visorIdx, setVisorIdx] = useState<number | null>(null)
+  // v1.44.0: progreso porcentual de la subida de la foto (XHR)
+  const [progreso, setProgreso] = useState(0)
 
   const docsConArchivo = anotaciones.filter((a) => a.adjuntoUrl)
 
@@ -58,7 +61,14 @@ export function LibroObraSeccion({
       return
     }
     try {
-      await agregar.mutateAsync({ expedienteId, fecha, descripcion: descripcion.trim(), archivo })
+      if (archivo) setProgreso(1)
+      await agregar.mutateAsync({
+        expedienteId,
+        fecha,
+        descripcion: descripcion.trim(),
+        archivo,
+        onProgreso: setProgreso,
+      })
       toast.success('Anotación registrada en el Libro de Obra')
       setDialogOpen(false)
       setDescripcion('')
@@ -66,6 +76,8 @@ export function LibroObraSeccion({
       setFecha(new Date().toISOString().split('T')[0])
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al registrar anotación')
+    } finally {
+      setProgreso(0)
     }
   }
 
@@ -221,25 +233,28 @@ export function LibroObraSeccion({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="anot-archivo">Foto de la página del libro (opcional)</Label>
-              <Input
-                id="anot-archivo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+              <Label>Foto de la página del libro (opcional)</Label>
+              {/* v1.44.0: selector moderno con progreso porcentual */}
+              <SelectorArchivo
+                idHtml="anot-archivo"
+                archivo={archivo}
+                onArchivoChange={setArchivo}
+                subiendo={agregar.isPending && !!archivo}
+                progreso={progreso}
+                mimes={['image/jpeg', 'image/png', 'image/webp']}
+                accept=".jpg,.jpeg,.png,.webp"
+                etiqueta="Foto de la página del libro"
               />
-              {archivo && (
-                <p className="text-[10px] text-muted-foreground">
-                  Archivo seleccionado: {archivo.name} ({(archivo.size / 1024).toFixed(0)} KB)
-                </p>
-              )}
             </div>
           </div>
 
           <DialogFooter>
             <Button size="sm" onClick={handleAgregar} disabled={agregar.isPending}>
               {agregar.isPending ? (
-                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Registrando...</>
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  {archivo ? `Subiendo… ${progreso}%` : 'Registrando…'}
+                </>
               ) : (
                 <><Save className="h-3.5 w-3.5 mr-1.5" /> Registrar anotación</>
               )}

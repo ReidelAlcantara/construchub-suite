@@ -24,11 +24,34 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.43.2'
+export const VERSION_ACTUAL = '1.44.0'
 
 export const VERSIONES: VersionInfo[] = [
+  // === v1.44.0 — Actual ===
+  {
+    version: '1.44.0',
+    fecha: '2026-10-14',
+    titulo: 'Expedientes de obra: el «Error al agregar documento» eliminado de raíz y subidas modernas con progreso',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'ARREGLADO «ERROR AL AGREGAR DOCUMENTO» (LA CAUSA QUE BLOQUEABA TODAS LAS MUTACIONES): la validación de ejercicio (SEC-02) consultaba la columna ejercicioId directamente sobre el modelo del expediente — que NO la tiene, pues se vincula 1:1 con el objeto de obra — y el engine de Prisma rechazaba la consulta, de modo que TODAS las mutaciones del módulo (documentos/actas, contrato, ofertas, representantes y Libro de Obra) caían en el error genérico aunque el archivo fuera válido e incluso pequeño (un acta de inicio de 660 KB). El ejercicio ahora se resuelve a través del objeto de obra asociado. Complementa la subida directa de la v1.43.2 (que libraba el límite de 4.5 MB de Vercel): entre ambas, el acta de inicio y cualquier anexo PDF o foto quedan garantizados, pequeños o grandes. Web y escritorio.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'SELECTOR DE ARCHIVOS MODERNO EN EXPEDIENTES: el viejo campo «examinar…» se sustituye por una zona de arrastrar-y-soltar (o clic para elegir) con vista previa del archivo — icono por tipo, nombre y tamaño —, botones de cambiar/quitar y validación inmediata de formato (PDF, JPG, PNG, WebP, GIF) y tamaño (máx 10 MB) con mensajes claros, todo ANTES de subir nada.',
+      },
+      {
+        tipo: 'feature',
+        descripcion:
+          'PROGRESO PORCENTUAL REAL Y VISIBLE: la subida directa a Cloudinary (v1.43.2) ya medía el avance, pero nadie lo mostraba. Ahora cada hook del expediente recibe el progreso y la interfaz lo presenta: barra animada con el porcentaje exacto y el botón reflejándolo («Subiendo… 47%»), en las seis pantallas — actas y documentos, contrato firmado, solicitudes de oferta, designaciones de representantes y Libro de Obra.',
+      },
+    ],
+  },
 
-  // === v1.43.2 — Actual ===
+  // === v1.43.2 ===
   {
     version: '1.43.2',
     fecha: '2026-10-14',

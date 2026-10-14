@@ -1,27 +1,18 @@
-# ConstrucHub Desktop v1.0.7
+# ConstrucHub Desktop v1.0.8
 
-Versión centrada en el fix de los **anexos del módulo Expedientes de obra**: hasta ahora, insertar el PDF escaneado del **acta de inicio** (o cualquier anexo del expediente: actas, dictámenes, comunicaciones, contrato de ejecución, ofertas, representantes, libro de obra) fallaba con un error críptico. Sincronizada con la web v1.43.2.
+Versión centrada en el módulo de **Expedientes de obra**: la causa raíz que bloqueaba TODAS las mutaciones del expediente queda eliminada, y la selección de archivos se moderniza con progreso visible.
 
 ## Correcciones
 
-- **Anexos del expediente que sí suben (acta de inicio incluida)**: dos causas se combinaban. (1) El archivo viajaba como `multipart` al servidor y Vercel limita el cuerpo de las funciones a ~4.5 MB — los escaneos típicos de un acta de inicio (5-15 MB) morían con `FUNCTION_PAYLOAD_TOO_LARGE` ANTES de que la lógica de la app corriera, aunque el formulario declarara 10 MB de máximo. (2) En el escritorio, además, el interceptor de `fetch` destruía los cuerpos FormData (`"[object FormData]"` → 400 del servidor). SOLUCIÓN: **subida directa a Cloudinary firmada por el servidor** — el navegador pide una firma a la nueva ruta `/api/uploads/sign` (solo usuarios con sesión) y sube el archivo por XHR con progreso real DIRECTO al almacenamiento (sin pasar por Vercel); el documento se registra luego por JSON con la URL pública resultante. La CSP del escritorio se amplía para permitir el XHR a `api.cloudinary.com`. Aplica a los 6 formularios de anexos del expediente, hasta 10 MB reales, con mensajes claros de tipo/tamaño ANTES de intentar subir.
+- **«Error al agregar documento» eliminado de raíz**: desde hacía varias versiones, cualquier mutación del expediente (acta de inicio y demás documentos, contrato, ofertas, representantes, Libro de Obra) fallaba con el error genérico aunque el archivo fuera válido e incluso pequeño (un acta de inicio de 660 KB). La validación de ejercicio consultaba una columna que no existe en el modelo del expediente, y Prisma rechazaba la consulta antes de tocar la base de datos. El ejercicio ahora se resuelve a través del objeto de obra asociado (relación 1:1). Complementa la subida directa de la v1.0.7: entre ambas, los anexos quedan garantizados, pequeños o grandes (hasta 10 MB).
 
-- **fetch + FormData ya no se destruye en el escritorio**: el puente detecta cuerpos FormData, los serializa a bytes multipart REALES (boundary y content-type intactos, validado con 17/17 pruebas) y los envía por el motor Rust en trozos base64 con el comando nuevo `upload_api_request`. Esto arregla también las **importaciones de inventario de almacén y de Precons3** en el escritorio, que usan el mismo patrón.
+## Mejoras
 
-## Qué trae desde la v1.0.4 (ya incluido)
-
-- **Subida de adjuntos en escritorio** (v1.0.4): los escáneres PDF/imagen suben por el motor Rust en trozos base64 como `multipart/form-data` real — aplica a certificaciones, presupuestos, vales, ofertas y facturas.
-- **Habitaciones fuera de orden** (nivel de obra) con motivo, fecha y responsabilidad (cadena hotelera vs. entidad inversionista), recuperación e historial.
-- **Registro de obras globales en Configuración** y **pase de objetos «de continuidad»** al siguiente ejercicio con estadísticas en cero.
-- **Facturas de servicios organizadas y filtradas por meses**.
-- **Cola de sincronización visible y controlable**: diálogo con todas las operaciones pendientes y fallidas (error exacto del servidor, reintentos) con acciones de Sincronizar / Reintentar / Descartar; descarte automático de operaciones huérfanas (v1.0.5).
-- **Alta de obras arreglada**: «Habitaciones totales» 0 válido y toasts de éxito/error en Configuración (v1.0.5).
-- **Apertura de obras nuevas arreglada** y pantalla de error propia en español (v1.0.6).
-- **Expediente digital e impreso** en 5 fases del proceso inversionista cubano (Decreto 327/2014) con exportación a PDF y comparación de ofertas exportable a Excel.
-- **Sello «Última edición»** en los seis módulos clave: obras/objetos, certificaciones, expedientes, actividades del cronograma, vales de salida y fotos de obra.
+- **Selector de archivos moderno**: zona de arrastrar-y-soltar (o clic para elegir) con vista previa del archivo — icono por tipo, nombre y tamaño —, botones de cambiar/quitar y validación inmediata de formato (PDF, JPG, PNG, WebP, GIF) y tamaño (máx 10 MB) con mensajes claros, antes de subir nada al servidor.
+- **Progreso porcentual real y visible**: la subida directa a Cloudinary ya medía el avance, pero nadie lo mostraba. Ahora hay barra animada con el porcentaje exacto y el botón lo refleja («Subiendo… 47%») en las seis pantallas del expediente: documentos/actas, contrato, ofertas, representantes y Libro de Obra.
 
 ## Notas de instalación
 
 - **Instalador recomendado: NSIS (.exe)** — soporta la auto-actualización interna.
-- El instalador MSI se ofrece como alternativa.
-- **Si ya tienes la v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 o v1.0.1 instaladas**: la auto-actualización le ofrecerá instalar esta versión desde el propio diálogo de la app (o descarga el .exe desde esta página y reinstálalo encima; tus datos viven en el servidor, nada se pierde).
+- Las versiones 1.0.1 a 1.0.7 se auto-actualizan solas al abrir la app.
+- Requiere Windows 10/11 (64 bits).

@@ -28,6 +28,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
+import { SelectorArchivo } from '@/presentation/components/compartidos/selector-archivo'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import {
   useAgregarDocumento,
@@ -88,6 +89,8 @@ export function ActasDocumentosSeccion({
   const [resultado, setResultado] = useState<'APROBATORIO' | 'NEGATIVO'>('NEGATIVO')
   const [refCertificacionId, setRefCertificacionId] = useState('')
   const [archivo, setArchivo] = useState<File | null>(null)
+  // v1.44.0: progreso porcentual de la subida del archivo (XHR)
+  const [progreso, setProgreso] = useState(0)
 
   // Documentos de esta sección (filtrados por tipos, más recientes primero)
   const documentosSeccion = useMemo(
@@ -110,6 +113,7 @@ export function ActasDocumentosSeccion({
     setResultado('NEGATIVO')
     setRefCertificacionId('')
     setArchivo(null)
+    setProgreso(0)
   }
 
   const abrirDialogo = () => {
@@ -128,6 +132,7 @@ export function ActasDocumentosSeccion({
       return
     }
     try {
+      if (archivo) setProgreso(1)
       await agregar.mutateAsync({
         expedienteId,
         tipo,
@@ -140,12 +145,15 @@ export function ActasDocumentosSeccion({
           ? { refCertificacionId }
           : {}),
         archivo,
+        onProgreso: setProgreso,
       })
       toast.success('Documento agregado al expediente')
       setDialogOpen(false)
       limpiarFormulario()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al agregar documento')
+    } finally {
+      setProgreso(0)
     }
   }
 
@@ -389,25 +397,27 @@ export function ActasDocumentosSeccion({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="doc-archivo">Documento (PDF o Foto)</Label>
-              <Input
-                id="doc-archivo"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
-                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+              <Label>Documento (PDF o Foto)</Label>
+              {/* v1.44.0: selector moderno — arrastrar-y-soltar + vista
+                  previa + barra de progreso con porcentaje durante la
+                  subida (antes un <Input type="file"> plano sin feedback). */}
+              <SelectorArchivo
+                idHtml="doc-archivo"
+                archivo={archivo}
+                onArchivoChange={setArchivo}
+                subiendo={agregar.isPending && !!archivo}
+                progreso={progreso}
               />
-              {archivo && (
-                <p className="text-[10px] text-muted-foreground">
-                  Archivo seleccionado: {archivo.name} ({(archivo.size / 1024).toFixed(0)} KB)
-                </p>
-              )}
             </div>
           </div>
 
           <DialogFooter>
             <Button size="sm" onClick={handleAgregar} disabled={agregar.isPending}>
               {agregar.isPending ? (
-                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  {archivo ? `Subiendo… ${progreso}%` : 'Guardando…'}
+                </>
               ) : (
                 <><Save className="h-3.5 w-3.5 mr-1.5" /> Guardar documento</>
               )}

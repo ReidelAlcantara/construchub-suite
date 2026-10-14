@@ -200,6 +200,53 @@ export async function validarPertenenciaEjercicio(
     }
   }
 
+  // =============================================================
+  // CASO ESPECIAL: ExpedienteObra NO tiene columna `ejercicioId`
+  // propia (se vincula 1:1 con ObjetoObra, que sí la tiene).
+  //
+  // El pase SEC-02 (8d6f192) seleccionaba `ejercicioId` directo
+  // sobre este modelo y el engine de Prisma lo rechaza en runtime
+  // («Unknown field `ejercicioId`») → TODAS las mutaciones del
+  // módulo de expedientes (documentos/actas, contrato, ofertas,
+  // representantes, libro de obra y borrados) fallaban con el
+  // error genérico «Error al agregar documento» y similares,
+  // tanto en web como en desktop. Se resuelve el ejercicio a
+  // través del objeto de obra asociado.
+  // =============================================================
+  if (modelo === 'expedienteObra') {
+    const expediente = await db.expedienteObra.findUnique({
+      where: { id },
+      select: { objetoObra: { select: { ejercicioId: true } } },
+    })
+
+    if (!expediente) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: 'Recurso no encontrado' },
+          { status: 404 },
+        ),
+      }
+    }
+
+    const ejercicioDelExpediente = expediente.objetoObra?.ejercicioId ?? null
+    if (ejercicioDelExpediente !== sesion.ejercicioId) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          {
+            error:
+              'El recurso no pertenece al ejercicio contable activo. ' +
+              'Operación denegada para evitar modificar datos de otros años.',
+          },
+          { status: 403 },
+        ),
+      }
+    }
+
+    return { ok: true, registro: { ejercicioId: ejercicioDelExpediente } }
+  }
+
   // @ts-expect-error — acceso dinámico a un modelo de Prisma
   const registro = await db[modelo].findUnique({
     where: { id },

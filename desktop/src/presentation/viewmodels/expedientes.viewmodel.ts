@@ -45,9 +45,10 @@ const EXP_KEY = ['expedientes'] as const
 async function subirAnexo(
   archivo: File | null | undefined,
   carpeta: string,
+  onProgreso?: (porcentaje: number) => void,
 ): Promise<{ url: string; nombreArchivo: string; publicId: string } | null> {
   if (!archivo) return null
-  const subida = await subirArchivoDirectoCloudinary(archivo, carpeta)
+  const subida = await subirArchivoDirectoCloudinary(archivo, carpeta, onProgreso)
   return { url: subida.url, nombreArchivo: archivo.name, publicId: subida.publicId }
 }
 
@@ -175,12 +176,15 @@ export function useAgregarDocumento() {
       numero?: string
       refCertificacionId?: string
       archivo?: File | null
+      /** Progreso de subida 0-100 (XHR directo a Cloudinary). */
+      onProgreso?: (porcentaje: number) => void
     }) => {
       // v1.43.2: subida directa a Cloudinary (burla el límite ~4.5 MB
       // del cuerpo en Vercel) y registro del documento por JSON.
       const anexo = await subirAnexo(
         input.archivo,
         'construchub/expedientes/documentos',
+        input.onProgreso,
       )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/documentos`, { cache: 'no-store',
         method: 'POST',
@@ -392,11 +396,14 @@ export function useGuardarContrato() {
       expedienteId: string
       fechaFirma?: string | null
       archivo?: File | null
+      /** Progreso de subida 0-100 (XHR directo a Cloudinary). */
+      onProgreso?: (porcentaje: number) => void
     }) => {
       // v1.43.2: subida directa del contrato a Cloudinary + JSON.
       const anexo = await subirAnexo(
         input.archivo,
         'construchub/expedientes/contratos',
+        input.onProgreso,
       )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/contrato`, {
         method: 'PATCH',
@@ -439,11 +446,14 @@ export function useCrearOferta() {
       plazoOfertado?: string | null
       observaciones?: string | null
       archivo?: File | null
+      /** Progreso de subida 0-100 (XHR directo a Cloudinary). */
+      onProgreso?: (porcentaje: number) => void
     }) => {
       // v1.43.2: subida directa de la oferta a Cloudinary + JSON.
       const anexo = await subirAnexo(
         input.archivo,
         'construchub/expedientes/ofertas',
+        input.onProgreso,
       )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/ofertas`, {
         method: 'POST',
@@ -490,11 +500,14 @@ export function useActualizarOferta() {
       observaciones?: string | null
       propagarConstructor?: boolean
       archivo?: File | null
+      /** Progreso de subida 0-100 (XHR directo a Cloudinary). */
+      onProgreso?: (porcentaje: number) => void
     }) => {
       // v1.43.2: subida directa del documento de la oferta + JSON.
       const anexo = await subirAnexo(
         input.archivo,
         'construchub/expedientes/ofertas',
+        input.onProgreso,
       )
       const res = await fetch(
         `/api/expedientes/${input.expedienteId}/ofertas/${input.ofertaId}`,
@@ -568,11 +581,14 @@ export function useCrearRepresentante() {
       fechaDesignacion?: string | null
       observaciones?: string | null
       archivo?: File | null
+      /** Progreso de subida 0-100 (XHR directo a Cloudinary). */
+      onProgreso?: (porcentaje: number) => void
     }) => {
       // v1.43.2: subida directa del documento de designación + JSON.
       const anexo = await subirAnexo(
         input.archivo,
         'construchub/expedientes/representantes',
+        input.onProgreso,
       )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/representantes`, {
         method: 'POST',
@@ -636,11 +652,14 @@ export function useAgregarAnotacionLibro() {
       fecha: string
       descripcion: string
       archivo?: File | null
+      /** Progreso de subida 0-100 (XHR directo a Cloudinary). */
+      onProgreso?: (porcentaje: number) => void
     }) => {
       // v1.43.2: subida directa de la foto del libro + JSON.
       const anexo = await subirAnexo(
         input.archivo,
         'construchub/expedientes/libro-obra',
+        input.onProgreso,
       )
       const res = await fetch(`/api/expedientes/${input.expedienteId}/libro-obra`, {
         method: 'POST',

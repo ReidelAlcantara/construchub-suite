@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
+import { SelectorArchivo } from '@/presentation/components/compartidos/selector-archivo'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import {
@@ -133,6 +134,8 @@ export function SolicitudesOfertaSeccion({
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editandoOfertaId, setEditandoOfertaId] = useState<string | null>(null)
   const [form, setForm] = useState<FormularioOferta>(FORMULARIO_VACIO)
+  // v1.44.0: progreso porcentual de la subida de la oferta (XHR)
+  const [progreso, setProgreso] = useState(0)
 
   // v1.37.0: vista Lista / Comparación (lado a lado)
   const [vistaComparar, setVistaComparar] = useState(false)
@@ -275,6 +278,7 @@ export function SolicitudesOfertaSeccion({
       return
     }
     try {
+      if (form.archivo) setProgreso(1)
       if (editandoOfertaId) {
         await actualizar.mutateAsync({
           expedienteId,
@@ -285,6 +289,7 @@ export function SolicitudesOfertaSeccion({
           plazoOfertado: form.plazoOfertado || null,
           observaciones: form.observaciones || null,
           archivo: form.archivo,
+          onProgreso: setProgreso,
         })
         toast.success('Oferta actualizada')
       } else {
@@ -299,6 +304,7 @@ export function SolicitudesOfertaSeccion({
           plazoOfertado: form.plazoOfertado || null,
           observaciones: form.observaciones || null,
           archivo: form.archivo,
+          onProgreso: setProgreso,
         })
         toast.success('Solicitud de oferta registrada')
       }
@@ -306,6 +312,8 @@ export function SolicitudesOfertaSeccion({
       setEditandoOfertaId(null)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al guardar oferta')
+    } finally {
+      setProgreso(0)
     }
   }
 
@@ -935,25 +943,26 @@ export function SolicitudesOfertaSeccion({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="oferta-archivo">Oferta presentada (PDF o Foto)</Label>
-              <Input
-                id="oferta-archivo"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
-                onChange={(e) => setForm((f) => ({ ...f, archivo: e.target.files?.[0] ?? null }))}
+              <Label>Oferta presentada (PDF o Foto)</Label>
+              {/* v1.44.0: selector moderno con progreso porcentual */}
+              <SelectorArchivo
+                idHtml="oferta-archivo"
+                archivo={form.archivo}
+                onArchivoChange={(archivo) => setForm((f) => ({ ...f, archivo }))}
+                subiendo={(crear.isPending || actualizar.isPending) && !!form.archivo}
+                progreso={progreso}
+                etiqueta="Oferta presentada"
               />
-              {form.archivo && (
-                <p className="text-[10px] text-muted-foreground">
-                  Archivo seleccionado: {form.archivo.name} ({(form.archivo.size / 1024).toFixed(0)} KB)
-                </p>
-              )}
             </div>
           </div>
 
           <DialogFooter>
             <Button size="sm" onClick={handleGuardar} disabled={crear.isPending || actualizar.isPending}>
               {crear.isPending || actualizar.isPending ? (
-                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  {form.archivo ? `Subiendo… ${progreso}%` : 'Guardando…'}
+                </>
               ) : (
                 <><Save className="h-3.5 w-3.5 mr-1.5" /> Guardar oferta</>
               )}

@@ -27,6 +27,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
+import { SelectorArchivo } from '@/presentation/components/compartidos/selector-archivo'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import { useConfiguracionPorTipo } from '@/presentation/viewmodels/configuracion.viewmodel'
 import {
@@ -81,6 +82,8 @@ function DialogoRepresentante({
   const opciones = rol === 'INVERSIONISTA' ? [...entidades, ...clientes] : entidades
 
   const [form, setForm] = useState<FormularioRep>(FORMULARIO_VACIO)
+  // v1.44.0: progreso porcentual de la subida del documento (XHR)
+  const [progreso, setProgreso] = useState(0)
 
   const handleEntidadChange = (value: string) => {
     if (value === OPCION_MANUAL) {
@@ -97,6 +100,7 @@ function DialogoRepresentante({
       return
     }
     try {
+      if (form.archivo) setProgreso(1)
       await crear.mutateAsync({
         expedienteId,
         rol,
@@ -107,12 +111,15 @@ function DialogoRepresentante({
         fechaDesignacion: form.fechaDesignacion || null,
         observaciones: form.observaciones || null,
         archivo: form.archivo,
+        onProgreso: setProgreso,
       })
       toast.success('Designación registrada')
       setForm(FORMULARIO_VACIO)
       onOpenChange(false)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al registrar designación')
+    } finally {
+      setProgreso(0)
     }
   }
 
@@ -207,25 +214,26 @@ function DialogoRepresentante({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="rep-archivo">Documento de designación (PDF o Foto)</Label>
-            <Input
-              id="rep-archivo"
-              type="file"
-              accept="application/pdf,image/jpeg,image/png,image/webp"
-              onChange={(e) => setForm((f) => ({ ...f, archivo: e.target.files?.[0] ?? null }))}
+            <Label>Documento de designación (PDF o Foto)</Label>
+            {/* v1.44.0: selector moderno con progreso porcentual */}
+            <SelectorArchivo
+              idHtml="rep-archivo"
+              archivo={form.archivo}
+              onArchivoChange={(archivo) => setForm((f) => ({ ...f, archivo }))}
+              subiendo={crear.isPending && !!form.archivo}
+              progreso={progreso}
+              etiqueta="Documento de designación"
             />
-            {form.archivo && (
-              <p className="text-[10px] text-muted-foreground">
-                Archivo seleccionado: {form.archivo.name} ({(form.archivo.size / 1024).toFixed(0)} KB)
-              </p>
-            )}
           </div>
         </div>
 
         <DialogFooter>
           <Button size="sm" onClick={handleGuardar} disabled={crear.isPending}>
             {crear.isPending ? (
-              <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
+              <>
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                {form.archivo ? `Subiendo… ${progreso}%` : 'Guardando…'}
+              </>
             ) : (
               <><Save className="h-3.5 w-3.5 mr-1.5" /> Guardar designación</>
             )}

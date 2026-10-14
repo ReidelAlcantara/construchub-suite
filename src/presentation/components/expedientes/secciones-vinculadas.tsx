@@ -28,6 +28,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { VisorAdjuntos, adivinarMimeType } from '@/presentation/components/compartidos/visor-adjunto'
+import { SelectorArchivo } from '@/presentation/components/compartidos/selector-archivo'
 import { CartasLimitesPanel } from '@/presentation/components/obras/cartas-limites-panel'
 import { usePuedeEscribir } from '@/presentation/components/conexion/conexion-indicator'
 import {
@@ -65,6 +66,8 @@ export function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem |
   const [descripcion, setDescripcion] = useState('')
   const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0])
   const [archivo, setArchivo] = useState<File | null>(null)
+  // v1.44.0: progreso porcentual de la subida del archivo (XHR)
+  const [progreso, setProgreso] = useState(0)
 
   // Solo documentos NO conformación (los de la conformación viven en
   // sus fases con campos especiales).
@@ -89,6 +92,7 @@ export function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem |
     setDescripcion('')
     setFecha(new Date().toISOString().split('T')[0])
     setArchivo(null)
+    setProgreso(0)
   }
 
   const handleAgregar = async () => {
@@ -97,6 +101,7 @@ export function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem |
       return
     }
     try {
+      if (archivo) setProgreso(1)
       await agregar.mutateAsync({
         expedienteId: expediente.id,
         tipo,
@@ -104,12 +109,15 @@ export function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem |
         descripcion: descripcion || undefined,
         fecha,
         archivo,
+        onProgreso: setProgreso,
       })
       toast.success('Documento agregado al expediente')
       setDialogOpen(false)
       limpiarFormulario()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Error al agregar documento')
+    } finally {
+      setProgreso(0)
     }
   }
 
@@ -279,18 +287,18 @@ export function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem |
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="doc-archivo">Archivo (PDF o imagen, opcional)</Label>
-              <Input
-                id="doc-archivo"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp,image/gif"
-                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+              <Label>Archivo (PDF o imagen, opcional)</Label>
+              {/* v1.44.0: selector moderno con progreso porcentual */}
+              <SelectorArchivo
+                idHtml="doc-archivo"
+                archivo={archivo}
+                onArchivoChange={setArchivo}
+                subiendo={agregar.isPending && !!archivo}
+                progreso={progreso}
+                mimes={['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']}
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.gif"
+                etiqueta="Arrastre el archivo o haga clic (opcional)"
               />
-              {archivo && (
-                <p className="text-[10px] text-muted-foreground">
-                  {archivo.name} ({(archivo.size / 1024).toFixed(0)} KB) — se subirá a la nube al guardar.
-                </p>
-              )}
             </div>
           </div>
           <DialogFooter>
@@ -299,7 +307,10 @@ export function DocumentosSeccion({ expediente }: { expediente: ExpedienteItem |
             </Button>
             <Button onClick={handleAgregar} disabled={agregar.isPending || !titulo.trim()}>
               {agregar.isPending ? (
-                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Guardando...</>
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  {archivo ? `Subiendo… ${progreso}%` : 'Guardando…'}
+                </>
               ) : (
                 <><Plus className="h-3.5 w-3.5 mr-1.5" /> Añadir documento</>
               )}
