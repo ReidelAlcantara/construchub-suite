@@ -137,3 +137,11 @@ Detalle y fuentes en `docs/investigacion/INVESTIGACION_PRECONS_III.md`. Síntesi
 - Commits de la sección: `feat(app): MVP v0.1.0 — web PWA con datos de las secciones 01-05`.
 - Base: seed v1 (secciones 01–05, 2.058 renglones). El parser queda listo para regenerar el seed con nuevas secciones (bump de `versionBase`).
 
+
+### 2.7 Correcciones post-push (CI)
+
+- El primer push del MVP activó el CI y este falló en Lint: `eslint.config.mjs` usaba el formato eslintrc heredado (`extends:`) en vez de flat config de ESLint 9, y la regla nueva `react-hooks/set-state-in-effect` marcó 5 `setState` síncronos en efectos.
+- Correcciones: config flat correcta (`import next from "eslint-config-next"` + spread del array); reset en cascada del navegador movido al render (patrón de estado previo); debounce del buscador con todo el setState dentro del timeout; tema con `useSyncExternalStore` (sin flash ni setState síncrono); conectividad de Ajustes leída en handler diferido.
+- Resultado local: lint 0 errores, typecheck 0, tests 6/6, build ✓, smoke test Playwright completo (carga, navegación en cascada, modo oscuro) con 0 errores JS.
+- **Lección registrada (cumplir AGENTS.md §10.2): ejecutar SIEMPRE `npm run lint` localmente antes de cada push, no solo typecheck+build.**
+- Deploy en Vercel verificado: proyecto `preconsnav` vinculado al repo (producción en `main`), primer despliegue estado **READY**.

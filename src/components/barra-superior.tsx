@@ -6,26 +6,55 @@
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+
+/** Suscripción a cambios del tema (localStorage 'pn-tema' + clase .dark del documento). */
+const suscribirTema = (callback: () => void) => {
+  window.addEventListener("pn-tema-cambiado", callback);
+  return () => window.removeEventListener("pn-tema-cambiado", callback);
+};
+
+/** Lee el tema determinado por el usuario (o null si aún no se ha elegido). */
+const leerTemaGuardado = () => localStorage.getItem("pn-tema");
+
+/** Snapshot del servidor (SSR): sin localStorage, sin preferencia conocida. */
+const temaServidor = () => null;
 
 export default function BarraSuperior() {
   const ruta = usePathname();
-  const [oscuro, setOscuro] = useState(false);
 
-  // Leer preferencia guardada o la del sistema (primera visita)
+  // Tema con useSyncExternalStore: sin setState síncrono en efectos ni flash.
+  // 'pn-tema-cambiado' es un evento propio que dispara el propio toggle de abajo.
+  const temaGuardado = useSyncExternalStore(suscribirTema, leerTemaGuardado, temaServidor);
+  const [prefiereOscuroSistema, setPrefiereOscuroSistema] = useState(false);
+
+  // Seguimiento de la preferencia del sistema (solo se suscribe, no toca localStorage)
   useEffect(() => {
-    const guardada = localStorage.getItem("pn-tema");
-    const prefiereOscuro =
-      guardada === "oscuro" ||
-      (guardada === null && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    setOscuro(prefiereOscuro);
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const actualizar = () => setPrefiereOscuroSistema(mq.matches);
+    actualizar(); // primera sincronización
+    mq.addEventListener("change", actualizar);
+    return () => mq.removeEventListener("change", actualizar);
   }, []);
 
-  // Aplicar/quitar la clase .dark del documento y persistir la elección
+  const oscuro =
+    temaGuardado === "oscuro" ||
+    (temaGuardado === null && (temaGuardado !== undefined ? false : prefiereOscuroSistema));
+
+  // Aplicar el tema resuelto al documento (efecto puro: solo manipula el DOM)
   useEffect(() => {
     document.documentElement.classList.toggle("dark", oscuro);
-    localStorage.setItem("pn-tema", oscuro ? "oscuro" : "claro");
-  }, [oscuro]);
+    if (temaGuardado !== null && temaGuardado !== undefined) {
+      localStorage.setItem("pn-tema", temaGuardado); // mantiene persistido el valor leído
+    }
+  }, [oscuro, temaGuardado]);
+
+  // Alternar tema: escribe localStorage y notifica a los suscriptores
+  const alternarTema = useCallback(() => {
+    const nuevo = document.documentElement.classList.contains("dark") ? "claro" : "oscuro";
+    localStorage.setItem("pn-tema", nuevo);
+    window.dispatchEvent(new Event("pn-tema-cambiado"));
+  }, []);
 
   // En la bienvenida no se muestra (la pantalla de entrada es limpia)
   if (ruta === "/") return null;
@@ -58,7 +87,7 @@ export default function BarraSuperior() {
             <Enlace href="/ajustes" ruta={ruta} icono>⚙️</Enlace>
           </nav>
           <button
-            onClick={() => setOscuro((v) => !v)}
+            onClick={alternarTema}
             className="ml-0.5 shrink-0 rounded-lg border border-[var(--pn-borde)] px-2 py-1.5 text-sm hover:bg-[var(--pn-gris-100)]"
             aria-label={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             title={oscuro ? "Modo claro" : "Modo oscuro"}

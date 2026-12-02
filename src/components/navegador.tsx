@@ -12,10 +12,23 @@ import { db } from "@/lib/db";
 import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "@/lib/tipos";
 
 export function Navegador() {
-  // Selección actual de cada nivel (null = ninguno)
+  // Selección actual de cada nivel (null = ninguno; "" = deseleccionado en móvil)
   const [selSG, setSelSG] = useState<string | null>(null);
   const [selG, setSelG] = useState<string | null>(null);
   const [selSG2, setSelSG2] = useState<string | null>(null);
+
+  // Reset en cascada DURANTE el render (patrón oficial de React para estados derivados):
+  // si cambia el padre, los hijos se invalidan inmediatamente sin efecto adicional.
+  const [prevSG, setPrevSG] = useState<string | null>(null);
+  const [prevG, setPrevG] = useState<string | null>(null);
+  if (selSG !== prevSG) {
+    setPrevSG(selSG);
+    setSelG(null);
+    setSelSG2(null);
+  } else if (selG !== prevG) {
+    setPrevG(selG);
+    setSelSG2(null);
+  }
 
   // Datos de cada nivel (reactivos con Dexie live queries)
   const sobreGrupos = useLiveQuery(() => db.sobreGrupos.orderBy("codigo").toArray(), [], [] as SobreGrupo[]);
@@ -37,15 +50,6 @@ export function Navegador() {
     [selSG2],
     [] as Renglon[],
   );
-
-  // Al cambiar un nivel superior, resetear los inferiores (cascada)
-  useEffect(() => {
-    setSelG(null);
-    setSelSG2(null);
-  }, [selSG]);
-  useEffect(() => {
-    setSelSG2(null);
-  }, [selG]);
 
   // Ruta actual para las migas de pan
   const sgActual = useMemo(() => sobreGrupos.find((s) => s.codigo === selSG), [sobreGrupos, selSG]);

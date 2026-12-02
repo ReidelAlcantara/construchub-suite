@@ -15,14 +15,16 @@ export function Ajustes() {
 
   useEffect(() => {
     contarBase().then(setConteos).catch(() => setConteos(null));
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
+    // Estado de conexión: solo se actualiza desde los eventos del navegador
+    // (el chequeo inicial se hace en el propio handler, nunca síncrono en el efecto)
+    const sincronizar = () => setOnline(navigator.onLine);
+    const t = setTimeout(sincronizar, 0); // primer valor, diferido un tick
+    window.addEventListener("online", sincronizar);
+    window.addEventListener("offline", sincronizar);
     return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
+      clearTimeout(t);
+      window.removeEventListener("online", sincronizar);
+      window.removeEventListener("offline", sincronizar);
     };
   }, []);
 

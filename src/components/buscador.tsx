@@ -29,18 +29,18 @@ export function Buscador() {
   }, []);
 
   // Búsqueda con debounce de 220 ms (evita repintar en cada tecla).
-  // Cada consulta lleva su número de serie: si llega un resultado de una
-  // consulta anterior, se descarta (evita "Buscando…" colgado o resultados viejos).
+  // Todo el setState vive DENTRO del timeout (asíncrono): nunca sincrónico en el efecto.
+  // El número de serie descarta resultados de consultas obsoletas.
   useEffect(() => {
     const q = consulta.trim();
-    if (!q) {
-      setResultados([]);
-      setBuscando(false);
-      return;
-    }
-    setBuscando(true);
     const serie = ++serieActual.current;
     const t = setTimeout(async () => {
+      if (!q) {
+        setResultados([]);
+        setBuscando(false);
+        return;
+      }
+      setBuscando(true);
       try {
         const res = await buscar(q);
         if (serie === serieActual.current) setResultados(res); // solo si sigue vigente
