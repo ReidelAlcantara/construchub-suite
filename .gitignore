@@ -1,0 +1,48 @@
+# ═══════════════════════════════════════════════════════════════════
+# Ignorados de git — PreconsNav
+# Protege credenciales, dependencias y artefactos de build.
+# ═══════════════════════════════════════════════════════════════════
+
+# ── Credenciales y entornos (NUNCA al repo) ──
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+
+# ── Dependencias ──
+node_modules/
+.pnp
+.pnp.js
+
+# ── Builds y artefactos ──
+.next/
+out/
+dist/
+build/
+.vercel/
+
+# ── Rust / Tauri (escritorio) ──
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# ── Tests y cobertura ──
+coverage/
+*.lcov
+
+# ── Cachés ──
+.eslintcache
+*.tsbuildinfo
+.swc/
+
+# ── Sistema operativo y editores ──
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ── Prisma ──
+prisma/*.db

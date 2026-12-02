@@ -1,0 +1,53 @@
+# ═══════════════════════════════════════════════════════════════════
+# CI de calidad — PreconsNav
+# Ejecuta lint, typecheck, tests y build en cada push y pull request.
+# Se activa cuando exista el código de la app (F1); queda listo desde ya.
+# ═══════════════════════════════════════════════════════════════════
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Permite ejecutarlo manualmente desde la pestaña Actions
+  workflow_dispatch:
+
+jobs:
+  ci:
+    name: Calidad (lint + typecheck + test + build)
+    runs-on: ubuntu-latest
+    # Permisos mínimos: solo lectura del código
+    permissions:
+      contents: read
+    steps:
+      # 1) Descargar el código del repositorio
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2) Instalar Node.js 22 LTS con caché de dependencias npm
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # 3) Instalar dependencias exactas del package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+
+      # 4) Lint: estilo y errores comunes (ESLint)
+      - name: Lint
+        run: npm run lint --if-present
+
+      # 5) Typecheck: TypeScript estricto sin emitir archivos
+      - name: Typecheck
+        run: npm run typecheck --if-present
+
+      # 6) Tests unitarios y de integración (Vitest)
+      - name: Tests
+        run: npm run test --if-present
+
+      # 7) Build de producción de Next.js (verifica que la app compila)
+      - name: Build
+        run: npm run build --if-present

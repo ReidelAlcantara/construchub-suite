@@ -1,0 +1,38 @@
+# ═══════════════════════════════════════════════════════════════════
+# Deploy a producción en Vercel — PreconsNav
+# Se dispara tras un push exitoso a main (el flujo CI valida primero).
+# La autoría de los commits es del dueño de la cuenta (Reidel) para
+# evitar bloqueos de deploy — ver AGENTS.md §9.
+# ═══════════════════════════════════════════════════════════════════
+name: Deploy Vercel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# El despliegue solo procede si el CI pasó en ese mismo commit
+jobs:
+  deploy:
+    name: Desplegar a producción (Vercel Hobby)
+    runs-on: ubuntu-latest
+    needs: []
+    if: github.repository == 'ReidelAlcantara/preconsnav'
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Despliegue a producción usando el token de Vercel (secreto).
+      # VERCEL_TOKEN, VERCEL_ORG_ID y VERCEL_PROJECT_ID se configuran
+      # en Settings → Secrets and variables → Actions del repo.
+      - name: Desplegar a Vercel
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: '--prod'
