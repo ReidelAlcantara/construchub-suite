@@ -1,0 +1,99 @@
+"use client";
+
+/**
+ * Barra superior de la app: marca, navegación principal e interruptor de modo oscuro.
+ * Se oculta en la pantalla de bienvenida (que tiene su propia composición).
+ */
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+export default function BarraSuperior() {
+  const ruta = usePathname();
+  const [oscuro, setOscuro] = useState(false);
+
+  // Leer preferencia guardada o la del sistema (primera visita)
+  useEffect(() => {
+    const guardada = localStorage.getItem("pn-tema");
+    const prefiereOscuro =
+      guardada === "oscuro" ||
+      (guardada === null && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setOscuro(prefiereOscuro);
+  }, []);
+
+  // Aplicar/quitar la clase .dark del documento y persistir la elección
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", oscuro);
+    localStorage.setItem("pn-tema", oscuro ? "oscuro" : "claro");
+  }, [oscuro]);
+
+  // En la bienvenida no se muestra (la pantalla de entrada es limpia)
+  if (ruta === "/") return null;
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--pn-borde)] bg-[var(--pn-superficie)]/95 backdrop-blur">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
+        {/* Marca */}
+        <Link href="/" className="flex min-w-0 shrink items-center gap-2 font-extrabold tracking-tight">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] text-base text-white">
+            🏗️
+          </span>
+          <span className="hidden xs:inline sm:inline">Precons<span className="-ml-1.5 text-[var(--pn-verde-700)]">Nav</span></span>
+        </Link>
+
+        {/* Navegación principal (escritorio) */}
+        <nav className="hidden items-center gap-1 text-sm font-medium sm:flex" aria-label="Principal">
+          <Enlace href="/navegar" ruta={ruta}>Navegar</Enlace>
+          <Enlace href="/buscar" ruta={ruta}>Buscar</Enlace>
+          <Enlace href="/novedades" ruta={ruta}>Novedades</Enlace>
+          <Enlace href="/ajustes" ruta={ruta}>Ajustes</Enlace>
+        </nav>
+
+        {/* Navegación móvil (iconos compactos) + interruptor de tema */}
+        <div className="flex min-w-0 shrink items-center gap-0.5">
+          <nav className="flex shrink items-center gap-0.5 sm:hidden" aria-label="Principal móvil">
+            <Enlace href="/navegar" ruta={ruta} icono>📂</Enlace>
+            <Enlace href="/buscar" ruta={ruta} icono>🔍</Enlace>
+            <Enlace href="/novedades" ruta={ruta} icono>📰</Enlace>
+            <Enlace href="/ajustes" ruta={ruta} icono>⚙️</Enlace>
+          </nav>
+          <button
+            onClick={() => setOscuro((v) => !v)}
+            className="ml-0.5 shrink-0 rounded-lg border border-[var(--pn-borde)] px-2 py-1.5 text-sm hover:bg-[var(--pn-gris-100)]"
+            aria-label={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            title={oscuro ? "Modo claro" : "Modo oscuro"}
+          >
+            {oscuro ? "☀️" : "🌙"}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Enlace de navegación con estado activo (versión texto o icono). */
+function Enlace({
+  href,
+  ruta,
+  children,
+  icono,
+}: {
+  href: string;
+  ruta: string;
+  children: React.ReactNode;
+  icono?: boolean;
+}) {
+  const activo = ruta === href || ruta.startsWith(href + "/");
+  return (
+    <Link
+      href={href}
+      className={`shrink-0 rounded-lg px-2 py-1.5 transition sm:px-3 ${
+        activo
+          ? "bg-[var(--pn-verde-100)] font-bold text-[var(--pn-verde-900)]"
+          : "text-[var(--pn-texto-suave)] hover:bg-[var(--pn-gris-100)]"
+      } ${icono ? "text-base" : ""}`}
+    >
+      {children}
+    </Link>
+  );
+}

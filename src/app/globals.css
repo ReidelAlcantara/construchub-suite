@@ -1,0 +1,111 @@
+/* ═══════════════════════════════════════════════════════════════════
+   PreconsNav — Estilos globales (Tailwind CSS 4, config en CSS)
+   Paleta: verde construcción + ámbar de obra, modo oscuro incluido.
+   ═══════════════════════════════════════════════════════════════════ */
+@import "tailwindcss";
+
+/* ── Tokens de diseño (variables CSS) ── */
+:root {
+  /* Colores base (modo claro) */
+  --pn-verde-900: #14532d;
+  --pn-verde-800: #166534;
+  --pn-verde-700: #15803d;
+  --pn-verde-600: #16a34a;
+  --pn-verde-100: #dcfce7;
+  --pn-verde-50: #f0fdf4;
+  --pn-ambar-600: #d97706;
+  --pn-ambar-100: #fef3c7;
+  --pn-ambar-50: #fffbeb;
+  --pn-gris-900: #111827;
+  --pn-gris-700: #374151;
+  --pn-gris-500: #6b7280;
+  --pn-gris-300: #d1d5db;
+  --pn-gris-100: #f3f4f6;
+  --pn-gris-50: #f9fafb;
+  --pn-blanco: #ffffff;
+  --pn-acento: #ca8a04;
+
+  /* Superficies */
+  --pn-fondo: var(--pn-gris-50);
+  --pn-superficie: var(--pn-blanco);
+  --pn-texto: var(--pn-gris-900);
+  --pn-texto-suave: var(--pn-gris-500);
+  --pn-borde: var(--pn-gris-300);
+}
+
+/* Modo oscuro: activado por la clase .dark en <html> (preferencia del usuario) */
+.dark {
+  --pn-fondo: #0f172a;
+  --pn-superficie: #1e293b;
+  --pn-texto: #f1f5f9;
+  --pn-texto-suave: #94a3b8;
+  --pn-borde: #334155;
+}
+
+/* ── Base ── */
+body {
+  background: var(--pn-fondo);
+  color: var(--pn-texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ── Animaciones de la pantalla de bienvenida ── */
+@keyframes pn-desvanecer {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pn-rotar {
+  to { transform: rotate(360deg); }
+}
+@keyframes pn-progreso {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+@keyframes pn-latido {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* Aparición escalonada de elementos */
+.pn-animar {
+  opacity: 0;
+  animation: pn-desvanecer 0.55s ease-out forwards;
+}
+.pn-animar-1 { animation-delay: 0.08s; }
+.pn-animar-2 { animation-delay: 0.2s; }
+.pn-animar-3 { animation-delay: 0.34s; }
+.pn-animar-4 { animation-delay: 0.5s; }
+
+/* Anillo giratorio de carga */
+.pn-rotor {
+  animation: pn-rotar 1.1s linear infinite;
+}
+
+/* Barra de progreso de carga de la base local */
+.pn-progreso {
+  animation: pn-progreso 1.4s ease-in-out forwards;
+}
+
+/* Latido suave del logo */
+.pn-latido {
+  animation: pn-latido 2.2s ease-in-out infinite;
+}
+
+/* Respeto del modo "reducir movimiento" (accesibilidad) */
+@media (prefers-reduced-motion: reduce) {
+  .pn-animar, .pn-rotor, .pn-progreso, .pn-latido {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ── Scrollbars discretos (estética de app, no de documento web) ── */
+.pn-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.pn-scroll::-webkit-scrollbar-thumb { background: var(--pn-borde); border-radius: 8px; }
+.pn-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ── Marca de agua sutil con el código en las filas ── */
+.pn-codigo {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}

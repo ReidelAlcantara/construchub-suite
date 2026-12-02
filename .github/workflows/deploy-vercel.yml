@@ -1,38 +1,35 @@
 # ═══════════════════════════════════════════════════════════════════
-# Deploy a producción en Vercel — PreconsNav
-# Se dispara tras un push exitoso a main (el flujo CI valida primero).
-# La autoría de los commits es del dueño de la cuenta (Reidel) para
-# evitar bloqueos de deploy — ver AGENTS.md §9.
+# Verificación del deploy en Vercel — PreconsNav
+# El repo está vinculado a Vercel (integración Git): cada push a main
+# dispara el despliegue automáticamente. Este flujo ESPERA a que ese
+# despliegue quede listo y reporta la URL de producción en el resumen
+# de la ejecución (sin duplicar despliegues).
 # ═══════════════════════════════════════════════════════════════════
-name: Deploy Vercel
+name: Verificar deploy Vercel
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# El despliegue solo procede si el CI pasó en ese mismo commit
 jobs:
-  deploy:
-    name: Desplegar a producción (Vercel Hobby)
+  verificar:
+    name: Esperar y verificar el despliegue de producción
     runs-on: ubuntu-latest
-    needs: []
     if: github.repository == 'ReidelAlcantara/preconsnav'
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Esperar despliegue READY (hasta 10 minutos)
+        uses: patrickedqvist/wait-for-vercel-deployment-action@v1.3.2
         with:
-          fetch-depth: 0
+          token: ${{ secrets.VERCEL_TOKEN }}
+          team: ${{ secrets.VERCEL_ORG_ID }}
+          project: ${{ secrets.VERCEL_PROJECT_ID }}
+          timeout-interval: 15   # consultar cada 15 segundos
+          timeout: 600           # máximo 10 minutos
 
-      # Despliegue a producción usando el token de Vercel (secreto).
-      # VERCEL_TOKEN, VERCEL_ORG_ID y VERCEL_PROJECT_ID se configuran
-      # en Settings → Secrets and variables → Actions del repo.
-      - name: Desplegar a Vercel
-        uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          vercel-args: '--prod'
+      - name: Resumen
+        run: |
+          echo "### 🚀 Deploy verificado" >> $GITHUB_STEP_SUMMARY
+          echo "Producción: https://preconsnav.vercel.app" >> $GITHUB_STEP_SUMMARY

@@ -1,21 +1,47 @@
 # Changelog
 
-Todo los cambios notables de este proyecto se documentarán en este archivo.
+Todos los cambios notables de este proyecto se documentarán en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
-## [No publicado]
+## [0.1.0] — 2026-12-02 · Sección 2: Primer MVP funcional (web PWA)
 
-### Añadido — Sección 1: Investigación y Propuesta Técnica (2026-12-02)
+### Añadido
 
-- **Infraestructura del repositorio:** creación del repo privado principal `preconsnav` y del repo público `preconsnav-releases` para los instaladores de escritorio.
-- **Lineamientos de desarrollo** (`AGENTS.md`): autoría de commits (autor: Reidel Alcantara, coautor: GLM 5.3), versionado SemVer, español en comentarios y UI, organización de documentación en `docs/`, reglas de seguridad de credenciales y flujo de trabajo por secciones.
+- **Aplicación web PreconsNav v0.1.0** (Next.js 16 App Router + TypeScript estricto + Tailwind CSS 4):
+  - **Pantalla de bienvenida** moderna con efectos de carga animados (logo con latido, barra de progreso, métricas de la base: renglones / sub grupos / grupos) y estado de preparación de la base local.
+  - **Navegador jerárquico** con el concepto PRECODI modernizado: 4 paneles en cascada en escritorio (Sobre Grupo → Grupo → Sub Grupo → Renglones) y navegación por pasos con migas de pan en móvil.
+  - **Tabla de renglones** con las columnas del listado oficial: Código, Descripción, u/m, C. Directo, MAT, MO, EQ.
+  - **Búsqueda global offline** por código exacto/prefijo (2, 23, 2301, 230101) o texto de la descripción, con resultados enriquecidos con la ruta jerárquica; atajo de teclado `/`.
+  - **Ficha del renglón** con código copiable, unidad de medida, desglose de costos (C. Directo, MAT, MO, EQ, Sin MAT), peso y migas de pan jerárquicas.
+  - **Pantalla Novedades**: changelog del proyecto renderizado dentro de la app (enlazado desde el menú).
+  - **Pantalla Ajustes**: estado de la base local (versión, conteos, secciones), indicador de conexión, fuente de datos y acerca de.
+  - **Modo oscuro** con interruptor en la barra superior (persistido en localStorage + detección del sistema).
+- **Base de datos PRECONS III** (seed v1) cargada en el dispositivo con **IndexedDB vía Dexie** (offline-first): 5 sobre grupos (secciones 01–05), 45 grupos, 241 sub grupos y **2.058 renglones** con costos completos, parseados de los listados oficiales del MICONS.
+- **PWA desde el inicio**: manifest.webmanifest, service worker (estáticos cache-first, páginas network-first con respaldo), iconos 192/512 + favicon generados, instalable en móvil y escritorio.
+- **Pipeline de ingesta reproducible**: parser por coordenadas de los PDF oficiales (`scripts/ingesta/parsear_precons.py`) con validación de invariantes (prefijos jerárquicos, unicidad, total = SinMAT + MAT).
+- **Tests de integridad** (Vitest, 6/6 en verde) sobre el seed publicado.
+
+### Corregido
+
+- Tabla `_meta` de Dexie declarada correctamente en el esquema (v2) para registrar la versión de la base instalada.
+- Desbordamiento horizontal en pantallas de 375 px (barra superior móvil compacta y migas de pan con elipsis).
+- Renderizado del changelog en la app con formato real (negritas, enlaces, código inline) en lugar de Markdown crudo.
+- Búsqueda: descarte de resultados de consultas obsoletas (número de serie) para evitar el estado "Buscando…" colgado.
+
+## [Sección 1] — 2026-12-02: Investigación y Propuesta Técnica
+
+### Añadido
+
+- **Infraestructura del repositorio:** repo privado principal `preconsnav` + repo público `preconsnav-releases` para instaladores de escritorio.
+- **Lineamientos de desarrollo** (`AGENTS.md`): autoría de commits (autor: Reidel Alcantara, coautor: GLM 5.3), versionado SemVer, español en comentarios y UI, organización de documentación en `docs/`, seguridad de credenciales y flujo por secciones.
 - **Investigación de dominio** (`docs/investigacion/`):
   - Análisis de las 3 capturas del software PRECODI: estructura jerárquica de 4 paneles sincronizados (Sobre Grupo → Grupo → SubGrupo → Renglón) con columnas Código, Descripción, u/m, C. Directo, C.M, C.H, C.E.
   - Investigación PRECONS III: Resolución 173/2025 (MICONS) + Resolución 153/2025 (MFP), Gaceta Oficial No. 45 del 12/05/2025; deroga Res. 38/2021 y 104/2021 (PRECONS II); utilidad máx. 15 % sobre costos y gastos; tarifas de mano de obra hasta 5 veces las vigentes; vigencia desde julio de 2025.
-- **Propuesta Técnica completa** (`docs/propuesta-tecnica/PROPUESTA_TECNICA.md`): visión, alcance por fases, arquitectura multiplataforma (un solo repo), stack detallado, modelo de datos PRECONS III, estrategia offline-first + sincronización, CI/CD y plan de releases.
+- **Propuesta Técnica completa** (`docs/propuesta-tecnica/`): visión, alcance por fases, arquitectura multiplataforma (un solo repo), stack detallado, modelo de datos PRECONS III, estrategia offline-first + sincronización, CI/CD y plan de releases — con 4 ADRs, diagrama de arquitectura y PDF.
 - **Biblia del proyecto** (`docs/Estado de Desarrollo.md`): registro completo de la Sección 1.
-- Diagrama de arquitectura del sistema.
+- **Flujos de trabajo automatizados** previstos y documentados (`docs/flujos-trabajo/`); `ci.yml` y `deploy-vercel.yml` listos en `.github/workflows/`.
 
-[No publicado]: https://github.com/ReidelAlcantara/preconsnav
+[0.1.0]: https://github.com/ReidelAlcantara/preconsnav/releases/tag/v0.1.0
+[Sección 1]: https://github.com/ReidelAlcantara/preconsnav

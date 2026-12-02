@@ -1,74 +1,84 @@
 # PreconsNav 🏗️
 
-> **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en una jerarquía clara — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos manualmente.
+> **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en la jerarquía clásica — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos del PRECONS manualmente.
 
-**Estado del proyecto:** Sección 1 — Investigación y Propuesta Técnica (en curso). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md) para el registro completo.
+**Estado:** `v0.1.0` — MVP web PWA funcional con las secciones 01–05 cargadas (2.058 renglones). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
 
-## ¿Por qué PreconsNav?
+## ¿Qué puede hacer hoy (v0.1.0)?
 
-El PRECONS III es obligatorio desde 2025 para todas las personas jurídicas y naturales vinculadas a procesos constructivos con entidades estatales en Cuba. Los presupuestistas hoy navegan las tablas oficiales (PDF por sobregrupo, hojas de cálculo o el viejo PRECODI descontinuado) de forma manual, sin búsqueda moderna, sin funcionamiento sin conexión y sin una experiencia móvil decente. PreconsNav trae esa experiencia al siglo XXI:
-
-- 🔍 **Búsqueda instantánea** por código, descripción o palabras clave, con filtros por jerarquía.
-- 📂 **Navegación jerárquica** fiel al concepto PRECODI: Sobre Grupo → Grupo → Sub Grupo → Renglón (código, descripción, u/m, C. Directo, C.M, C.H, C.E).
-- 📴 **Offline-first**: la base de datos PRECONS III vive en el dispositivo (IndexedDB/SQLite); la app funciona sin red desde el primer arranque.
-- 🔄 **Sincronización inteligente**: cuando hay red, descarga actualizaciones de la base (diffs versionados) sin interrumpir al usuario.
-- 📱 **Multiplataforma con un solo código**: Web PWA instalable + Mini App de Telegram + Escritorio Windows (Tauri 2).
+- 🔍 **Búsqueda instantánea offline** por código exacto, prefijo o texto de la descripción, con la ruta jerárquica en cada resultado.
+- 📂 **Navegación jerárquica tipo PRECODI**: Sobre Grupo → Grupo → Sub Grupo → Renglón (4 paneles en escritorio, pasos con migas de pan en móvil).
+- 🧾 **Ficha del renglón** con costos completos: C. Directo, MAT, MO, EQ, Sin MAT, unidad de medida y código copiable.
+- 📴 **Offline-first real**: la base (2.058 renglones de las secciones 01–05) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
+- 📱 **PWA instalable** en móvil y escritorio (manifest + service worker).
+- 🌙 Modo oscuro, pantalla de bienvenida animada, changelog dentro de la app y ajustes con estado de la base.
 
 ## Plataformas
 
 | Plataforma | Tecnología | Estado |
 |---|---|---|
-| Web (PWA desde el inicio) | Next.js 16 (App Router) + PWA | Planificada (Fase 1) |
-| Mini App de Telegram | Telegram Mini Apps SDK sobre el mismo frontend | Planificada |
-| Escritorio Windows | Tauri 2.0+ ( WebView2) | Planificada |
+| Web (PWA) | Next.js 16 (App Router) + Tailwind CSS 4 + Dexie (IndexedDB) | ✅ **v0.1.0 operativa** |
+| Escritorio Windows | Tauri 2.0+ (WebView2, SQLite, auto-update) | Planificada (F3) |
+| Mini App de Telegram | Telegram Mini Apps SDK sobre el mismo frontend | Planificada (F4) |
 
-## Stack tecnológico (propuesta — detalle en `docs/propuesta-tecnica/`)
+## Stack
 
 - **Framework:** Next.js 16 (App Router, TypeScript estricto)
-- **UI:** Tailwind CSS 4 + shadcn/ui (componentes accesibles y ligeros)
-- **Datos locales:** IndexedDB vía Dexie.js (web/PWA/Telegram) con capa adaptadora SQLite (Tauri) — patrón Repository para un solo código de dominio
-- **Datos remotos:** Neon (PostgreSQL plan gratuito) vía Next.js API/Server Actions
-- **ORM:** Prisma (Neon) con seeds versionados del PRECONS III
-- **Sincronización:** cola de descargas con detección de red (online/offline events) + versionado de paquetes de datos
+- **UI:** Tailwind CSS 4 (config en CSS) + componentes propios accesibles
+- **Datos locales:** IndexedDB vía Dexie.js con seed empaquetado (`public/data/precons.json`)
+- **Datos remotos (futuro):** Neon PostgreSQL + Prisma con sincronización por diffs versionados
 - **Hosting:** Vercel (plan Hobby)
-- **Escritorio:** Tauri 2.0+ empaquetando el mismo frontend Next.js (salida estática para Tauri + servidor ligero cuando corresponda)
-- **CI/CD:** GitHub Actions (lint/test/build, deploy Vercel, releases de escritorio)
+- **Tests:** Vitest (integridad de la base: prefijos, unicidad, sumas)
 
 ## Estructura del repositorio
 
 ```
 preconsnav/
-├── AGENTS.md                  ← Lineamientos de desarrollo del proyecto
-├── README.md                  ← Este archivo
-├── CHANGELOG.md               ← Registro de versiones (enlazado desde la app)
-├── docs/
-│   ├── Estado de Desarrollo.md   ← Biblia del proyecto: registro de cada interacción
-│   ├── investigacion/            ← Análisis de PRECODI, PRECONS III, contexto
-│   ├── propuesta-tecnica/        ← Propuesta técnica completa y ADRs
-│   └── flujos-trabajo/           ← Documentación de los GitHub Actions
-└── (código de la app: src/, src-tauri/, public/ — llega en la Fase 1 de desarrollo)
+├── AGENTS.md               ← Lineamientos de desarrollo del proyecto
+├── CHANGELOG.md            ← Registro de versiones (renderizado en la app: pantalla Novedades)
+├── docs/                   ← Toda la documentación de desarrollo
+│   ├── Estado de Desarrollo.md  ← Biblia del proyecto (registro de cada sección)
+│   ├── investigacion/           ← PRECODI, PRECONS III, contexto
+│   ├── propuesta-tecnica/       ← Propuesta, ADRs, diagrama, PDF
+│   └── flujos-trabajo/          ← Documentación de los GitHub Actions
+├── src/                    ← Código de la app (App Router)
+│   ├── app/                ← Rutas: /, /navegar, /buscar, /renglon/[codigo], /novedades, /ajustes
+│   ├── components/         ← Bienvenida, navegador, buscador, ficha, barra superior…
+│   └── lib/                ← Dominio: tipos, base Dexie, búsqueda, changelog, markdown
+├── public/data/precons.json ← Seed de la base PRECONS III (secciones 01–05)
+├── tests/                  ← Tests de integridad (Vitest)
+└── .github/workflows/      ← CI y deploy
 ```
 
-## Desarrollo (cuando exista código)
+## Desarrollo
 
 ```bash
 npm install        # instalar dependencias
-npm run dev        # servidor de desarrollo (web)
-npm run tauri dev  # app de escritorio (requiere Rust + Tauri CLI)
+npm run dev        # servidor de desarrollo (http://localhost:3000)
+npm test           # tests de integridad de la base
+npm run typecheck  # TypeScript estricto
+npm run build      # build de producción
 ```
+
+## Actualización de la base de datos PRECONS
+
+Los listados oficiales (PDF por sección) se procesan con el parser por coordenadas
+`scripts/ingesta/parsear_precons.py` (en el entorno de desarrollo), que genera el seed
+`public/data/precons.json` validando las invariantes del dominio (jerarquía de prefijos,
+unicidad de códigos y sumas de costos). Cada actualización bump `versionBase` del seed.
 
 ## Descargas
 
-Los instaladores de escritorio (Windows) y paquetes web se publican en el repo público de releases: **[ReidelAlcantara/preconsnav-releases](https://github.com/ReidelAlcantara/preconsnav-releases)**.
+Los instaladores de escritorio (Windows) se publican en el repo público: **[ReidelAlcantara/preconsnav-releases](https://github.com/ReidelAlcantara/preconsnav-releases)** (primera release llegará con la Fase 3).
 
 ## Autores
 
 - **Reidel Alcantara Castellano** — orquestador del proyecto y dueño del producto ([@ReidelAlcantara](https://github.com/ReidelAlcantara))
-- **GLM 5.3** — agente de desarrollo (z.ai) — toda la técnica y el código
+- **GLM 5.3** (z.ai) — agente de desarrollo: toda la técnica y el código
 
 ## Licencia
 
-MIT (ver `LICENSE` cuando se añada el código).
+MIT (ver `LICENSE` cuando se añada).
 
 ---
 

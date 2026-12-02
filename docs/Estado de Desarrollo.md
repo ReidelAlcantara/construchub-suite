@@ -81,3 +81,59 @@ Detalle y fuentes en `docs/investigacion/INVESTIGACION_PRECONS_III.md`. Síntesi
 ---
 
 *Próxima entrada: Sección 2 — Scaffolding y MVP web PWA.*
+
+---
+
+## Sección 2 — Primer MVP funcional (web PWA v0.1.0)
+
+- **Fecha:** 2026-12-02
+- **Orquestador:** Reidel Alcantara Castellano
+- **Agente de desarrollo:** GLM 5.3 (z.ai)
+- **Aportes del orquestador:** 5 primeros listados oficiales PRECONS III en PDF (secciones 01–05) + aprobación del nombre **PreconsNav**.
+
+### 2.1 Ingesta de datos (los 5 PDF oficiales)
+
+- Análisis geométrico de los PDFs (PyMuPDF): texto extraíble, columnas numéricas alineadas a la derecha con bordes x1 estables (Total≈382.5, SinMAT≈424.5, MAT≈463.5, MO≈499.5, EQ≈532.5, Peso≈568.5), jerarquía por longitud de código (2/3/4 = niveles, 5-7 = renglón) y descripciones multilínea.
+- Parser por coordenadas (`scripts/ingesta/parsear_precons.py`) con: agrupación de palabras en líneas visuales (cubetas de 2.5 pt), clasificación por zonas horizontales, descarte de encabezados repetidos y validación de invariantes.
+- **Resultados (seed v1, `public/data/precons.json`, 444 KB):**
+  - Sección 01 (Movimiento de tierra): 9 grupos, 54 subgrupos, **653 renglones**
+  - Sección 02 (Cimentaciones especiales): 8 grupos, 31 subgrupos, **172 renglones**
+  - Sección 03 (Ladrillos, bloques y paneles): 9 grupos, 52 subgrupos, **490 renglones**
+  - Sección 04 (Hormigón fundido in situ): 10 grupos, 59 subgrupos, **217 renglones**
+  - Sección 05 (Izaje de prefabricados): 9 grupos, 45 subgrupos, **526 renglones**
+  - **TOTAL: 5 sobregrupos, 45 grupos, 241 subgrupos, 2.058 renglones**
+- **Validación:** 0 códigos duplicados; 100 % de prefijos jerárquicos correctos; `total = sinMat + mat` en el 100 % de las filas; 19 filas con `sinMat ≠ mo+eq` por redondeo del propio PDF oficial (diferencias ≤ 0.09, valores fuente conservados fielmente); 0 renglones sin unidad de medida.
+
+### 2.2 Aplicación (v0.1.0)
+
+- **Stack:** Next.js 16 (App Router) + TypeScript estricto + Tailwind CSS 4 + Dexie.js (IndexedDB) + Vitest. Sin dependencias externas de UI (componentes propios ligeros, presupuesto de red mínimo para Cuba).
+- **Pantallas:** bienvenida animada (métricas de la base + estados de carga con reintento), navegador jerárquico (4 paneles en escritorio / pasos con migas de pan en móvil), búsqueda global offline (código/prefijo/texto, atajo `/`), ficha del renglón (código copiable, costos MAT/MO/EQ/Total/SinMAT, peso, migas navegables), novedades (changelog renderizado), ajustes (estado de la base, versión, conexión, fuente).
+- **PWA:** manifest + service worker (estáticos cache-first, páginas network-first con respaldo) + iconos 192/512/favicon generados.
+- **Modo oscuro** persistente + detección del sistema; accesibilidad (aria-labels, foco, `prefers-reduced-motion`).
+
+### 2.3 Bugs encontrados y corregidos en la sesión
+
+1. `Table _meta does not exist` — la tabla interna de versión no estaba declarada en el esquema Dexie (v2 añadida; nota: en Dexie `stores({tabla: null})` ELIMINA la tabla, no significa "sin índices").
+2. Markdown crudo en Novedades — parser propio mejorado (negritas, enlaces, código inline).
+3. Desbordamiento horizontal en 375 px — barra superior móvil compactada + migas con elipsis; verificado `scrollWidth <= clientWidth` en todas las rutas.
+4. Estado "Buscando…" potencialmente colgado — descarte de resultados obsoletos por número de serie.
+
+### 2.4 Verificación (evidencia)
+
+- Typecheck: 0 errores. Build de producción: ✓ (7 rutas). Tests Vitest: **6/6**.
+- Pruebas funcionales Playwright: carga de base ✓, navegación en cascada ✓ (01 → 011 → 0111), búsqueda "hormigon" → **60 resultados en < 500 ms** ✓, ficha 011111 ✓, overflow horizontal = False en todas las rutas a 375 px ✓.
+- Verificación visual con IA (9 capturas, escritorio + móvil): **LISTO PARA DESPLEGAR** (migas con elipsis, tabla alineada, métricas correctas).
+
+### 2.5 Pendientes para la Sección 3
+
+- [ ] Orquestador: enviar las próximas secciones PRECONS III (de 5 en 5) para ampliar la base.
+- [ ] Deploy en Vercel (proyecto + secretos + dominio) y verificación del flujo CI → deploy automático.
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+
+### 2.6 Registro técnico
+
+- Versión: **0.1.0** (SemVer; primer MVP funcional).
+- Commits de la sección: `feat(app): MVP v0.1.0 — web PWA con datos de las secciones 01-05`.
+- Base: seed v1 (secciones 01–05, 2.058 renglones). El parser queda listo para regenerar el seed con nuevas secciones (bump de `versionBase`).
+
