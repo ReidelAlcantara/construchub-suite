@@ -1,9 +1,9 @@
 # ═══════════════════════════════════════════════════════════════════
 # Verificación del deploy en Vercel — PreconsNav
 # El repo está vinculado a Vercel (integración Git): cada push a main
-# dispara el despliegue automáticamente. Este flujo ESPERA a que ese
-# despliegue quede listo y reporta la URL de producción en el resumen
-# de la ejecución (sin duplicar despliegues).
+# despliega automáticamente. Este flujo consulta la API de Vercel hasta
+# que el despliegue del commit quede READY y reporta la URL de producción
+# (sin dependencias de actions de terceros).
 # ═══════════════════════════════════════════════════════════════════
 name: Verificar deploy Vercel
 
@@ -20,16 +20,32 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Esperar despliegue READY (hasta 10 minutos)
-        uses: patrickedqvist/wait-for-vercel-deployment-action@v1.3.2
-        with:
-          token: ${{ secrets.VERCEL_TOKEN }}
-          team: ${{ secrets.VERCEL_ORG_ID }}
-          project: ${{ secrets.VERCEL_PROJECT_ID }}
-          timeout-interval: 15   # consultar cada 15 segundos
-          timeout: 600           # máximo 10 minutos
-
-      - name: Resumen
+      - name: Esperar despliegue READY (hasta 10 min)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          TEAM_ID: ${{ secrets.VERCEL_ORG_ID }}
+          SHA: ${{ github.sha }}
         run: |
-          echo "### 🚀 Deploy verificado" >> $GITHUB_STEP_SUMMARY
-          echo "Producción: https://preconsnav.vercel.app" >> $GITHUB_STEP_SUMMARY
+          echo "Esperando el despliegue de $SHA…"
+          for i in $(seq 1 40); do
+            RESP=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v6/deployments?projectId=$PROJECT_ID&teamId=$TEAM_ID&limit=10")
+            ESTADO=$(echo "$RESP" | jq -r \
+              ".deployments[] | select(.meta.githubCommitSha == \"$SHA\") | .readyState" | head -n1)
+            URL=$(echo "$RESP" | jq -r \
+              ".deployments[] | select(.meta.githubCommitSha == \"$SHA\") | .url" | head -n1)
+            if [ "$ESTADO" = "READY" ]; then
+              echo "### 🚀 Deploy verificado" >> $GITHUB_STEP_SUMMARY
+              echo "Producción: https://$URL" >> $GITHUB_STEP_SUMMARY
+              echo "READY: https://$URL"
+              exit 0
+            fi
+            if [ "$ESTADO" = "ERROR" ] || [ "$ESTADO" = "CANCELED" ]; then
+              echo "El despliegue terminó en $ESTADO" >&2
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "Timeout esperando el despliegue" >&2
+          exit 1
