@@ -1,6 +1,6 @@
 {
   "generado": "2026-12-03",
-  "versionBase": 35,
+  "versionBase": 39,
   "secciones": [
     {
       "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
@@ -385,6 +385,50 @@
       "renglones": 864,
       "paginas": 44,
       "sha256": "88f6b254a9f3e56d",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 42 PLANTA EXTERIOR.pdf",
+      "seccion": "42",
+      "nombre": "PLANTA EXTERIOR",
+      "grupos": 7,
+      "subGrupos": 49,
+      "renglones": 1076,
+      "paginas": 36,
+      "sha256": "db38f9e43a014b89",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 43 TELECOMUNICACIONES.pdf",
+      "seccion": "43",
+      "nombre": "TELECOMUNICACIONES",
+      "grupos": 9,
+      "subGrupos": 50,
+      "renglones": 478,
+      "paginas": 14,
+      "sha256": "1b7362e981e3321b",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 44 PLANTA EXTERIOR DE RADIOCOMUNICACIONES.pdf",
+      "seccion": "44",
+      "nombre": "PLANTA EXTERIOR DE RADIOCOMUNICACIONES",
+      "grupos": 9,
+      "subGrupos": 32,
+      "renglones": 307,
+      "paginas": 9,
+      "sha256": "1fabc5604ca8477c",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 45 CABLE COAXIAL.pdf",
+      "seccion": "45",
+      "nombre": "CABLE COAXIAL",
+      "grupos": 5,
+      "subGrupos": 15,
+      "renglones": 81,
+      "paginas": 3,
+      "sha256": "c98e8fa057b99767",
       "errores": []
     }
   ]

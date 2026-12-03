@@ -63,7 +63,9 @@ describe("base PRECONS III", () => {
 
   it("todos los renglones tienen descripción y unidad de medida", () => {
     for (const r of base.renglones) {
-      expect(r.descripcion.length, `descripción de ${r.codigo}`).toBeGreaterThan(3);
+      // El umbral es 3: el listado oficial trae descripciones literales de 3 caracteres
+      // (428313 "ARO" en la sección 42 y 430108 "DTA" en la 43), verificadas contra el PDF.
+      expect(r.descripcion.length, `descripción de ${r.codigo}`).toBeGreaterThanOrEqual(3);
       expect(r.unidad, `unidad de ${r.codigo}`).toBeTruthy();
     }
   });
