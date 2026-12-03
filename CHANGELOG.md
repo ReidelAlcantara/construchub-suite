@@ -5,6 +5,19 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.8.0] — 2026-12-03 · Sección 9: tanda 42–45 — entran las telecomunicaciones (39 secciones)
+
+### Añadido
+
+- **Secciones 42–45**: Planta Exterior (42, 1.076 renglones), Telecomunicaciones (43, 478), Planta Exterior de Radiocomunicaciones (44, 307) y Cable Coaxial (45, 81). La base pasa de 14.905 a **16.847 renglones** (328 grupos, 1.583 sub grupos) — **seed v39**. Verificación: 0 filas sin costo/unidad + spot-check literal contra el PDF (un renglón al azar por sección más primero/medio/último de cada una — 16/16 exactos en números y unidad).
+- **Aclarado el salto 36–41**: la numeración del PRECONS III no es continua; tras la sección 35 (Vías y Puentes Ferroviarios) el listado oficial del MICONS salta directamente a la 42 (Planta Exterior), y tras la 45 sigue el registro de cierre (99). Las secciones 36–41 no existen en el listado oficial (coincide con las capturas de PRECODI de la investigación inicial). Por eso la versión de la base es **v39** y no v45: la regla "versión = número de secciones cargadas" se mantiene.
+- Particularidad de la tanda: son secciones de instalación (telecomunicaciones) mayormente de mano de obra/equipo; MAT = 0,00 en 1.933 de las 1.942 filas nuevas es literal del documento oficial (verificado contra el PDF crudo); solo 9 renglones de la sección 42 traen materiales y peso (p. ej. 422458 → 100 m, total 5.079,05 = 5.019,99 MAT + 59,06 MO).
+
+### Corregido
+
+- Test de integridad: el umbral de longitud de descripción (> 3 caracteres) excluía dos descripciones literales de 3 del listado oficial (428313 "ARO" en la sección 42 y 430108 "DTA" en la 43, ambas verificadas contra el PDF crudo); ahora es ≥ 3, con comentario que lo justifica.
+- Aclarada una errata histórica de los registros (sin impacto en los datos, que siempre estuvieron bien): la tabla de la tanda 11–15 en la biblia y este changelog (v0.4.0) consignaban "Aislamientos 343 / Cubiertas 567" renglones; el desglose real siempre fue 708 y 245 (el total de la tanda, 2.107, y todas las semillas siempre fueron correctos).
+
 ## [0.7.0] — 2026-12-03 · Sección 8: tanda 26–35 — la base llega a 35 secciones
 
 ### Añadido

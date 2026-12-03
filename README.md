@@ -2,14 +2,14 @@
 
 > **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en la jerarquía clásica — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos del PRECONS manualmente.
 
-**Estado:** `v0.7.0` — PWA funcional con **35 secciones del PRECONS III** (14.905 renglones) y rediseño premium (glassmorphism, contraste WCAG AA). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
+**Estado:** `v0.8.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones) y rediseño premium (glassmorphism, contraste WCAG AA). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
 
 ## ¿Qué puede hacer hoy (v0.1.0)?
 
 - 🔍 **Búsqueda instantánea offline** por código exacto, prefijo o texto de la descripción, con la ruta jerárquica en cada resultado.
 - 📂 **Navegación jerárquica tipo PRECODI**: Sobre Grupo → Grupo → Sub Grupo → Renglón (4 paneles en escritorio, pasos con migas de pan en móvil).
 - 🧾 **Ficha del renglón** con costos completos: C. Directo, MAT, MO, EQ, Sin MAT, unidad de medida y código copiable.
-- 📴 **Offline-first real**: la base (14.905 renglones de las 35 secciones) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
+- 📴 **Offline-first real**: la base (16.847 renglones de las 39 secciones) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
 - 📱 **PWA instalable** en móvil y escritorio (manifest + service worker).
 - 🌙 Modo oscuro, pantalla de bienvenida animada, changelog dentro de la app y ajustes con estado de la base.
 

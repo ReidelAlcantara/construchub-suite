@@ -395,3 +395,79 @@ la tanda más grande hasta ahora: 140 páginas de PDF), con sus tokens de secci�
 
 - Versión: **0.7.0**. Commits: ingesta v35 (datos + textos + docs, ver git log).
 - Base: seed **v35** — 14.905 renglones, 35 secciones del PRECONS III (sigue abierto).
+
+
+## Sección 9 — Tanda 42–45: entran las telecomunicaciones (v0.8.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador entrega 4 listados nuevos — las secciones de
+telecomunicaciones (42–45) — y aclara que el salto 36–41 es normal: esas secciones no
+existen en el listado oficial.*
+
+### 9.1 El salto 36–41: por qué esas secciones no existen
+
+- La numeración del PRECONS III **no es continua**: tras la sección 35 (Vías y Puentes
+  Ferroviarios) el listado oficial del MICONS salta directamente a la 42 (Planta Exterior),
+  y tras la 45 (Cable Coaxial) el siguiente sobre grupo es el 99 (registro de cierre).
+  Lo confirman las capturas de PRECODI analizadas en la Sección 1 (tabla de los 46 sobre
+  grupos en `docs/investigacion/ANALISIS_PRECODI.md`): ahí tampoco hay 36–41.
+- Consecuencia de versionado: la base pasa de v35 a **v39** (35 + 4 secciones), NO a v45;
+  la regla "versionBase = número de secciones cargadas" se mantiene intacta.
+
+### 9.2 Ingesta de las secciones 42–45
+
+| Sección | Nombre | Grupos | Sub G. | Renglones | Págs |
+|---|---|---|---|---:|---:|
+| 42 | PLANTA EXTERIOR | 7 | 49 | 1.076 | 36 |
+| 43 | TELECOMUNICACIONES | 9 | 50 | 478 | 14 |
+| 44 | PLANTA EXTERIOR DE RADIOCOMUNICACIONES | 9 | 32 | 307 | 9 |
+| 45 | CABLE COAXIAL | 5 | 15 | 81 | 3 |
+
+- Ingesta limpia a la primera (los 4 PDF traen capa de texto, verificado antes de copiar).
+  Inspección de las 1.942 filas nuevas: **0 sin costo, 0 sin unidad, 0 sin MAT/MO/EQ**.
+  Unidades: `u` (1.745), `m` (170), `km` (13), `100 m` (8, legítima del PRECONS), `kg` (6).
+- **Spot-check ampliado**: un renglón al azar por sección (4/4 exactos) más el primer,
+  el del medio y el último renglón de cada sección nueva contra la línea cruda del PDF —
+  **16/16 literales** en números y unidad (p. ej. 451111 → km, 23.324,51 = 1.095,44 MO +
+  22.229,00 EQ; 422458 → 100 m, 5.079,05 = 5.019,99 MAT + 59,06 MO, peso 210).
+- Particularidad de la tanda (telecomunicaciones): son mayoritariamente mano de
+  obra/equipo de instalación; MAT = 0,00 en 1.933 de las 1.942 filas es literal del
+  documento oficial (verificado contra el PDF crudo); solo 9 renglones de la sección 42
+  traen materiales y peso.
+- **Ajuste de la invariante de descripción del test de integridad**: el umbral era
+  "descripción > 3 caracteres", pero el listado oficial trae dos literales de 3
+  (428313 `ARO` en la sección 42 y 430108 `DTA` en la 43, ambos verificados contra
+  el PDF crudo). Se baja a `>= 3` con comentario en el test; mismo criterio de
+  fidelidad al documento oficial de tandas anteriores (unidades truncadas, `m3/m.`, `1`).
+- **Errata histórica aclarada (los datos siempre estuvieron bien)**: la tabla de la
+  Sección 5.1 y el changelog v0.4.0 consignan "Aislamientos (11): 343 renglones /
+  Cubiertas (12): 567", pero el desglose real siempre fue **11 → 708 y 12 → 245**
+  (verificado en el `estado.json` del propio commit de la tanda 11–15; los PDF nunca
+  cambiaron y el parser tampoco desde v10). El total de esa tanda (2.107) y todas las
+  semillas siempre fueron correctos. No se reescribe el registro histórico; queda la
+  aclaración aquí.
+
+### 9.3 Textos de la app y documentación
+
+- Ajustes: enumeración de secciones ampliada a 39 (añadidos planta exterior,
+  telecomunicaciones, planta exterior de radiocomunicaciones y cable coaxial); el conteo
+  "N secciones (PRECONS III)" sigue siendo dinámico desde la base instalada.
+- README: v0.8.0, 39 secciones / 16.847 renglones. CHANGELOG: entrada [0.8.0] con el
+  hallazgo del salto 36–41 y la aclaración de la errata de la tanda 11–15.
+
+### 9.4 Verificación
+
+- lint 0 errores (1 warning preexistente de `eslint.config.mjs`, ajeno a esta tanda) ·
+  tests **6/6** (tras el ajuste del umbral de descripción, ver 9.2) · typecheck OK ·
+  build ✓ (7 rutas).
+
+### 9.5 Pendientes para la Sección 10
+
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+- [ ] Si MICONS publicara más secciones (36–41 u otras), se incorporan con el mismo flujo.
+
+### 9.6 Registro técnico
+
+- Versión: **0.8.0**. Commits: ingesta v39 (datos) + textos/ajustes/docs (ver git log).
+- Base: seed **v39** — 16.847 renglones, 39 secciones del PRECONS III (01–35 + 42–45; el
+  salto 36–41 es del propio listado oficial).
