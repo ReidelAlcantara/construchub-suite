@@ -3,6 +3,7 @@ import "./globals.css";
 import { ProveedorBase } from "@/components/proveedor-base";
 import BarraSuperior from "@/components/barra-superior";
 import RegistroSW from "@/components/registro-sw";
+import Sincronizador from "@/components/sincronizador";
 
 /** Metadatos de la PWA (nombre, colores, manifest). */
 export const metadata: Metadata = {
@@ -41,6 +42,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ProveedorBase>
           <BarraSuperior />
           <main>{children}</main>
+          {/* Sincronización por diffs: verifica novedades cuando hay red (F2) */}
+          <Sincronizador />
         </ProveedorBase>
       </body>
     </html>

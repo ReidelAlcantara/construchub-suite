@@ -1,0 +1,97 @@
+// Esquema de la fuente de verdad del PRECONS III (Neon PostgreSQL).
+// Fiel al modelo aprobado en la propuesta técnica (§4) y a los tipos del cliente
+// (src/lib/tipos.ts): mismos nombres de campos para que los diffs de /api/sync
+// se apliquen 1:1 en IndexedDB/SQLite.
+//
+// versionBase: versión del paquete de datos en la que el registro entró o cambió
+// por última vez (base de la sincronización por diffs: GET /api/sync?desde=N).
+// activo: marcador de baja (tombstone) — un registro que desaparece del listado
+// oficial no se borra: se marca activo=false con bump de versión para que los
+// clientes reciban la eliminación en su diff.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // La URL de conexión ya NO vive en el schema (Prisma 7): se configura en
+  // prisma.config.ts (datasource.url, variable DATABASE_URL) para el CLI y en
+  // src/lib/servidor/db.ts (adapter) para el runtime de las API routes.
+}
+
+// Sobre Grupo: gran especialidad de obra (2 dígitos, p. ej. 42 PLANTA EXTERIOR).
+model SobreGrupo {
+  codigo      String  @id
+  descripcion String
+  orden       Int // orden de listado oficial (índice en el seed)
+  versionBase Int
+  activo      Boolean @default(true)
+
+  grupos Grupo[]
+
+  @@index([versionBase])
+}
+
+// Grupo: subdivisión del Sobre Grupo (3 dígitos, hereda el prefijo del padre).
+model Grupo {
+  codigo       String  @id
+  descripcion  String
+  sobreGrupoId String
+  versionBase  Int
+  activo       Boolean @default(true)
+
+  sobreGrupo SobreGrupo @relation(fields: [sobreGrupoId], references: [codigo])
+  subGrupos SubGrupo[]
+
+  @@index([versionBase])
+  @@index([sobreGrupoId])
+}
+
+// Sub Grupo: subdivisión del Grupo (4 dígitos, hereda el prefijo del padre).
+model SubGrupo {
+  codigo      String  @id
+  descripcion String
+  grupoId     String
+  versionBase Int
+  activo      Boolean @default(true)
+
+  grupo      Grupo      @relation(fields: [grupoId], references: [codigo])
+  renglones  Renglon[]
+
+  @@index([versionBase])
+  @@index([grupoId])
+}
+
+// Renglón constructivo con costos por componente (en CUP). Decimal(12,4).
+model Renglon {
+  codigo      String  @id // 5–7 dígitos, hereda el prefijo del Sub Grupo
+  descripcion String
+  unidad      String? // u/m del listado oficial (m2, m3, u, km, 100 m…)
+  total       Decimal? @db.Decimal(12, 4) // Costo Directo Total
+  sinMat      Decimal? @db.Decimal(12, 4) // Costo sin materiales (MO + EQ)
+  mat         Decimal? @db.Decimal(12, 4) // Materiales (C.M)
+  mo          Decimal? @db.Decimal(12, 4) // Mano de Obra (C.H)
+  eq          Decimal? @db.Decimal(12, 4) // Equipo (C.E)
+  peso        Decimal? @db.Decimal(12, 4) // Peso en kg
+  subGrupoId  String
+  versionBase Int
+  activo      Boolean @default(true)
+
+  subGrupo SubGrupo @relation(fields: [subGrupoId], references: [codigo])
+
+  @@index([versionBase])
+  @@index([subGrupoId])
+  @@index([descripcion])
+}
+
+// Registro de cada versión publicada de la base (para /api/meta y auditoría).
+model VersionBase {
+  version     Int      @id
+  fecha       DateTime
+  descripcion String // p. ej. "Secciones 42–45: entran las telecomunicaciones"
+  sha256      String @unique // hash del paquete completo (public/data/precons.json)
+
+  @@index([fecha])
+}

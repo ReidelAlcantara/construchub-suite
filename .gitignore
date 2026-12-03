@@ -46,3 +46,5 @@ Thumbs.db
 
 # ── Prisma ──
 prisma/*.db
+# Cliente Prisma generado (lo recrea `prisma generate` en cada build; jamás al repo)
+src/generated/

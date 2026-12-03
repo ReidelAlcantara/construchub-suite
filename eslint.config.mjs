@@ -5,7 +5,8 @@ import next from "eslint-config-next";
 export default [
   {
     // Archivos generados y seed de datos no se lintean
-    ignores: ["node_modules/**", ".next/**", "public/data/**"],
+    // (src/generated/** = cliente Prisma generado con `prisma generate`)
+    ignores: ["node_modules/**", ".next/**", "public/data/**", "src/generated/**"],
   },
   ...next,
 ];

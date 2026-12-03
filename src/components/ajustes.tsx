@@ -7,11 +7,16 @@
 import { useEffect, useState } from "react";
 import { useBase } from "./proveedor-base";
 import { contarBase, db } from "@/lib/db";
+import { LS_ULTIMA } from "@/lib/sync";
 
 export function Ajustes() {
   const { versionBase } = useBase();
   const [conteos, setConteos] = useState<{ renglones: number; subGrupos: number; grupos: number; secciones: number } | null>(null);
   const [online, setOnline] = useState(true);
+  // Sincronización por diffs (F2): verificación manual de novedades del servidor
+  const [buscando, setBuscando] = useState(false);
+  const [mensajeSync, setMensajeSync] = useState<string | null>(null);
+  const [ultimaVerif, setUltimaVerif] = useState<number | null>(null);
 
   useEffect(() => {
     contarBase().then(setConteos).catch(() => setConteos(null));
@@ -21,12 +26,42 @@ export function Ajustes() {
     const t = setTimeout(sincronizar, 0); // primer valor, diferido un tick
     window.addEventListener("online", sincronizar);
     window.addEventListener("offline", sincronizar);
+
+    // Fecha de la última verificación de novedades (la escribe src/lib/sync.ts)
+    const leerUltima = () => {
+      const bruta = localStorage.getItem(LS_ULTIMA);
+      setUltimaVerif(bruta ? Date.parse(bruta) : null);
+    };
+    leerUltima();
+
+    // Resultado de la verificación manual (la ejecuta el <Sincronizador/>)
+    const alVerificar = (ev: Event) => {
+      setBuscando(false);
+      leerUltima();
+      const r = (ev as CustomEvent).detail;
+      if (r.estado === "al-dia") setMensajeSync(`Tienes la última versión publicada (v${r.servidor}).`);
+      else if (r.estado === "sin-conexion") setMensajeSync("No se pudo contactar el servidor. Se reintenta solo cuando haya red.");
+      else if (r.estado === "invalida") setMensajeSync("El servidor respondió con datos inválidos; no se tocó la base local.");
+      else if (r.estado === "sin-base") setMensajeSync("La base local está vacía; abre la app con red para instalarla.");
+      else setMensajeSync(null); // "actualizada": el Sincronizador avisa y recarga
+    };
+    window.addEventListener("pn-verificado", alVerificar);
     return () => {
       clearTimeout(t);
       window.removeEventListener("online", sincronizar);
       window.removeEventListener("offline", sincronizar);
+      window.removeEventListener("pn-verificado", alVerificar);
     };
   }, []);
+
+  /** Dispara la verificación manual de novedades (la ejecuta el Sincronizador). */
+  const verificarNovedades = () => {
+    setBuscando(true);
+    setMensajeSync(null);
+    window.dispatchEvent(new CustomEvent("pn-verificar"));
+    // Seguro: si el servidor no responde en 20 s, soltar el botón
+    setTimeout(() => setBuscando(false), 20000);
+  };
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6">
@@ -47,6 +82,21 @@ export function Ajustes() {
           />
           <Fila etiqueta="Almacenamiento" valor="Local en el dispositivo (IndexedDB)" />
         </dl>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            onClick={verificarNovedades}
+            disabled={buscando}
+            className="shrink-0 rounded-xl bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)] hover:shadow disabled:opacity-60"
+          >
+            {buscando ? "Buscando…" : "Buscar actualizaciones"}
+          </button>
+          <p className="min-w-0 flex-1 text-xs text-[var(--pn-texto-suave)]">
+            {mensajeSync ??
+              (ultimaVerif
+                ? `Última verificación: ${haceRato(ultimaVerif)} · se comprueba sola al abrir con red`
+                : "La base se comprueba sola al abrir la app con red")}
+          </p>
+        </div>
         <p className="mt-4 rounded-xl bg-[var(--pn-verde-100)]/70 p-3 text-xs leading-relaxed text-[var(--pn-verde-900)] dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
           Los datos se guardan una sola vez en tu dispositivo: después la app funciona sin internet.
           Cuando haya red y se publique una nueva versión de la base, se descargará solo lo que cambió.
@@ -78,7 +128,7 @@ export function Ajustes() {
       <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Acerca de PreconsNav</h2>
         <p className="mt-2 text-sm">
-          PreconsNav v0.8.0 — proyecto de código abierto para los presupuestistas cubanos.
+          PreconsNav v0.9.0 — proyecto de código abierto para los presupuestistas cubanos.
         </p>
         <p className="mt-1 text-xs text-[var(--pn-texto-suave)]">
           Desarrollado por Reidel Alcantara Castellano (orquestador) y GLM 5.3 (agente de desarrollo, z.ai).
@@ -97,4 +147,12 @@ function Fila({ etiqueta, valor }: { etiqueta: string; valor: string }) {
       <dd className="font-semibold">{valor}</dd>
     </div>
   );
+}
+
+/** Tiempo transcurrido en texto corto ("hace 5 min", "hace 3 h"). */
+function haceRato(ms: number): string {
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 1) return "hace un instante";
+  if (min < 60) return `hace ${min} min`;
+  return `hace ${Math.round(min / 60)} h`;
 }
