@@ -1,6 +1,6 @@
 {
-  "generado": "2026-12-02",
-  "versionBase": 5,
+  "generado": "2026-12-03",
+  "versionBase": 10,
   "secciones": [
     {
       "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
@@ -49,12 +49,67 @@
     {
       "archivo": "SECCION 05 IZAJE_DE_ELEMENTOS_PREFABRICADOS_DE_HORMIGON_Y_DE_OTROS.pdf",
       "seccion": "05",
-      "nombre": "IZAJE DE ELEMENTOS PREFABRICADOS DE HORMIGON",
+      "nombre": "IZAJE DE ELEMENTOS PREFABRICADOS DE HORMIGON Y DE OTROS MATERIALES",
       "grupos": 9,
       "subGrupos": 45,
       "renglones": 526,
       "paginas": 16,
       "sha256": "b000a2b320320159",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 06 ELEMENTOS ESTRUCTURALES DE MADERA.pdf",
+      "seccion": "06",
+      "nombre": "ELEMENTOS ESTRUCTURALES DE MADERA",
+      "grupos": 7,
+      "subGrupos": 26,
+      "renglones": 245,
+      "paginas": 8,
+      "sha256": "65fcf2f3d5d81ebe",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 07 CARPINTERIA EN BLANCO.pdf",
+      "seccion": "07",
+      "nombre": "CARPINTERIA EN BLANCO",
+      "grupos": 7,
+      "subGrupos": 36,
+      "renglones": 227,
+      "paginas": 9,
+      "sha256": "b2465cb392d484fb",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 08 ELEMENTOS ESTRUCTURALES DE ACERO.pdf",
+      "seccion": "08",
+      "nombre": "ELEMENTOS ESTRUCTURALES DE ACERO",
+      "grupos": 10,
+      "subGrupos": 50,
+      "renglones": 815,
+      "paginas": 26,
+      "sha256": "87bcfb7cc06744f2",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 09 CONSTRUCCIONES_DE_TALLER_METALICAS_O_DE_OTROS_MATERIALES.pdf",
+      "seccion": "09",
+      "nombre": "CONSTRUCCIONES DE TALLER METALICAS O DE OTROS MATERIALES.",
+      "grupos": 10,
+      "subGrupos": 42,
+      "renglones": 342,
+      "paginas": 13,
+      "sha256": "cae28b417cfe0158",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 10 TRANSPORTE VERTICAL EN EDIFICIOS.pdf",
+      "seccion": "10",
+      "nombre": "TRANSPORTE VERTICAL EN EDIFICIOS",
+      "grupos": 7,
+      "subGrupos": 39,
+      "renglones": 189,
+      "paginas": 7,
+      "sha256": "f971345f716d4e0d",
       "errores": []
     }
   ]

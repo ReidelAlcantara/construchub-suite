@@ -2,21 +2,21 @@
 """
 Herramienta de ingesta — PreconsNav (vive dentro del repo).
 
-Procesa TODOS los listados PDF del PRECONS III que haya en fuentes/pdf/
+Procesa TODOS los listados PDF del PRECONS III que haya en docs/fuentes/pdf/
 y regenera la base de la app (public/data/precons.json).
 
 Uso (desde la raíz del repo):
     python3 herramientas/ingesta/parsear.py
 
 Qué hace:
-  1. Descubre automáticamente los PDF de fuentes/pdf/ (ordenados por sección).
+  1. Descubre automáticamente los PDF de docs/fuentes/pdf/ (ordenados por sección).
   2. Extrae la jerarquía (Sobre Grupo → Grupo → Sub Grupo → Renglón) con el
      parser por coordenadas validado en la Sección 2 (2026-12-02).
   3. Valida las invariantes del dominio (prefijos, unicidad, sumas de costos).
   4. Regenera public/data/precons.json con la regla de versionado:
      versionBase = número de secciones cargadas (5 secciones → v5, 10 → v10).
      Los dispositivos detectan el cambio de versión y se actualizan solos.
-  5. Escribe fuentes/estado.json con el detalle por sección (conteos y sha256).
+  5. Escribe docs/fuentes/estado.json con el detalle por sección (conteos y sha256).
 
 La lógica de parseo es la misma validada en la Sección 2; no cambiar sin
 regenerar y revalidar todo (tests incluidos).
@@ -31,9 +31,9 @@ from datetime import date
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]  # raíz del repo
-CARPETA_PDF = RAIZ / "fuentes" / "pdf"
+CARPETA_PDF = RAIZ / "docs" / "fuentes" / "pdf"
 SEMILLA = RAIZ / "public" / "data" / "precons.json"
-ESTADO = RAIZ / "fuentes" / "estado.json"
+ESTADO = RAIZ / "docs" / "fuentes" / "estado.json"
 
 # Bordes derechos (x1) de las columnas numéricas con tolerancia (validados en Sección 2)
 COLUMNAS = [
@@ -111,43 +111,62 @@ def parsear_archivo(ruta):
             w0 = ws[0]
             if w0[0] < X_CODIGO_MAX and CODIGO_RE.match(w0[4]):
                 codigo = w0[4]
-                # Clasificar el resto de palabras de la línea por zona horizontal
+                # Clasificar el resto de palabras de la línea por zona horizontal.
+                # Los números se clasifican por su borde DERECHO contra las columnas
+                # (algunos totales grandes arrancan a la izquierda del límite teórico
+                # de la zona de unidad y desbordarían); las palabras no numéricas
+                # se clasifican por su x0.
                 desc_partes, unidad_partes, nums = [], [], {}
                 for w in ws[1:]:
                     x0 = w[0]
-                    if x0 < X_DESC_MAX:
-                        if x0 >= X_DESC_MIN:
-                            desc_partes.append(w[4])
-                    elif x0 < X_UNIDAD_MAX:
-                        unidad_partes.append(w[4])  # incluye '100' de '100 m2'
-                    elif NUM_RE.match(w[4]):
+                    if NUM_RE.match(w[4]):
                         for nombre, borde in COLUMNAS:
                             if abs(w[2] - borde) <= TOL:
                                 nums[nombre] = w[4]
                                 break
+                        else:
+                            # número que no corresponde a columna (p. ej. el '100' de '100 m2')
+                            if x0 >= X_DESC_MIN and x0 < X_DESC_MAX:
+                                desc_partes.append(w[4])
+                            elif x0 < X_UNIDAD_MAX:
+                                unidad_partes.append(w[4])
+                    elif x0 < X_DESC_MAX:
+                        if x0 >= X_DESC_MIN:
+                            desc_partes.append(w[4])
+                    elif x0 < X_UNIDAD_MAX:
+                        unidad_partes.append(w[4])
 
                 n = len(codigo)
-                if n == 2:
-                    sobregrupos.append({"codigo": codigo, "descripcion": limpiar(" ".join(desc_partes))})
-                    ctx["sg"], ctx["actual"] = codigo, None
-                elif n == 3:
-                    grupos.append({"codigo": codigo, "descripcion": limpiar(" ".join(desc_partes)), "sobreGrupoId": ctx["sg"]})
-                    ctx["g"], ctx["actual"] = codigo, None
-                elif n == 4:
-                    subgrupos.append({"codigo": codigo, "descripcion": limpiar(" ".join(desc_partes)), "grupoId": ctx["g"]})
-                    ctx["sg2"], ctx["actual"] = codigo, None
+                if n in (2, 3, 4):
+                    # Jerarquía: sin columnas de unidad ni costos; el nombre puede
+                    # extenderse más allá del límite de descripción de los renglones
+                    # (p. ej. 'TERRAPLENES Y PEDRAPLENES (COMPENSADOS Y DE PRESTAMOS)')
+                    desc = limpiar(" ".join(w[4] for w in ws[1:] if w[0] >= X_DESC_MIN))
+                    if n == 2:
+                        item = {"codigo": codigo, "descripcion": desc}
+                        sobregrupos.append(item)
+                        ctx["sg"] = codigo
+                    elif n == 3:
+                        item = {"codigo": codigo, "descripcion": desc, "sobreGrupoId": ctx["sg"]}
+                        grupos.append(item)
+                        ctx["g"] = codigo
+                    else:
+                        item = {"codigo": codigo, "descripcion": desc, "grupoId": ctx["g"]}
+                        subgrupos.append(item)
+                        ctx["sg2"] = codigo
                 else:
-                    fila = {
+                    item = {
                         "codigo": codigo,
                         "descripcion": limpiar(" ".join(desc_partes)),
                         "unidad": limpiar(" ".join(unidad_partes)) or None,
                         "subGrupoId": ctx["sg2"],
                     }
-                    fila.update(nums)
-                    renglones.append(fila)
-                    ctx["actual"] = fila
+                    item.update(nums)
+                    renglones.append(item)
+                ctx["actual"] = item
             else:
-                # Línea sin código: continuación de la descripción del renglón en curso
+                # Línea sin código: continuación de la descripción del elemento en curso
+                # (renglón, pero también sobre grupo / grupo / sub grupo con nombre a dos líneas)
                 if ctx["actual"] is None:
                     continue
                 extra = " ".join(w[4] for w in ws if X_DESC_MIN <= w[0] < X_DESC_MAX)

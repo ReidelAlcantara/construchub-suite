@@ -5,6 +5,20 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.3.0] — 2026-12-03 · Sección 4: Base completa de las 10 secciones del PRECONS III
+
+### Añadido
+
+- **Cinco secciones nuevas del PRECONS III** en la base: Madera (06, 245 renglones), Carpintería en Blanco (07, 227), Acero (08, 815), Construcciones de Taller Metálicas (09, 342) y Transporte Vertical en Edificios (10, 189). La base pasa de 2.058 a **3.876 renglones** (86 grupos, 434 sub grupos) en las 10 secciones — **seed v10**.
+- Los 5 PDF nuevos quedan versionados en `docs/fuentes/pdf/` con su sha256 en `docs/fuentes/estado.json`.
+
+### Cambiado
+
+- **`fuentes/` se muda a `docs/fuentes/`** a petición del orquestador: la raíz del repo queda solo con código y configuración; `git mv` conserva el historial.
+- Parser más robusto con dos correcciones detectadas por inspección de calidad:
+  - Los números se clasifican por su **borde derecho** contra las columnas de costos (algunos totales grandes de la sección 08 arrancaban dentro de la zona de unidad y dejaban 9 renglones sin costo, p. ej. `080569` con total 111.460,88); ahora 0 renglones sin costo en las 10 secciones.
+  - Los nombres de **sobregrupos/grupos/subgrupos se capturan completos** aunque se extiendan más allá del límite de la zona de descripción de los renglones (corrige `015 TERRAPLENES Y PEDRAPLENES (COMPENSADOS Y DE PRESTAMOS)` y `09 …O DE OTROS MATERIALES.`).
+
 ## [0.2.0] — 2026-12-03 · Sección 3: Los PDFs entran por el repo
 
 ### Añadido

@@ -144,4 +144,50 @@ Detalle y fuentes en `docs/investigacion/INVESTIGACION_PRECONS_III.md`. Síntesi
 - Correcciones: config flat correcta (`import next from "eslint-config-next"` + spread del array); reset en cascada del navegador movido al render (patrón de estado previo); debounce del buscador con todo el setState dentro del timeout; tema con `useSyncExternalStore` (sin flash ni setState síncrono); conectividad de Ajustes leída en handler diferido.
 - Resultado local: lint 0 errores, typecheck 0, tests 6/6, build ✓, smoke test Playwright completo (carga, navegación en cascada, modo oscuro) con 0 errores JS.
 - **Lección registrada (cumplir AGENTS.md §10.2): ejecutar SIEMPRE `npm run lint` localmente antes de cada push, no solo typecheck+build.**
+
+
+## Sección 4 — Base completa: 10 secciones del PRECONS III (v0.3.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador sube las secciones 06–10 por la vía del repo
+(`docs/fuentes/pdf/`) y pide mover `fuentes/` bajo `docs/` para mantener la raíz limpia.*
+
+### 4.1 Reorganización del repo
+
+- `git mv fuentes docs/fuentes` — historial conservado (rename 100 %); rutas actualizadas en `herramientas/ingesta/parsear.py`, `README.md`, `docs/flujos-trabajo/SUBIR-PDFS.md`, `docs/fuentes/README.md` y el test de integridad.
+- Commit `8401cc5` — reorganización pura (sin cambios de contenido), para que el historial de la semilla v5 quede limpio.
+
+### 4.2 Ingesta de las secciones 06–10
+
+| Sección | Nombre | Grupos | Sub G. | Renglones | Págs |
+|---|---|---:|---:|---:|---:|
+| 06 | ELEMENTOS ESTRUCTURALES DE MADERA | 7 | 26 | 245 | 8 |
+| 07 | CARPINTERIA EN BLANCO | 7 | 36 | 227 | 9 |
+| 08 | ELEMENTOS ESTRUCTURALES DE ACERO | 10 | 50 | 815 | 26 |
+| 09 | CONSTRUCCIONES DE TALLER METALICAS O DE OTROS MATERIALES | 10 | 42 | 342 | 13 |
+| 10 | TRANSPORTE VERTICAL EN EDIFICIOS | 7 | 39 | 189 | 7 |
+
+- Todas las invariantes en verde a la primera pasada: prefijos jerárquicos, unicidad de códigos, `total = sinMat + mat`, unidad presente.
+- Base resultante: **10 secciones · 86 grupos · 434 sub grupos · 3.876 renglones** — seed **v10** (819 KB).
+
+### 4.3 Mejoras al parser (fruto de la inspección de calidad)
+
+1. **Números clasificados por borde derecho**: 9 renglones de la sección 08 tenían el total grande arrancando dentro de la zona de unidad (p. ej. `080569`, total 111.460,88) y quedaban sin costo, con la unidad contaminada (`'t 111,460.88'`). Ahora se casa el x1 del número contra el borde de cada columna; 0 renglones sin costo en las 10 secciones.
+2. **Nombres de jerarquía completos**: sobregrupos/grupos/subgrupos pueden extenderse más allá del límite de descripción de los renglones (no tienen columna de unidad). Corrige `015 TERRAPLENES Y PEDRAPLENES (COMPENSADOS Y DE PRESTAMOS)` y el sobregrupo `09 …O DE OTROS MATERIALES.`.
+3. Nota de diseño: los "pies de página" (y > 700) de estos listados **contienen renglones reales**; no deben filtrarse (se verificó con 082502/082503).
+
+### 4.4 Verificación (evidencia)
+
+- Inspección de calidad (script `scripts/inspeccion_v10.py`): sobregrupos correctos, muestra aleatoria con costos coherentes, 0 sin costo, unidades limpias (`t`, `u`, `m2`, `m`, `m3`, `pasos`, `kg`, `km`, `100 m`, `10 u`), 0 grupos con paréntesis sin cerrar.
+- Tests/typecheck/lint/build: ver Sección 4.6 (se registran tras la ejecución).
+
+### 4.5 Pendientes para la Sección 5
+
+- [ ] Orquestador: secciones restantes del PRECONS III cuando estén disponibles.
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+
+### 4.6 Registro técnico
+
+- Versión: **0.3.0**. Commits: `8401cc5` (reorganización) + seed v10 con secciones 06–10.
+- Base: seed v10 (3.876 renglones). La regla versionBase = número de secciones se mantiene.
 - Deploy en Vercel verificado: proyecto `preconsnav` vinculado al repo (producción en `main`), primer despliegue estado **READY**.
