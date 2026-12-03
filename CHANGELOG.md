@@ -5,6 +5,20 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.2.0] — 2026-12-03 · Sección 3: Los PDFs entran por el repo
+
+### Añadido
+
+- **Carpeta `fuentes/pdf/`** en el repo: depósito oficial de los listados PRECONS III. Los 5 PDF oficiales (secciones 01–05) quedan versionados en git, con trazabilidad por sha256 en `fuentes/estado.json`.
+- **Herramienta de ingesta dentro del repo** (`herramientas/ingesta/parsear.py`): descubre automáticamente todos los PDF de la carpeta, extrae la jerarquía completa (Sobre Grupo → Grupo → Sub Grupo → Renglón) con el parser por coordenadas validado en la Sección 2, y valida las invariantes del dominio (prefijos, unicidad, `total = sinMat + mat`, unidad presente) antes de tocar la base.
+- **Regla de versionado por secciones**: la versión de la base = número de secciones cargadas (5 → v5, 10 → v10). Los dispositivos detectan el cambio de `versionBase` y se actualizan solos.
+- **Guía de subida** (`docs/flujos-trabajo/SUBIR-PDFS.md`): pasos exactos para entregar nuevos PDFs desde la web de GitHub (ordenador o móvil), convención de nombres y qué no subir.
+
+### Cambiado
+
+- El seed `public/data/precons.json` pasa a v5 (antes v1): mismos 2.058 renglones, nueva regla de versionado.
+- El test de integridad ahora verifica que `versionBase` coincide con el número de secciones en lugar de esperar una lista fija (01–05).
+
 ## [0.1.0] — 2026-12-02 · Sección 2: Primer MVP funcional (web PWA)
 
 ### Añadido

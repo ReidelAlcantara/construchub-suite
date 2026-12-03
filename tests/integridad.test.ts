@@ -15,9 +15,10 @@ const base: BasePrecons = JSON.parse(
 );
 
 describe("base PRECONS III", () => {
-  it("tiene las 5 secciones esperadas (01-05)", () => {
-    expect(base.meta.secciones).toEqual(["01", "02", "03", "04", "05"]);
-    expect(base.sobreGrupos).toHaveLength(5);
+  it("la versión de la base coincide con el número de secciones cargadas", () => {
+    // Regla de versionado: versionBase = secciones en fuentes/pdf/ (5 secciones → v5)
+    expect(base.meta.versionBase).toBe(base.sobreGrupos.length);
+    expect(base.meta.secciones).toEqual(base.sobreGrupos.map((s) => s.codigo).sort());
   });
 
   it("no tiene códigos duplicados en ningún nivel", () => {

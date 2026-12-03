@@ -1,0 +1,61 @@
+{
+  "generado": "2026-12-02",
+  "versionBase": 5,
+  "secciones": [
+    {
+      "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
+      "seccion": "01",
+      "nombre": "MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES",
+      "grupos": 9,
+      "subGrupos": 54,
+      "renglones": 653,
+      "paginas": 27,
+      "sha256": "b2ae32d33cabd75f",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 02 CIMENTACIONES ESPECIALES.pdf",
+      "seccion": "02",
+      "nombre": "CIMENTACIONES ESPECIALES",
+      "grupos": 8,
+      "subGrupos": 31,
+      "renglones": 172,
+      "paginas": 6,
+      "sha256": "7b6cee0bb57c225c",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 03 ELEMENTOS DE LADRILLOS, BLOQUES Y PANELES.pdf",
+      "seccion": "03",
+      "nombre": "ELEMENTOS DE LADRILLOS, BLOQUES Y PANELES",
+      "grupos": 9,
+      "subGrupos": 52,
+      "renglones": 490,
+      "paginas": 20,
+      "sha256": "66a664fa0b420ec4",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 04 HORMIGON FUNDIDO IN SITU.pdf",
+      "seccion": "04",
+      "nombre": "HORMIGON FUNDIDO IN SITU",
+      "grupos": 10,
+      "subGrupos": 59,
+      "renglones": 217,
+      "paginas": 9,
+      "sha256": "7851475bf76bb9f8",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 05 IZAJE_DE_ELEMENTOS_PREFABRICADOS_DE_HORMIGON_Y_DE_OTROS.pdf",
+      "seccion": "05",
+      "nombre": "IZAJE DE ELEMENTOS PREFABRICADOS DE HORMIGON",
+      "grupos": 9,
+      "subGrupos": 45,
+      "renglones": 526,
+      "paginas": 16,
+      "sha256": "b000a2b320320159",
+      "errores": []
+    }
+  ]
+}

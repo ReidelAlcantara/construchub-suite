@@ -46,6 +46,10 @@ preconsnav/
 │   ├── components/         ← Bienvenida, navegador, buscador, ficha, barra superior…
 │   └── lib/                ← Dominio: tipos, base Dexie, búsqueda, changelog, markdown
 ├── public/data/precons.json ← Seed de la base PRECONS III (secciones 01–05)
+├── fuentes/                 ← Listados PDF oficiales (entrada de la ingesta)
+│   ├── pdf/                 ← Subir aquí cada listado por sección (SECCION 06 …pdf)
+│   └── estado.json          ← Trazabilidad: conteos y sha256 por sección
+├── herramientas/ingesta/    ← Parser por coordenadas (Python, vive en el repo)
 ├── tests/                  ← Tests de integridad (Vitest)
 └── .github/workflows/      ← CI y deploy
 ```
@@ -62,10 +66,18 @@ npm run build      # build de producción
 
 ## Actualización de la base de datos PRECONS
 
-Los listados oficiales (PDF por sección) se procesan con el parser por coordenadas
-`scripts/ingesta/parsear_precons.py` (en el entorno de desarrollo), que genera el seed
-`public/data/precons.json` validando las invariantes del dominio (jerarquía de prefijos,
-unicidad de códigos y sumas de costos). Cada actualización bump `versionBase` del seed.
+Los listados oficiales (PDF por sección) viven en **`fuentes/pdf/`** y se procesan con el
+parser por coordenadas `herramientas/ingesta/parsear.py` (Python, incluido en el repo):
+
+```bash
+python3 herramientas/ingesta/parsear.py   # desde la raíz del repo
+```
+
+La herramienta descubre automáticamente todos los PDF de la carpeta, valida las invariantes
+del dominio (jerarquía de prefijos, unicidad de códigos, sumas de costos) y regenera el seed
+`public/data/precons.json`. La versión de la base es igual al número de secciones cargadas
+(5 secciones → v5, 10 → v10); los dispositivos detectan el cambio de versión y se actualizan
+solos. El detalle por sección (conteos y sha256) queda en `fuentes/estado.json`.
 
 ## Descargas
 
