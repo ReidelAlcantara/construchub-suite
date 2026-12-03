@@ -503,13 +503,21 @@ F2 (sync con Neon/Prisma), F3 (escritorio Tauri) y F4 (Mini App Telegram).*
 - `GET /api/meta` → versión vigente + fecha + sha256 + conteos (39 secciones /
   16.847 renglones). `GET /api/sync?desde=N` → upserts (versionBase > N, activos) +
   borrados (tombstones > N). Ambas con CORS abierto (públicas; el escritorio las
-  consulta desde otro origen) y cacheadas en CDN (meta 5 min; sync 1 h — mismo
-  `desde` → mismo diff).
+  consulta desde otro origen). Las respuestas declaran `s-maxage` en
+  `Cache-Control`, aunque Vercel lo normaliza a `max-age=0` en funciones dinámicas
+  (ver la nota de producción más abajo).
 - **Verificación local** (next start + Neon real): `desde=35` devuelve exactamente la
   tanda 42–45 (4 sg · 30 g · 146 sg2 · **1.942 renglones**, 377 KB, 426083 literal);
   `desde=0` devuelve la base completa (3,55 MB — dentro del límite de 4,5 MB de
   Vercel); `desde=abc` se sanea a 0.
 - `DATABASE_URL` (endpoint pooled) cifrada en Vercel para production/preview/development.
+- **Verificación en producción** (post-deploy): `/api/meta` y `/api/sync?desde=35`
+  exactos (mismos conteos y valores literales), CORS `*` presente, rewrite de
+  `/renglon/426083` → 200 y SDK de Telegram en el HTML. *Matiz:* Vercel normaliza la
+  cabecera `Cache-Control` de las funciones dinámicas a `max-age=0` (elimina el
+  `s-maxage`), así que por ahora cada consulta llega hasta Neon (despertando el
+  compute); la caché CDN queda como optimización futura — con el volumen actual de
+  consulta el plan Free lo aguanta holgado.
 
 **Cliente:**
 - `src/lib/sync.ts`: ciclo meta → diff → **transacción Dexie atómica** (borrados
