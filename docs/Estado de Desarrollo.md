@@ -334,3 +334,64 @@ no es la tanda final ("cuando te pase la final te informaré").*
 
 - Versión: **0.6.0**. Commits: ingesta v25 (datos) + textos neutros/README (ver git log).
 - Base: seed **v25** — 10.963 renglones, 25 secciones del PRECONS III (sigue abierto).
+
+
+## Sección 8 — Tanda 26–35: el PRECONS III llega a 35 secciones (v0.7.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador entrega 10 listados nuevos (secciones 26–35,
+la tanda más grande hasta ahora: 140 páginas de PDF), con sus tokens de sección.*
+
+### 8.1 Ingesta de las secciones 26–35
+
+| Sección | Nombre | Grupos | Sub G. | Renglones | Págs |
+|---|---|---|---:|---:|---:|
+| 26 | EQUIPOS COMPLEMENTARIOS ELECTRICOS Y DE INSTRUMENTACION | 9 | 37 | 241 | 8 |
+| 27 | CANALIZACIONES Y SOPORTES | 10 | 53 | 510 | 14 |
+| 28 | CABLES ELECTRICOS | 8 | 33 | 474 | 15 |
+| 29 | CONEXIONES Y TERMINACIONES | 9 | 38 | 179 | 6 |
+| 30 | BARRAS DE ACERO PARA REFUERZO | 6 | 24 | 157 | 5 |
+| 31 | ENCOFRADOS, FALSAS OBRAS Y OTROS TRABAJOS | 8 | 41 | 210 | 8 |
+| 32 | AREAS VERDES | 3 | 18 | 161 | 5 |
+| 33 | AIRE ACONDICIONADO | 7 | 42 | 258 | 8 |
+| 34 | TRABAJOS DE REPARACION, RECONSTRUCC. Y MANTENIMIENTO (INDUSTRIA DEL NIQUEL) | 7 | 38 | 888 | 27 |
+| 35 | VIAS Y PUENTES FERROVIARIOS | 9 | 38 | 864 | 44 |
+
+- Ingesta limpia a la primera (los 10 PDF traen capa de texto, verificado antes de copiar).
+  Inspección de las 3.942 filas nuevas: **0 sin costo, 0 sin unidad, 0 sin MAT/MO/EQ**.
+- **Spot-check sistemático**: un renglón al azar por sección nueva, reconstruyendo las 6 columnas
+  numéricas desde las coordenadas del PDF y comparando con la base — **10/10 exactos** en
+  números y unidad (p. ej. 305119 → t, 503,78 = 237,10 MAT + 266,68 MO; 356404 → m, 8,54 con
+  MO 5,31 + EQ 2,54). Las dos discrepancias iniciales eran un bug del script de verificación
+  (excluía unidades con dígitos: `m2`, `10 m2`), no del parser.
+- **Unidades singulares de Vías y Puentes Ferroviarios** (35): `un carril`, `una traviesa`,
+  `una aguja`, `una rana`, `una señal`, `un poste`… verificadas literales contra el listado.
+  El propio PDF trunca algunas en su columna de unidad (`una conexio`, `una guardar`,
+  `1Paso nivel`, una unidad que es literalmente `1` en 353166) y se respetan tal cual:
+  es fiel al documento oficial, igual que la decisión con `m3/m.` en la tanda 16–20.
+- Caso límite documentado: 355115 (paso a nivel con KGT V) — el PDF imprime `15,619.3` en la
+  columna EQ porque la suya no da para `15,619.36`; el total (15.619,36) sí es completo y la
+  invariante total = sinMat + mat pasa.
+- Base: **35 secciones · 298 grupos · 1.437 sub grupos · 14.905 renglones** — seed **v35** (3,09 MB).
+
+### 8.2 Textos de la app
+
+- Ajustes: enumeración de secciones ampliada a 35 (era el único texto manual que quedaba);
+  "N secciones (PRECONS III)" sigue siendo dinámico desde la base.
+- README: v0.7.0, 35 secciones / 14.905 renglones; corregido de paso el comentario obsoleto
+  del árbol del repo ("seed secciones 01–10" → "todas las secciones publicadas", estancado desde v10).
+
+### 8.3 Verificación
+
+- lint 0 errores · tests 6/6 · typecheck OK · build ✓.
+- CI y deploy verificados tras el push (producción sirve seed v35).
+
+### 8.4 Pendientes para la Sección 9
+
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+- [ ] Tanda final de secciones (el orquestador avisará cuál es).
+
+### 8.5 Registro técnico
+
+- Versión: **0.7.0**. Commits: ingesta v35 (datos + textos + docs, ver git log).
+- Base: seed **v35** — 14.905 renglones, 35 secciones del PRECONS III (sigue abierto).

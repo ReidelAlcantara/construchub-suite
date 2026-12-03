@@ -59,13 +59,16 @@ export function Ajustes() {
         <p className="mt-2 text-sm leading-relaxed">
           Listas de Costos de Renglones Constructivos del <b>PRECONS III</b> (Sistema de Precios de
           Construcción y Montaje), Resolución 173/2025 del Ministerio de la Construcción, República
-          de Cuba, 2025. Incluye las <b>25 secciones publicadas</b> hasta la fecha: movimiento de tierra, cimentaciones
+          de Cuba, 2025. Incluye las <b>35 secciones publicadas</b> hasta la fecha: movimiento de tierra, cimentaciones
           especiales, ladrillos y paneles, hormigón fundido in situ, izaje, madera, carpintería en
           blanco, acero, construcciones de taller metálicas, transporte vertical, aislamientos,
           cubiertas, revestimientos, pisos, conductos tecnológicos y recubrimientos metálicos,
           conductos exteriores e interiores, otros conductos tecnológicos, equipos estáticos y
-          dinámicos, montaje de muebles y equipos institucionales, viales, pintura, reverbería y
-          equipos básicos eléctricos.
+          dinámicos, montaje de muebles y equipos institucionales, viales, pintura, reverbería,
+          equipos básicos eléctricos, equipos complementarios eléctricos y de instrumentación,
+          canalizaciones y soportes, cables eléctricos, conexiones y terminaciones, barras de
+          acero para refuerzo, encofrados y falsas obras, áreas verdes, aire acondicionado,
+          trabajos de reparación de la industria del níquel y vías y puentes ferroviarios.
         </p>
       </section>
 
@@ -73,7 +76,7 @@ export function Ajustes() {
       <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Acerca de PreconsNav</h2>
         <p className="mt-2 text-sm">
-          PreconsNav v0.6.0 — proyecto de código abierto para los presupuestistas cubanos.
+          PreconsNav v0.7.0 — proyecto de código abierto para los presupuestistas cubanos.
         </p>
         <p className="mt-1 text-xs text-[var(--pn-texto-suave)]">
           Desarrollado por Reidel Alcantara Castellano (orquestador) y GLM 5.3 (agente de desarrollo, z.ai).

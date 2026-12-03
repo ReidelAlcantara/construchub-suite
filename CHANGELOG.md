@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.7.0] — 2026-12-03 · Sección 8: tanda 26–35 — la base llega a 35 secciones
+
+### Añadido
+
+- **Secciones 26–35**: Equipos Complementarios Eléctricos y de Instrumentación (26, 241 renglones), Canalizaciones y Soportes (27, 510), Cables Eléctricos (28, 474), Conexiones y Terminaciones (29, 179), Barras de Acero para Refuerzo (30, 157), Encofrados, Falsas Obras y Otros Trabajos (31, 210), Áreas Verdes (32, 161), Aire Acondicionado (33, 258), Trabajos de Reparación, Reconstrucción y Mantenimiento de la Industria del Níquel (34, 888) y Vías y Puentes Ferroviarios (35, 864). La base pasa de 10.963 a **14.905 renglones** (298 grupos, 1.437 sub grupos) — **seed v35**. Verificación: 0 filas sin costo/unidad + spot-check exacto contra el PDF en las 10 secciones nuevas (números y unidades).
+- Unidades singulares de Vías y Puentes Ferroviarios (`un carril`, `una aguja`, `una rana`, `una traviesa`) verificadas literales contra el listado original; el propio PDF trunca algunas en su columna de unidad (`una conexio…`, `1Paso nivel`) y se respetan tal cual.
+
 ## [0.6.0] — 2026-12-03 · Sección 7: el PRECONS III sigue — tanda 21–25 (25 secciones)
 
 ### Añadido
