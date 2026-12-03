@@ -214,3 +214,14 @@ body {
 ::selection {
   background: rgba(34, 197, 94, 0.25);
 }
+
+/* ── Mini App de Telegram (F4): html[data-tg="1"] lo marca <PuenteTelegram/> ──
+   El tema lo manda Telegram → ocultar el interruptor propio (reusa 'pn-tema').
+   Respetar el notch/área segura y evitar el rebote de scroll del WebView. */
+html[data-tg="1"] .pn-interruptor-tema {
+  display: none;
+}
+html[data-tg="1"] body {
+  padding-top: env(safe-area-inset-top, 0);
+  overscroll-behavior-y: none;
+}

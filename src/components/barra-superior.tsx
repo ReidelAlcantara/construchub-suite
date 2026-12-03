@@ -88,7 +88,8 @@ export default function BarraSuperior() {
           </nav>
           <button
             onClick={alternarTema}
-            className="ml-0.5 shrink-0 rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)]/60 px-2 py-1.5 text-sm shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
+            // pn-interruptor-tema: se oculta dentro de Telegram (el tema lo manda Telegram)
+            className="pn-interruptor-tema ml-0.5 shrink-0 rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)]/60 px-2 py-1.5 text-sm shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
             aria-label={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             title={oscuro ? "Modo claro" : "Modo oscuro"}
           >

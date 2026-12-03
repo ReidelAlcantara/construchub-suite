@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { ProveedorBase } from "@/components/proveedor-base";
 import BarraSuperior from "@/components/barra-superior";
 import RegistroSW from "@/components/registro-sw";
 import Sincronizador from "@/components/sincronizador";
+import PuenteTelegram from "@/components/puente-telegram";
 
 /** Metadatos de la PWA (nombre, colores, manifest). */
 export const metadata: Metadata = {
@@ -38,8 +40,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
+        {/* SDK oficial de Telegram Mini Apps (F4): se carga primero para que Telegram
+            reconozca la app; fuera de Telegram es un script inerte (lo usa <PuenteTelegram/>) */}
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         <RegistroSW />
         <ProveedorBase>
+          <PuenteTelegram />
           <BarraSuperior />
           <main>{children}</main>
           {/* Sincronización por diffs: verifica novedades cuando hay red (F2) */}
