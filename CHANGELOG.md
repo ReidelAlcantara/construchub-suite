@@ -5,6 +5,17 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.6.0] — 2026-12-03 · Sección 7: el PRECONS III sigue — tanda 21–25 (25 secciones)
+
+### Añadido
+
+- **Secciones 21–25**: Montaje de Muebles, Equipos Institucionales y Corrientes Débiles (21, 430 renglones), Viales (22, 237), Pinturas (23, 427), Reverbería (24, 364) y Equipos Básicos Eléctricos (25, 199). La base pasa de 9.306 a **10.963 renglones** (222 grupos, 1.075 sub grupos) — **seed v25**. Verificación: 0 filas sin costo/unidad + spot-check exacto contra el PDF (242420).
+- **Textos a prueba de tandas futuras**: buscador y ficha ya no citan cifras de la base (texto neutro "las secciones publicadas hasta hoy"); Ajustes muestra "N secciones (PRECONS III)" calculado desde la base instalada. El PRECONS III no está cerrado: habrá más secciones.
+
+### Corregido
+
+- Retiradas todas las menciones de "completo/20 de 20/cerrado" añadidas en 0.5.0 (la afirmación de "PRECONS III completo" de esa versión era prematura).
+
 ## [0.5.0] — 2026-12-03 · Sección 6: PRECONS III cerrado — las 20 secciones completas
 
 ### Añadido

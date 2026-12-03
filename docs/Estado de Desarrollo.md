@@ -290,3 +290,47 @@ real tiene 20 secciones, no 15 como creíamos tras la tanda anterior.*
 
 - Versión: **0.5.0**. Commits: ingesta v20 (datos) + textos dinámicos/README (ver git log).
 - Base: seed **v20** — 9.306 renglones, **20/20 secciones del PRECONS III**.
+- *Nota posterior (Sección 7): el "cierre del PRECONS III" de esta sección resultó prematuro — siguen publicándose secciones.*
+
+
+## Sección 7 — Tanda 21–25: el PRECONS III sigue creciendo (v0.6.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador sube las secciones 21–25 y aclara que aún
+no es la tanda final ("cuando te pase la final te informaré").*
+
+### 7.1 Ingesta de las secciones 21–25
+
+| Sección | Nombre | Grupos | Sub G. | Renglones | Págs |
+|---|---|---|---:|---:|---:|
+| 21 | MONTAJE DE MUEBLES, EQUIPOS INSTITUCIONALES Y CORRIENTES DEBILES | 9 | 45 | 430 | 15 |
+| 22 | VIALES | 8 | 44 | 237 | 9 |
+| 23 | PINTURA | 10 | 39 | 427 | 15 |
+| 24 | REVERBERIA | 10 | 24 | 364 | 14 |
+| 25 | EQUIPOS BASICOS ELECTRICOS | 8 | 26 | 199 | 9 |
+
+- Ingesta limpia a la primera; inspección de las 1.657 filas nuevas: **0 sin costo, 0 sin unidad** (unidades `100 u`, `100 m`, `10 u` legítimas del PRECONS).
+- **Spot-check contra el PDF original** (Reverbería): 242420 → m2, 6.437,45 (6.407,06 MAT + 30,39 MO + 0 EQ) — coincidencia exacta.
+- Base: **25 secciones · 222 grupos · 1.075 sub grupos · 10.963 renglones** — seed **v25** (2,27 MB).
+
+### 7.2 Textos a prueba de tandas futuras
+
+- Lección de la tanda anterior: NO declarar "completo/cerrado/N de N" — el número total de secciones no se conoce hasta la tanda final.
+- Buscador (vacío) y ficha (no encontrado): texto neutro sin cifras ("las secciones publicadas hasta hoy").
+- Ajustes: "N secciones (PRECONS III)" dinámico; la lista de nombres de secciones se actualiza por tanda (único texto que sigue siendo manual).
+- README: v0.6.0, 25 secciones / 10.963 renglones.
+
+### 7.3 Verificación
+
+- lint 0 errores · tests 6/6 · typecheck OK · build ✓ (392 ms).
+- Funcional: bienvenida **10,963 / 1,075 / 222 · Base v25 · 25 secciones**; ficha 228705 (VIALES: pedestal de acero) con costos y peso correctos.
+
+### 7.4 Pendientes para la Sección 8
+
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+- [ ] Tanda final de secciones (el orquestador avisará cuál es).
+
+### 7.5 Registro técnico
+
+- Versión: **0.6.0**. Commits: ingesta v25 (datos) + textos neutros/README (ver git log).
+- Base: seed **v25** — 10.963 renglones, 25 secciones del PRECONS III (sigue abierto).

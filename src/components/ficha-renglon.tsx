@@ -49,7 +49,7 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <p className="text-lg font-bold">Renglón {codigo} no encontrado</p>
         <p className="mt-2 text-sm text-[var(--pn-texto-suave)]">
-          Puede pertenecer a una sección aún no cargada o haber cambiado en la edición vigente (la base cubre las 20 secciones del PRECONS III).
+          Puede pertenecer a una sección aún no incorporada o haber cambiado en la edición vigente.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/buscar" className="rounded-xl bg-gradient-to-b from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] px-4 py-2 text-sm font-semibold text-white shadow-sm">

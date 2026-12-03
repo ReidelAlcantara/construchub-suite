@@ -40,7 +40,7 @@ export function Ajustes() {
           <Fila etiqueta="Renglones instalados" valor={conteos ? conteos.renglones.toLocaleString("es-CU") : "…"} />
           <Fila etiqueta="Sub grupos" valor={conteos ? conteos.subGrupos.toLocaleString("es-CU") : "…"} />
           <Fila etiqueta="Grupos" valor={conteos ? conteos.grupos.toLocaleString("es-CU") : "…"} />
-          <Fila etiqueta="Secciones cargadas" valor={conteos ? `${conteos.secciones} de 20 (PRECONS III completo)` : "…"} />
+          <Fila etiqueta="Secciones cargadas" valor={conteos ? `${conteos.secciones} secciones (PRECONS III)` : "…"} />
           <Fila
             etiqueta="Conexión"
             valor={online ? "🟢 En línea" : "🔴 Sin conexión (la app funciona igual)"}
@@ -59,12 +59,13 @@ export function Ajustes() {
         <p className="mt-2 text-sm leading-relaxed">
           Listas de Costos de Renglones Constructivos del <b>PRECONS III</b> (Sistema de Precios de
           Construcción y Montaje), Resolución 173/2025 del Ministerio de la Construcción, República
-          de Cuba, 2025. Incluye las <b>20 secciones publicadas</b>: movimiento de tierra, cimentaciones
+          de Cuba, 2025. Incluye las <b>25 secciones publicadas</b> hasta la fecha: movimiento de tierra, cimentaciones
           especiales, ladrillos y paneles, hormigón fundido in situ, izaje, madera, carpintería en
           blanco, acero, construcciones de taller metálicas, transporte vertical, aislamientos,
           cubiertas, revestimientos, pisos, conductos tecnológicos y recubrimientos metálicos,
-          conductos exteriores, conductos interiores, otros conductos tecnológicos, equipos
-          estáticos y montaje de equipos dinámicos.
+          conductos exteriores e interiores, otros conductos tecnológicos, equipos estáticos y
+          dinámicos, montaje de muebles y equipos institucionales, viales, pintura, reverbería y
+          equipos básicos eléctricos.
         </p>
       </section>
 
@@ -72,7 +73,7 @@ export function Ajustes() {
       <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Acerca de PreconsNav</h2>
         <p className="mt-2 text-sm">
-          PreconsNav v0.5.0 — proyecto de código abierto para los presupuestistas cubanos.
+          PreconsNav v0.6.0 — proyecto de código abierto para los presupuestistas cubanos.
         </p>
         <p className="mt-1 text-xs text-[var(--pn-texto-suave)]">
           Desarrollado por Reidel Alcantara Castellano (orquestador) y GLM 5.3 (agente de desarrollo, z.ai).
