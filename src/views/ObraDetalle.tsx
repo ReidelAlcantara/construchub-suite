@@ -28,8 +28,9 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
       setObra(o ?? null)
       setPartidas((await db.partidas.where('obraId').equals(id).toArray()).filter((p) => !p.deleted))
       setSuplementos((await db.suplementos.where('obraId').equals(id).toArray()).filter((s) => !s.deleted))
-      setCerts((await db.certificaciones.where('obraId').equals(id).toArray()).filter((c) => !c.deleted))
-      const certIds = certs.map((c) => c.id)
+      const certificaciones = (await db.certificaciones.where('obraId').equals(id).toArray()).filter((c) => !c.deleted)
+      setCerts(certificaciones)
+      const certIds = certificaciones.map((c) => c.id)
       setLineas(certIds.length ? await db.lineasCert.where('certificacionId').anyOf(certIds).toArray() : [])
     })()
     return () => { alive = false }

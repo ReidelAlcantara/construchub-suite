@@ -152,3 +152,70 @@ obra-excedidas.
 - **E2E de sync en vivo verificado**: push de obra de prueba → applied; pull →
   la devuelve; delete → aplicado. Idempotencia por opId confirmada.
 - PWA verificada en producción (manifest 200, sw.js 200).
+
+---
+
+## Sesión 2 — 3 de diciembre de 2026 (tarde) · Primera certificación real
+
+**Entrada**: el usuario compartió `Certificacion 1.xlsx` — la primera
+certificación real del constructor (Hotel Colony, periodo 01/08/2026 al
+03/08/2026, 6 listados: Puente sobre el Mar, Suplemento No 1, Fosa, Registro
+No 1, Registro No 2, Instalación Sanitaria Exterior).
+
+### 1. Descubrimiento: las CERTIFICACIONES usan otro dialecto PRECONS
+
+Diferencias encontradas frente a los presupuestos (todas soportadas ya):
+
+| Aspecto | Presupuesto | Certificación |
+|---|---|---|
+| Agrupador de etapa | `Etapa: 1002 Trabajos preliminares` | `Especialidad : 1002 Trabajos preliminares` |
+| Cabecera de código | `RC/UO` | `RC / UO` (con espacios — similarity lo tolera) |
+| Columna Cantidad | I | J (una corrida) |
+| Columna Costo Total | K | L |
+| Total general | `Total General Obra` | `Total de los Listados de Cantidades :` |
+| Periodo | — | `Desde : 01/08/2026` / `Hasta : 03/08/2026` |
+| Suministros | código de 7-10 dígitos | código O NOMBRE propio (`Floordek17`, `Sellador` con código) |
+| Constructor | en cabecera | NO viene (no pasa nada) |
+
+Cambio de parser clave: una fila es SUMINISTRO si la columna B tiene
+**cualquier valor** (no solo código numérico) — `Floordek17` es un suministro
+con nombre propio bajo el RC 063126.
+
+### 2. Cambios de código
+
+1. `parser.ts`: `Especialidad :` como etapa; `Total de los Listados de
+   Cantidades` como total general; captura `Desde`/`Hasta` (fecha/periodo);
+   criterio de suministro "col B no vacía" (nombres propios incluidos).
+2. `views/ObraDetalle.tsx`: fix stale-closure — el `useEffect` usaba el estado
+   `certs` (aún vacío en la primera pasada) para cargar las líneas
+   certificadas, así que la tabla de partidas mostraba certificado 0 hasta
+   recargar. Ahora usa la variable local `certificaciones` recién obtenida.
+3. Tests: +5 del fixture real `Certificacion 1 real.xlsx` (29/29 en total).
+
+### 3. E2E con los 4 archivos reales (navegador headless)
+
+Flujo completo desde cero: registrar obra → importar Contrato (25,274,545.57) →
+Suplemento 1 (3,473,403.81) → Suplemento 2 (887,982.27) → Certificación 1.
+
+**Análisis de la Certificación 1:**
+
+- 93 líneas certificadas (renglones) por **4,643,566.79 CUP** + 89 suministros
+  por 6,385,694.29 CUP = 11,029,261.08 CUP — **cuadra exacto con el total del
+  archivo**.
+- **0 actividades en exceso** y **0 no presupuestadas** con los 3 presupuestos
+  importados. (Verificado además con script independiente: contra
+  contrato+supl1 habría 8 códigos excedidos, pero el suplemento 2 cubre todos.
+  Sin el supl 2 la app habría alertado correctamente.)
+- Saldos descontados: ejecución 15.7% (4,643,566.79 / 29,635,931.66), saldo
+  por certificar 24,992,364.87 CUP. Aritmética verificada de forma
+  independiente en Python.
+- Tabla de partidas: 133 partidas, 50 con certificado, 5 al tope (≥95%),
+  0 excedidas. Spot-check 060313: techo 383.2 m (50 contrato + 314.2 supl 1 +
+  19 contrato Ranchón) − 50 certificado = saldo 333.2 m (13.0%).
+
+### 4. Pendientes
+
+- [ ] Sincronizar los datos de esta obra de prueba a Neon (están en IndexedDB
+      local del navegador de pruebas; la app real del usuario sincroniza sola).
+- [ ] Importar en producción los presupuestos/certificación reales cuando el
+      usuario lo haga desde su navegador (o automático al abrir la app).

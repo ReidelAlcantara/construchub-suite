@@ -57,6 +57,8 @@ export interface PresupuestoParseado {
     codigoObra?: string
     listado?: string
     fecha?: string
+    /** Certificaciones: fecha "Hasta" (fin del periodo certificado) */
+    periodo?: string
   }
   bloques: BloqueListado[]
   totales: { totalGeneral?: number; totalListado?: number; totalBrigada?: number; totalGeneralObra?: number }
@@ -283,19 +285,27 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
     // "Brigada: 001 MIPYME" (celdas: label, código, texto)
     const mBrig = joined.match(/^brigada\s*:\s*(.*)$/i)
     if (mBrig) { brigadaActual = mBrig[1].trim(); continue }
-    // "Etapa: 1002 Trabajos preliminares"
-    const mEtapa = joined.match(/^etapa\s*:\s*(.*)$/i)
+    // "Etapa: 1002 Trabajos preliminares" o "Especialidad : 1002 Estructuras"
+    // (las CERTIFICACIONES PRECONS usan "Especialidad", los presupuestos "Etapa")
+    const mEtapa = joined.match(/^(?:etapa|especialidad)\s*:\s*(.*)$/i)
     if (mEtapa) { etapaActual = mEtapa[1].trim(); continue }
+    // Certificaciones: "Desde : 01/08/2026" / "Hasta : 03/08/2026" → periodo
+    const mDesde = joined.match(/^desde\s*:\s*(.+)$/i)
+    if (mDesde && !cab.fecha) { cab.fecha = mDesde[1].trim(); continue }
+    const mHasta = joined.match(/^hasta\s*:\s*(.+)$/i)
+    if (mHasta && !cab.periodo) { cab.periodo = mHasta[1].trim(); continue }
 
     // --- Totales de control (excluirlos de las filas de datos) ---
     // En PRECONS III los totales SUMAN renglones + suministros:
     //   "Total Etapa o Especialidad:"   → solo renglones (certificables)
     //   "Total del RC / UO:"            → un RC + sus suministros
-    //   "Total General:" / "Total General Obra" → todo (RCs + suministros)
-    if (/total\s+(del|de la|general|etapa)/i.test(joined)) {
+    //   "Total General:" / "Total General Obra" / "Total de los Listados de
+    //   Cantidades :" (certificaciones) → todo (RCs + suministros)
+    if (/total\s+(del|de la|de los|general|etapa)/i.test(joined)) {
       const nums = row.filter((c) => typeof c === 'number' && isFinite(c) && Math.abs(c) > 0.001).map(toNum).filter((n) => !isNaN(n))
       const val = nums.length ? Math.max(...nums) : undefined
-      if (/total general obra/i.test(joined)) {
+      if (/total (general obra|de los listados)/i.test(joined)) {
+        // total global del archivo (obras: "Total General Obra"; certs: "Total de los Listados de Cantidades :")
         totales.totalGeneralObra = val
       } else if (/total general/i.test(joined)) {
         if (val != null) { totales.totalGeneral = (totales.totalGeneral || 0) + val; totalGeneralListados++ }
@@ -322,7 +332,12 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
       const pu = toNum(row[colPU])
       const imp = det.importe !== undefined ? toNum(row[colImp]) : NaN
 
-      const codigoSum = esCodigoSuministro(row[colSum]) ? norm(row[colSum]) : undefined
+      // Suministro: la col B trae cualquier identificador NO numérico de 6
+      // dígitos — código (0000001101) o NOMBRE propio ("Floordek17").
+      // Renglón certificable: col B vacía.
+      const rawSum = row[colSum]
+      const haySuministro = rawSum != null && norm(rawSum) !== ''
+      const codigoSum = haySuministro ? norm(rawSum) : undefined
       if (codigoSum) {
         // Suministro anidado: va al renglón padre pero NO es certificable
         if (!desc || isNaN(cant)) { nIgnoradas++; continue }

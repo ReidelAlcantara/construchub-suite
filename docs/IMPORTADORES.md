@@ -107,3 +107,27 @@ los informes históricos nunca cambian aunque se importen más datos después.
 | `contrato` | Solo uno por obra (bloquea reimportar) | Crea partidas origen=contrato; actualiza montoContratoCUP |
 | `suplemento` | Nº único creciente, descripción obligatoria | Crea partidas origen=suplemento N; actualiza montoSuplementosCUP |
 | `certificacion` | Nº único, periodo obligatorio | Analiza excesos ANTES de guardar; descuenta saldos; congela snapshot |
+
+---
+
+## Anexo (Sesión 2): dialecto de las CERTIFICACIONES
+
+Las certificaciones PRECONS III usan un layout primo pero NO idéntico al de
+los presupuestos. El parser ya soporta ambos:
+
+| Elemento | Presupuesto | Certificación |
+|---|---|---|
+| Etapa | `Etapa: 1002 Estructuras` | `Especialidad : 1201 Estructuras` |
+| Cabecera código | `RC/UO` | `RC / UO` (con espacios) |
+| Cantidad / CU / CT | columnas I / J / K | columnas J / K / L (corridas una) |
+| Total global | `Total General Obra` | `Total de los Listados de Cantidades :` |
+| Periodo | — | `Desde : 01/08/2026` y `Hasta : 03/08/2026` (parser lo captura) |
+| Suministro (col B) | código 7-10 dígitos | código **o nombre propio** (`Floordek17`) |
+
+**Criterio de suministro actualizado**: fila con código RC de 6 dígitos en la
+columna A es SUMINISTRO si la columna B trae cualquier valor (numérico o
+texto); es RENGLÓN certificable solo si B está vacía.
+
+Validación con la certificación real del Hotel Colony: 93 renglones
+(4,643,566.79 CUP) + 89 suministros (6,385,694.29 CUP) = 11,029,261.08 CUP
+= total del archivo, exacto.

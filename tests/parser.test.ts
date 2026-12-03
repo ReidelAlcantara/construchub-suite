@@ -165,3 +165,46 @@ describe('robustez del parser', () => {
     expect(() => parsePresupuesto(bogus as any)).toThrow()
   })
 })
+
+describe('parser — Certificación 1 real del constructor (dialecto certificación)', () => {
+  const p = parsePresupuesto(fixture('Certificacion 1 real.xlsx'))
+  const renglones = p.bloques.flatMap((b) => b.renglones)
+
+  it('detecta los 6 listados con sus renglones y suministros', () => {
+    expect(p.bloques.map((b) => b.nombre)).toEqual([
+      'Puente sobre el Mar', 'Suplemento No 1', 'Fosa',
+      'Registro No 1', 'Registro No 2', 'Instalacion Sanitaria Exterior',
+    ])
+    expect(renglones.filter((r) => !r.codigoSuministro)).toHaveLength(93)
+    expect(renglones.filter((r) => r.codigoSuministro)).toHaveLength(89)
+  })
+
+  it('lee obra, fechas Desde/Hasta y columnas corridas (Cant en J, CT en L)', () => {
+    expect(p.cabecera.codigoObra).toBe('02603')
+    expect(p.cabecera.obra).toMatch(/Hotel Colony/i)
+    expect(p.cabecera.fecha).toBe('01/08/2026')
+    const rc = renglones.find((r) => r.codigo === '060313' && !r.codigoSuministro)
+    expect(rc!.cantidad).toBeCloseTo(50, 4)
+    expect(rc!.importe).toBeCloseTo(11086.05, 1)
+  })
+
+  it('reconoce "Especialidad :" como etapa (dialecto certificación)', () => {
+    expect(renglones.some((r) => /trabajos preliminares/i.test(r.etapa))).toBe(true)
+    expect(renglones.some((r) => /estructuras de madera/i.test(r.etapa))).toBe(true)
+    expect(renglones.some((r) => /albañileria/i.test(r.etapa))).toBe(true)
+  })
+
+  it('suministros con NOMBRE propio (Floordek17) cuentan como suministro, no renglón', () => {
+    const floordek = renglones.find((r) => r.codigoSuministro === 'Floordek17')
+    expect(floordek).toBeDefined()
+    expect(floordek!.codigo).toBe('063126')
+    expect(floordek!.importe).toBeCloseTo(62440.0, 0)
+  })
+
+  it('el total general (11,029,261.08) cuadra con renglones + suministros (±2%)', () => {
+    const total = renglones.reduce((a, r) => a + r.importe, 0)
+    expect(total).toBeCloseTo(11_029_261.08, 0)
+    const ref = p.totales.totalGeneralObra ?? p.totales.totalGeneral
+    expect(Math.abs(total - ref!) / ref!).toBeLessThan(0.02)
+  })
+})
