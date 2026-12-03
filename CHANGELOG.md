@@ -5,6 +5,19 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.9.0] — 2026-12-03 · Sección 10: F2 (sync por diffs) + F4 (Telegram) + F3 (escritorio Tauri)
+
+### Añadido
+
+- **F2 — Sincronización inteligente por diffs (ADR-005)**: Neon PostgreSQL es ahora la fuente de verdad de la base PRECONS III. Proyecto `preconsnav` (us-east-1, PG 18) con Prisma 7 (driver HTTP de Neon, sin motor Rust en runtime) y esquema `SobreGrupo/Grupo/SubGrupo/Renglon/VersionBase`; cada registro lleva su `versionBase` (reconstruida desde el historial git de la semilla por `herramientas/ingesta/sembrar-neon.mjs`, seed idempotente verificado en 2 corridas) y `activo` (tombstone). Nuevas API: `GET /api/meta` (versión vigente + conteos) y `GET /api/sync?desde=N` (delta exacto hasta la vigente; un cliente en v35 recibe solo la tanda 42–45: 1.942 renglones / 377 KB), ambas cacheadas en CDN y con CORS. El cliente (web y escritorio) verifica novedades al abrir con red (máx. 1/hora), con el evento `online`, cada 24 h y manualmente desde Ajustes; aplica el diff en una transacción Dexie atómica con toast discreto y recarga suave. `DATABASE_URL` cifrada en Vercel.
+- **F4 — Mini App de Telegram (ADR-001, misma base de código)**: puente con el SDK oficial `telegram-web-app.js`. Dentro de Telegram la app hace `ready()/expand()`, evita el cierre accidental por deslizamiento, **el tema claro/oscuro sigue al del usuario de Telegram** (el interruptor propio se oculta), y funciona el **botón "atrás" nativo** en todas las pantallas menos la bienvenida. Fuera de Telegram no cambia absolutamente nada. Falta el paso del orquestador: crear el bot en BotFather y apuntar su botón de menú a `https://preconsnav.vercel.app`.
+- **F3 — Escritorio Windows (Tauri 2, ADR-002/ADR-006)**: scaffold completo `src-tauri/` con ventana nativa, auto-actualización contra GitHub Releases (comprobación silenciosa al arrancar + diálogo nativo; claves minisign generadas, la pública en `tauri.conf.json`), instaladores NSIS (.exe, instalación por usuario) y WiX (.msi), y workflow **"Release Escritorio"** que construye en `windows-latest`, firma el updater, calcula SHA-256 y publica todo (incluido `actualizaciones/latest.json` para el auto-updater) en el repo público de releases. La ficha del renglón pasa a `/renglon?codigo=…` para soportar el export estático (en la web, un rewrite conserva las URLs antiguas `/renglon/230101`). El escritorio sincroniza datos por diffs contra la web de producción con CORS (ADR-006).
+
+### Corregido
+
+- ESLint ya no marca avisos por el cliente Prisma generado (`src/generated/**` excluido; se recrea en cada build vía postinstall).
+- El `.gitignore` cubre el cliente generado (`src/generated/`), ya previsto para `src-tauri/target/`.
+
 ## [0.8.0] — 2026-12-03 · Sección 9: tanda 42–45 — entran las telecomunicaciones (39 secciones)
 
 ### Añadido

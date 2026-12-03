@@ -9,7 +9,11 @@
   "orientation": "portrait-primary",
   "background_color": "#f9fafb",
   "theme_color": "#16a34a",
-  "categories": ["productivity", "utilities", "business"],
+  "categories": [
+    "productivity",
+    "utilities",
+    "business"
+  ],
   "icons": [
     {
       "src": "/iconos/icono-192.png",
@@ -29,5 +33,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "version": "0.9.0"
 }

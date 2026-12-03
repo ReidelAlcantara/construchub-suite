@@ -471,3 +471,137 @@ existen en el listado oficial.*
 - Versión: **0.8.0**. Commits: ingesta v39 (datos) + textos/ajustes/docs (ver git log).
 - Base: seed **v39** — 16.847 renglones, 39 secciones del PRECONS III (01–35 + 42–45; el
   salto 36–41 es del propio listado oficial).
+
+
+## Sección 10 — F2 + F3 + F4: sync por diffs, escritorio y Telegram (v0.9.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador pide continuar los tres pendientes de fase —
+F2 (sync con Neon/Prisma), F3 (escritorio Tauri) y F4 (Mini App Telegram).*
+
+### 10.1 F2 — Sincronización inteligente por diffs (ADR-005)
+
+**Fuente de verdad en Neon:**
+- Proyecto **`preconsnav`** (id `muddy-tooth-58807043`, us-east-1 — mejor ruta para
+  Cuba —, PostgreSQL 18, plan Free) creado por API en la org personal "Reidel Alcantara".
+  *Hallazgo de API:* para cuentas con organizaciones, POST /v2/projects exige el
+  `org_id` **dentro del objeto `project`** del body; ni query param ni body raíz valen.
+- **Prisma 7.10.1** (estable; el tag `latest` del CLI apunta a un RC — se fijó la
+  estable): esquema `SobreGrupo/Grupo/SubGrupo/Renglon/VersionBase` fiel al dominio
+  (mismos nombres de campo que el cliente para aplicar diffs 1:1), con `versionBase`
+  y `activo` por registro. Prisma 7 quitó la URL del schema → `prisma.config.ts` con
+  `datasource.url` para el CLI; el runtime usa el cliente generado (`src/generated/`,
+  recreado por postinstall, jamás en git) con **`PrismaNeonHttp`** (fetch, sin motor
+  Rust — el patrón serverless).
+- **Seed idempotente** (`herramientas/ingesta/sembrar-neon.mjs`): recorre el historial
+  git de la semilla (8 versiones publicadas) y reconstruye la `versionBase` de CADA
+  registro (la última versión donde cambió), hace upsert solo de diferencias, tombstone
+  de desapariciones y registra cada `VersionBase` (fecha del commit + sha256 del seed).
+  Corrida 1: 18.797 upserts (39 · 328 · 1.583 · 16.847 ✓ cuadra con el seed). Corrida 2:
+  **0 upserts, 0 bajas, 18.797 intactos** — idempotencia comprobada.
+
+**API de sync (Vercel):**
+- `GET /api/meta` → versión vigente + fecha + sha256 + conteos (39 secciones /
+  16.847 renglones). `GET /api/sync?desde=N` → upserts (versionBase > N, activos) +
+  borrados (tombstones > N). Ambas con CORS abierto (públicas; el escritorio las
+  consulta desde otro origen) y cacheadas en CDN (meta 5 min; sync 1 h — mismo
+  `desde` → mismo diff).
+- **Verificación local** (next start + Neon real): `desde=35` devuelve exactamente la
+  tanda 42–45 (4 sg · 30 g · 146 sg2 · **1.942 renglones**, 377 KB, 426083 literal);
+  `desde=0` devuelve la base completa (3,55 MB — dentro del límite de 4,5 MB de
+  Vercel); `desde=abc` se sanea a 0.
+- `DATABASE_URL` (endpoint pooled) cifrada en Vercel para production/preview/development.
+
+**Cliente:**
+- `src/lib/sync.ts`: ciclo meta → diff → **transacción Dexie atómica** (borrados
+  hijos→padres, upserts padres→hijos, bump de `_meta.versionBase`), con `esValidoDif`
+  (validación de forma antes de tocar nada; 5 tests nuevos, total 11/11). Nunca lanza:
+  offline es estado normal ("sin-conexion" silencioso).
+- `<Sincronizador/>` en el layout: apertura con red (máx. 1 verificación/hora),
+  evento `online`, chequeo cada 24 h, y verificación manual desde Ajustes (evento
+  `pn-verificar` + resultado `pn-verificado`). Actualización → toast discreto
+  "Base actualizada a la versión N" + recarga suave. Ajustes muestra la última
+  verificación y el botón "Buscar actualizaciones".
+
+### 10.2 F4 — Mini App de Telegram (ADR-001: misma base de código)
+
+- SDK oficial `telegram-web-app.js` cargado en el layout (`beforeInteractive`; fuera
+  de Telegram es un script inerte). `<PuenteTelegram/>` en el layout: si
+  `window.Telegram.WebApp` existe → `ready()`, `expand()`, `disableVerticalSwipes()`,
+  el tema sigue al `colorScheme` de Telegram (reusa el mecanismo propio
+  `pn-tema`/`pn-tema-cambiado` y oculta el interruptor con `html[data-tg="1"]`
+  CSS), y el **botón "atrás" nativo** se muestra en toda pantalla menos la portada
+  (→ `router.back()`). Sin initData ni autenticación: consulta anónima (ADR-004).
+- **Verificación en navegador con SDK mockeado** (mock local sustituyendo al oficial
+  en el build export): `ready/expand/swipes-off/back-show/back-onclick` llamados ✓,
+  tema oscuro aplicado por colorScheme ✓, `themeChanged` a claro → `.dark` removida
+  tras re-render ✓, toggle oculto ✓, callback del botón atrás navega atrás ✓,
+  en la portada el botón se oculta ✓.
+- **Pendiente del orquestador:** crear el bot en @BotFather y configurar su botón de
+  menú / comando con la URL `https://preconsnav.vercel.app` (la Mini App ya funciona
+  al abrirla desde Telegram con esa URL).
+
+### 10.3 F3 — Escritorio Windows (Tauri 2, ADR-002 + ADR-006)
+
+- **Export estático del frontend**: `build:desktop` (`herramientas/ingesta/build-desktop.mjs`,
+  multiplataforma) corre `next build` con `NEXT_OUTPUT=export` y esconde `src/app/api`
+  como `_api` durante el build (las API son del despliegue web). La ficha pasó a
+  `/renglon?codigo=…` (`output: export` no soporta rutas dinámicas); en la web un
+  **rewrite** conserva las URLs antiguas `/renglon/230101` (no aplica en export, que no
+  soporta rewrites — de ahí el if en next.config.mjs).
+- **Scaffold `src-tauri/`**: `tauri.conf.json` (ventana 1200×800, NSIS .exe
+  instalación por usuario sin admin + WiX .msi, `createUpdaterArtifacts`),
+  `main.rs` con **auto-update silencioso al arrancar** (diálogo nativo "Instalar
+  ahora / Más tarde", descarga firmada y reinicio), iconos generados con
+  `tauri icon` desde el logo, capabilities mínimas (updater + dialog).
+  Desviación ADR-006: los datos del escritorio viven en el **IndexedDB del
+  WebView2** (misma Dexie que la web) en vez de SQLite — una sola base de código ya
+  probada, sin duplicar la capa de datos.
+- **Sync del escritorio**: como el paquete es estático, `src/lib/sync.ts` usa la URL
+  absoluta de producción (`https://preconsnav.vercel.app`, detección por
+  `__TAURI_INTERNALS__`) → de ahí el CORS de las API.
+- **Verificación local del export** (servido estático + navegador): base v39
+  instalada desde el seed empaquetado ✓, ficha `/renglon.html?codigo=426083`
+  completa ✓, navegación cliente entre pantallas ✓ (RSC `.txt` servidos), puente
+  Telegram ✓ (10.2). Nota del entorno: en un servidor de archivos estático los
+  pathnames llevan `.html` (artefacto del harness de prueba; en Tauri/Telegram las
+  URLs son limpias).
+- **Firma del updater**: par de claves minisign generado SIN contraseña; la pública
+  vive en `tauri.conf.json`, la privada en el secret
+  `TAURI_SIGNING_PRIVATE_KEY` del repo (configurado por API con cifrado
+  libsodium). También se configuró `REPO_RELEASES_TOKEN` (PAT para publicar en el
+  repo de releases; **pendiente del orquestador**: sustituirlo por un PAT dedicado
+  a largo plazo — los tokens de sección se rotan).
+- **Flujo "Release Escritorio"** (`.github/workflows/release-desktop.yml`, doc en
+  `docs/flujos-trabajo/RELEASE-DESKTOP.md`): windows-latest → npm ci → `npx tauri
+  build` (con firma) → checksums SHA-256 → GitHub Release en
+  `ReidelAlcantara/preconsnav-releases` (NSIS .exe + .sig + MSI + SHA256SUMS.txt)
+  → publica `actualizaciones/latest.json` (manifiesto del updater) en la rama main
+  de ese repo. Disparo manual o por tag `v*`. Idempotente (re-ejecutar sube con
+  --clobber).
+
+### 10.4 Verificación
+
+- lint 0 errores (warning preexistente del eslint.config) · typecheck OK · tests
+  **11/11** · build web ✓ (8 rutas: 5 estáticas + 2 API + ficha) · build:desktop ✓
+  (`out/` completo con seed empaquetado).
+- (Producción y build de Windows: ver 10.6 tras el push.)
+
+### 10.5 Pendientes para la Sección 11
+
+- [ ] **Orquestador:** crear el bot en BotFather y apuntar la Mini App a
+  `https://preconsnav.vercel.app` (F4 ya está lista).
+- [ ] **Orquestador:** sustituir el secret `REPO_RELEASES_TOKEN` por un PAT dedicado
+  (solo repo de releases, largo plazo) y guardar la clave privada del updater fuera
+  del repo.
+- [ ] F5+ (valor agregado) cuando el orquestador lo pauta.
+- [ ] Si MICONS publicara más secciones, se incorporan con el mismo flujo (el seed
+  Neon se actualiza solo con la segunda corrida del script de siembra).
+
+### 10.6 Registro técnico
+
+- Versión: **0.9.0**. Commits: `feat(sync)` F2 · `feat(telegram)` F4 ·
+  `feat(escritorio)` F3 · `docs` + bump (ver git log).
+- Base: seed v39 sin cambios (16.847 renglones); Neon ya es la fuente de verdad.
+- ADRs nuevos: [ADR-005](propuesta-tecnica/adr/ADR-005-sync-neon-prisma-7.md)
+  (implementación del sync) y [ADR-006](propuesta-tecnica/adr/ADR-006-escritorio-indexeddb.md)
+  (escritorio con IndexedDB del WebView).

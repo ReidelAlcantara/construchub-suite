@@ -2,33 +2,36 @@
 
 > **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en la jerarquía clásica — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos del PRECONS manualmente.
 
-**Estado:** `v0.8.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones) y rediseño premium (glassmorphism, contraste WCAG AA). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
+**Estado:** `v0.9.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones), rediseño premium, **sincronización por diffs** (F2), **Mini App de Telegram** (F4) y **escritorio Windows con Tauri 2** (F3). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
 
-## ¿Qué puede hacer hoy (v0.1.0)?
+## ¿Qué puede hacer hoy (v0.9.0)?
 
 - 🔍 **Búsqueda instantánea offline** por código exacto, prefijo o texto de la descripción, con la ruta jerárquica en cada resultado.
 - 📂 **Navegación jerárquica tipo PRECODI**: Sobre Grupo → Grupo → Sub Grupo → Renglón (4 paneles en escritorio, pasos con migas de pan en móvil).
 - 🧾 **Ficha del renglón** con costos completos: C. Directo, MAT, MO, EQ, Sin MAT, unidad de medida y código copiable.
 - 📴 **Offline-first real**: la base (16.847 renglones de las 39 secciones) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
-- 📱 **PWA instalable** en móvil y escritorio (manifest + service worker).
+- 🔄 **Sincronización inteligente por diffs** (F2): cuando hay red, la app descarga SOLO lo que cambió de la base PRECONS (típico: cientos de KB por tanda), sin reinstalar nada. Verificación manual en Ajustes → "Buscar actualizaciones".
+- 📱 **PWA instalable** en móvil y escritorio (manifest + service worker) y **Mini App de Telegram** (F4): dentro de Telegram, el tema y el botón "atrás" son nativos.
+- 🖥️ **Escritorio Windows** (F3): instaladores NSIS `.exe` y `.msi` (Tauri 2, ~10 MB) con auto-actualización, publicados por CI en el repo de releases.
 - 🌙 Modo oscuro, pantalla de bienvenida animada, changelog dentro de la app y ajustes con estado de la base.
 
 ## Plataformas
 
 | Plataforma | Tecnología | Estado |
 |---|---|---|
-| Web (PWA) | Next.js 16 (App Router) + Tailwind CSS 4 + Dexie (IndexedDB) | ✅ **v0.1.0 operativa** |
-| Escritorio Windows | Tauri 2.0+ (WebView2, SQLite, auto-update) | Planificada (F3) |
-| Mini App de Telegram | Telegram Mini Apps SDK sobre el mismo frontend | Planificada (F4) |
+| Web (PWA) | Next.js 16 (App Router) + Tailwind CSS 4 + Dexie (IndexedDB) | ✅ **Operativa** ([preconsnav.vercel.app](https://preconsnav.vercel.app)) |
+| Escritorio Windows | Tauri 2.0+ (WebView2, IndexedDB del WebView, auto-update vía GitHub Releases) | ✅ **v0.9.0** — instaladores por CI |
+| Mini App de Telegram | Telegram Mini Apps SDK sobre el mismo frontend | ✅ Lista — falta crear el bot en BotFather (orquestador) |
 
 ## Stack
 
 - **Framework:** Next.js 16 (App Router, TypeScript estricto)
 - **UI:** Tailwind CSS 4 (config en CSS) + componentes propios accesibles
 - **Datos locales:** IndexedDB vía Dexie.js con seed empaquetado (`public/data/precons.json`)
-- **Datos remotos (futuro):** Neon PostgreSQL + Prisma con sincronización por diffs versionados
+- **Fuente de verdad / sync:** Neon PostgreSQL (us-east-1) + Prisma 7 (driver HTTP de Neon) con diffs versionados por `versionBase` (`/api/meta`, `/api/sync?desde=N`)
+- **Escritorio:** Tauri 2 (NSIS + MSI, firma minisign del updater, `latest.json` en el repo de releases)
 - **Hosting:** Vercel (plan Hobby)
-- **Tests:** Vitest (integridad de la base: prefijos, unicidad, sumas)
+- **Tests:** Vitest (integridad de la base + validador de diffs)
 
 ## Estructura del repositorio
 
@@ -45,23 +48,28 @@ preconsnav/
 │   │   └── estado.json          ← Trazabilidad: conteos y sha256 por sección
 │   └── flujos-trabajo/          ← Documentación de los GitHub Actions
 ├── src/                    ← Código de la app (App Router)
-│   ├── app/                ← Rutas: /, /navegar, /buscar, /renglon/[codigo], /novedades, /ajustes
-│   ├── components/         ← Bienvenida, navegador, buscador, ficha, barra superior…
-│   └── lib/                ← Dominio: tipos, base Dexie, búsqueda, changelog, markdown
+│   ├── app/                ← Rutas: /, /navegar, /buscar, /renglon?codigo=…, /novedades, /ajustes, /api/{meta,sync}
+│   ├── components/         ← Bienvenida, navegador, buscador, ficha, barra superior, sincronizador, puente Telegram…
+│   └── lib/                ← Dominio: tipos, base Dexie, búsqueda, sync por diffs, changelog, markdown
+├── src-tauri/              ← Escritorio Windows (Tauri 2): envoltorio nativo + auto-updater
 ├── public/data/precons.json ← Seed de la base PRECONS III (todas las secciones publicadas)
-├── herramientas/ingesta/    ← Parser por coordenadas (Python, vive en el repo)
+├── prisma/schema.prisma    ← Fuente de verdad en Neon (esquema + versionBase por registro)
+├── herramientas/ingesta/   ← Parser por coordenadas (Python) + seed Neon y build de escritorio (Node)
 ├── tests/                  ← Tests de integridad (Vitest)
-└── .github/workflows/      ← CI y deploy
+└── .github/workflows/      ← CI, deploy Vercel y release de escritorio
 ```
 
 ## Desarrollo
 
 ```bash
-npm install        # instalar dependencias
-npm run dev        # servidor de desarrollo (http://localhost:3000)
-npm test           # tests de integridad de la base
-npm run typecheck  # TypeScript estricto
-npm run build      # build de producción
+npm install            # instalar dependencias (postinstall: prisma generate)
+npm run dev            # servidor de desarrollo (http://localhost:3000)
+npm test               # tests de integridad + validador de diffs
+npm run typecheck      # TypeScript estricto
+npm run lint           # ESLint
+npm run build          # build web de producción (Vercel)
+npm run build:desktop  # build estático para el escritorio (NEXT_OUTPUT=export)
+npm run tauri build    # instaladores de escritorio (requiere Rust + SDK de Windows)
 ```
 
 ## Actualización de la base de datos PRECONS
@@ -79,9 +87,20 @@ del dominio (jerarquía de prefijos, unicidad de códigos, sumas de costos) y re
 (5 secciones → v5, 10 → v10); los dispositivos detectan el cambio de versión y se actualizan
 solos. El detalle por sección (conteos y sha256) queda en `docs/fuentes/estado.json`.
 
+Tras el commit del seed, la fuente de verdad en Neon se actualiza con el seed idempotente
+(`DATABASE_URL` en `.env`, ver [ADR-005](docs/propuesta-tecnica/adr/ADR-005-sync-neon-prisma-7.md)):
+
+```bash
+node herramientas/ingesta/sembrar-neon.mjs   # idempotente: solo aplica diferencias
+```
+
 ## Descargas
 
-Los instaladores de escritorio (Windows) se publican en el repo público: **[ReidelAlcantara/preconsnav-releases](https://github.com/ReidelAlcantara/preconsnav-releases)** (primera release llegará con la Fase 3).
+Los instaladores de escritorio (Windows, NSIS `.exe` y `.msi`) se publican en el repo público:
+**[ReidelAlcantara/preconsnav-releases](https://github.com/ReidelAlcantara/preconsnav-releases)**,
+con checksums SHA-256 y auto-actualización firmada. Los produce el flujo "Release Escritorio"
+(manual o por tag `v*`), documentado en
+[docs/flujos-trabajo/RELEASE-DESKTOP.md](docs/flujos-trabajo/RELEASE-DESKTOP.md).
 
 ## Autores
 
