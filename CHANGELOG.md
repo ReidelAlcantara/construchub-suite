@@ -5,6 +5,25 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.4.0] — 2026-12-03 · Sección 5: PRECONS III completo (15 secciones) + rediseño premium
+
+### Añadido
+
+- **Las 15 secciones del PRECONS III completan la base**: Aislamientos (11, 343 renglones), Cubiertas (12, 567), Revestimientos (13, 668), Pisos (14, 271) y Conductos Tecnológicos, Chimeneas y Recubrimientos Metálicos (15, 215). La base pasa de 3.876 a **5.983 renglones** (131 grupos, 670 sub grupos) — **seed v15**.
+- **Rediseño visual premium** de toda la app:
+  - **Glassmorphism**: barra superior, paneles del navegador, tarjetas de resultados, buscador y ficha con superficies translúcidas (`backdrop-blur`), bordes de luz y sombras suaves en dos niveles.
+  - **Fondo ambiental** con gradientes radiales verdes y ámbar (matiz de obra) en ambos temas.
+  - **Detalles premium**: borde superior degradado "línea de obra" en tarjetas clave, badges de conteo en los paneles, logo con reflejo de luz y anillo, títulos con degradado, micro-interacciones (elevación al hover, flecha que avanza, estados activos con barra lateral).
+  - **Nuevas animaciones** de entrada (`pn-entrar`) respetando `prefers-reduced-motion`.
+
+### Corregido
+
+- **Contraste de los códigos de la jerarquía** (el reporte del orquestador): en modo oscuro los códigos y títulos usaban verdes fijos pensados para fondo claro (≈1.9:1 sobre superficie oscura). Nuevo sistema de **tokens semánticos** (`--pn-codigo-fondo/texto`, `--pn-acento-texto`, superficies 2/3) con valores por tema: los chips de código pasan a **7.8:1 (claro) / 8.8:1 (oscuro)**, y toda la UI quedó ≥4.5:1 WCAG AA — verificado con auditoría programática de ratios reales en ambas pantallas principales y ambos temas.
+- Botones con texto blanco sobre verde: gradiente oscurecido a verde-700/800 (3.3 → 5.1:1).
+- Miga ámbar del subgrupo: texto ámbar-600 → ámbar-800 (2.9 → 6.4:1).
+- Sugerencia del buscador apuntaba al código 230101 (inexistente) → 040101.
+- Textos desactualizados: "secciones 01–05" → 15 secciones en buscador, ficha y ajustes; versión en Acerca de.
+
 ## [0.3.0] — 2026-12-03 · Sección 4: Base completa de las 10 secciones del PRECONS III
 
 ### Añadido

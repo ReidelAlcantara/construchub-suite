@@ -57,7 +57,7 @@ export function Buscador() {
         <h1 className="text-xl font-extrabold tracking-tight">Buscar renglones</h1>
         <Link
           href="/navegar"
-          className="rounded-lg border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 text-sm font-medium hover:bg-[var(--pn-gris-100)]"
+          className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 text-sm font-medium shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
         >
           📂 Navegar
         </Link>
@@ -75,23 +75,23 @@ export function Buscador() {
           }}
           placeholder="Código (230101) o texto (chapéu, hormigón…)"
           autoFocus
-          className="w-full rounded-2xl border-2 border-[var(--pn-borde)] bg-[var(--pn-superficie)] py-4 pl-12 pr-4 text-base shadow-sm outline-none transition focus:border-[var(--pn-verde-600)] focus:ring-4 focus:ring-[var(--pn-verde-100)]"
+          className="pn-glass w-full rounded-2xl py-4 pl-12 pr-4 text-base outline-none transition placeholder:text-[var(--pn-texto-suave)] focus:ring-4 focus:ring-[var(--pn-verde-600)]/25"
           aria-label="Buscar por código o descripción"
         />
       </div>
       <p className="mt-2 text-xs text-[var(--pn-texto-suave)]">
         Busca por código exacto o prefijo (2 = sobre grupo, 2301 = sub grupo) · atajo de teclado:{" "}
-        <kbd className="rounded border border-[var(--pn-borde)] bg-[var(--pn-gris-100)] px-1.5 py-0.5 font-mono">/</kbd>
+        <kbd className="rounded-md border border-[var(--pn-borde)] bg-[var(--pn-superficie-3)] px-1.5 py-0.5 font-mono shadow-sm">/</kbd>
       </p>
 
       {/* Estado de búsqueda */}
       {buscando && <p className="mt-6 text-sm text-[var(--pn-texto-suave)]">Buscando…</p>}
 
       {!buscando && consulta.trim() && resultados.length === 0 && (
-        <div className="mt-8 rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] p-6 text-center text-sm text-[var(--pn-texto-suave)]">
+        <div className="pn-glass mt-8 rounded-2xl p-6 text-center text-sm text-[var(--pn-texto-suave)]">
           Sin resultados para «{consulta}». Prueba con menos palabras o revisa el código.
           <div className="mt-2 text-xs">
-            La base actual contiene las secciones 01–05 del PRECONS III (2.058 renglones).
+            La base actual contiene las 15 secciones del PRECONS III (5.983 renglones).
           </div>
         </div>
       )}
@@ -102,22 +102,22 @@ export function Buscador() {
           <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[var(--pn-texto-suave)]">
             {resultados.length} resultado{resultados.length !== 1 ? "s" : ""}
           </p>
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2 space-y-2.5">
             {resultados.map((r) => (
               <li key={r.codigo}>
                 <Link
                   href={`/renglon/${r.codigo}`}
-                  className="block rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] p-4 shadow-sm transition hover:border-[var(--pn-verde-600)] hover:shadow"
+                  className="pn-glass pn-entrar group block rounded-2xl p-4 transition hover:-translate-y-0.5 hover:shadow-lg"
                 >
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="pn-codigo text-lg font-extrabold text-[var(--pn-verde-800)]">{r.codigo}</span>
-                    <span className="shrink-0 rounded-full bg-[var(--pn-verde-100)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--pn-verde-900)]">
+                    <span className="pn-codigo text-lg font-extrabold text-[var(--pn-acento-texto)]">{r.codigo}</span>
+                    <span className="shrink-0 rounded-full bg-[var(--pn-verde-100)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--pn-verde-900)] dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
                       {r.unidad ?? "—"}
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm">{r.descripcion}</p>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--pn-texto-suave)]">
-                    <span className="rounded bg-[var(--pn-gris-100)] px-2 py-0.5 dark:bg-[var(--pn-gris-700)]">
+                    <span className="rounded-md bg-[var(--pn-superficie-3)] px-2 py-0.5">
                       {r.tituloRuta}
                     </span>
                     <span className="pn-codigo font-bold text-[var(--pn-texto)]">
@@ -137,15 +137,15 @@ export function Buscador() {
           {[
             { q: "0111", t: "Chapea (sub grupo 0111)" },
             { q: "hormigón", t: "Renglones con hormigón" },
-            { q: "230101", t: "Código exacto 230101" },
+            { q: "040101", t: "Código exacto 040101" },
             { q: "demolición", t: "Demoliciones" },
           ].map((s) => (
             <button
               key={s.q}
               onClick={() => setConsulta(s.q)}
-              className="rounded-xl border border-dashed border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-3 text-left text-sm hover:border-[var(--pn-verde-600)]"
+              className="pn-glass rounded-2xl px-4 py-3 text-left text-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <span className="font-mono font-bold text-[var(--pn-verde-800)]">{s.q}</span>
+              <span className="pn-chip-codigo pn-codigo rounded-md px-1.5 py-0.5 font-mono font-bold">{s.q}</span>
               <span className="ml-2 text-[var(--pn-texto-suave)]">{s.t}</span>
             </button>
           ))}

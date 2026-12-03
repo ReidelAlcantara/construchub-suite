@@ -113,14 +113,14 @@ function NavegadorEscritorio(props: {
       </div>
 
       {/* Tabla de renglones del subgrupo seleccionado (columnas del listado oficial) */}
-      <div className="mt-4 overflow-hidden rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] shadow-sm">
-        <div className="border-b border-[var(--pn-borde)] bg-[var(--pn-verde-50)] px-4 py-2.5 text-sm font-bold text-[var(--pn-verde-900)] dark:bg-[var(--pn-verde-900)] dark:text-[var(--pn-verde-100)]">
+      <div className="pn-glass mt-4 overflow-hidden rounded-2xl">
+        <div className="pn-borde-top border-b border-[var(--pn-borde-suave)] px-4 py-2.5 text-sm font-bold text-[var(--pn-acento-texto)]">
           Renglones constructivos {selSG2 ? `· ${selSG2}` : ""}
         </div>
         {selSG2 ? (
           <TablaRenglones renglones={renglones} />
         ) : (
-          <div className="px-4 py-10 text-center text-sm text-[var(--pn-texto-suave)]">
+          <div className="bg-[var(--pn-superficie)]/60 px-4 py-10 text-center text-sm text-[var(--pn-texto-suave)]">
             Selecciona un Sub Grupo para ver sus renglones con costos.
           </div>
         )}
@@ -149,7 +149,7 @@ function NavegadorMovil(props: {
         {paso > 0 && (
           <button
             onClick={() => (paso === 1 ? setSelSG("") : paso === 2 ? setSelG("") : setSelSG2(""))}
-            className="shrink-0 rounded-lg border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 font-medium hover:bg-[var(--pn-gris-100)]"
+            className="shrink-0 rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 font-medium shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
             aria-label="Volver al nivel anterior"
           >
             ← Atrás
@@ -157,19 +157,19 @@ function NavegadorMovil(props: {
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs text-[var(--pn-texto-suave)]">
           {sgActual && (
-            <span className="min-w-0 shrink truncate rounded bg-[var(--pn-verde-100)] px-2 py-0.5 font-semibold text-[var(--pn-verde-900)]">
+            <span className="min-w-0 shrink truncate rounded-lg bg-[var(--pn-verde-100)] px-2 py-0.5 font-semibold text-[var(--pn-verde-900)] dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
               {sgActual.codigo} {sgActual.descripcion}
             </span>
           )}
           {gActual && <span className="shrink-0">›</span>}
           {gActual && (
-            <span className="min-w-0 shrink truncate rounded bg-[var(--pn-verde-100)] px-2 py-0.5 font-semibold text-[var(--pn-verde-900)]">
+            <span className="min-w-0 shrink truncate rounded-lg bg-[var(--pn-verde-100)] px-2 py-0.5 font-semibold text-[var(--pn-verde-900)] dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
               {gActual.codigo} {gActual.descripcion}
             </span>
           )}
           {sg2Actual && <span className="shrink-0">›</span>}
           {sg2Actual && (
-            <span className="min-w-0 shrink truncate rounded bg-[var(--pn-ambar-100)] px-2 py-0.5 font-semibold text-[var(--pn-ambar-600)]">
+            <span className="min-w-0 shrink truncate rounded-lg bg-[var(--pn-ambar-100)] px-2 py-0.5 font-semibold text-[#92400e] dark:bg-[#3a2c10] dark:text-[#fbbf24]">
               {sg2Actual.codigo} {sg2Actual.descripcion}
             </span>
           )}
@@ -191,8 +191,8 @@ function NavegadorMovil(props: {
       )}
 
       {paso === 3 && (
-        <div className="overflow-hidden rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] shadow-sm">
-          <div className="border-b border-[var(--pn-borde)] bg-[var(--pn-verde-50)] px-4 py-2.5 text-sm font-bold text-[var(--pn-verde-900)]">
+        <div className="pn-glass mt-1 overflow-hidden rounded-2xl">
+          <div className="pn-borde-top border-b border-[var(--pn-borde-suave)] px-4 py-2.5 text-sm font-bold text-[var(--pn-acento-texto)]">
             Renglones · {selSG2}
           </div>
           <TablaRenglones renglones={renglones} compacto />
@@ -211,7 +211,7 @@ function EncabezadoSeccion({ titulo }: { titulo: string }) {
       <h1 className="text-xl font-extrabold tracking-tight">{titulo}</h1>
       <Link
         href="/buscar"
-        className="rounded-lg border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 text-sm font-medium hover:bg-[var(--pn-gris-100)]"
+        className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 text-sm font-medium shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
       >
         🔍 Buscar
       </Link>
@@ -239,20 +239,25 @@ function PanelLista({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-xl border shadow-sm ${
+      className={`pn-glass overflow-hidden rounded-2xl transition-opacity ${
         deshabilitado ? "opacity-50" : ""
-      } border-[var(--pn-borde)] bg-[var(--pn-superficie)]`}
+      }`}
     >
-      <div className="border-b border-[var(--pn-borde)] bg-[var(--pn-verde-50)] px-3 py-2 text-sm font-bold text-[var(--pn-verde-900)] dark:bg-[var(--pn-verde-900)] dark:text-[var(--pn-verde-100)]">
-        {titulo}
+      <div className="pn-borde-top flex items-center justify-between border-b border-[var(--pn-borde-suave)] px-3 py-2">
+        <span className="text-sm font-bold text-[var(--pn-acento-texto)]">{titulo}</span>
+        {filas.length > 0 && (
+          <span className="pn-codigo rounded-full bg-[var(--pn-superficie-3)] px-2 py-0.5 text-[11px] font-bold text-[var(--pn-texto)]">
+            {filas.length}
+          </span>
+        )}
       </div>
       <div className={`pn-scroll overflow-y-auto ${compacto ? "max-h-[65dvh]" : "max-h-72"}`}>
         {filas.length === 0 ? (
-          <div className="px-3 py-8 text-center text-xs text-[var(--pn-texto-suave)]">
+          <div className="bg-[var(--pn-superficie)]/60 px-3 py-8 text-center text-xs text-[var(--pn-texto-suave)]">
             {placeholder ?? "Sin elementos"}
           </div>
         ) : (
-          <ul>
+          <ul className="bg-[var(--pn-superficie)]/60">
             {filas.map((f) => {
               const activo = f.codigo === seleccionado;
               return (
@@ -260,16 +265,16 @@ function PanelLista({
                   <button
                     disabled={deshabilitado}
                     onClick={() => onSeleccionar(f.codigo)}
-                    className={`flex w-full items-start gap-2 px-3 py-2 text-left text-sm transition ${
+                    className={`group flex w-full items-start gap-2.5 border-l-[3px] px-3 py-2 text-left text-sm transition ${
                       activo
-                        ? "bg-[var(--pn-verde-100)] font-semibold text-[var(--pn-verde-900)] dark:bg-[var(--pn-verde-900)] dark:text-[var(--pn-verde-100)]"
-                        : "hover:bg-[var(--pn-gris-100)]"
+                        ? "border-[var(--pn-verde-600)] bg-[var(--pn-verde-100)]/70 font-semibold dark:bg-[var(--pn-codigo-fondo)]"
+                        : "border-transparent hover:bg-[var(--pn-superficie-2)]"
                     }`}
                   >
-                    <span className="pn-codigo mt-0.5 shrink-0 rounded bg-[var(--pn-gris-100)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--pn-texto)] dark:bg-[var(--pn-gris-700)]">
+                    <span className="pn-codigo pn-chip-codigo mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold">
                       {f.codigo}
                     </span>
-                    <span className="min-w-0">{f.descripcion}</span>
+                    <span className="min-w-0 leading-snug">{f.descripcion}</span>
                   </button>
                 </li>
               );
@@ -287,7 +292,7 @@ export function TablaRenglones({ renglones, compacto }: { renglones: Renglon[]; 
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead>
-          <tr className="border-b border-[var(--pn-borde)] text-[11px] uppercase tracking-wide text-[var(--pn-texto-suave)]">
+          <tr className="border-b border-[var(--pn-borde)] bg-[var(--pn-superficie)]/50 text-[11px] uppercase tracking-wide text-[var(--pn-texto-suave)]">
             <th className="px-3 py-2 font-semibold">Código</th>
             <th className="px-3 py-2 font-semibold">Descripción</th>
             <th className="whitespace-nowrap px-3 py-2 text-right font-semibold">u/m</th>
@@ -301,14 +306,14 @@ export function TablaRenglones({ renglones, compacto }: { renglones: Renglon[]; 
         <tbody>
           {renglones.length === 0 && (
             <tr>
-              <td colSpan={8} className="px-4 py-10 text-center text-sm text-[var(--pn-texto-suave)]">
-                Este Sub Grupo no tiene renglones en las secciones cargadas (01–05).
+              <td colSpan={8} className="bg-[var(--pn-superficie)]/60 px-4 py-10 text-center text-sm text-[var(--pn-texto-suave)]">
+                Este Sub Grupo no tiene renglones en las secciones cargadas.
               </td>
             </tr>
           )}
           {renglones.map((r) => (
-            <tr key={r.codigo} className="border-b border-[var(--pn-borde)] last:border-0 hover:bg-[var(--pn-gris-100)]">
-              <td className="pn-codigo px-3 py-2 font-bold text-[var(--pn-verde-800)]">{r.codigo}</td>
+            <tr key={r.codigo} className="border-b border-[var(--pn-borde-suave)] bg-[var(--pn-superficie)]/60 transition last:border-0 hover:bg-[var(--pn-superficie-2)]">
+              <td className="pn-codigo px-3 py-2 font-bold text-[var(--pn-acento-texto)]">{r.codigo}</td>
               <td className="px-3 py-2">
                 {compacto ? (
                   r.descripcion
@@ -324,7 +329,7 @@ export function TablaRenglones({ renglones, compacto }: { renglones: Renglon[]; 
               <td className="px-3 py-2 text-right">
                 <Link
                   href={`/renglon/${r.codigo}`}
-                  className="rounded-md bg-[var(--pn-verde-100)] px-2.5 py-1 text-xs font-bold text-[var(--pn-verde-800)] hover:bg-[var(--pn-verde-600)] hover:text-white"
+                  className="inline-block rounded-lg bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)] hover:shadow"
                 >
                   Ver
                 </Link>

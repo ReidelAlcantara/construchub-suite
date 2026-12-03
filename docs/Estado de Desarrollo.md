@@ -191,3 +191,60 @@ Detalle y fuentes en `docs/investigacion/INVESTIGACION_PRECONS_III.md`. Síntesi
 - Versión: **0.3.0**. Commits: `8401cc5` (reorganización) + seed v10 con secciones 06–10.
 - Base: seed v10 (3.876 renglones). La regla versionBase = número de secciones se mantiene.
 - Deploy en Vercel verificado: proyecto `preconsnav` vinculado al repo (producción en `main`), primer despliegue estado **READY**.
+
+
+## Sección 5 — PRECONS III completo (v15) + rediseño premium (v0.4.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador sube las secciones 11–15 y pide una app
+"más premium visualmente, glass, etc." y reporta contraste deficiente en los códigos
+de sobregrupos/grupos/subgrupos.*
+
+### 5.1 Ingesta de las secciones 11–15 (cierre del PRECONS III)
+
+| Sección | Nombre | Grupos | Sub G. | Renglones | Págs |
+|---|---|---|---:|---:|---:|
+| 11 | AISLAMIENTOS | 10 | 43 | 343 | 10 |
+| 12 | CUBIERTAS | 10 | 56 | 567 | 16 |
+| 13 | REVESTIMIENTOS | 10 | 73 | 668 | 24 |
+| 14 | PISOS | 10 | 46 | 271 | 10 |
+| 15 | CONDUCTOS TECNOLOG CHIMENEAS Y RECUBRIMIENTOS METALICOS | 5 | 16 | 215 | 6 |
+
+- Invariantes en verde a la primera pasada; inspección de calidad de las 2.107 filas nuevas: **0 sin costo, 0 sin unidad, 0 unidades sospechosas**.
+- Base final: **15 secciones · 131 grupos · 670 sub grupos · 5.983 renglones** — seed **v15** (1,25 MB).
+
+### 5.2 Diagnóstico del contraste reportado
+
+Causa raíz: colores fijos de la pa clara usados directamente en componentes **sin variante `dark:`** (verde-800 #166534 sobre superficie oscura #1e293b ≈ **1.9:1**; lo afectado: códigos de la tabla, títulos de paneles, migas, títulos de novedades, chips de ruta). El modo oscuro solo redefinía 5 tokens de superficie, no los de acento.
+
+### 5.3 Rediseño premium (glassmorphism + tokens semánticos)
+
+- **`globals.css`**: nuevo sistema de tokens semánticos con valor claro/oscuro (`--pn-superficie-2/3`, `--pn-acento-texto`, `--pn-codigo-fondo/texto`, `--pn-glass`, `--pn-glass-borde`, `--pn-sombra`/`--pn-sombra-alta`, `--pn-borde-suave`, `--pn-fondo-2`). Fondo ambiental con gradientes radiales verde/ámbar. Utilidades `.pn-glass`, `.pn-sombra`, `.pn-sombra-alta`, `.pn-borde-top` (línea de obra degradada), `.pn-entrar`, `.pn-chip-codigo`, `:focus-visible` consistente, `::selection` de marca.
+- **Componentes**: barra superior glass sticky con marca degradada y píldora activa verde; navegador con paneles glass, chip de código `.pn-chip-codigo` (contraste garantizado por tokens), fila activa con barra lateral verde, badge de conteo por panel, tabla con superficies translúcidas y botón "Ver" degradado; bienvenida con logo anillado + reflejo, métricas glass con degradado, badge "Base vN" y CTA degradado; buscador con campo glass y tarjetas de resultado elevables; ficha con cabecera degradada y costos en tarjetas glass (C.D. destacado); ajustes y novedades con secciones glass.
+- **Rendimiento y accesibilidad**: sin dependencias nuevas (solo CSS), `backdrop-filter` con prefijo, animaciones bajo `prefers-reduced-motion`, foco visible.
+
+### 5.4 Auditoría de contraste (evidencia)
+
+Script `scripts/auditoria-contraste.js` (+ `auditoria-ficha.js`): mide ratios WCAG reales (colores computados, composición de alfas del glass, parser rgb/color(srgb)/hex). Resultados finales, todo ≥4.5:1 AA:
+
+| Elemento | Claro | Oscuro |
+|---|---:|---:|
+| Chip código jerarquía | 7.83:1 | 8.84:1 |
+| Descripción lista | 17.57:1 | 15.57:1 |
+| Título panel | 4.97:1 | 10.06:1 |
+| Contador filas | 16.12:1 | 12.37:1 |
+| Miga verde / ámbar (ficha) | 8.30 / 6.37:1 | 8.30 / 6.37:1 |
+| Código grande (ficha) | 4.97:1 | 10.06:1 |
+
+- Correcciones derivadas de la auditoría: botones blancos sobre verde → gradiente 700/800; miga ámbar 600→800; contador de filas → texto principal.
+- Verificación funcional: 11 capturas (escritorio+móvil 375 px, claro+oscuro); navegación por pasos 0→3 en móvil sin overflow; búsqueda "marmol" → 60 resultados.
+- Lección: `pkill -f "next start"` no mata al hijo `next-server` (EADDRINUSE al relanzar; matar por `pgrep -f next-server`). Y auditorías de tema: SIEMPRE imprimir el tema activo junto a los ratios (dos corridas idénticas delataron el localStorage persistido).
+
+### 5.5 Pendientes para la Sección 6
+
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+
+### 5.6 Registro técnico
+
+- Versión: **0.4.0**. Commits: ingesta v15 + rediseño premium (ver git log).
+- Base: seed v15 (5.983 renglones, 15/15 secciones del PRECONS III).

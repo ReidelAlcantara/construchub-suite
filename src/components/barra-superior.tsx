@@ -60,14 +60,14 @@ export default function BarraSuperior() {
   if (ruta === "/") return null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--pn-borde)] bg-[var(--pn-superficie)]/95 backdrop-blur">
+    <header className="sticky top-0 z-40 pn-glass">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
         {/* Marca */}
         <Link href="/" className="flex min-w-0 shrink items-center gap-2 font-extrabold tracking-tight">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] text-base text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] text-base text-white shadow-sm ring-1 ring-white/20">
             🏗️
           </span>
-          <span className="hidden xs:inline sm:inline">Precons<span className="-ml-1.5 text-[var(--pn-verde-700)]">Nav</span></span>
+          <span className="hidden xs:inline sm:inline">Precons<span className="-ml-1.5 bg-gradient-to-r from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] bg-clip-text text-transparent dark:from-emerald-400 dark:to-emerald-600">Nav</span></span>
         </Link>
 
         {/* Navegación principal (escritorio) */}
@@ -88,7 +88,7 @@ export default function BarraSuperior() {
           </nav>
           <button
             onClick={alternarTema}
-            className="ml-0.5 shrink-0 rounded-lg border border-[var(--pn-borde)] px-2 py-1.5 text-sm hover:bg-[var(--pn-gris-100)]"
+            className="ml-0.5 shrink-0 rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)]/60 px-2 py-1.5 text-sm shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
             aria-label={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             title={oscuro ? "Modo claro" : "Modo oscuro"}
           >
@@ -116,10 +116,10 @@ function Enlace({
   return (
     <Link
       href={href}
-      className={`shrink-0 rounded-lg px-2 py-1.5 transition sm:px-3 ${
+      className={`shrink-0 rounded-xl px-2 py-1.5 transition sm:px-3 ${
         activo
-          ? "bg-[var(--pn-verde-100)] font-bold text-[var(--pn-verde-900)]"
-          : "text-[var(--pn-texto-suave)] hover:bg-[var(--pn-gris-100)]"
+          ? "bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] font-bold text-white shadow-sm"
+          : "text-[var(--pn-texto-suave)] hover:bg-[var(--pn-superficie-2)] hover:text-[var(--pn-texto)]"
       } ${icono ? "text-base" : ""}`}
     >
       {children}

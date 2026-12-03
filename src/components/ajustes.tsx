@@ -33,43 +33,44 @@ export function Ajustes() {
       <h1 className="text-xl font-extrabold tracking-tight">Ajustes</h1>
 
       {/* Estado de la base de datos local */}
-      <section className="mt-5 rounded-2xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] p-5 shadow-sm">
+      <section className="pn-glass pn-borde-top mt-5 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Base de datos PRECONS III</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <Fila etiqueta="Versión de la base" valor={versionBase ? `v${versionBase}` : "—"} />
           <Fila etiqueta="Renglones instalados" valor={conteos ? conteos.renglones.toLocaleString("es-CU") : "…"} />
           <Fila etiqueta="Sub grupos" valor={conteos ? conteos.subGrupos.toLocaleString("es-CU") : "…"} />
           <Fila etiqueta="Grupos" valor={conteos ? conteos.grupos.toLocaleString("es-CU") : "…"} />
-          <Fila etiqueta="Secciones cargadas" valor="01 · 02 · 03 · 04 · 05" />
+          <Fila etiqueta="Secciones cargadas" valor="01 · 02 · 03 · 04 · 05 · 06 · 07 · 08 · 09 · 10 · 11 · 12 · 13 · 14 · 15" />
           <Fila
             etiqueta="Conexión"
             valor={online ? "🟢 En línea" : "🔴 Sin conexión (la app funciona igual)"}
           />
           <Fila etiqueta="Almacenamiento" valor="Local en el dispositivo (IndexedDB)" />
         </dl>
-        <p className="mt-4 rounded-lg bg-[var(--pn-verde-50)] p-3 text-xs leading-relaxed text-[var(--pn-verde-900)] dark:bg-[var(--pn-verde-900)] dark:text-[var(--pn-verde-100)]">
+        <p className="mt-4 rounded-xl bg-[var(--pn-verde-100)]/70 p-3 text-xs leading-relaxed text-[var(--pn-verde-900)] dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
           Los datos se guardan una sola vez en tu dispositivo: después la app funciona sin internet.
           Cuando haya red y se publique una nueva versión de la base, se descargará solo lo que cambió.
         </p>
       </section>
 
       {/* Fuente de los datos */}
-      <section className="mt-4 rounded-2xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] p-5 shadow-sm">
+      <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Fuente de los datos</h2>
         <p className="mt-2 text-sm leading-relaxed">
           Listas de Costos de Renglones Constructivos del <b>PRECONS III</b> (Sistema de Precios de
           Construcción y Montaje), Resolución 173/2025 del Ministerio de la Construcción, República
-          de Cuba, 2025. Secciones incluidas: 01 Movimiento de tierra y trabajos auxiliares, 02
-          Cimentaciones especiales, 03 Elementos de ladrillos, bloques y paneles, 04 Hormigón
-          fundido in situ y 05 Izaje de elementos prefabricados.
+          de Cuba, 2025. Incluye las 15 secciones publicadas: movimiento de tierra, cimentaciones
+          especiales, ladrillos y paneles, hormigón fundido in situ, izaje, madera, carpintería en
+          blanco, acero, construcciones de taller metálicas, transporte vertical, aislamientos,
+          cubiertas, revestimientos, pisos y conductos tecnológicos, chimeneas y recubrimientos metálicos.
         </p>
       </section>
 
       {/* Acerca de */}
-      <section className="mt-4 rounded-2xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] p-5 shadow-sm">
+      <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Acerca de PreconsNav</h2>
         <p className="mt-2 text-sm">
-          PreconsNav v0.1.0 — proyecto de código abierto para los presupuestistas cubanos.
+          PreconsNav v0.4.0 — proyecto de código abierto para los presupuestistas cubanos.
         </p>
         <p className="mt-1 text-xs text-[var(--pn-texto-suave)]">
           Desarrollado por Reidel Alcantara Castellano (orquestador) y GLM 5.3 (agente de desarrollo, z.ai).

@@ -1,12 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════════
    PreconsNav — Estilos globales (Tailwind CSS 4, config en CSS)
-   Paleta: verde construcción + ámbar de obra, modo oscuro incluido.
+   Sistema de diseño "obra premium": verde construcción + ámbar,
+   superficies glass, gradientes profundos y modo oscuro de verdad.
    ═══════════════════════════════════════════════════════════════════ */
 @import "tailwindcss";
 
 /* ── Tokens de diseño (variables CSS) ── */
 :root {
-  /* Colores base (modo claro) */
+  /* Paleta base */
   --pn-verde-900: #14532d;
   --pn-verde-800: #166534;
   --pn-verde-700: #15803d;
@@ -25,28 +26,107 @@
   --pn-blanco: #ffffff;
   --pn-acento: #ca8a04;
 
-  /* Superficies */
+  /* ── Tokens semánticos (modo claro) ──
+     Toda la UI usa SOLO estos; los dark: de Tailwind quedan para
+     los pocos casos que lo necesiten. Así el contraste es correcto
+     por construcción en ambos modos. */
   --pn-fondo: var(--pn-gris-50);
+  --pn-fondo-2: #ecf2ec;              /* fondo con matiz verde sutil */
   --pn-superficie: var(--pn-blanco);
+  --pn-superficie-2: var(--pn-gris-50); /* superficie secundaria (chips, hover) */
+  --pn-superficie-3: var(--pn-gris-100); /* chips de código, kbd */
   --pn-texto: var(--pn-gris-900);
   --pn-texto-suave: var(--pn-gris-500);
   --pn-borde: var(--pn-gris-300);
+  --pn-borde-suave: #e2e8f0;
+
+  /* Color de acento principal (verde-700 claro / verde-300 oscuro) */
+  --pn-acento-texto: var(--pn-verde-700);
+  /* Fondo y texto del chip de código (el contraste del código) */
+  --pn-codigo-fondo: #e7f0e9;
+  --pn-codigo-texto: #14532d;
+  /* Superficie glass */
+  --pn-glass: rgba(255, 255, 255, 0.78);
+  --pn-glass-borde: rgba(255, 255, 255, 0.65);
+  /* Sombra de tarjeta */
+  --pn-sombra: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -8px rgba(15, 23, 42, 0.12);
+  --pn-sombra-alta: 0 2px 4px rgba(15, 23, 42, 0.06), 0 16px 40px -12px rgba(15, 23, 42, 0.22);
 }
 
 /* Modo oscuro: activado por la clase .dark en <html> (preferencia del usuario) */
 .dark {
-  --pn-fondo: #0f172a;
-  --pn-superficie: #1e293b;
-  --pn-texto: #f1f5f9;
-  --pn-texto-suave: #94a3b8;
-  --pn-borde: #334155;
+  --pn-fondo: #0b1220;
+  --pn-fondo-2: #0e1628;
+  --pn-superficie: #131c2e;
+  --pn-superficie-2: #18233a;
+  --pn-superficie-3: #1f2c46;
+  --pn-texto: #edf2f7;
+  --pn-texto-suave: #8ea0b5;
+  --pn-borde: #273349;
+  --pn-borde-suave: #1e2a40;
+
+  --pn-acento-texto: #4ade80;
+  --pn-codigo-fondo: #1d3a2a;
+  --pn-codigo-texto: #86efac;
+  --pn-glass: rgba(19, 28, 46, 0.72);
+  --pn-glass-borde: rgba(148, 163, 184, 0.14);
+  --pn-sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --pn-sombra-alta: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 40px -12px rgba(0, 0, 0, 0.65);
 }
 
 /* ── Base ── */
 body {
-  background: var(--pn-fondo);
   color: var(--pn-texto);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background:
+    radial-gradient(1100px 480px at 85% -10%, rgba(22, 163, 74, 0.07), transparent 60%),
+    radial-gradient(900px 420px at -10% 0%, rgba(202, 138, 4, 0.06), transparent 55%),
+    linear-gradient(180deg, var(--pn-fondo-2) 0%, var(--pn-fondo) 320px);
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+.dark body {
+  background:
+    radial-gradient(1100px 480px at 85% -10%, rgba(34, 197, 94, 0.06), transparent 60%),
+    radial-gradient(900px 420px at -10% 0%, rgba(161, 129, 8, 0.05), transparent 55%),
+    linear-gradient(180deg, var(--pn-fondo-2) 0%, var(--pn-fondo) 320px);
+  background-attachment: fixed;
+}
+
+/* ── Utilidades glass (premium) ── */
+.pn-glass {
+  background: var(--pn-glass);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid var(--pn-glass-borde);
+  box-shadow: var(--pn-sombra);
+}
+.pn-sombra {
+  box-shadow: var(--pn-sombra);
+}
+.pn-sombra-alta {
+  box-shadow: var(--pn-sombra-alta);
+}
+
+/* Borde superior degradado "línea de obra" para tarjetas destacadas */
+.pn-borde-top {
+  position: relative;
+}
+.pn-borde-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--pn-verde-600), #22c55e 45%, var(--pn-acento) 110%);
+  opacity: 0.9;
+}
+
+/* Foco visible y consistente (accesibilidad) */
+:focus-visible {
+  outline: 2px solid var(--pn-verde-600);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 /* ── Animaciones de la pantalla de bienvenida ── */
@@ -64,6 +144,10 @@ body {
 @keyframes pn-latido {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
+}
+@keyframes pn-entrar {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* Aparición escalonada de elementos */
@@ -91,9 +175,14 @@ body {
   animation: pn-latido 2.2s ease-in-out infinite;
 }
 
+/* Entrada suave para tarjetas/filas al montarse */
+.pn-entrar {
+  animation: pn-entrar 0.4s cubic-bezier(0.2, 0.6, 0.25, 1) both;
+}
+
 /* Respeto del modo "reducir movimiento" (accesibilidad) */
 @media (prefers-reduced-motion: reduce) {
-  .pn-animar, .pn-rotor, .pn-progreso, .pn-latido {
+  .pn-animar, .pn-rotor, .pn-progreso, .pn-latido, .pn-entrar {
     animation: none;
     opacity: 1;
   }
@@ -101,11 +190,27 @@ body {
 
 /* ── Scrollbars discretos (estética de app, no de documento web) ── */
 .pn-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-.pn-scroll::-webkit-scrollbar-thumb { background: var(--pn-borde); border-radius: 8px; }
+.pn-scroll::-webkit-scrollbar-thumb {
+  background: var(--pn-borde);
+  border-radius: 8px;
+}
+.pn-scroll::-webkit-scrollbar-thumb:hover { background: var(--pn-texto-suave); }
 .pn-scroll::-webkit-scrollbar-track { background: transparent; }
+.pn-scroll { scrollbar-width: thin; scrollbar-color: var(--pn-borde) transparent; }
 
 /* ── Marca de agua sutil con el código en las filas ── */
 .pn-codigo {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
+}
+
+/* Chip de código con contraste garantizado en ambos modos */
+.pn-chip-codigo {
+  background: var(--pn-codigo-fondo);
+  color: var(--pn-codigo-texto);
+}
+
+/* Selección de texto con la marca */
+::selection {
+  background: rgba(34, 197, 94, 0.25);
 }
