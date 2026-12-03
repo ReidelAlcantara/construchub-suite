@@ -14,6 +14,7 @@ interface Conteos {
   renglones: number;
   subGrupos: number;
   grupos: number;
+  secciones: number;
 }
 
 export function Bienvenida() {
@@ -85,7 +86,7 @@ export function Bienvenida() {
             <span className="rounded-full bg-gradient-to-r from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-2.5 py-0.5 font-bold text-white">
               Base v{versionBase}
             </span>
-            {conteos ? `${versionBase} secciones del PRECONS III` : "cargando…"} · MICONS 2025
+            {conteos ? `${conteos.secciones} secciones del PRECONS III` : "cargando…"} · MICONS 2025
           </p>
 
           {/* Acceso principal */}

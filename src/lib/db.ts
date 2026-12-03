@@ -78,12 +78,18 @@ export async function cargarBaseSiHaceFalta(): Promise<{ cargada: boolean; versi
   return { cargada: true, versionBase: meta.versionBase };
 }
 
-/** Conteos totales para la pantalla de bienvenida. */
-export async function contarBase(): Promise<{ renglones: number; subGrupos: number; grupos: number }> {
-  const [renglones, subGrupos, grupos] = await Promise.all([
+/** Conteos totales para las pantallas de bienvenida y ajustes. */
+export async function contarBase(): Promise<{
+  renglones: number;
+  subGrupos: number;
+  grupos: number;
+  secciones: number;
+}> {
+  const [renglones, subGrupos, grupos, secciones] = await Promise.all([
     db.renglones.count(),
     db.subGrupos.count(),
     db.grupos.count(),
+    db.sobreGrupos.count(),
   ]);
-  return { renglones, subGrupos, grupos };
+  return { renglones, subGrupos, grupos, secciones };
 }

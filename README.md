@@ -2,14 +2,14 @@
 
 > **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en la jerarquía clásica — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos del PRECONS manualmente.
 
-**Estado:** `v0.1.0` — MVP web PWA funcional con las secciones 01–05 cargadas (2.058 renglones). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
+**Estado:** `v0.5.0` — PWA funcional con las **20 secciones del PRECONS III completas** (9.306 renglones) y rediseño premium (glassmorphism, contraste WCAG AA). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
 
 ## ¿Qué puede hacer hoy (v0.1.0)?
 
 - 🔍 **Búsqueda instantánea offline** por código exacto, prefijo o texto de la descripción, con la ruta jerárquica en cada resultado.
 - 📂 **Navegación jerárquica tipo PRECODI**: Sobre Grupo → Grupo → Sub Grupo → Renglón (4 paneles en escritorio, pasos con migas de pan en móvil).
 - 🧾 **Ficha del renglón** con costos completos: C. Directo, MAT, MO, EQ, Sin MAT, unidad de medida y código copiable.
-- 📴 **Offline-first real**: la base (2.058 renglones de las secciones 01–05) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
+- 📴 **Offline-first real**: la base (9.306 renglones de las 20 secciones) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
 - 📱 **PWA instalable** en móvil y escritorio (manifest + service worker).
 - 🌙 Modo oscuro, pantalla de bienvenida animada, changelog dentro de la app y ajustes con estado de la base.
 
@@ -41,7 +41,7 @@ preconsnav/
 │   ├── investigacion/           ← PRECODI, PRECONS III, contexto
 │   ├── propuesta-tecnica/       ← Propuesta, ADRs, diagrama, PDF
 │   ├── fuentes/                 ← Listados PDF oficiales (entrada de la ingesta)
-│   │   ├── pdf/                 ← Subir aquí cada listado por sección (SECCION 11 …pdf)
+│   │   ├── pdf/                 ← Subir aquí cada listado por sección (SECCION 01 … SECCION 20.pdf)
 │   │   └── estado.json          ← Trazabilidad: conteos y sha256 por sección
 │   └── flujos-trabajo/          ← Documentación de los GitHub Actions
 ├── src/                    ← Código de la app (App Router)

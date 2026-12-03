@@ -91,7 +91,7 @@ export function Buscador() {
         <div className="pn-glass mt-8 rounded-2xl p-6 text-center text-sm text-[var(--pn-texto-suave)]">
           Sin resultados para «{consulta}». Prueba con menos palabras o revisa el código.
           <div className="mt-2 text-xs">
-            La base actual contiene las 15 secciones del PRECONS III (5.983 renglones).
+            La base contiene las 20 secciones del PRECONS III (9.306 renglones).
           </div>
         </div>
       )}

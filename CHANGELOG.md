@@ -5,6 +5,18 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.5.0] — 2026-12-03 · Sección 6: PRECONS III cerrado — las 20 secciones completas
+
+### Añadido
+
+- **Últimas 5 secciones → base completa del PRECONS III (20/20)**: Conductos Exteriores (16, 391 renglones), Conductos Interiores (17, 602), Otros Conductos Tecnológicos (18, 736), Equipos Estáticos (19, 1.099) y Montaje de Equipos Dinámicos (20, 495). La base pasa de 5.983 a **9.306 renglones** (177 grupos, 897 sub grupos) — **seed v20**. Verificación: 0 filas sin costo/unidad + spot-check exacto contra el PDF (190318, 190320).
+- **Conteo de secciones dinámico** en la app: `contarBase()` ahora devuelve también `secciones` (sobre grupos instalados); la bienvenida y Ajustes muestran "20 secciones del PRECONS III" / "20 de 20" calculados desde la base local, sin textos hardcodeados que envejecen.
+
+### Corregido
+
+- Textos que decían "15 secciones" (buscador, ficha, ajustes) → 20; el README seguía en v0.1.0 con "secciones 01–05, 2.058 renglones" → actualizado a v0.5.0 con las cifras reales.
+- Bug latente en la bienvenida: el badge mostraba la versión de la base como número de secciones ("Base v20 · 20 secciones" era una coincidencia; con versiones ≠ secciones habría mentido).
+
 ## [0.4.0] — 2026-12-03 · Sección 5: PRECONS III completo (15 secciones) + rediseño premium
 
 ### Añadido

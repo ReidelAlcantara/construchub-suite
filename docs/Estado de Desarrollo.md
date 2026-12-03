@@ -248,3 +248,45 @@ Script `scripts/auditoria-contraste.js` (+ `auditoria-ficha.js`): mide ratios WC
 
 - Versión: **0.4.0**. Commits: ingesta v15 + rediseño premium (ver git log).
 - Base: seed v15 (5.983 renglones, 15/15 secciones del PRECONS III).
+
+
+## Sección 6 — Cierre del PRECONS III: las 20 secciones (v0.5.0)
+
+*Fecha: 2026-12-03. Origen: el orquestador sube las secciones 16–20 — el PRECONS III
+real tiene 20 secciones, no 15 como creíamos tras la tanda anterior.*
+
+### 6.1 Ingesta de las secciones 16–20 (base completa)
+
+| Sección | Nombre | Grupos | Sub G. | Renglones | Págs |
+|---|---|---|---:|---:|---:|
+| 16 | CONDUCTOS EXTERIORES | 9 | 39 | 391 | 14 |
+| 17 | CONDUCTOS INTERIORES | 10 | 61 | 602 | 21 |
+| 18 | OTROS CONDUCTOS TECNOLOGICOS | 10 | 32 | 736 | 23 |
+| 19 | EQUIPOS ESTATICOS | 9 | 43 | 1.099 | 32 |
+| 20 | MONTAJE DE EQUIPOS DINAMICOS | 8 | 52 | 495 | 16 |
+
+- Ingesta limpia a la primera; inspección de las 3.323 filas nuevas: **0 sin costo, 0 sin unidad, 0 sospechosas** (unidades singulares `m3/m.`, `unidad` verificadas legítimas).
+- **Spot-check de exactitud contra el PDF original** (sección 19): 190318 → t, 364.46 (0 MAT + 76.28 MO + 288.18 EQ) y 190320 → t, 1.122,52 — coincidencia literal con las líneas del PDF.
+- Base final: **20 secciones · 177 grupos · 897 sub grupos · 9.306 renglones** — seed **v20** (1,92 MB). El PRECONS III queda 100% cubierto.
+
+### 6.2 Textos dinámicos (fin de los conteos hardcodeados)
+
+- `contarBase()` (src/lib/db.ts) ahora devuelve también `secciones` (count de sobre grupos): la bienvenida ("N secciones del PRECONS III") y Ajustes ("N de 20") lo calculan desde la base instalada.
+- Bug latente corregido en la bienvenida: el pie mostraba `versionBase` como número de secciones (cierto por casualidad hasta ahora; habría mentido en cuanto divergieran).
+- Actualizados a 20 secciones/9.306: buscador (vacío), ficha (no encontrado), Ajustes (fuente de datos, secciones, versión 0.5.0) y **README** (seguía en v0.1.0 con "01–05, 2.058 renglones").
+
+### 6.3 Verificación
+
+- lint 0 errores · tests 6/6 · typecheck OK · build ✓ (474 ms).
+- Funcional en producción local: bienvenida muestra **9.306 / 897 / 177 · Base v20 · 20 secciones**; ficha 204711 (sección 20) con ruta 2047, costos y peso correctos.
+- CI y deploy verificados tras el push (producción sirve seed v20).
+
+### 6.4 Pendientes para la Sección 7
+
+- [ ] Sincronización inteligente por diffs (API `/api/sync` + `VersionBase` en Neon) — F2.
+- [ ] Escritorio Windows (Tauri 2) — F3; Mini App Telegram — F4.
+
+### 6.5 Registro técnico
+
+- Versión: **0.5.0**. Commits: ingesta v20 (datos) + textos dinámicos/README (ver git log).
+- Base: seed **v20** — 9.306 renglones, **20/20 secciones del PRECONS III**.
