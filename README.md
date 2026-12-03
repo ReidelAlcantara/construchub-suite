@@ -40,15 +40,15 @@ preconsnav/
 │   ├── Estado de Desarrollo.md  ← Biblia del proyecto (registro de cada sección)
 │   ├── investigacion/           ← PRECODI, PRECONS III, contexto
 │   ├── propuesta-tecnica/       ← Propuesta, ADRs, diagrama, PDF
+│   ├── fuentes/                 ← Listados PDF oficiales (entrada de la ingesta)
+│   │   ├── pdf/                 ← Subir aquí cada listado por sección (SECCION 11 …pdf)
+│   │   └── estado.json          ← Trazabilidad: conteos y sha256 por sección
 │   └── flujos-trabajo/          ← Documentación de los GitHub Actions
 ├── src/                    ← Código de la app (App Router)
 │   ├── app/                ← Rutas: /, /navegar, /buscar, /renglon/[codigo], /novedades, /ajustes
 │   ├── components/         ← Bienvenida, navegador, buscador, ficha, barra superior…
 │   └── lib/                ← Dominio: tipos, base Dexie, búsqueda, changelog, markdown
-├── public/data/precons.json ← Seed de la base PRECONS III (secciones 01–05)
-├── fuentes/                 ← Listados PDF oficiales (entrada de la ingesta)
-│   ├── pdf/                 ← Subir aquí cada listado por sección (SECCION 06 …pdf)
-│   └── estado.json          ← Trazabilidad: conteos y sha256 por sección
+├── public/data/precons.json ← Seed de la base PRECONS III (secciones 01–10)
 ├── herramientas/ingesta/    ← Parser por coordenadas (Python, vive en el repo)
 ├── tests/                  ← Tests de integridad (Vitest)
 └── .github/workflows/      ← CI y deploy
@@ -66,7 +66,7 @@ npm run build      # build de producción
 
 ## Actualización de la base de datos PRECONS
 
-Los listados oficiales (PDF por sección) viven en **`fuentes/pdf/`** y se procesan con el
+Los listados oficiales (PDF por sección) viven en **`docs/fuentes/pdf/`** y se procesan con el
 parser por coordenadas `herramientas/ingesta/parsear.py` (Python, incluido en el repo):
 
 ```bash
@@ -77,7 +77,7 @@ La herramienta descubre automáticamente todos los PDF de la carpeta, valida las
 del dominio (jerarquía de prefijos, unicidad de códigos, sumas de costos) y regenera el seed
 `public/data/precons.json`. La versión de la base es igual al número de secciones cargadas
 (5 secciones → v5, 10 → v10); los dispositivos detectan el cambio de versión y se actualizan
-solos. El detalle por sección (conteos y sha256) queda en `fuentes/estado.json`.
+solos. El detalle por sección (conteos y sha256) queda en `docs/fuentes/estado.json`.
 
 ## Descargas
 

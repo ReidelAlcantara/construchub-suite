@@ -16,7 +16,7 @@ const base: BasePrecons = JSON.parse(
 
 describe("base PRECONS III", () => {
   it("la versión de la base coincide con el número de secciones cargadas", () => {
-    // Regla de versionado: versionBase = secciones en fuentes/pdf/ (5 secciones → v5)
+    // Regla de versionado: versionBase = secciones en docs/fuentes/pdf/ (5 secciones → v5)
     expect(base.meta.versionBase).toBe(base.sobreGrupos.length);
     expect(base.meta.secciones).toEqual(base.sobreGrupos.map((s) => s.codigo).sort());
   });

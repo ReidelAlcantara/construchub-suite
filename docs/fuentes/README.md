@@ -6,7 +6,7 @@ Constructivos, MICONS) que alimentan la base de datos de la app.
 ## Cómo subir nuevas secciones (para el orquestador)
 
 1. Entra a **https://github.com/ReidelAlcantara/preconsnav** en el navegador.
-2. Abre la carpeta **`fuentes/pdf/`** y pulsa **`Add file` → `Upload files`**.
+2. Abre la carpeta **`docs/fuentes/pdf/`** y pulsa **`Add file` → `Upload files`**.
 3. Arrastra los PDF de las nuevas secciones (no hace falta renombrarlos;
    el orden lo da el número de sección del nombre: `SECCION 06 …`, etc.).
 4. En "Commit changes" escribe un mensaje corto, por ejemplo:
