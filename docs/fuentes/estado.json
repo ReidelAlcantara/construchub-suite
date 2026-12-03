@@ -1,6 +1,6 @@
 {
   "generado": "2026-12-03",
-  "versionBase": 10,
+  "versionBase": 15,
   "secciones": [
     {
       "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
@@ -110,6 +110,61 @@
       "renglones": 189,
       "paginas": 7,
       "sha256": "f971345f716d4e0d",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 11 AISLAMIENTOS.pdf",
+      "seccion": "11",
+      "nombre": "AISLAMIENTOS",
+      "grupos": 10,
+      "subGrupos": 58,
+      "renglones": 708,
+      "paginas": 23,
+      "sha256": "755ee3c880b9436f",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 12 CUBIERTAS.pdf",
+      "seccion": "12",
+      "nombre": "CUBIERTAS",
+      "grupos": 10,
+      "subGrupos": 43,
+      "renglones": 245,
+      "paginas": 10,
+      "sha256": "fdf79c598b338bd9",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 13 REVESTIMIENTOS.pdf",
+      "seccion": "13",
+      "nombre": "REVESTIMIENTOS",
+      "grupos": 10,
+      "subGrupos": 73,
+      "renglones": 668,
+      "paginas": 24,
+      "sha256": "9271394d6fccdc6d",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 14 PISOS.pdf",
+      "seccion": "14",
+      "nombre": "PISOS",
+      "grupos": 10,
+      "subGrupos": 46,
+      "renglones": 271,
+      "paginas": 10,
+      "sha256": "ce2918ef78c02f05",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 15 CONDUCTOS_TECNOLOGICOS_CHIMENEAS_Y_RECUBRIMIENTOS_METALICOS.pdf",
+      "seccion": "15",
+      "nombre": "CONDUCTOS TECNOLOG CHIMENEAS Y RECUBRIMIENTOS METALICOS",
+      "grupos": 5,
+      "subGrupos": 16,
+      "renglones": 215,
+      "paginas": 6,
+      "sha256": "fc1db045cc2f96f9",
       "errores": []
     }
   ]
