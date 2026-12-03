@@ -1,0 +1,135 @@
+# ═══════════════════════════════════════════════════════════════════
+# Release Escritorio — PreconsNav (F3)
+# Construye la app de escritorio Windows (Tauri 2: instaladores NSIS .exe y
+# WiX .msi), firma el artefacto del updater (minisign), calcula checksums
+# SHA-256 y publica todo en el repo público de releases
+# (ReidelAlcantara/preconsnav-releases), incluido `actualizaciones/latest.json`
+# — el manifiesto que consulta el auto-updater dentro de la app.
+#
+# Disparo: manual (pestaña Actions) o al empujar un tag v* al repo principal.
+#
+# Secretos necesarios (GitHub Secrets de este repo):
+#   - TAURI_SIGNING_PRIVATE_KEY: clave privada minisign del updater
+#     (la pública vive en src-tauri/tauri.conf.json → plugins.updater.pubkey).
+#   - REPO_RELEASES_TOKEN: PAT con permiso de escritura sobre
+#     ReidelAlcantara/preconsnav-releases (contents: read/write).
+# ═══════════════════════════════════════════════════════════════════
+name: Release Escritorio
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build-windows:
+    name: Windows (NSIS + MSI)
+    runs-on: windows-latest
+    # Permisos mínimos en ESTE repo; la publicación va al repo de releases
+    # con el PAT del secreto REPO_RELEASES_TOKEN (gh usa GH_TOKEN).
+    permissions:
+      contents: read
+    steps:
+      # 1) Descargar el código del repositorio principal
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2) Node.js 22 con caché de dependencias npm
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # 3) Rust estable (requerido por Tauri)
+      - name: Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      # 4) Caché de los crates de Rust (acelera muchísimo las builds seguidas)
+      - name: Caché de Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # 5) Instalar dependencias exactas del package-lock.json
+      #    (el postinstall ejecuta `prisma generate`, sin base de datos)
+      - name: Instalar dependencias
+        run: npm ci
+
+      # 6) Construir Tauri: frontend estático (NEXT_OUTPUT=export) + binario
+      #    Rust + instaladores NSIS y MSI + firma del updater (.exe.sig)
+      - name: Build Tauri (NSIS + MSI + firma updater)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          # La clave se generó SIN contraseña (ver docs/flujos-trabajo/).
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx tauri build
+
+      # 7) Checksums SHA-256 de los instaladores (verificación de descargas)
+      - name: Checksums SHA-256
+        shell: pwsh
+        run: |
+          $dest = "src-tauri/artefactos"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe", `
+                        "src-tauri/target/release/bundle/msi/*.msi" | ForEach-Object {
+            Copy-Item $_.FullName -Destination $dest
+          }
+          Get-ChildItem "$dest/*.exe", "$dest/*.msi" | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Add-Content "$dest/SHA256SUMS.txt"
+          }
+          Get-Content "$dest/SHA256SUMS.txt"
+
+      # 8) Publicar en el repo público de releases: GitHub Release con los
+      #    instaladores, la firma del updater y los checksums.
+      - name: Publicar release (ReidelAlcantara/preconsnav-releases)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.REPO_RELEASES_TOKEN }}
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $tag = "v$version"
+          $dest = "src-tauri/artefactos"
+
+          # Notas de la release: primeras líneas del CHANGELOG del repo principal
+          $notas = "PreconsNav $version para Windows.`n`nInstaladores: NSIS (.exe, recomendado) y MSI (.msi). Verificar con SHA256SUMS.txt. El historial completo está en el CHANGELOG del repo principal."
+
+          # Crear la release (idempotente: si existe, se suben encima los mismos artefactos)
+          gh release view $tag --repo ReidelAlcantara/preconsnav-releases *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo ReidelAlcantara/preconsnav-releases --title "PreconsNav $tag" --notes $notas
+          }
+          gh release upload $tag (Get-ChildItem "$dest/*") --repo ReidelAlcantara/preconsnav-releases --clobber
+
+          # 9) Manifiesto del auto-updater: actualizaciones/latest.json en la
+          #    rama main del repo de releases (el endpoint configurado en
+          #    tauri.conf.json lo lee desde raw.githubusercontent.com).
+          $sig = (Get-Content "src-tauri/target/release/bundle/nsis/*.exe.sig" -Raw).Trim()
+          $exe = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").Name
+          $fecha = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $manifiesto = @{
+            version   = $version
+            notes     = "PreconsNav $version — novedades en el CHANGELOG del repo principal."
+            pub_date  = $fecha
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $sig
+                url       = "https://github.com/ReidelAlcantara/preconsnav-releases/releases/download/$tag/$exe"
+              }
+            }
+          } | ConvertTo-Json -Depth 5
+
+          # Subir/actualizar el manifiesto (API de contenidos, codificado en base64).
+          # Si el archivo ya existe hay que mandar su sha (GitHub lo exige).
+          $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($manifiesto))
+          $existe = gh api "repos/ReidelAlcantara/preconsnav-releases/contents/actualizaciones/latest.json" --jq .sha 2>$null
+          if ($existe) {
+            gh api "repos/ReidelAlcantara/preconsnav-releases/contents/actualizaciones/latest.json" `
+              -X PUT -f message="actualizaciones: latest.json v$version" -f content=$b64 -f sha=$existe | Out-Null
+          } else {
+            gh api "repos/ReidelAlcantara/preconsnav-releases/contents/actualizaciones/latest.json" `
+              -X PUT -f message="actualizaciones: latest.json v$version" -f content=$b64 | Out-Null
+          }
+
+          Write-Host "✓ Release publicada: https://github.com/ReidelAlcantara/preconsnav-releases/releases/tag/$tag"

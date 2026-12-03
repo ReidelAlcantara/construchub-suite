@@ -1,0 +1,31 @@
+[package]
+name = "preconsnav"
+version = "0.9.0"
+description = "PreconsNav — Navegador del PRECONS III para presupuestistas de la construcción en Cuba"
+authors = ["Reidel Alcantara Castellano <reidelalcantarac@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/ReidelAlcantara/preconsnav"
+edition = "2021"
+rust-version = "1.77.2"
+
+# La app de escritorio es un envoltorio nativo (Tauri 2) del MISMO frontend
+# web (ADR-001/ADR-002): los datos viven en el WebView (IndexedDB) y la app
+# funciona 100 % offline, igual que la PWA.
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# Binarios pequeños: descarga rápida en redes lentas (contexto cubano)
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

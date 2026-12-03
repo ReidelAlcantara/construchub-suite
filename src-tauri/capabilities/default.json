@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permisos de PreconsNav escritorio: auto-actualización (updater) y diálogos nativos (dialog). El resto de la app corre en el WebView sin permisos nativos: los datos viven en IndexedDB.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "updater:default",
+    "dialog:default"
+  ]
+}

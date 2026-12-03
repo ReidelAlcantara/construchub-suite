@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PreconsNav",
+  "version": "0.9.0",
+  "identifier": "com.reidelalcantara.preconsnav",
+  "build": {
+    "beforeBuildCommand": "npm run build:desktop",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:3000",
+    "frontendDist": "../out"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "PreconsNav — Navegador del PRECONS III",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 640,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Spanish"]
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdCMzlFMjJENDRFODU1NTQKUldSVVZlaEVMZUk1ZTdoMWdSNk9aSXpQaDZybitnZ0RaSlpHMmo1ZzJxOXVHUDNOUFR6bW1jUlIK",
+      "endpoints": [
+        "https://raw.githubusercontent.com/ReidelAlcantara/preconsnav-releases/main/actualizaciones/latest.json"
+      ]
+    }
+  }
+}

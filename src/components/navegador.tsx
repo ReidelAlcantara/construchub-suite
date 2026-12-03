@@ -328,7 +328,7 @@ export function TablaRenglones({ renglones, compacto }: { renglones: Renglon[]; 
               <td className="pn-codigo px-3 py-2 text-right text-[var(--pn-texto-suave)]">{fmt(r.eq)}</td>
               <td className="px-3 py-2 text-right">
                 <Link
-                  href={`/renglon/${r.codigo}`}
+                  href={`/renglon?codigo=${r.codigo}`}
                   className="inline-block rounded-lg bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)] hover:shadow"
                 >
                   Ver
