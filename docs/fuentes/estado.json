@@ -1,6 +1,6 @@
 {
   "generado": "2026-12-03",
-  "versionBase": 20,
+  "versionBase": 25,
   "secciones": [
     {
       "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
@@ -220,6 +220,61 @@
       "renglones": 495,
       "paginas": 16,
       "sha256": "d033b0acf639c71f",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 21 MONTAJE_DE_MUEBLES,_EQUIPOS_INSTITUCIONALES_Y_CORRIENTES.pdf",
+      "seccion": "21",
+      "nombre": "MONTAJE DE MUEBLES, EQUIPOS INSTITUCIONALES Y CORRIENTES DEBILES",
+      "grupos": 9,
+      "subGrupos": 45,
+      "renglones": 430,
+      "paginas": 15,
+      "sha256": "b4644672a5a96e2b",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 22 VIALES.pdf",
+      "seccion": "22",
+      "nombre": "VIALES",
+      "grupos": 8,
+      "subGrupos": 44,
+      "renglones": 237,
+      "paginas": 9,
+      "sha256": "453f85b9a3382f13",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 23 PINTURAS.pdf",
+      "seccion": "23",
+      "nombre": "PINTURA",
+      "grupos": 10,
+      "subGrupos": 39,
+      "renglones": 427,
+      "paginas": 15,
+      "sha256": "3119ff8131696006",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 24 REVERBERIA.pdf",
+      "seccion": "24",
+      "nombre": "REVERBERIA",
+      "grupos": 10,
+      "subGrupos": 24,
+      "renglones": 364,
+      "paginas": 14,
+      "sha256": "4beea72d68243659",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 25 EQUIPOS BASICOS ELECTRICOS.pdf",
+      "seccion": "25",
+      "nombre": "EQUIPOS BASICOS ELECTRICOS",
+      "grupos": 8,
+      "subGrupos": 26,
+      "renglones": 199,
+      "paginas": 9,
+      "sha256": "7ca5d2696e7ea06c",
       "errores": []
     }
   ]
