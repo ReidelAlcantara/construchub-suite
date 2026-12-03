@@ -1,6 +1,6 @@
 {
   "generado": "2026-12-03",
-  "versionBase": 15,
+  "versionBase": 20,
   "secciones": [
     {
       "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
@@ -165,6 +165,61 @@
       "renglones": 215,
       "paginas": 6,
       "sha256": "fc1db045cc2f96f9",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 16 CONDUCTOS EXTERIORES.pdf",
+      "seccion": "16",
+      "nombre": "CONDUCTOS EXTERIORES",
+      "grupos": 9,
+      "subGrupos": 39,
+      "renglones": 391,
+      "paginas": 14,
+      "sha256": "9e3d86b9ad073138",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 17 CONDUCTOS INTERIORES.pdf",
+      "seccion": "17",
+      "nombre": "CONDUCTOS INTERIORES",
+      "grupos": 10,
+      "subGrupos": 61,
+      "renglones": 602,
+      "paginas": 21,
+      "sha256": "3a6db27378c87022",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 18 OTROS CONDUCTOS TECNOLOGICOS.pdf",
+      "seccion": "18",
+      "nombre": "OTROS CONDUCTOS TECNOLOGICOS",
+      "grupos": 10,
+      "subGrupos": 32,
+      "renglones": 736,
+      "paginas": 23,
+      "sha256": "78c6583ae32418f6",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 19 EQUIPOS ESTATICOS.pdf",
+      "seccion": "19",
+      "nombre": "EQUIPOS ESTATICOS",
+      "grupos": 9,
+      "subGrupos": 43,
+      "renglones": 1099,
+      "paginas": 32,
+      "sha256": "44060f0888aba990",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 20 MONTAJE DE EQUIPOS DINAMICOS.pdf",
+      "seccion": "20",
+      "nombre": "MONTAJE DE EQUIPOS DINAMICOS",
+      "grupos": 8,
+      "subGrupos": 52,
+      "renglones": 495,
+      "paginas": 16,
+      "sha256": "d033b0acf639c71f",
       "errores": []
     }
   ]
