@@ -138,3 +138,17 @@ obra-excedidas.
       Neon) y probar sincronización real entre dos navegadores.
 - [ ] Considerar exportación de informes (PDF/Excel) del estado de la obra.
 - [ ] Rotar los tokens (GitHub, Vercel, Neon) cuando el usuario lo confirme.
+
+### 8. Despliegue en producción (mismo día)
+
+- **Neon**: esquema `api/schema.sql` aplicado (6 tablas: obras, partidas,
+  suplementos, certificaciones, lineas_cert, sync_log).
+- **Vercel**: proyecto `control-obra-cuba` (prj_EQRiYFLGANJT7EyKS4iOS3rvPFLF)
+  enlazado al repo GitHub. `DATABASE_URL` configurada (production + preview).
+  **URL de producción: https://control-obra-cuba.vercel.app**
+- **Fix del deploy**: `runtime` válido es `"nodejs"` (no `"node"`) — commit f187d0b.
+- **Secrets de GitHub configurados**: VERCEL_TOKEN, VERCEL_ORG_ID,
+  VERCEL_PROJECT_ID → CI (tests+build) y CD (deploy) automáticos en cada push a main.
+- **E2E de sync en vivo verificado**: push de obra de prueba → applied; pull →
+  la devuelve; delete → aplicado. Idempotencia por opId confirmada.
+- PWA verificada en producción (manifest 200, sw.js 200).
