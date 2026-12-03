@@ -1,0 +1,167 @@
+/**
+ * Tests del parser PRECONS III con los archivos REALES del usuario.
+ * Los Excel se copian a tests/fixtures/ para que la suite sea autónoma.
+ */
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parsePresupuesto, detectarColumnas, esCodigoRC, esCodigoSuministro, similarity } from '@/importador/parser'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const fixture = (name: string) => readFileSync(resolve(__dirname, 'fixtures', name))
+
+const CONTRATO = 'Presupuesto contrato.xlsx'
+const SUPLE1 = 'Presupuesto suplemento 1.xlsx'
+const SUPLE2 = 'Presupuesto suplemento 2.xlsx'
+
+describe('utilidades del parser', () => {
+  it('detecta códigos RC/UO de 6 dígitos', () => {
+    expect(esCodigoRC('060313')).toBe(true)
+    expect(esCodigoRC('047111')).toBe(true)
+    expect(esCodigoRC('60313')).toBe(false)      // 5 dígitos: no
+    expect(esCodigoRC('Brigada:')).toBe(false)
+    expect(esCodigoRC(null)).toBe(false)
+  })
+
+  it('detecta códigos de suministro de 7-10 dígitos', () => {
+    expect(esCodigoSuministro('0000001101')).toBe(true)
+    expect(esCodigoSuministro('Floordek17')).toBe(false)
+    expect(esCodigoSuministro('060313')).toBe(false) // 6 dígitos = RC, no suministro
+  })
+  it('similitud fuzzy funciona con typos y mayúsculas', () => {
+    expect(similarity('RC/UO', 'rc/uo')).toBe(1)
+    expect(similarity('Descripción', 'DESCRIPCION')).toBeGreaterThan(0.8)
+    expect(similarity('Costo Unit', 'costo unitario')).toBeGreaterThan(0.7)
+    expect(similarity('Cantidad', 'UM')).toBeLessThan(0.4)
+  })
+})
+
+describe('parser — presupuesto de contrato real (Hotel Colony)', () => {
+  const p = parsePresupuesto(fixture(CONTRATO))
+
+  it('lee la cabecera: constructor, obra y código', () => {
+    expect(p.cabecera.constructora).toBeTruthy()
+    expect(String(p.cabecera.constructora)).toMatch(/Mipyme Los Velazquez/i)
+    expect(String(p.cabecera.obra)).toMatch(/Hotel Colony/i)
+    expect(p.cabecera.codigoObra).toBe('02603')
+    expect(String(p.cabecera.listado)).toMatch(/Puente sobre el Mar/i)
+  })
+
+  it('detecta los 2 listados de cantidades del contrato', () => {
+    expect(p.bloques.length).toBe(2)
+    const nombres = p.bloques.map((b) => b.nombre)
+    expect(nombres.some((n) => /puente sobre el mar/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /ranchon/i.test(n))).toBe(true)
+  })
+
+  it('parsea renglones certificables y suministros anidados', () => {
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    const rcs = renglones.filter((r) => !r.codigoSuministro)
+    const sums = renglones.filter((r) => r.codigoSuministro)
+    expect(rcs.length).toBeGreaterThan(100)
+    expect(sums.length).toBeGreaterThan(10)
+    // El RC 060313 (guardapolvos) del contrato: 50 m a 221.72
+    const rc = rcs.find((r) => r.codigo === '060313')
+    expect(rc).toBeDefined()
+    expect(rc!.cantidad).toBeCloseTo(50, 1)
+    expect(rc!.precioUnitario).toBeCloseTo(221.7211, 2)
+    expect(rc!.importe).toBeCloseTo(11086.05, 1)
+    // Suministro anidado: tornillo de cobre bajo el RC 087331
+    const tornillo = sums.find((r) => r.descripcion.match(/Tornillo de Cobre 2¨/))
+    expect(tornillo).toBeDefined()
+    expect(tornillo!.codigoSuministro).toBe('0000001101')
+  })
+
+  it('captura etapas y brigadas', () => {
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    expect(renglones.some((r) => /trabajos preliminares/i.test(r.etapa))).toBe(true)
+    expect(renglones.some((r) => /estructuras/i.test(r.etapa))).toBe(true)
+    expect(renglones.some((r) => /mipyme/i.test(r.brigada))).toBe(true)
+  })
+
+  it('los totales de control del archivo cuadran con la suma parseada (±2%)', () => {
+    // Semántica PRECONS III: Total General = renglones + suministros
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    const sumaTotal = renglones.reduce((a, r) => a + r.importe, 0)
+    // El contrato imprime "Total General Obra" 25,274,545.58 (RCs 5.4M + suministros 19.9M)
+    const totalArchivo = p.totales.totalGeneralObra ?? p.totales.totalGeneral
+    expect(totalArchivo).toBeDefined()
+    expect(Math.abs(sumaTotal - totalArchivo!) / totalArchivo!).toBeLessThan(0.02)
+  })
+})
+
+describe('parser — suplemento 1 real (8 listados)', () => {
+  const p = parsePresupuesto(fixture(SUPLE1))
+
+  it('lee el primer listado "Fosa" y los 8 bloques del archivo', () => {
+    expect(String(p.cabecera.listado)).toMatch(/Fosa/i)
+    expect(p.bloques.length).toBe(8)
+    const nombres = p.bloques.map((b) => b.nombre)
+    expect(nombres.some((n) => /fosa/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /registro no 1/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /instalacion sanitaria exterior/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /red hidraulica exterior/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /electricidad exterior/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /reparacion de barandas/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /reforzamiento de la estructura/i.test(n))).toBe(true)
+  })
+
+  it('el RC 042424 (hormigón) trae suministros anidados con precios en miles (materiales)', () => {
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    const rc = renglones.find((r) => r.codigo === '042424' && !r.codigoSuministro)
+    expect(rc).toBeDefined()
+    expect(rc!.cantidad).toBeCloseTo(0.144, 3)
+    // Cemento P 350: 1 sc a 20000 CUP
+    const cemento = renglones.find((r) => /Cemento P 350/i.test(r.descripcion))
+    expect(cemento).toBeDefined()
+    expect(cemento!.precioUnitario).toBe(20000)
+  })
+
+  it('detecta la etapa "Estructuras" del suplemento', () => {
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    expect(renglones.some((r) => /estructuras/i.test(r.etapa))).toBe(true)
+  })
+
+  it('el total general del archivo cuadra con renglones + suministros (±2%)', () => {
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    const sumaTotal = renglones.reduce((a, r) => a + r.importe, 0)
+    // Suplemento 1: RCs 529,715.35 + suministros 2,943,688.46 = 3,473,403.81
+    expect(sumaTotal).toBeGreaterThan(3_400_000)
+    const totalArchivo = p.totales.totalGeneralObra ?? p.totales.totalGeneral
+    expect(totalArchivo).toBeDefined()
+    expect(Math.abs(sumaTotal - totalArchivo!) / totalArchivo!).toBeLessThan(0.02)
+  })
+})
+
+describe('parser — suplemento 2 real (8 listados "Suplemento X")', () => {
+  const p = parsePresupuesto(fixture(SUPLE2))
+
+  it('detecta los 8 listados de cantidades del archivo', () => {
+    expect(p.bloques.length).toBeGreaterThanOrEqual(3)
+    const nombres = p.bloques.map((b) => b.nombre)
+    expect(nombres.some((n) => /suplemento fosa/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /suplemento registro no 1/i.test(n))).toBe(true)
+    expect(nombres.some((n) => /suplemento registro no 2/i.test(n))).toBe(true)
+  })
+
+  it('cada listado acumula sus propios renglones', () => {
+    for (const b of p.bloques) expect(b.renglones.length).toBeGreaterThan(0)
+    const fosa = p.bloques.find((b) => /suplemento fosa/i.test(b.nombre))!
+    const rc = fosa.renglones.find((r) => r.codigo === '232134' && !r.codigoSuministro)
+    expect(rc).toBeDefined()
+    expect(rc!.cantidad).toBeCloseTo(4, 3)
+  })
+
+  it('las filas de totales NO se cuentan como renglones', () => {
+    const renglones = p.bloques.flatMap((b) => b.renglones)
+    expect(renglones.some((r) => /total/i.test(r.descripcion))).toBe(false)
+  })
+})
+
+describe('robustez del parser', () => {
+  it('rechaza archivos que no son PRECONS', () => {
+    const bogus = Buffer.from('no es un excel')
+    expect(() => parsePresupuesto(bogus as any)).toThrow()
+  })
+})

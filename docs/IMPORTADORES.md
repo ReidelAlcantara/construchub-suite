@@ -1,0 +1,109 @@
+# 📥 IMPORTADORES — Formato PRECONS III y matching
+
+## El formato de los Excel (descubierto de los archivos reales)
+
+Los presupuestos PRECONS III que exporta el sistema (contrato, suplementos y
+certificaciones usan el mismo layout) tienen esta estructura:
+
+```
+   A            B                C…G (fusionada)     H      I         J          K          L
+┌──────────────────────────┬──────────────────────────────────────────────────────────────┐
+│ (fila 1)  "Presupuesto por Renglones Constructivos y Unidades de Obra"                   │
+│ (fila 3)  "Constructor: Mipyme Los Velazquez. "                                           │
+│ (fila 6)  "Obra : " │ "02603 Hotel Colony"                                                │
+│ (fila 7)  "Listado de Cantidades : " │ "Puente sobre el Mar"   ← INICIA BLOQUE           │
+│ (fila 9)  RC/UO │ Suministro │ Descripción │ UM │ Cantidad │ Costo Unit │ Costo Total │ %│
+│ (fila 10) "Brigada:" │ "001" │ "MIPYME"                                                   │
+│ (fila 11) "Etapa:" │ "1002" │ "Trabajos preliminares"                                     │
+│ (fila 12) 060313 │            │ * DE GUARDAPOLVOS… │ m │ 50 │ 221.72 │ 11086.05         │
+│ (fila 13) 087331 │ 0000001101│ Tornillo de Cobre 2¨ │ u │ 1289 │ 50 │ 64450  ← suministro│
+│ … renglones y suministros …                                                               │
+│           "Total del RC / UO:"            (RC + sus suministros)                          │
+│           "Total Etapa o Especialidad:"   (SOLO renglones)                                │
+│           "Total Brigada:"                (todo lo anterior)                              │
+│           "Total del Listado de Cantidades:"                                              │
+│           "Total General:"                (POR LISTADO — puede repetirse)                 │
+│ (final)   "Total General Obra"            (SUMA de todos los listados)                    │
+│           "Leyenda: * Renglón Constructivo con alguna modificación…"                      │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Reglas detectadas
+
+| Elemento | Criterio de detección |
+|---|---|
+| Renglón certificable (RC/UO) | Col A = **exactamente 6 dígitos**, col B sin código de suministro |
+| Suministro anidado | Col A = código RC (6 dígitos) Y col B = **7-10 dígitos** |
+| Nuevo listado | Fila que empieza por `Listado de Cantidades :` |
+| Brigada | Fila que empieza por `Brigada:` (celdas: etiqueta, código, texto) |
+| Etapa | Fila que empieza por `Etapa:` (código numérico opcional + texto) |
+| Constructor / Obra | `Constructor: X` / `Obra : 02603 Hotel Colony` (el código puede ir en la misma celda o la siguiente; el parser une la fila) |
+| Totales | Filas `Total …` se excluyen de datos y se usan para validación |
+| Descripción | Puede caer en CUALQUIER columna del rango fusionado C:G → se escanea de C hasta UM |
+
+### Semántica de totales (¡importante!)
+
+- `Total Etapa o Especialidad:` = solo renglones.
+- `Total del RC / UO:` = un renglón + sus suministros.
+- `Total General:` = aparece UNA VEZ POR LISTADO → hay que sumarlos.
+- `Total General Obra` = suma de todos los listados (preferir si existe).
+
+Verificado con el contrato real: 171 RCs (5,395,019.50 CUP) + 157 suministros
+(19,879,526.07 CUP) = **25,274,545.57 CUP** = Total General Obra del archivo.
+
+## El parser inteligente (`src/importador/parser.ts`)
+
+**No depende de posiciones fijas.** Pasos:
+
+1. **Elección de hoja**: la hoja con más códigos RC en sus primeras 80 filas.
+2. **Localización de cabeceras**: busca en las primeras 60 filas una celda con
+   similitud Dice ≥ 0.7 contra `RC/UO`; a partir de ahí mapea cada columna por
+   fuzzy matching contra `suministro`, `descripcion`, `um`, `cantidad`,
+   `costo unit`, `costo total` (normalizando acentos y mayúsculas).
+3. **Escaneo fila a fila desde la fila 1** (la cabecera Constructor/Obra está
+   ANTES de la fila de cabeceras): clasifica cada fila en constructor, obra,
+   listado, brigada, etapa, total, renglón, suministro o ignorada.
+4. **Números**: acepta formato español (coma decimal) e inglés; toma el último
+   separador como decimal.
+5. **Validación**: suma renglones + suministros vs total de control con ±2%;
+   si difiere, agrega advertencia visible en el preview (no bloquea: el usuario
+   decide).
+
+### Robustez ante variaciones
+
+- Columnas en otro orden → fuzzy mapping las encuentra.
+- Descripción en otra columna del rango fusionado → escaneo C→UM.
+- Varios listados por archivo → bloques independientes con nombre.
+- Celdas vacías / filas en blanco → se ignoran.
+- Encabezado con typos ("Descripcíon", "Cantidades") → Dice ≥ 0.7 los tolera.
+
+## Matching de certificaciones (`src/importador/orquestador.ts`)
+
+Regla canónica: **una actividad = su código RC** (6 dígitos).
+
+1. Se indexan las partidas certificables de la obra por código.
+2. Cada línea de la certificación se matchea a la partida de su código (si hay
+   varias con el mismo código — varios listados/etapas — el motor agrupa y
+   **suma los volúmenes**: ese es el techo).
+3. Las líneas sin código en el presupuesto van a **"actividades no
+   presupuestadas"**: cuentan como exceso en valor completo y se listan aparte.
+
+### Cálculo de exceso (cantidades ACUMULadas PRECONS)
+
+```
+acumuladoPrevio  = Σ cantidades de esa actividad en certificaciones anteriores
+acumuladoAhora   = acumuladoPrevio + cantidadAcumulada_de_esta_cert
+excesoCantidad   = max(0, acumuladoAhora − techo)
+valorExceso      = excesoCantidad × precioUnitario_presupuestado
+```
+
+El análisis se **congela** en la certificación al confirmar (snapshot JSONB):
+los informes históricos nunca cambian aunque se importen más datos después.
+
+## Tipos de documento y su tratamiento
+
+| Tipo | Validaciones | Efecto |
+|---|---|---|
+| `contrato` | Solo uno por obra (bloquea reimportar) | Crea partidas origen=contrato; actualiza montoContratoCUP |
+| `suplemento` | Nº único creciente, descripción obligatoria | Crea partidas origen=suplemento N; actualiza montoSuplementosCUP |
+| `certificacion` | Nº único, periodo obligatorio | Analiza excesos ANTES de guardar; descuenta saldos; congela snapshot |

@@ -1,0 +1,378 @@
+/**
+ * Wizard de importación inteligente:
+ *   1. Elegir tipo (contrato / suplemento / certificación)
+ *   2. Soltar el Excel → parseo + preview con validación contra totales
+ *   3. Confirmar → aplicar (contrato/suplemento) o analizar excesos (certificación)
+ */
+import { useRef, useState } from 'react'
+import { parsePresupuesto, construirPreview } from '@/importador/parser'
+import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion } from '@/importador/orquestador'
+import { encolar } from '@/sync/engine'
+import { db } from '@/db'
+import type { TipoDocumento, ImportPreview, AnalisisCertificacion } from '@/shared/types'
+import type { PresupuestoParseado } from '@/importador/parser'
+import { money, qty } from '@/format'
+import TopBar from '@/views/TopBar'
+
+type Paso = 1 | 2 | 3
+
+export default function Importar({
+  obraId, tipoInicial, navigate,
+}: { obraId: string; tipoInicial?: TipoDocumento; navigate: (to: string) => void }) {
+  const [tipo, setTipo] = useState<TipoDocumento | null>(tipoInicial ?? null)
+  const [paso, setPaso] = useState<Paso>(1)
+  const [parse, setParse] = useState<PresupuestoParseado | null>(null)
+  const [preview, setPreview] = useState<ImportPreview | null>(null)
+  const [analisis, setAnalisis] = useState<AnalisisCertificacion | null>(null)
+  const [fileName, setFileName] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  // metadatos editables
+  const [numeroSupl, setNumeroSupl] = useState<number | ''>('')
+  const [descSupl, setDescSupl] = useState('')
+  const [numeroCert, setNumeroCert] = useState<number | ''>('')
+  const [periodoCert, setPeriodoCert] = useState('')
+  const [done, setDone] = useState<{ msg: string; analisis?: AnalisisCertificacion } | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  async function onFile(file: File) {
+    setError('')
+    setBusy(true)
+    try {
+      const buf = await file.arrayBuffer()
+      const p = parsePresupuesto(buf)
+      const pv = construirPreview(p, tipo ?? 'contrato', 0.95)
+      setParse(p)
+      setPreview(pv)
+      setFileName(file.name)
+      // prellenar metadatos
+      if (pv.suplemento) { setNumeroSupl(pv.suplemento.numero); setDescSupl(pv.suplemento.descripcion) }
+      const maxCert = (await db.certificaciones.where('obraId').equals(obraId).filter((c) => !c.deleted).toArray()).reduce((a, c) => Math.max(a, c.numero), 0)
+      setNumeroCert(maxCert + 1)
+      setPeriodoCert(new Date().toLocaleDateString('es-CU', { month: 'long', year: 'numeric' }))
+      setPaso(2)
+    } catch (e: any) {
+      setError(String(e?.message || e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function analizarCert() {
+    if (!parse) return
+    setBusy(true)
+    setError('')
+    try {
+      const a = await previsualizarCertificacion(obraId, parse)
+      setAnalisis(a)
+      setPaso(3)
+    } catch (e: any) {
+      setError(String(e?.message || e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function confirmar() {
+    if (!parse) return
+    setBusy(true)
+    setError('')
+    try {
+      if (tipo === 'contrato') {
+        const r = await importarContrato(obraId, parse)
+        const obra = await db.obras.get(obraId)!
+        await encolar('obra', obraId, 'upsert', obra)
+        const parts = await db.partidas.where('obraId').equals(obraId).toArray()
+        for (const p of parts) await encolar('partida', p.id, 'upsert', p)
+        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP.` })
+      } else if (tipo === 'suplemento') {
+        if (numeroSupl === '' || !descSupl.trim()) throw new Error('Indica el número y la descripción del suplemento.')
+        const r = await importarSuplemento(obraId, parse, Number(numeroSupl), descSupl.trim())
+        const supl = await db.suplementos.get(r.suplementoId)
+        if (supl) await encolar('suplemento', supl.id, 'upsert', supl)
+        const parts = await db.partidas.where('obraId').equals(obraId).toArray()
+        for (const p of parts.filter((x) => x.origen.tipo === 'suplemento' && x.origen.suplementoId === r.suplementoId)) {
+          await encolar('partida', p.id, 'upsert', p)
+        }
+        const obra = await db.obras.get(obraId)!
+        await encolar('obra', obraId, 'upsert', obra)
+        setDone({ msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP.` })
+      } else if (tipo === 'certificacion' && analisis) {
+        if (numeroCert === '' || !periodoCert.trim()) throw new Error('Indica el número y el periodo de la certificación.')
+        const r = await importarCertificacion(obraId, parse, Number(numeroCert), periodoCert.trim(), analisis)
+        const cert = await db.certificaciones.get(r.certificacionId)
+        if (cert) await encolar('certificacion', cert.id, 'upsert', cert)
+        const lineas = await db.lineasCert.where('certificacionId').equals(r.certificacionId).toArray()
+        for (const l of lineas) await encolar('lineaCert', l.id, 'upsert', l)
+        setDone({ msg: `Certificación No. ${numeroCert} registrada y descontada.`, analisis: r.analisis })
+      }
+    } catch (e: any) {
+      setError(String(e?.message || e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen">
+      <TopBar title="Importar documento PRECONS" onBack={() => navigate(`/obras/${obraId}`)} />
+      <main className="px-4 md:px-8 pb-16 max-w-4xl mx-auto">
+        {/* Stepper */}
+        <div className="flex items-center justify-center gap-2 mb-8 fade-up">
+          {['Tipo de documento', 'Archivo y revisión', 'Confirmar'].map((label, i) => {
+            const n = (i + 1) as Paso
+            const activo = paso === n
+            const pasado = paso > n
+            return (
+              <div key={label} className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-all ${
+                  activo ? 'bg-sky-500 text-white shadow-glow' : pasado ? 'bg-emerald-500/80 text-white' : 'bg-white/8 text-slate-500'
+                }`}>{pasado ? '✓' : n}</div>
+                <span className={`text-xs font-semibold hidden md:inline ${activo ? 'text-sky-300' : 'text-slate-500'}`}>{label}</span>
+                {i < 2 && <div className={`w-8 md:w-16 h-0.5 rounded ${pasado ? 'bg-emerald-500/60' : 'bg-white/10'}`} />}
+              </div>
+            )
+          })}
+        </div>
+
+        {error && (
+          <div className="glass p-4 mb-5 border-l-4 border-red-500 text-red-300 text-sm fade-up" style={{ background: 'rgba(239,68,68,0.08)' }}>
+            {error}
+          </div>
+        )}
+
+        {done ? (
+          <Exito done={done} onVolver={() => navigate(`/obras/${obraId}`)} onOtro={() => { setDone(null); setPaso(1); setParse(null); setPreview(null); setAnalisis(null); }} />
+        ) : paso === 1 ? (
+          /* ---------------- Paso 1: tipo ---------------- */
+          <div className="grid md:grid-cols-3 gap-4 fade-up">
+            {([
+              { t: 'contrato' as TipoDocumento, icon: '📜', titulo: 'Presupuesto de contrato', desc: 'El presupuesto original firmado con el constructor. Se importa una sola vez por obra.' },
+              { t: 'suplemento' as TipoDocumento, icon: '📎', titulo: 'Suplemento', desc: 'Adiciona volúmenes y partidas al presupuesto contratado. Puede haber varios.' },
+              { t: 'certificacion' as TipoDocumento, icon: '🧾', titulo: 'Certificación', desc: 'Ejecución presentada por el constructor. Se descuenta automáticamente y detecta excesos.' },
+            ]).map((o) => (
+              <button
+                key={o.t}
+                onClick={() => setTipo(o.t)}
+                className={`glass glass-hover p-6 text-left ${tipo === o.t ? '!border-sky-400/60 shadow-glow' : ''}`}
+              >
+                <div className="text-3xl mb-3">{o.icon}</div>
+                <h3 className="font-bold text-lg">{o.titulo}</h3>
+                <p className="text-sm text-slate-400 mt-1.5">{o.desc}</p>
+              </button>
+            ))}
+            <div className="md:col-span-3 flex justify-end">
+              <button className="btn-primary" disabled={!tipo} onClick={() => setPaso(2)}>
+                Continuar →
+              </button>
+            </div>
+          </div>
+        ) : paso === 2 ? (
+          /* ---------------- Paso 2: archivo + preview ---------------- */
+          <div className="space-y-5 fade-up">
+            {!parse ? (
+              <div
+                className={`glass p-10 border-2 border-dashed text-center transition-all cursor-pointer ${dragOver ? '!border-sky-400/70 bg-sky-500/5' : 'border-white/15'}`}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) void onFile(f) }}
+                onClick={() => inputRef.current?.click()}
+              >
+                <input ref={inputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f) }} />
+                <div className="text-4xl mb-3">📊</div>
+                <p className="font-bold text-lg">{busy ? 'Analizando archivo…' : 'Arrastra el Excel aquí'}</p>
+                <p className="text-sm text-slate-400 mt-1">
+                  Presupuesto PRECONS III exportado (.xlsx) — el importador detecta columnas, etapas, brigadas y totales automáticamente.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="glass p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-wider text-slate-500 font-bold">Archivo analizado</p>
+                      <p className="font-semibold mt-0.5">{fileName}</p>
+                    </div>
+                    <button className="btn-ghost !py-2 !text-xs" onClick={() => { setParse(null); setPreview(null) }}>Cambiar archivo</button>
+                  </div>
+                </div>
+
+                {preview && (
+                  <div className="glass p-6 space-y-4">
+                    <h3 className="font-bold text-lg flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 pulse-dot" /> Datos detectados
+                    </h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                      <Det label="Constructor" value={preview.cabecera.constructora || '—'} />
+                      <Det label="Obra" value={preview.cabecera.obra || '—'} />
+                      <Det label="Renglones RC/UO" value={String(preview.nRenglones)} />
+                      <Det label="Suministros" value={String(preview.nSuministros)} />
+                      <Det label="Etapas" value={String(preview.etapas.length)} />
+                      <Det label="Listados" value={String(parse.bloques.length)} />
+                      <Det label="Suma importes" value={`${money(preview.sumaImportes)} CUP`} />
+                      <Det label="Total del archivo" value={preview.totales.totalGeneral != null ? `${money(preview.totales.totalGeneral)} CUP` : '—'} />
+                    </div>
+                    {parse.bloques.length > 1 && (
+                      <div className="flex flex-wrap gap-2">
+                        {parse.bloques.map((b) => (
+                          <span key={b.nombre} className="glass !rounded-lg px-2.5 py-1 text-xs text-slate-300">
+                            {b.nombre} <span className="text-slate-500">({b.renglones.filter((r) => !r.codigoSuministro).length})</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {preview.advertencias.map((w, i) => (
+                      <p key={i} className="text-sm text-amber-300 glass !rounded-xl p-3" style={{ background: 'rgba(245,158,11,0.08)' }}>⚠ {w}</p>
+                    ))}
+
+                    {/* Metadatos por tipo */}
+                    {tipo === 'suplemento' && (
+                      <div className="grid md:grid-cols-2 gap-4 pt-2">
+                        <div>
+                          <label className="label-glass">Número de suplemento *</label>
+                          <input type="number" min={1} className="input-glass" value={numeroSupl} onChange={(e) => setNumeroSupl(e.target.value === '' ? '' : Number(e.target.value))} />
+                        </div>
+                        <div>
+                          <label className="label-glass">Descripción *</label>
+                          <input className="input-glass" value={descSupl} onChange={(e) => setDescSupl(e.target.value)} placeholder="Ej. Suplemento Fosa" />
+                        </div>
+                      </div>
+                    )}
+                    {tipo === 'certificacion' && (
+                      <div className="grid md:grid-cols-2 gap-4 pt-2">
+                        <div>
+                          <label className="label-glass">Número de certificación *</label>
+                          <input type="number" min={1} className="input-glass" value={numeroCert} onChange={(e) => setNumeroCert(e.target.value === '' ? '' : Number(e.target.value))} />
+                        </div>
+                        <div>
+                          <label className="label-glass">Periodo que certifica *</label>
+                          <input className="input-glass" value={periodoCert} onChange={(e) => setPeriodoCert(e.target.value)} placeholder="Ej. Noviembre 2026" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse md:flex-row justify-end gap-3">
+                  <button className="btn-ghost" onClick={() => setPaso(1)}>← Atrás</button>
+                  {tipo === 'certificacion' ? (
+                    <button className="btn-primary" disabled={busy} onClick={() => void analizarCert()}>
+                      {busy ? 'Analizando…' : 'Analizar excesos →'}
+                    </button>
+                  ) : (
+                    <button className="btn-primary" disabled={busy} onClick={() => void confirmar()}>
+                      {busy ? 'Importando…' : 'Confirmar importación'}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          /* ---------------- Paso 3: análisis de excesos (certificación) ---------------- */
+          analisis && (
+            <div className="space-y-5 fade-up">
+              <div className={`glass p-6 ${analisis.nActividadesExceso > 0 ? 'border-l-4 !border-red-500' : 'border-l-4 !border-emerald-500'}`}
+                style={{ background: analisis.nActividadesExceso > 0 ? 'rgba(239,68,68,0.07)' : 'rgba(16,185,129,0.07)' }}>
+                {analisis.nActividadesExceso > 0 ? (
+                  <>
+                    <h3 className="text-xl font-extrabold text-red-300">⚠ El constructor se excede en {analisis.nActividadesExceso} actividad{analisis.nActividadesExceso !== 1 ? 'es' : ''}</h3>
+                    <p className="text-slate-300 mt-2">
+                      En esta certificación se superan los volúmenes contratados y suplementados por un valor de{' '}
+                      <strong className="text-red-300 text-lg">{money(analisis.valorExcesoCUP)} CUP</strong>.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-xl font-extrabold text-emerald-300">✓ Certificación dentro de los límites</h3>
+                    <p className="text-slate-300 mt-2">Ninguna actividad supera los volúmenes contratados. El saldo se descontará automáticamente al confirmar.</p>
+                  </>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <Det label="Valor certificado" value={`${money(analisis.valorCertificadoCUP)} CUP`} />
+                <Det label="Líneas" value={String(analisis.nLineas)} />
+                <Det label="Con exceso" value={String(analisis.excesos.length)} danger={analisis.excesos.length > 0} />
+                <Det label="No presupuestadas" value={String(analisis.nNoEncontradas)} danger={analisis.nNoEncontradas > 0} />
+              </div>
+
+              {analisis.excesos.length > 0 && (
+                <div className="glass overflow-hidden">
+                  <div className="px-5 pt-4 pb-2 font-bold text-red-300">Actividades excedidas</div>
+                  <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                    <table className="table-glass min-w-[820px]">
+                      <thead><tr><th>Código</th><th>Descripción</th><th className="num">Contratado</th><th className="num">Certif. acumulado</th><th className="num">Exceso</th><th className="num">Valor exceso</th></tr></thead>
+                      <tbody>
+                        {analisis.excesos.map((e, i) => (
+                          <tr key={i}>
+                            <td className="font-mono text-sky-300">{e.codigo}</td>
+                            <td className="max-w-xs truncate" title={e.descripcion}>{e.descripcion}</td>
+                            <td className="num">{qty(e.volumenContratado)} {e.um}</td>
+                            <td className="num">{qty(e.certificadoAcumulado)}</td>
+                            <td className="num text-red-400 font-bold">+{qty(e.excesoCantidad)}</td>
+                            <td className="num text-red-400 font-bold">{money(e.valorExcesoCUP)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {analisis.nNoEncontradas > 0 && (
+                <div className="glass p-5">
+                  <h4 className="font-bold text-amber-300 mb-3">Actividades certificadas que NO están en el presupuesto ({analisis.nNoEncontradas})</h4>
+                  <ul className="text-sm text-slate-300 space-y-1.5 max-h-40 overflow-y-auto">
+                    {analisis.noEncontradas.map((n, i) => (
+                      <li key={i} className="flex justify-between gap-4">
+                        <span><span className="font-mono text-amber-300">{n.codigo}</span> — {n.descripcion}</span>
+                        <span className="num text-amber-300">{money(n.importe)} CUP</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse md:flex-row justify-end gap-3">
+                <button className="btn-ghost" onClick={() => setPaso(2)}>← Atrás</button>
+                <button className="btn-primary" disabled={busy} onClick={() => void confirmar()}>
+                  {busy ? 'Guardando…' : 'Confirmar y descontar saldos'}
+                </button>
+              </div>
+            </div>
+          )
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Det({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <div className="glass !rounded-xl p-3.5">
+      <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">{label}</p>
+      <p className={`mt-1 font-bold text-sm truncate ${danger ? 'text-red-400' : 'text-slate-100'}`} title={value}>{value}</p>
+    </div>
+  )
+}
+
+function Exito({ done, onVolver, onOtro }: { done: { msg: string; analisis?: AnalisisCertificacion }; onVolver: () => void; onOtro: () => void }) {
+  return (
+    <div className="glass p-10 text-center fade-up">
+      <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl mb-4">✓</div>
+      <h3 className="text-xl font-extrabold">Importación completada</h3>
+      <p className="text-slate-300 mt-2 text-sm max-w-lg mx-auto">{done.msg}</p>
+      {done.analisis && done.analisis.nActividadesExceso > 0 && (
+        <p className="mt-3 text-sm text-red-300 font-semibold">
+          ⚠ Recuerda: {done.analisis.nActividadesExceso} actividades en exceso por {money(done.analisis.valorExcesoCUP)} CUP.
+        </p>
+      )}
+      <div className="mt-6 flex flex-col md:flex-row justify-center gap-3">
+        <button className="btn-primary" onClick={onVolver}>Ir a la obra</button>
+        <button className="btn-ghost" onClick={onOtro}>Importar otro documento</button>
+      </div>
+    </div>
+  )
+}
