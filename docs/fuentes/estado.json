@@ -1,6 +1,6 @@
 {
   "generado": "2026-12-03",
-  "versionBase": 25,
+  "versionBase": 35,
   "secciones": [
     {
       "archivo": "SECCION 01 MOVIMIENTO DE TIERRA Y TRABAJOS AUXILIARES.pdf",
@@ -275,6 +275,116 @@
       "renglones": 199,
       "paginas": 9,
       "sha256": "7ca5d2696e7ea06c",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 26 EQUIPOS_COMPLEMENTARIOS_Y_ELECTRICOS_Y_DE_INSTRUMENTACION.pdf",
+      "seccion": "26",
+      "nombre": "EQUIPOS COMPLEMENTARIOS ELECTRICOS Y DE INSTRUMENTACION",
+      "grupos": 9,
+      "subGrupos": 37,
+      "renglones": 241,
+      "paginas": 8,
+      "sha256": "6564d0b542e751b1",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 27 CANALIZACIONES Y SOPORTES.pdf",
+      "seccion": "27",
+      "nombre": "CANALIZACIONES Y SOPORTES",
+      "grupos": 10,
+      "subGrupos": 53,
+      "renglones": 510,
+      "paginas": 14,
+      "sha256": "4f96322f100d935b",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 28 CABLES ELECTRICOS.pdf",
+      "seccion": "28",
+      "nombre": "CABLES ELECTRICOS",
+      "grupos": 8,
+      "subGrupos": 33,
+      "renglones": 474,
+      "paginas": 15,
+      "sha256": "0cb5acba0a62be5e",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 29 CONEXIONES Y TERMINACIONES.pdf",
+      "seccion": "29",
+      "nombre": "CONEXIONES Y TERMINACIONES",
+      "grupos": 9,
+      "subGrupos": 38,
+      "renglones": 179,
+      "paginas": 6,
+      "sha256": "87b6c0c09a9d611d",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 30 BARRAS DE ACERO PARA REFUERZO.pdf",
+      "seccion": "30",
+      "nombre": "BARRAS DE ACERO PARA REFUERZO",
+      "grupos": 6,
+      "subGrupos": 24,
+      "renglones": 157,
+      "paginas": 5,
+      "sha256": "d9a4f1ed9b1905bc",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 31 ENCOFRADOS, FALSAS OBRAS Y OTROS TRABAJOS.pdf",
+      "seccion": "31",
+      "nombre": "ENCOFRADOS, FALSAS OBRAS Y OTROS TRABAJOS",
+      "grupos": 8,
+      "subGrupos": 41,
+      "renglones": 210,
+      "paginas": 8,
+      "sha256": "88ee369c3738b22f",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 32 AREAS VERDES.pdf",
+      "seccion": "32",
+      "nombre": "AREAS VERDES",
+      "grupos": 3,
+      "subGrupos": 18,
+      "renglones": 161,
+      "paginas": 5,
+      "sha256": "a702ba8095c7daa4",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 33 AIRE ACONDICIONADO .pdf",
+      "seccion": "33",
+      "nombre": "AIRE ACONDICIONADO",
+      "grupos": 7,
+      "subGrupos": 42,
+      "renglones": 258,
+      "paginas": 8,
+      "sha256": "ebdda3bc7c38f514",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 34 TRABAJOS_DE_REPARACION,_RECONSTRUCCION_Y_MANTENIMIENTO.pdf",
+      "seccion": "34",
+      "nombre": "TRABAJOS DE REPARACION, RECONSTRUCC. Y MANTENIMIENTO DE LA INDUSTRIA DEL NIQUEL",
+      "grupos": 7,
+      "subGrupos": 38,
+      "renglones": 888,
+      "paginas": 27,
+      "sha256": "4a402b39d6612089",
+      "errores": []
+    },
+    {
+      "archivo": "SECCION 35 VIAS Y PUENTES FERROVIARIOS.pdf",
+      "seccion": "35",
+      "nombre": "VIAS Y PUENTES FERROVIARIOS",
+      "grupos": 9,
+      "subGrupos": 38,
+      "renglones": 864,
+      "paginas": 44,
+      "sha256": "88f6b254a9f3e56d",
       "errores": []
     }
   ]
