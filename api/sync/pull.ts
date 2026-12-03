@@ -4,7 +4,7 @@
  */
 import { neon } from '@neondatabase/serverless'
 
-export const config = { runtime: 'node' }
+export const config = { runtime: "nodejs" }
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'GET') {

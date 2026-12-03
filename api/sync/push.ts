@@ -5,7 +5,7 @@
 import { neon } from '@neondatabase/serverless'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
-export const config = { runtime: 'node' }
+export const config = { runtime: "nodejs" }
 
 const TABLES: Record<string, string> = {
   obra: 'obras',
