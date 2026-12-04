@@ -5,14 +5,21 @@
  * dentro de Telegram sin duplicar código (ADR-001: una sola base de código).
  *
  * Fuera de Telegram este componente no hace absolutamente nada (la web queda
- * intacta). Dentro de Telegram (SDK telegram-web-app.js presente):
+ * intacta). OJO: el SDK oficial se ejecuta en CUALQUIER web que lo cargue y
+ * crea window.Telegram.WebApp igual — pero fuera de Telegram reporta
+ * platform "unknown" (y colorScheme "light"): por eso el puente solo actúa
+ * cuando la plataforma es real ('tdesktop', 'android', 'ios', 'web'…).
+ * Sin esta guarda, el SDK "vacío" pisaría el tema del usuario en la web
+ * (bug corregido en la Sección 11).
+ *
+ * Dentro de Telegram de verdad:
  *
  *   - ready() + expand(): quita la pantalla de carga de Telegram y usa toda
  *     la altura disponible.
  *   - disableVerticalSwipes(): evita el cierre accidental al deslizar.
  *   - El tema claro/oscuro SIGUE al tema del usuario de Telegram (reusa el
  *     mecanismo propio: localStorage 'pn-tema' + evento 'pn-tema-cambiado'),
- *     y el interruptor propio se oculta (lo manda Telegram).
+ *     pero el interruptor propio sigue visible: el usuario manda.
  *   - Botón "atrás" nativo de Telegram: visible en todas las pantallas menos
  *     la bienvenida; vuelve a la pantalla anterior del historial.
  *
@@ -27,6 +34,7 @@ interface WebAppTelegram {
   ready: () => void;
   expand: () => void;
   disableVerticalSwipes?: () => void; // opcional según versión del cliente
+  platform: string; // 'tdesktop'/'android'/'ios'/'web'… dentro; 'unknown' fuera
   colorScheme: "light" | "dark";
   onEvent: (evento: string, cb: () => void) => void;
   offEvent: (evento: string, cb: () => void) => void;
@@ -44,14 +52,23 @@ declare global {
   }
 }
 
+/** ¿Estamos DENTRO de Telegram? El SDK existe en cualquier web; fuera de
+ *  Telegram su platform es "unknown" y no debe activar nada. */
+function dentroDeTelegram(): boolean {
+  const tg = window.Telegram?.WebApp;
+  return Boolean(tg?.platform) && tg!.platform !== "unknown";
+}
+
 export default function PuenteTelegram() {
   const ruta = usePathname();
   const router = useRouter();
 
-  // Adaptación única al entrar (el SDK solo existe dentro de Telegram)
+  // Adaptación única al entrar (solo dentro de Telegram de verdad)
   useEffect(() => {
-    const tg = window.Telegram?.WebApp;
-    if (!tg) return; // navegador normal: nada que hacer
+    if (!dentroDeTelegram()) return; // web normal: nada que hacer
+
+    const tg = window.Telegram!.WebApp!;
+    document.documentElement.dataset.tg = "1"; // marca para CSS (ver globals.css)
 
     document.documentElement.dataset.tg = "1"; // marca para CSS (ver globals.css)
     tg.ready();
@@ -68,10 +85,10 @@ export default function PuenteTelegram() {
     return () => tg.offEvent("themeChanged", aplicarTemaTelegram);
   }, []);
 
-  // Botón "atrás" nativo: visible fuera de la bienvenida
+  // Botón "atrás" nativo: visible fuera de la bienvenida (solo en Telegram)
   useEffect(() => {
-    const tg = window.Telegram?.WebApp;
-    if (!tg) return;
+    if (!dentroDeTelegram()) return;
+    const tg = window.Telegram!.WebApp!;
     const atras = () => router.back();
     if (ruta === "/") {
       tg.BackButton.hide();
