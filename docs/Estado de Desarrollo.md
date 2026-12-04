@@ -613,3 +613,134 @@ F2 (sync con Neon/Prisma), F3 (escritorio Tauri) y F4 (Mini App Telegram).*
 - ADRs nuevos: [ADR-005](propuesta-tecnica/adr/ADR-005-sync-neon-prisma-7.md)
   (implementación del sync) y [ADR-006](propuesta-tecnica/adr/ADR-006-escritorio-indexeddb.md)
   (escritorio con IndexedDB del WebView).
+
+
+## Sección 11 — Preliminares normativos + tema ultrapremium (v0.10.0)
+
+*Fecha: 2026-12-04. Origen: el orquestador reporta dos detalles de la barra superior
+(la marca "PreconsNav" con el Nav superpuesto sobre Precons, y el botón de modo
+claro/oscuro que no aparece), aporta el documento oficial "PRELIMINARES PRECONS III
+2025.pdf" para enriquecer la app, y pide revisar el glassmorphism ("no la aprecio
+aún"), incorporar efectos neón y llevar el tema a ultrapremium — sin romper nada
+de lo ejecutado.*
+
+### 11.1 Los dos detalles reportados (y una causa raíz inesperada)
+
+- **Marca superpuesta**: el "Nav" llevaba `-ml-1.5` (efecto de ligadura del
+  rediseño v0.5) que lo montaba sobre el final de "Precons". Corregido: margen
+  normal, degradado en "Nav" intacto, y limpieza de la clase muerta `xs:inline`.
+- **Botón de tema invisible**: causa raíz NO era Telegram — era el SDK oficial
+  `telegram-web-app.js`, que se ejecuta en CUALQUIER web y crea
+  `window.Telegram.WebApp` con `colorScheme: "light"` aunque no estés dentro de
+  Telegram. El puente de F4 se activaba en la web normal: ponía `data-tg="1"`
+  (que ocultaba el interruptor por CSS) y **pisaba el tema elegido por el
+  usuario en cada carga**. Hallazgo empírico: fuera de Telegram el SDK reporta
+  `platform: "unknown"`. Corregido con la guarda `dentroDeTelegram()` en ambos
+  efectos del puente; además se ELIMINÓ la regla que ocultaba el interruptor
+  dentro de Telegram (decisión del orquestador: control manual siempre) y el
+  tema elegido persiste entre recargas. Verificado en ambos sentidos: SDK real
+  en la web → puente inerte (marca `data-tg` ausente, tema persiste tras
+  recarga); mock con `platform: 'android'` → puente activo (back-show/
+  back-onclick) e interruptor visible.
+- Nota de entorno: el sandbox se recicló antes de esta sección y el repo local
+  se perdió; se reclonó desde GitHub (todo estaba empujado) y `.secrets/`
+  sobrevivió (incluida la clave privada del updater).
+
+### 11.2 Preliminares normativos (el documento aportado)
+
+**Qué es**: "PRELIMINARES PRECONS III 2025.pdf" (MICONS, 279 páginas) — el texto
+normativo preliminar de CADA sección: 1. Campo de aplicación · 2. Índice
+(capítulos/subcapítulos) · 3. Trabajos que abarca y conceptos considerados ·
+4. Forma de medición · 5. Tablas (algunas). Cubre 38 de las 39 secciones (falta
+la 07, ausente del documento). NO es un listado de precios: es la norma de cómo
+se miden y aplican los renglones — complemento perfecto para la app.
+
+**Extracción** (`herramientas/ingesta/extraer_preliminares.py`, reproducible):
+- Estructura real del PDF descubierta a base de debugging: cada sección tiene
+  una página-resumen (listado de epígrafes SIN puntos) justo ANTES de su página
+  de título ("SECCIÓN NN" a solas) donde empieza el contenido; la página-resumen
+  de la sección siguiente cae AL FINAL del rango de la actual. Por eso se toma
+  la PRIMERA aparición de cada epígrafe (la cabecera real) — la heurística
+  inversa (última) era la que fallaba.
+- El documento alterna erratas ("ABARCA"/"ABARCAN", acentos con/sin, "Capítulo.2"):
+  las cabeceras se comparan sin acentos y por prefijo; los epígrafes de
+  "TRABAJOS" exigían el prefijo + N opcional (un `\b` tras "ABARCA" reventaba
+  con "ABARCAN").
+- Nombres canónicos de capítulos desde el ÍNDICE (en FORMA DE MEDICIÓN,
+  "Capítulo N - texto" es texto, no título). Definiciones "Término. - texto"
+  parseadas como conceptos; si el capítulo no estructura, se conserva el texto
+  continuo. Títulos de tablas extraídos (el contenido de varias es imagen en
+  el PDF: fuera de alcance, referenciado).
+- **Resultado**: `public/data/preliminares.json` (348 KB): 38 secciones, 272
+  capítulos, 76 conceptos con definición, forma de medición por capítulo, 5
+  índices de tablas. 13 capítulos tienen texto normativo pero ningún grupo
+  preciado en la base (el preliminar es más amplio): se conservan (avisos del
+  extractor, cubiertos por tests).
+
+**UI** (`src/lib/preliminares.ts` + `src/components/preliminares.tsx`): hoja
+overlay de vidrio (Escape/clic-fondo para cerrar, scroll bloqueado, foco
+accesible) con campo de aplicación, forma de medición (general + por capítulo)
+y conceptos. Entradas: botón 📜 en el panel "Sobre Grupo" del Navegador
+(escritorio) y en la fila de migas de pan (móvil — primero se puso en el paso
+0, donde no sirve: corregido en la misma tanda), y junto a las migas de la
+ficha del renglón. El JSON se pide UNA vez por sesión, solo al abrir la hoja
+(nada pesa en el arranque). Decisión: paquete estático con el build (la norma
+cambia por edición del PRECONS, no por tanda de datos → NO por el sync de Neon).
+
+### 11.3 Tema ultrapremium (glass + neón de verdad)
+
+- **Por qué "no se apreciaba" el glass**: el vidrio desenfoca LO QUE HAY DETRÁS,
+  y el fondo era casi plano (radiales con alfa 0.06-0.07). Ahora hay una
+  **capa ambiental fija** (aurora verde/ámbar/teal, alfa 0.07-0.20, animada con
+  un solo `pn-deriva` de 34 s — solo transform, GPU) MÁS una **retícula de
+  obra** desvanecida (34 px, con máscara radial). El `backdrop-filter` tiene
+  algo real que desenfocar.
+- **Vidrio** (`.pn-glass`): blur 18 px + saturate 1.6 + filo de luz superior
+  (`inset 0 1px 0`) + borde translúcido. **Neón**: utilidades `.pn-neon`
+  (botones principales, hover intensifica), `.pn-neon-suave` (chips/estados
+  activos), `.pn-brillo` (texto con glow: costos destacados, cifras de la
+  bienvenida), `.pn-anillo` (la marca), línea de obra con halo, foco con halo,
+  scrollbar con matiz. Modo oscuro más profundo (#0a101f) con aurora más viva.
+- **Contención**: `prefers-reduced-motion` apaga deriva/latidos; animaciones
+  solo transform/opacity; el neón es box-shadow/text-shadow (barato); contraste
+  AA intacto (tokens semánticos sin tocar).
+
+### 11.4 Verificación
+
+- lint 0 errores · typecheck OK · tests **17/17** (6 nuevos del paquete de
+  preliminares) · build web ✓ · build:desktop ✓.
+- **Visual (capturas en /tmp/render)**: análisis de píxeles (PIL — el modelo de
+  esta sesión no lee imágenes): bienvenida clara 210 tonos (fondo rico, no
+  plano), oscura 94.6 % píxeles oscuros con aurora, tabla oscura 284 tonos/9.8 %
+  verdes (neón visible). DOM computado: marca "PreconsNav" SIN solape
+  (`solapan: false`), interruptor de tema visible (`display: block`),
+  `backdrop-filter` en la hoja de estilos (el headless sin GPU computa "none",
+  pero la regla viaja — en navegadores reales aplica; degradación elegante si
+  no), aurora + retícula presentes como `::before/::after` de body, sombras
+  neón en botones. Móvil 375 px: sin desborde horizontal en bienvenida,
+  navegador, hoja de preliminares y ficha.
+- **Flujos**: hoja de preliminares abierta desde Navegador (escritorio y móvil)
+  y desde la ficha, con el texto normativo real de la sección 42 verificado
+  literal; Escape cierra; tema oscuro persiste tras recarga (bug F4 corregido).
+- (Producción y release de escritorio: ver 11.6 tras el push.)
+
+### 11.5 Pendientes para la Sección 12
+
+- [ ] **Orquestador**: crear el bot en BotFather y apuntar la Mini App a
+  `https://preconsnav.vercel.app` (F4 ya está lista y el bug del SDK está
+  corregido).
+- [ ] **Orquestador**: sustituir `REPO_RELEASES_TOKEN` por un PAT dedicado y
+  guardar la clave privada del updater fuera del repo.
+- [ ] F5+ (valor agregado) cuando el orquestador lo pauta.
+- [ ] Si MICONS publicara más secciones, mismo flujo de ingesta; para nuevas
+  EDICIONES del PRECONS, el extractor de preliminares se re-ejecuta con el PDF
+  nuevo y bump de `version` del paquete.
+
+### 11.6 Registro técnico
+
+- Versión: **0.10.0**. Commits: `fix(telegram)` (guarda platform) ·
+  `feat(preliminares)` (extractor + paquete + hoja + entradas + tests) ·
+  `feat(ui)` (ultrapremium glass/neón + marca + interruptor) · `docs` + bump.
+- Base: seed v39 sin cambios; preliminares v1 (paquete estático).
+- Sin ADR nuevo: decisiones de esta sección documentadas aquí (paquete estático
+  para la norma vs sync Neon; guarda `platform` del SDK).

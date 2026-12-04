@@ -2,36 +2,38 @@
 
 > **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en la jerarquía clásica — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos del PRECONS manualmente.
 
-**Estado:** `v0.9.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones), rediseño premium, **sincronización por diffs** (F2), **Mini App de Telegram** (F4) y **escritorio Windows con Tauri 2** (F3). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
+**Estado:** `v0.10.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones), **preliminares normativos** de cada sección, tema ultrapremium (glass + neón), sincronización por diffs (F2), Mini App de Telegram (F4) y escritorio Windows con Tauri 2 (F3). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
 
-## ¿Qué puede hacer hoy (v0.9.0)?
+## ¿Qué puede hacer hoy (v0.10.0)?
 
 - 🔍 **Búsqueda instantánea offline** por código exacto, prefijo o texto de la descripción, con la ruta jerárquica en cada resultado.
 - 📂 **Navegación jerárquica tipo PRECODI**: Sobre Grupo → Grupo → Sub Grupo → Renglón (4 paneles en escritorio, pasos con migas de pan en móvil).
 - 🧾 **Ficha del renglón** con costos completos: C. Directo, MAT, MO, EQ, Sin MAT, unidad de medida y código copiable.
+- 📜 **Preliminares de cada sección** (texto normativo del MICONS): campo de aplicación, conceptos considerados y forma de medición por capítulo, consultables sin salir del Navegador ni de la ficha.
 - 📴 **Offline-first real**: la base (16.847 renglones de las 39 secciones) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
 - 🔄 **Sincronización inteligente por diffs** (F2): cuando hay red, la app descarga SOLO lo que cambió de la base PRECONS (típico: cientos de KB por tanda), sin reinstalar nada. Verificación manual en Ajustes → "Buscar actualizaciones".
 - 📱 **PWA instalable** en móvil y escritorio (manifest + service worker) y **Mini App de Telegram** (F4): dentro de Telegram, el tema y el botón "atrás" son nativos.
-- 🖥️ **Escritorio Windows** (F3): instaladores NSIS `.exe` y `.msi` (Tauri 2, ~10 MB) con auto-actualización, publicados por CI en el repo de releases.
-- 🌙 Modo oscuro, pantalla de bienvenida animada, changelog dentro de la app y ajustes con estado de la base.
+- 🖥️ **Escritorio Windows** (F3): instaladores NSIS `.exe` y `.msi` (Tauri 2, ~3 MB) con auto-actualización, publicados por CI en el repo de releases.
+- 🌙 **Tema ultrapremium**: glassmorphism real (capa ambiental que el vidrio desenfoca), acentos neón, modo oscuro profundo y modo claro — con interruptor siempre visible.
 
 ## Plataformas
 
 | Plataforma | Tecnología | Estado |
 |---|---|---|
 | Web (PWA) | Next.js 16 (App Router) + Tailwind CSS 4 + Dexie (IndexedDB) | ✅ **Operativa** ([preconsnav.vercel.app](https://preconsnav.vercel.app)) |
-| Escritorio Windows | Tauri 2.0+ (WebView2, IndexedDB del WebView, auto-update vía GitHub Releases) | ✅ **v0.9.0** — instaladores por CI |
+| Escritorio Windows | Tauri 2.0+ (WebView2, IndexedDB del WebView, auto-update vía GitHub Releases) | ✅ **v0.10.0** — instaladores por CI |
 | Mini App de Telegram | Telegram Mini Apps SDK sobre el mismo frontend | ✅ Lista — falta crear el bot en BotFather (orquestador) |
 
 ## Stack
 
 - **Framework:** Next.js 16 (App Router, TypeScript estricto)
-- **UI:** Tailwind CSS 4 (config en CSS) + componentes propios accesibles
+- **UI:** Tailwind CSS 4 (config en CSS) + componentes propios accesibles · tema glass/neón propio
 - **Datos locales:** IndexedDB vía Dexie.js con seed empaquetado (`public/data/precons.json`)
+- **Normativa:** Preliminares por sección empaquetados (`public/data/preliminares.json`)
 - **Fuente de verdad / sync:** Neon PostgreSQL (us-east-1) + Prisma 7 (driver HTTP de Neon) con diffs versionados por `versionBase` (`/api/meta`, `/api/sync?desde=N`)
 - **Escritorio:** Tauri 2 (NSIS + MSI, firma minisign del updater, `latest.json` en el repo de releases)
 - **Hosting:** Vercel (plan Hobby)
-- **Tests:** Vitest (integridad de la base + validador de diffs)
+- **Tests:** Vitest (integridad de la base + validador de diffs + paquete de preliminares)
 
 ## Estructura del repositorio
 
@@ -53,8 +55,9 @@ preconsnav/
 │   └── lib/                ← Dominio: tipos, base Dexie, búsqueda, sync por diffs, changelog, markdown
 ├── src-tauri/              ← Escritorio Windows (Tauri 2): envoltorio nativo + auto-updater
 ├── public/data/precons.json ← Seed de la base PRECONS III (todas las secciones publicadas)
+├── public/data/preliminares.json ← Texto normativo preliminar por sección (MICONS)
 ├── prisma/schema.prisma    ← Fuente de verdad en Neon (esquema + versionBase por registro)
-├── herramientas/ingesta/   ← Parser por coordenadas (Python) + seed Neon y build de escritorio (Node)
+├── herramientas/ingesta/   ← Parser de listados (Python) + extractor de preliminares + seed Neon y build de escritorio (Node)
 ├── tests/                  ← Tests de integridad (Vitest)
 └── .github/workflows/      ← CI, deploy Vercel y release de escritorio
 ```

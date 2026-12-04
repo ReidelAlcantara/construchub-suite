@@ -5,6 +5,19 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.10.0] — 2026-12-04 · Sección 11: preliminares normativos + tema ultrapremium
+
+### Añadido
+
+- **Preliminares de cada sección (texto normativo del PRECONS III)**: nuevo paquete `public/data/preliminares.json` (348 KB, 38 secciones — todas menos la 07, ausente del documento oficial) extraído del documento "Preliminares PRECONS III 2025" (279 páginas, MICONS) con el extractor reproducible `herramientas/ingesta/extraer_preliminares.py`: campo de aplicación, **forma de medición por capítulo**, conceptos con definición (76 en total) y títulos de las tablas normativas. Nueva **hoja de preliminares** (overlay de vidrio) accesible desde el Navegador (botón 📜 junto a la sección) y desde la ficha del renglón; el JSON se descarga una sola vez por sesión, solo al abrir la hoja. Tests de integridad del paquete (total 17/17). Los capítulos sin grupo preciado en la base se conservan (el preliminar es más amplio que el listado de precios).
+- **Tema ultrapremium con glass y neón de verdad**: capa ambiental fija (aurora verde/ámbar que respira lentamente — es lo que el vidrio desenfoca; sin ella el glassmorphism era invisible) + retícula de obra desvanecida, vidrio con filo de luz superior, utilidades neón (`.pn-neon`, `.pn-neon-suave`, `.pn-brillo`, `.pn-anillo`) aplicadas a botones principales, estados activos, la marca y los costos destacados; foco con halo, scrollbar con matiz de marca y modo oscuro más profundo. Todo con `prefers-reduced-motion` respetado y animaciones solo de transform/opacity.
+
+### Corregido
+
+- **La marca "PreconsNav" ya no se superpone** (el "Nav" llevaba un margen negativo de ligadura que lo montaba sobre "Precons").
+- **El botón de modo claro/oscuro desaparecía** — causa raíz: el SDK oficial de Telegram se ejecuta en cualquier web y crea `window.Telegram.WebApp` con `colorScheme: "light"` aunque no estés en Telegram, así que el puente de F4 se activaba en la web normal: ocultaba el interruptor (regla `data-tg`) y **pisaba el tema del usuario en cada carga**. Ahora el puente solo actúa con `platform` real (dentro de Telegram), el interruptor está SIEMPRE visible (también dentro de Telegram, por decisión del orquestador) y el tema elegido persiste entre recargas. Verificado con SDK real (inerte fuera) y con mock (activo dentro).
+- En móvil, el botón de preliminares queda en la fila de migas de pan (visible siempre que hay sección seleccionada, en lugar de solo en el primer paso).
+
 ## [0.9.0] — 2026-12-03 · Sección 10: F2 (sync por diffs) + F4 (Telegram) + F3 (escritorio Tauri)
 
 ### Añadido
