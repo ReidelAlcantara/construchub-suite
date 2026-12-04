@@ -115,6 +115,13 @@ npm run preview     # servir dist/ localmente
    o actualizar tests con datos verificables.
 8. **Docs vivas**: todo cambio relevante se registra en
    `docs/BIBLIA-DE-DESARROLLO.md` (qué, por qué, fecha).
+9. **Versiones**: todo cambio desplegable lleva bump de `APP_VERSION` en
+   `src/changelog.ts` (semántico MAJOR.MINOR.PATCH) + entrada nueva al inicio
+   de `CHANGELOG` (título corto, 1-6 novedades en lenguaje de usuario de una
+   línea, `detalles` técnicos opcionales). Al abrir la app tras el deploy, los
+   usuarios ven el diálogo de novedades una sola vez; el chip `vX.Y.Z` del
+   TopBar lo reabre con todo el historial. `tests/changelog.test.ts` valida
+   formato y orden — mantenerlo verde.
 
 ## 7. Sincronización offline-first (resumen técnico)
 

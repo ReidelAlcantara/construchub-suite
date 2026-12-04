@@ -6,10 +6,12 @@ import Obras from '@/views/Obras'
 import ObraNueva from '@/views/ObraNueva'
 import ObraDetalle from '@/views/ObraDetalle'
 import Importar from '@/views/Importar'
+import NovedadesDialog, { useNovedades } from '@/views/NovedadesDialog'
 
 export default function App() {
   const [route, navigate] = useRoute()
   const [booted, setBooted] = useState(false)
+  const [novedadesAbierto, abrirNovedades] = useNovedades()
 
   useEffect(() => {
     // 2s de splash + arranque del auto-sync
@@ -28,6 +30,7 @@ export default function App() {
       {route.name === 'obra-nueva' && <ObraNueva navigate={navigate} />}
       {route.name === 'obra' && <ObraDetalle id={route.id} tab={(route.tab ?? 'resumen') as any} navigate={navigate} />}
       {route.name === 'importar' && <Importar obraId={route.id} tipoInicial={route.tipo} navigate={navigate} />}
+      <NovedadesDialog abierto={novedadesAbierto} onClose={() => abrirNovedades(false)} />
     </div>
   )
 }

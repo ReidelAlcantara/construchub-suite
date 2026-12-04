@@ -293,3 +293,36 @@ confirmar una certificación.
 - [ ] Cuando el constructor entregue las tablas resumen de los suplementos,
       importarlas (origenDocumento por documento) y comparar subconceptos
       (materiales 1.1, mano de obra 2.1…) contra lo certificado.
+
+---
+
+## Sesión 4 — 4 de diciembre de 2026 · Diálogo de novedades por versión
+
+**Pedido**: al lanzar cada cambio/versión nueva, mostrar un diálogo amistoso
+y profesional de actualización.
+
+**Implementación**:
+- `src/changelog.ts`: fuente de verdad — `APP_VERSION` ('1.2.0') +
+  `CHANGELOG` (historial ordenado, la más reciente primero) + helpers semver
+  (`parseVersion`, `esVersionMayor`, `novedadesDesde`) + persistencia en
+  localStorage (`control-obra:version-vista`).
+- `src/views/NovedadesDialog.tsx`: diálogo glass con cabecera "¡Aplicación
+  actualizada!", versión + fecha, lista de novedades con checks, "detalles
+  técnicos" colapsados, historial de versiones anteriores colapsado, botón
+  "Entendido, ¡a seguir construyendo! 🏗️". Cierra con Escape, click fuera o
+  la X. Hook `useNovedades()` lo abre automáticamente 2.3s tras el arranque
+  SOLO si `APP_VERSION > versionVista` y marca la versión como vista.
+- Integración doble: a nivel `App.tsx` (auto-apertura única por versión) y
+  chip `v1.2.0` en el `TopBar` que reabre el diálogo a demanda (todo el
+  historial visible ahí).
+- Historial incluido: v1.0.0 (primera versión), v1.1.0 (certificaciones
+  reales + sync), v1.2.0 (saldos con suministros + normativa + edición).
+
+**Regla de release** (añadida a AGENTS.md §6.9): todo cambio desplegable
+lleva bump de `APP_VERSION` + entrada en `CHANGELOG` con novedades en
+lenguaje de usuario (1-3 líneas por ítem). Los tests de changelog.test.ts
+verifican orden, formato y que la primera entrada coincide con APP_VERSION.
+
+**Verificación E2E** (vite preview + agent-browser): aparece en primera
+visita, no reaparece al recargar, chip reabre, Escape cierra. 50/50 tests,
+typecheck y build verdes.

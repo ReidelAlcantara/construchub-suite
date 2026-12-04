@@ -1,7 +1,9 @@
-/** Barra superior global: logo, indicador de sync (online/offline/pendientes) y botón de sincronizar */
+/** Barra superior global: logo, versión (abre novedades), indicador de sync y sincronizar */
 import { useEffect, useState } from 'react'
 import { getSyncStatus, subscribeSync, sincronizar, type SyncStatus } from '@/sync/engine'
 import { fechaHora } from '@/format'
+import { APP_VERSION } from '@/changelog'
+import NovedadesDialog from '@/views/NovedadesDialog'
 
 export function SyncBadge() {
   const [st, setSt] = useState<SyncStatus>(getSyncStatus)
@@ -27,7 +29,21 @@ export function SyncBadge() {
   )
 }
 
+/** Chip de versión: abre el diálogo de novedades de la versión actual */
+export function VersionChip({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      title="Novedades de esta versión"
+      className="glass px-2.5 py-1.5 hover:border-sky-400/40 transition-colors font-mono text-[11px] font-bold text-slate-400 hover:text-sky-300"
+    >
+      v{APP_VERSION}
+    </button>
+  )
+}
+
 export default function TopBar({ title, onBack }: { title: string; onBack?: () => void }) {
+  const [novedadesAbierto, setNovedades] = useState(false)
   return (
     <header className="sticky top-0 z-40 px-4 md:px-8 pt-4 pb-3">
       <div className="glass-strong flex items-center gap-4 px-4 md:px-6 py-3 rounded-2xl">
@@ -45,8 +61,10 @@ export default function TopBar({ title, onBack }: { title: string; onBack?: () =
           </svg>
           <h1 className="text-base md:text-lg font-bold truncate">{title}</h1>
         </div>
+        <VersionChip onClick={() => setNovedades(true)} />
         <SyncBadge />
       </div>
+      <NovedadesDialog abierto={novedadesAbierto} onClose={() => setNovedades(false)} />
     </header>
   )
 }
