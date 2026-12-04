@@ -132,8 +132,8 @@ CREATE TABLE IF NOT EXISTS sync_log (
 -- el sync ahora es soft-delete. Los UNIQUE(obra_id, numero) impedirían borrar
 -- una obra y re-crear otra con el mismo nº de suplemento/certificación, así
 -- que se convierten en índices parciales que solo aplican a filas vivas.
-DROP INDEX IF EXISTS suplementos_obra_id_numero_key;
-DROP INDEX IF EXISTS certificaciones_obra_id_numero_key;
+ALTER TABLE suplementos DROP CONSTRAINT IF EXISTS suplementos_obra_id_numero_key;
+ALTER TABLE certificaciones DROP CONSTRAINT IF EXISTS certificaciones_obra_id_numero_key;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_supl_obra_numero_vivo ON suplementos (obra_id, numero) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_cert_obra_numero_vivo ON certificaciones (obra_id, numero) WHERE deleted = 0;
 

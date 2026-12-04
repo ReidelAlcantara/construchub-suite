@@ -17,8 +17,8 @@ export default async function handler(req: any, res: any) {
   const sql = neon(url)
 
   const ddl: Array<[string, string]> = [
-    ['drop_uq_supl', `DROP INDEX IF EXISTS suplementos_obra_id_numero_key`],
-    ['drop_uq_cert', `DROP INDEX IF EXISTS certificaciones_obra_id_numero_key`],
+    ['drop_uq_supl', `ALTER TABLE suplementos DROP CONSTRAINT IF EXISTS suplementos_obra_id_numero_key`],
+    ['drop_uq_cert', `ALTER TABLE certificaciones DROP CONSTRAINT IF EXISTS certificaciones_obra_id_numero_key`],
     ['uq_supl_vivo', `CREATE UNIQUE INDEX IF NOT EXISTS uq_supl_obra_numero_vivo ON suplementos (obra_id, numero) WHERE deleted = 0`],
     ['uq_cert_vivo', `CREATE UNIQUE INDEX IF NOT EXISTS uq_cert_obra_numero_vivo ON certificaciones (obra_id, numero) WHERE deleted = 0`],
     // saneamiento: hard-delete físico de filas marcadas deleted=1 (el sync
