@@ -48,3 +48,6 @@ Thumbs.db
 prisma/*.db
 # Cliente Prisma generado (lo recrea `prisma generate` en cada build; jamás al repo)
 src/generated/
+
+# Python
+__pycache__/
