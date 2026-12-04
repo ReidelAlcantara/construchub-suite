@@ -4,15 +4,18 @@
  * Ficha detallada de un renglón constructivo.
  * Muestra el código grande y copiable, la descripción completa, la unidad de medida,
  * el desglose de costos (Total, MAT, MO, EQ, Sin MAT) y su ruta jerárquica navegable.
+ * Incluye el acceso a los PRELIMINARES de la sección (texto normativo del PRECONS III).
  */
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "@/lib/tipos";
+import { HojaPreliminares } from "./preliminares";
 
 export function FichaRenglon({ codigo }: { codigo: string }) {
   const [copiado, setCopiado] = useState(false);
+  const [prelimAbierta, setPrelimAbierta] = useState(false);
 
   // Renglón + ruta jerárquica (reactivo)
   const datos = useLiveQuery(async () => {
@@ -67,8 +70,9 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
-      {/* Migas de pan jerárquicas (navegables) */}
-      <nav aria-label="Ruta jerárquica" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
+      {/* Migas de pan + acceso a los preliminares de la sección (norma del PRECONS) */}
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+        <nav aria-label="Ruta jerárquica" className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
         {sobreGrupo && (
           <>
             <Link href="/navegar" className="rounded-lg bg-[var(--pn-verde-100)] px-2 py-1 font-semibold text-[var(--pn-verde-900)] transition hover:underline dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
@@ -90,7 +94,18 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
             {subGrupo.codigo} · {subGrupo.descripcion}
           </Link>
         )}
-      </nav>
+        </nav>
+        {sobreGrupo && (
+          <button
+            onClick={() => setPrelimAbierta(true)}
+            className="pn-neon-suave shrink-0 rounded-lg border border-[var(--pn-verde-600)]/40 bg-[var(--pn-verde-100)]/60 px-2.5 py-1 text-[11px] font-bold text-[var(--pn-verde-900)] transition hover:bg-[var(--pn-verde-100)] dark:bg-[var(--pn-codigo-fondo)]/60 dark:text-[var(--pn-codigo-texto)]"
+            aria-label="Ver preliminares de la sección (campo de aplicación y forma de medición)"
+            title="Preliminares de la sección"
+          >
+            📜 Preliminares
+          </button>
+        )}
+      </div>
 
       {/* Tarjeta principal del renglón */}
       <div className="pn-glass pn-borde-top pn-entrar relative overflow-hidden rounded-2xl">
@@ -143,7 +158,7 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
         </div>
       </div>
 
-      <div className="mt-5 flex gap-3">
+      <div className="mt-5 flex flex-wrap gap-3">
         <Link href="/navegar" className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm transition hover:bg-[var(--pn-superficie-2)]">
           ← Seguir navegando
         </Link>
@@ -151,6 +166,11 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
           🔍 Nueva búsqueda
         </Link>
       </div>
+
+      {/* Hoja de preliminares de la sección (texto normativo) */}
+      {prelimAbierta && sobreGrupo && (
+        <HojaPreliminares codigo={sobreGrupo.codigo} onCerrar={() => setPrelimAbierta(false)} />
+      )}
     </div>
   );
 }
@@ -161,11 +181,11 @@ function DatoCosto({ etiqueta, valor, destacado }: { etiqueta: string; valor: nu
     <div
       className={`pn-entrar rounded-xl border p-3 ${
         destacado
-          ? "border-[var(--pn-verde-600)]/50 bg-gradient-to-b from-[var(--pn-verde-600)]/12 to-transparent"
+          ? "pn-neon-suave border-[var(--pn-verde-600)]/50 bg-gradient-to-b from-[var(--pn-verde-600)]/12 to-transparent"
           : "border-[var(--pn-borde-suave)] bg-[var(--pn-superficie)]/60"
       }`}
     >
-      <div className={`pn-codigo text-lg font-extrabold ${destacado ? "text-[var(--pn-acento-texto)]" : ""}`}>
+      <div className={`pn-codigo text-lg font-extrabold ${destacado ? "pn-brillo text-[var(--pn-acento-texto)]" : ""}`}>
         {valor != null ? valor.toLocaleString("es-CU", { maximumFractionDigits: 2 }) : "—"}
       </div>
       <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--pn-texto-suave)]">{etiqueta}</div>

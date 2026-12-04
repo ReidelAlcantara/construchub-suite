@@ -81,12 +81,13 @@ export function Ajustes() {
             valor={online ? "🟢 En línea" : "🔴 Sin conexión (la app funciona igual)"}
           />
           <Fila etiqueta="Almacenamiento" valor="Local en el dispositivo (IndexedDB)" />
+          <Fila etiqueta="Preliminares" valor="Texto normativo de la sección (en Navegar y en la ficha)" />
         </dl>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             onClick={verificarNovedades}
             disabled={buscando}
-            className="shrink-0 rounded-xl bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)] hover:shadow disabled:opacity-60"
+            className="pn-neon shrink-0 rounded-xl bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)] disabled:opacity-60"
           >
             {buscando ? "Buscando…" : "Buscar actualizaciones"}
           </button>
@@ -122,13 +123,18 @@ export function Ajustes() {
           ferroviarios, planta exterior, telecomunicaciones, planta exterior
           de radiocomunicaciones y cable coaxial.
         </p>
+        <p className="mt-2 text-sm leading-relaxed">
+          Los <b>preliminares</b> de cada sección (campo de aplicación, conceptos considerados y
+          forma de medición) provienen del documento <b>Preliminares PRECONS III 2025</b> del MICONS,
+          incluido dentro de la app. La sección 07 no trae preliminares en ese documento.
+        </p>
       </section>
 
       {/* Acerca de */}
       <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Acerca de PreconsNav</h2>
         <p className="mt-2 text-sm">
-          PreconsNav v0.9.0 — proyecto de código abierto para los presupuestistas cubanos.
+          PreconsNav v0.10.0 — proyecto de código abierto para los presupuestistas cubanos.
         </p>
         <p className="mt-1 text-xs text-[var(--pn-texto-suave)]">
           Desarrollado por Reidel Alcantara Castellano (orquestador) y GLM 5.3 (agente de desarrollo, z.ai).

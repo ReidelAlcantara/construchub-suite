@@ -10,12 +10,15 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "@/lib/tipos";
+import { HojaPreliminares } from "./preliminares";
 
 export function Navegador() {
   // Selección actual de cada nivel (null = ninguno; "" = deseleccionado en móvil)
   const [selSG, setSelSG] = useState<string | null>(null);
   const [selG, setSelG] = useState<string | null>(null);
   const [selSG2, setSelSG2] = useState<string | null>(null);
+  // Preliminares de la sección seleccionada (texto normativo; null = hoja cerrada)
+  const [prelim, setPrelim] = useState<string | null>(null);
 
   // Reset en cascada DURANTE el render (patrón oficial de React para estados derivados):
   // si cambia el padre, los hijos se invalidan inmediatamente sin efecto adicional.
@@ -66,11 +69,32 @@ export function Navegador() {
     return () => mq.removeEventListener("change", actualizar);
   }, []);
 
+  // Botón de preliminares para el panel de la sección (compartido por las vistas)
+  const botonPrelim = (
+    <button
+      onClick={() => selSG && setPrelim(selSG)}
+      disabled={!selSG}
+      className="pn-neon-suave shrink-0 rounded-lg border border-[var(--pn-verde-600)]/40 bg-[var(--pn-verde-100)]/60 px-2 py-0.5 text-[11px] font-bold text-[var(--pn-verde-900)] transition hover:bg-[var(--pn-verde-100)] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[var(--pn-codigo-fondo)]/60 dark:text-[var(--pn-codigo-texto)]"
+      aria-label="Preliminares de la sección seleccionada (campo de aplicación y forma de medición)"
+      title={selSG ? "Preliminares de la sección" : "Selecciona una sección para ver sus preliminares"}
+    >
+      📜 Preliminares
+    </button>
+  );
+
   if (esMovil) {
-    return <NavegadorMovil {...{ selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones, sgActual, gActual, sg2Actual }} />;
+    return (
+      <>
+        <NavegadorMovil {...{ selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones, sgActual, gActual, sg2Actual, botonPrelim }} />
+        {prelim && <HojaPreliminares codigo={prelim} onCerrar={() => setPrelim(null)} />}
+      </>
+    );
   }
   return (
-    <NavegadorEscritorio {...{ selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones }} />
+    <>
+      <NavegadorEscritorio {...{ selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones, botonPrelim }} />
+      {prelim && <HojaPreliminares codigo={prelim} onCerrar={() => setPrelim(null)} />}
+    </>
   );
 }
 
@@ -80,8 +104,9 @@ function NavegadorEscritorio(props: {
   selG: string | null; setSelG: (v: string) => void;
   selSG2: string | null; setSelSG2: (v: string) => void;
   sobreGrupos: SobreGrupo[]; grupos: Grupo[]; subGrupos: SubGrupo[]; renglones: Renglon[];
+  botonPrelim: React.ReactNode;
 }) {
-  const { selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones } = props;
+  const { selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones, botonPrelim } = props;
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6">
       <EncabezadoSeccion titulo="Navegador jerárquico" />
@@ -93,6 +118,7 @@ function NavegadorEscritorio(props: {
           seleccionado={selSG}
           onSeleccionar={setSelSG}
           placeholder="Selecciona un Sobre Grupo"
+          accion={botonPrelim}
         />
         <PanelLista
           titulo="Grupo"
@@ -136,8 +162,9 @@ function NavegadorMovil(props: {
   selSG2: string | null; setSelSG2: (v: string) => void;
   sobreGrupos: SobreGrupo[]; grupos: Grupo[]; subGrupos: SubGrupo[]; renglones: Renglon[];
   sgActual?: SobreGrupo; gActual?: Grupo; sg2Actual?: SubGrupo;
+  botonPrelim: React.ReactNode;
 }) {
-  const { selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones, sgActual, gActual, sg2Actual } = props;
+  const { selSG, setSelSG, selG, setSelG, selSG2, setSelSG2, sobreGrupos, grupos, subGrupos, renglones, sgActual, gActual, sg2Actual, botonPrelim } = props;
 
   // Paso actual: 0 = sobregrupos, 1 = grupos, 2 = subgrupos, 3 = renglones
   const paso = !selSG ? 0 : !selG ? 1 : !selSG2 ? 2 : 3;
@@ -174,6 +201,8 @@ function NavegadorMovil(props: {
             </span>
           )}
         </div>
+        {/* Preliminares de la sección seleccionada (texto normativo) */}
+        {sgActual && botonPrelim}
       </div>
 
       {paso <= 2 && (
@@ -228,6 +257,7 @@ function PanelLista({
   placeholder,
   deshabilitado,
   compacto,
+  accion,
 }: {
   titulo: string;
   filas: { codigo: string; descripcion: string }[];
@@ -236,6 +266,7 @@ function PanelLista({
   placeholder?: string;
   deshabilitado?: boolean;
   compacto?: boolean;
+  accion?: React.ReactNode;
 }) {
   return (
     <div
@@ -243,13 +274,16 @@ function PanelLista({
         deshabilitado ? "opacity-50" : ""
       }`}
     >
-      <div className="pn-borde-top flex items-center justify-between border-b border-[var(--pn-borde-suave)] px-3 py-2">
+      <div className="pn-borde-top flex items-center justify-between gap-2 border-b border-[var(--pn-borde-suave)] px-3 py-2">
         <span className="text-sm font-bold text-[var(--pn-acento-texto)]">{titulo}</span>
-        {filas.length > 0 && (
-          <span className="pn-codigo rounded-full bg-[var(--pn-superficie-3)] px-2 py-0.5 text-[11px] font-bold text-[var(--pn-texto)]">
-            {filas.length}
-          </span>
-        )}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {accion}
+          {filas.length > 0 && (
+            <span className="pn-codigo shrink-0 rounded-full bg-[var(--pn-superficie-3)] px-2 py-0.5 text-[11px] font-bold text-[var(--pn-texto)]">
+              {filas.length}
+            </span>
+          )}
+        </span>
       </div>
       <div className={`pn-scroll overflow-y-auto ${compacto ? "max-h-[65dvh]" : "max-h-72"}`}>
         {filas.length === 0 ? (
@@ -267,7 +301,7 @@ function PanelLista({
                     onClick={() => onSeleccionar(f.codigo)}
                     className={`group flex w-full items-start gap-2.5 border-l-[3px] px-3 py-2 text-left text-sm transition ${
                       activo
-                        ? "border-[var(--pn-verde-600)] bg-[var(--pn-verde-100)]/70 font-semibold dark:bg-[var(--pn-codigo-fondo)]"
+                        ? "pn-neon-suave border-[var(--pn-verde-600)] bg-[var(--pn-verde-100)]/70 font-semibold dark:bg-[var(--pn-codigo-fondo)]"
                         : "border-transparent hover:bg-[var(--pn-superficie-2)]"
                     }`}
                   >
@@ -329,7 +363,7 @@ export function TablaRenglones({ renglones, compacto }: { renglones: Renglon[]; 
               <td className="px-3 py-2 text-right">
                 <Link
                   href={`/renglon?codigo=${r.codigo}`}
-                  className="inline-block rounded-lg bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)] hover:shadow"
+                  className="pn-neon inline-block rounded-lg bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:from-[var(--pn-verde-800)] hover:to-[var(--pn-verde-900)]"
                 >
                   Ver
                 </Link>
