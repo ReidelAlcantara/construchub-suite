@@ -744,3 +744,118 @@ cambia por edición del PRECONS, no por tanda de datos → NO por el sync de Neo
 - Base: seed v39 sin cambios; preliminares v1 (paquete estático).
 - Sin ADR nuevo: decisiones de esta sección documentadas aquí (paquete estático
   para la norma vs sync Neon; guarda `platform` del SDK).
+
+
+## Sección 12 — Diálogo de actualización + CI sin el PAT del orquestador (v0.11.0)
+
+*Fecha: 2026-12-04. Origen: dos encargos del orquestador — (1) sustituir
+REPO_RELEASES_TOKEN por una credencial dedicada y guardar la clave privada del
+updater fuera del repo; (2) implementar un diálogo moderno e informativo de
+actualización que aparezca con cada versión nueva y que, al presionar
+"Actualizar", cargue las nuevas implementaciones.*
+
+### 12.1 La clave privada del updater fuera del repo
+
+- **Hallazgo**: `.secrets/` (la clave minisign del updater + los tokens de
+  GitHub/Neon/Vercel) estaba BAJO SEGUIMIENTO del repo del workspace — el
+  sandbox auto-commitea el workspace, y los commits iniciales ya la contenían.
+  Nunca estuvo en el repo preconsnav (verificado con `git log --all` sobre
+  `*tauri-updater*`), y el repo del workspace NO tiene remotos: nada salió
+  del sandbox. Aun así: `git rm --cached .secrets` + `.gitignore` + **purga
+  del historial** (`git filter-branch` + `reflog expire` + `gc --prune=now`):
+  `git log --all -- .secrets` queda en 0 commits.
+- Copias vivas de la clave minisign: el GitHub secret
+  `TAURI_SIGNING_PRIVATE_KEY` (solo-escritura, lo usa el CI) y la copia local
+  `.secrets/tauri-updater.key` (fuera de todo repo, 0600). IMPORTANTE: si el
+  sandbox se perdiera, la clave quedaría SOLO en el secret ilegible de GitHub
+  — una clave nueva rompería las actualizaciones de las apps ya instaladas
+  (la pública viaja dentro de cada build). El orquestador debe guardar una
+  copia personal (ver informe final).
+
+### 12.2 REPO_RELEASES_TOKEN → credencial dedicada (decisión de diseño)
+
+Un PAT dedicado no se puede crear por API (GitHub exige el flujo de la
+interfaz web). En su lugar, el objetivo de seguridad se cumple con una
+credencial MÁS estrecha que un PAT, 100 % automatizable:
+
+- **Deploy key SSH ed25519** con acceso de escritura SOLO en
+  `preconsnav-releases` (creada por API, secret `DEPLOY_KEY_RELEASES` en el
+  repo principal; su privada vive en `.secrets/deploy-releases`). Una deploy
+  key no puede leer el código del repo principal, tocar secrets ni nada más.
+- **Flujo**: el workflow "Release Escritorio" construye/firma/checksumea como
+  siempre y empuja la rama huérfana `entrega` (exe, msi, SHA256SUMS,
+  notas.txt, latest.json, version.txt) al repo de releases con la deploy
+  key. Allí, el workflow nuevo **"Publicar Release"** (vive en ese repo, su
+  copia canónica en `herramientas/ci/publicar-release.yml`) se dispara por
+  el push y publica TODO con SU PROPIO GITHUB_TOKEN: crea la GitHub Release
+  vX, sube los artefactos, copia `actualizaciones/latest.json` a main y
+  borra la rama de entrega. Sin PAT en ningún sitio; idempotente (re-lanzar
+  "Release Escritorio" re-empuja la entrega).
+- `REPO_RELEASES_TOKEN` **borrado** de los secrets (el orquestador debería
+  revocar ese PAT en GitHub: ya no lo usa nada).
+
+### 12.3 El diálogo de actualización (web y escritorio)
+
+- **Detección**: al abrir (retardo suave de 2,5 s), al recuperar la conexión,
+  cada hora, al botón de Ajustes y —en escritorio— con el chequeo silencioso
+  de Tauri al arrancar (evento `pn-actualizacion-disponible`). Web:
+  `public/version.json` (estático por deploy) vs la versión de la build
+  (`VERSION_APP`, importada de package.json — sin lugares que desincronizar).
+  Escritorio: comandos Rust `comprobar_actualizacion` /
+  `instalar_actualizacion` (firma minisign verificada contra la pública de
+  tauri.conf.json, igual que siempre).
+- **El diálogo** (`src/components/dialogo-actualizacion.tsx`): vidrio + neón
+  (la misma identidad de la app), versión, fecha, "tienes la vX" y las
+  novedades reales (viñetas del CHANGELOG, máx. 6, con line-clamp). Botones
+  "Actualizar ahora" / "Más tarde" (pospone ESA versión; la siguiente vuelve
+  a avisar). En escritorio: barra de progreso en MB durante la descarga
+  (eventos `pn-actualizacion-progreso`), "Instalando y reiniciando…" al
+  terminar y reinicio automático; con estado de error + Reintentar. Escape =
+  "Más tarde". Demo para ver el diseño: `?probar-actualizacion`.
+- **Notas idénticas en los tres canales**: `herramientas/ingesta/generar-version.mjs`
+  extrae las viñetas del CHANGELOG y produce `public/version.json` (web), el
+  cuerpo de la release (`--notas-escritorio`) y `latest.json` completo
+  (`--latest --sig … --exe …`, campo `notes` que lee el updater). Tests de
+  sincronía (22/22 en total).
+- **Escritorio sin diálogo nativo**: fuera `tauri-plugin-dialog` y el
+  `blocking_show` de main.rs; la MISMA UI de la web sirve en el WebView
+  (ADR-001). Ajustes gana "Versión de la app" y el botón ahora comprueba la
+  base Y la app (mensajes separados: "última versión publicada (v39)" /
+  "App al día (v0.11.0)").
+
+### 12.4 Verificación
+
+- lint 0 errores (1 aviso previo) · typecheck OK · tests **22/22** · build
+  web ✓ · export de escritorio ✓ (con `version.json` y `preliminares.json`).
+- **Flujos en navegador local**: diálogo visible con versión/notas/botones;
+  "Más tarde" cierra y persiste la posposición; la comprobación manual
+  reabre; "Actualizar ahora" recarga la app (SW red-primero → build nuevo);
+  Ajustes muestra ambas versiones y el doble mensaje de verificación. Móvil
+  375 px: diálogo sin desborde horizontal (panel 343 px). Capturas claro
+  (238 tonos), oscuro (96,9 % píxeles oscuros con halo) y móvil analizadas.
+- **Nota de proceso**: al ejecutar `build:desktop` DESPUÉS del build web, el
+  modo export sobrescribe `.next` y `next start` se queda sin rutas de API
+  (404 en /api/meta): detectado y corregido reconstruyendo la web — nunca
+  fue un bug del código (producción siempre verificó /api/meta).
+- La release v0.11.0 es la PRIMERA que publica el nuevo pipeline (ver 12.6).
+
+### 12.5 Pendientes para la Sección 13
+
+- [ ] **Orquestador**: revocar el PAT antiguo de GitHub si no lo usa en otra
+  cosa (REPO_RELEASES_TOKEN ya no existe; el flujo usa deploy key +
+  GITHUB_TOKEN).
+- [ ] **Orquestador**: crear el bot en BotFather (F4 sigue lista).
+- [ ] **Orquestador**: guardar copia personal de `.secrets/` (sobre todo
+  `tauri-updater.key` y `deploy-releases`) fuera del sandbox.
+
+### 12.6 Registro técnico
+
+- Versión: **0.11.0**. Commits: `feat(actualizacion)` (diálogo + lib + Rust
+  + ajustes + tests + generador) · `feat(ci)` (pipeline con deploy key) ·
+  `docs` (biblia + README). Base: seed v39 sin cambios.
+- Secrets del repo principal ahora: `DEPLOY_KEY_RELEASES`,
+  `TAURI_SIGNING_PRIVATE_KEY`, `VERCEL_*` (ninguna credencial del
+  orquestador).
+- Sin ADR nuevo: la decisión (deploy key + GITHUB_TOKEN en vez de PAT
+  dedicado) queda documentada aquí con su motivo (los PAT no se pueden
+  crear por API).

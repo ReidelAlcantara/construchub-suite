@@ -2,18 +2,19 @@
 
 > **Navegador moderno del PRECONS III para presupuestistas de la construcción en Cuba.** Organiza la información actualizada del Sistema de Precios de Construcción y Montaje (PRECONS III, Resolución 173/2025 — MICONS) en la jerarquía clásica — Sobre Grupo → Grupo → Sub Grupo → Código/Descripción — para que el presupuestista no tenga que manejar los códigos del PRECONS manualmente.
 
-**Estado:** `v0.10.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones), **preliminares normativos** de cada sección, tema ultrapremium (glass + neón), sincronización por diffs (F2), Mini App de Telegram (F4) y escritorio Windows con Tauri 2 (F3). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
+**Estado:** `v0.11.0` — PWA funcional con **39 secciones del PRECONS III** (16.847 renglones), **preliminares normativos** de cada sección, tema ultrapremium (glass + neón), **diálogo de actualización de la app** (web y escritorio), sincronización por diffs (F2), Mini App de Telegram (F4) y escritorio Windows con Tauri 2 (F3). Ver la [biblia del desarrollo](docs/Estado%20de%20Desarrollo.md).
 
-## ¿Qué puede hacer hoy (v0.10.0)?
+## ¿Qué puede hacer hoy (v0.11.0)?
 
 - 🔍 **Búsqueda instantánea offline** por código exacto, prefijo o texto de la descripción, con la ruta jerárquica en cada resultado.
 - 📂 **Navegación jerárquica tipo PRECODI**: Sobre Grupo → Grupo → Sub Grupo → Renglón (4 paneles en escritorio, pasos con migas de pan en móvil).
 - 🧾 **Ficha del renglón** con costos completos: C. Directo, MAT, MO, EQ, Sin MAT, unidad de medida y código copiable.
 - 📜 **Preliminares de cada sección** (texto normativo del MICONS): campo de aplicación, conceptos considerados y forma de medición por capítulo, consultables sin salir del Navegador ni de la ficha.
 - 📴 **Offline-first real**: la base (16.847 renglones de las 39 secciones) se instala una vez en el dispositivo (IndexedDB) y la app funciona sin conexión.
-- 🔄 **Sincronización inteligente por diffs** (F2): cuando hay red, la app descarga SOLO lo que cambió de la base PRECONS (típico: cientos de KB por tanda), sin reinstalar nada. Verificación manual en Ajustes → "Buscar actualizaciones".
+- 🔄 **Sincronización inteligente por diffs** (F2): cuando hay red, la app descarga SOLO lo que cambió de la base PRECONS (típico: cientos de KB por tanda), sin reinstalar nada.
+- 🚀 **Diálogo de actualización de la app** (v0.11.0): cuando se publica una versión nueva, la app avisa con un diálogo de vidrio que muestra las novedades reales de esa versión; al presionar **Actualizar ahora** carga la nueva versión (en escritorio: descarga firmada con barra de progreso, instalación y reinicio). Verificación manual en Ajustes → "Buscar actualizaciones" (comprueba la base Y la app). Demo: `?probar-actualizacion` en la URL.
 - 📱 **PWA instalable** en móvil y escritorio (manifest + service worker) y **Mini App de Telegram** (F4): dentro de Telegram, el tema y el botón "atrás" son nativos.
-- 🖥️ **Escritorio Windows** (F3): instaladores NSIS `.exe` y `.msi` (Tauri 2, ~3 MB) con auto-actualización, publicados por CI en el repo de releases.
+- 🖥️ **Escritorio Windows** (F3): instaladores NSIS `.exe` y `.msi` (Tauri 2, ~3 MB) con auto-actualización con el mismo diálogo moderno, publicados por CI en el repo de releases.
 - 🌙 **Tema ultrapremium**: glassmorphism real (capa ambiental que el vidrio desenfoca), acentos neón, modo oscuro profundo y modo claro — con interruptor siempre visible.
 
 ## Plataformas
@@ -21,7 +22,7 @@
 | Plataforma | Tecnología | Estado |
 |---|---|---|
 | Web (PWA) | Next.js 16 (App Router) + Tailwind CSS 4 + Dexie (IndexedDB) | ✅ **Operativa** ([preconsnav.vercel.app](https://preconsnav.vercel.app)) |
-| Escritorio Windows | Tauri 2.0+ (WebView2, IndexedDB del WebView, auto-update vía GitHub Releases) | ✅ **v0.10.0** — instaladores por CI |
+| Escritorio Windows | Tauri 2.0+ (WebView2, IndexedDB del WebView, auto-update con diálogo propio vía GitHub Releases) | ✅ **v0.11.0** — instaladores por CI |
 | Mini App de Telegram | Telegram Mini Apps SDK sobre el mismo frontend | ✅ Lista — falta crear el bot en BotFather (orquestador) |
 
 ## Stack
