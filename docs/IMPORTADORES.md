@@ -131,3 +131,34 @@ texto); es RENGLÓN certificable solo si B está vacía.
 Validación con la certificación real del Hotel Colony: 93 renglones
 (4,643,566.79 CUP) + 89 suministros (6,385,694.29 CUP) = 11,029,261.08 CUP
 = total del archivo, exacto.
+
+---
+
+## Anexo (Sesión 3): tabla NORMATIVA (hoja resumen)
+
+La "Tabla contrato.xlsx" del constructor es la **hoja resumen normativa** con
+los conceptos 1-23 de la formación de precios (materiales, mano de obra,
+equipos, gastos, utilidad, impuestos…). Formato:
+
+```
+Constructor: | Mipyme Los Velásquez. S.R.L.
+Obra: | Reparación del Puente y Ranchón Hotel Colony
+No. | Conceptos | (col vacía) | Importe (CUP)
+1   | Materias primas y materiales ( 1.1 + 1.2 ) | | 20042193.44
+    | 1.1 | Materiales entregados por el Constructor | | 20042193.44
+17  | Precio del Servicio de Construcción ( suma de las filas 15 + 16 ) | | 45163583.96
+```
+
+- El nº de concepto puede estar en la col A o B (`1`, `10.4`, `4.18.1`).
+- El importe es la última celda numérica de la fila.
+- Detección: cabecera con "Conceptos" + "Importe" (fuzzy).
+- Se usa como tope de control: concepto 17 = Precio del Servicio; si el
+  certificado acumulado lo supera, la app alerta "pasado".
+
+## Anexo (Sesión 3): cambio de semántica de suministros
+
+- Partidas de suministro se guardan con **cantidad 0** (no certificables, no
+  inflan techos) pero con su importe real (el valor del contrato los incluye).
+- Certificaciones: `montoCUP` = renglones + suministros (total del archivo);
+  `montoRenglonesCUP` = solo renglones. Las líneas de suministro se guardan
+  con `codigoSuministro` para el desglose.

@@ -5,11 +5,12 @@
  *   3. Confirmar → aplicar (contrato/suplemento) o analizar excesos (certificación)
  */
 import { useRef, useState } from 'react'
-import { parsePresupuesto, construirPreview } from '@/importador/parser'
-import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion } from '@/importador/orquestador'
+import { parsePresupuesto, construirPreview, esTablaNormativa, parseNormativa } from '@/importador/parser'
+import type { NormativaParseada } from '@/importador/parser'
+import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion, importarNormativa } from '@/importador/orquestador'
 import { encolar } from '@/sync/engine'
 import { db } from '@/db'
-import type { TipoDocumento, ImportPreview, AnalisisCertificacion } from '@/shared/types'
+import type { TipoDocumento, ImportPreview, AnalisisCertificacion, ConceptoNormativo } from '@/shared/types'
 import type { PresupuestoParseado } from '@/importador/parser'
 import { money, qty } from '@/format'
 import TopBar from '@/views/TopBar'
@@ -22,6 +23,7 @@ export default function Importar({
   const [tipo, setTipo] = useState<TipoDocumento | null>(tipoInicial ?? null)
   const [paso, setPaso] = useState<Paso>(1)
   const [parse, setParse] = useState<PresupuestoParseado | null>(null)
+  const [normativa, setNormativa] = useState<NormativaParseada | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [analisis, setAnalisis] = useState<AnalisisCertificacion | null>(null)
   const [fileName, setFileName] = useState('')
@@ -41,9 +43,18 @@ export default function Importar({
     setBusy(true)
     try {
       const buf = await file.arrayBuffer()
+      if (tipo === 'normativa') {
+        if (!esTablaNormativa(buf)) throw new Error('No se detectó una tabla de conceptos (No. | Conceptos | Importe). Verifique que sea la hoja resumen.')
+        const n = parseNormativa(buf)
+        setNormativa(n)
+        setFileName(file.name)
+        setPaso(2)
+        return
+      }
       const p = parsePresupuesto(buf)
       const pv = construirPreview(p, tipo ?? 'contrato', 0.95)
       setParse(p)
+      setNormativa(null)
       setPreview(pv)
       setFileName(file.name)
       // prellenar metadatos
@@ -75,18 +86,28 @@ export default function Importar({
   }
 
   async function confirmar() {
-    if (!parse) return
+    if (!parse && !normativa) return
     setBusy(true)
     setError('')
     try {
-      if (tipo === 'contrato') {
+      if (tipo === 'normativa' && normativa) {
+        const r = await importarNormativa(obraId, normativa, 'contrato')
+        const conceptos = await db.conceptosNormativa.where('obraId').equals(obraId).toArray()
+        for (const c of conceptos.filter((x: ConceptoNormativo) => !x.deleted)) {
+          await encolar('conceptoNormativo', c.id, 'upsert', c)
+        }
+        setDone({
+          msg: `Tabla normativa importada: ${r.nConceptos} conceptos` +
+            (r.montoServicioCUP != null ? `. Precio del Servicio de Construcción: ${money(r.montoServicioCUP)} CUP.` : '.'),
+        })
+      } else if (tipo === 'contrato' && parse) {
         const r = await importarContrato(obraId, parse)
         const obra = await db.obras.get(obraId)!
         await encolar('obra', obraId, 'upsert', obra)
         const parts = await db.partidas.where('obraId').equals(obraId).toArray()
         for (const p of parts) await encolar('partida', p.id, 'upsert', p)
-        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP.` })
-      } else if (tipo === 'suplemento') {
+        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` })
+      } else if (tipo === 'suplemento' && parse) {
         if (numeroSupl === '' || !descSupl.trim()) throw new Error('Indica el número y la descripción del suplemento.')
         const r = await importarSuplemento(obraId, parse, Number(numeroSupl), descSupl.trim())
         const supl = await db.suplementos.get(r.suplementoId)
@@ -97,15 +118,15 @@ export default function Importar({
         }
         const obra = await db.obras.get(obraId)!
         await encolar('obra', obraId, 'upsert', obra)
-        setDone({ msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP.` })
-      } else if (tipo === 'certificacion' && analisis) {
+        setDone({ msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` })
+      } else if (tipo === 'certificacion' && parse && analisis) {
         if (numeroCert === '' || !periodoCert.trim()) throw new Error('Indica el número y el periodo de la certificación.')
         const r = await importarCertificacion(obraId, parse, Number(numeroCert), periodoCert.trim(), analisis)
         const cert = await db.certificaciones.get(r.certificacionId)
         if (cert) await encolar('certificacion', cert.id, 'upsert', cert)
         const lineas = await db.lineasCert.where('certificacionId').equals(r.certificacionId).toArray()
         for (const l of lineas) await encolar('lineaCert', l.id, 'upsert', l)
-        setDone({ msg: `Certificación No. ${numeroCert} registrada y descontada.`, analisis: r.analisis })
+        setDone({ msg: `Certificación No. ${numeroCert} registrada por ${money(analisis.valorTotalCUP)} CUP y descontada.`, analisis: r.analisis })
       }
     } catch (e: any) {
       setError(String(e?.message || e))
@@ -143,14 +164,15 @@ export default function Importar({
         )}
 
         {done ? (
-          <Exito done={done} onVolver={() => navigate(`/obras/${obraId}`)} onOtro={() => { setDone(null); setPaso(1); setParse(null); setPreview(null); setAnalisis(null); }} />
+          <Exito done={done} onVolver={() => navigate(`/obras/${obraId}`)} onOtro={() => { setDone(null); setPaso(1); setParse(null); setNormativa(null); setPreview(null); setAnalisis(null) }} />
         ) : paso === 1 ? (
           /* ---------------- Paso 1: tipo ---------------- */
-          <div className="grid md:grid-cols-3 gap-4 fade-up">
+          <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4 fade-up">
             {([
               { t: 'contrato' as TipoDocumento, icon: '📜', titulo: 'Presupuesto de contrato', desc: 'El presupuesto original firmado con el constructor. Se importa una sola vez por obra.' },
               { t: 'suplemento' as TipoDocumento, icon: '📎', titulo: 'Suplemento', desc: 'Adiciona volúmenes y partidas al presupuesto contratado. Puede haber varios.' },
               { t: 'certificacion' as TipoDocumento, icon: '🧾', titulo: 'Certificación', desc: 'Ejecución presentada por el constructor. Se descuenta automáticamente y detecta excesos.' },
+              { t: 'normativa' as TipoDocumento, icon: '📋', titulo: 'Tabla normativa (resumen)', desc: 'Hoja resumen con los conceptos 1-23 (materiales, mano de obra, Precio del Servicio…). Sirve de tope de control.' },
             ]).map((o) => (
               <button
                 key={o.t}
@@ -162,7 +184,7 @@ export default function Importar({
                 <p className="text-sm text-slate-400 mt-1.5">{o.desc}</p>
               </button>
             ))}
-            <div className="md:col-span-3 flex justify-end">
+            <div className="md:col-span-2 xl:col-span-4 flex justify-end">
               <button className="btn-primary" disabled={!tipo} onClick={() => setPaso(2)}>
                 Continuar →
               </button>
@@ -171,7 +193,7 @@ export default function Importar({
         ) : paso === 2 ? (
           /* ---------------- Paso 2: archivo + preview ---------------- */
           <div className="space-y-5 fade-up">
-            {!parse ? (
+            {!parse && !normativa ? (
               <div
                 className={`glass p-10 border-2 border-dashed text-center transition-all cursor-pointer ${dragOver ? '!border-sky-400/70 bg-sky-500/5' : 'border-white/15'}`}
                 onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
@@ -186,7 +208,61 @@ export default function Importar({
                   Presupuesto PRECONS III exportado (.xlsx) — el importador detecta columnas, etapas, brigadas y totales automáticamente.
                 </p>
               </div>
-            ) : (
+            ) : normativa && tipo === 'normativa' ? (
+              <>
+                <div className="glass p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-wider text-slate-500 font-bold">Tabla normativa analizada</p>
+                      <p className="font-semibold mt-0.5">{fileName}</p>
+                    </div>
+                    <button className="btn-ghost !py-2 !text-xs" onClick={() => { setNormativa(null) }}>Cambiar archivo</button>
+                  </div>
+                </div>
+
+                <div className="glass p-6 space-y-4">
+                  <h3 className="font-bold text-lg flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 pulse-dot" /> Conceptos detectados
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <Det label="Constructor" value={normativa.constructora || '—'} />
+                    <Det label="Obra" value={normativa.obra || '—'} />
+                    <Det label="Conceptos" value={String(normativa.conceptos.length)} />
+                    <Det
+                      label="Precio del Servicio (C17)"
+                      value={normativa.conceptos.find((c) => c.numero === '17') ? `${money(normativa.conceptos.find((c) => c.numero === '17')!.importe)} CUP` : '—'}
+                    />
+                  </div>
+                  <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                    <table className="table-glass min-w-[640px]">
+                      <thead><tr><th className="w-20">No.</th><th>Concepto</th><th className="num">Importe (CUP)</th></tr></thead>
+                      <tbody>
+                        {normativa.conceptos.map((c, i) => (
+                          <tr key={i}>
+                            <td className="font-mono text-sky-300 font-semibold">{c.numero}</td>
+                            <td className="max-w-md truncate" title={c.descripcion}>{c.descripcion}</td>
+                            <td className="num">{money(c.importe)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {normativa.conceptos.find((c) => c.numero === '17') && (
+                    <p className="text-sm text-slate-400">
+                      Al importar certificaciones, la app comparará el valor acumulado certificado contra el concepto 17
+                      «Precio del Servicio de Construcción» y te alertará si se pasa.
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col-reverse md:flex-row justify-end gap-3">
+                  <button className="btn-ghost" onClick={() => setPaso(1)}>← Atrás</button>
+                  <button className="btn-primary" disabled={busy} onClick={() => void confirmar()}>
+                    {busy ? 'Importando…' : 'Confirmar importación'}
+                  </button>
+                </div>
+              </>
+            ) : parse && (
               <>
                 <div className="glass p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -210,7 +286,7 @@ export default function Importar({
                       <Det label="Suministros" value={String(preview.nSuministros)} />
                       <Det label="Etapas" value={String(preview.etapas.length)} />
                       <Det label="Listados" value={String(parse.bloques.length)} />
-                      <Det label="Suma importes" value={`${money(preview.sumaImportes)} CUP`} />
+                      <Det label="Suma renglones" value={`${money(preview.sumaImportes)} CUP`} />
                       <Det label="Total del archivo" value={preview.totales.totalGeneral != null ? `${money(preview.totales.totalGeneral)} CUP` : '—'} />
                     </div>
                     {parse.bloques.length > 1 && (
@@ -291,12 +367,30 @@ export default function Importar({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <Det label="Valor certificado" value={`${money(analisis.valorCertificadoCUP)} CUP`} />
-                <Det label="Líneas" value={String(analisis.nLineas)} />
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <Det label="Valor TOTAL (ren + suministros)" value={`${money(analisis.valorTotalCUP)} CUP`} />
+                <Det label="Renglones RC/UO" value={`${money(analisis.valorCertificadoCUP)} CUP`} />
+                <Det label="Suministros" value={`${money(analisis.valorSuministrosCUP)} CUP`} />
                 <Det label="Con exceso" value={String(analisis.excesos.length)} danger={analisis.excesos.length > 0} />
                 <Det label="No presupuestadas" value={String(analisis.nNoEncontradas)} danger={analisis.nNoEncontradas > 0} />
               </div>
+
+              {analisis.normativa && (
+                <div className={`glass p-6 border-l-4 ${analisis.normativa.pasado ? '!border-red-500' : '!border-emerald-500'}`}
+                  style={{ background: analisis.normativa.pasado ? 'rgba(239,68,68,0.08)' : 'rgba(16,185,129,0.06)' }}>
+                  <h3 className={`font-bold flex items-center gap-2 ${analisis.normativa.pasado ? 'text-red-300' : 'text-emerald-300'}`}>
+                    {analisis.normativa.pasado ? '⚠' : '✓'} Control contra tabla normativa — Concepto {analisis.normativa.concepto}
+                  </h3>
+                  <p className="text-sm text-slate-300 mt-2">
+                    {analisis.normativa.descripcion}. Certificado acumulado (incluida esta):{' '}
+                    <strong className="num">{money(analisis.normativa.valorAcumuladoCUP)} CUP</strong>
+                    {' '}de un tope de <strong className="num">{money(analisis.normativa.valorNormativaCUP)} CUP</strong>.
+                    {analisis.normativa.pasado
+                      ? <> <span className="text-red-300 font-bold">Está PASADO por {money(analisis.normativa.diferenciaCUP)} CUP.</span></>
+                      : <> Quedan <strong className="num text-emerald-300">{money(-analisis.normativa.diferenciaCUP)} CUP</strong> por certificar según normativa.</>}
+                  </p>
+                </div>
+              )}
 
               {analisis.excesos.length > 0 && (
                 <div className="glass overflow-hidden">

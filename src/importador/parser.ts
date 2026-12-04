@@ -408,3 +408,130 @@ export function construirPreview(p: PresupuestoParseado, tipo: TipoDocumento, co
     advertencias: p.advertencias,
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Tabla resumen NORMATIVA (hoja de conceptos 1-23 del constructor)     */
+/* ------------------------------------------------------------------ */
+
+export interface ConceptoFila {
+  numero: string
+  descripcion: string
+  importe: number
+}
+
+export interface NormativaParseada {
+  constructora?: string
+  inversionista?: string
+  obra?: string
+  objetoObra?: string
+  conceptos: ConceptoFila[]
+  /** Nº de filas de la tabla que no se pudieron interpretar */
+  nIgnoradas: number
+  advertencias: string[]
+}
+
+/**
+ * Detecta si un Excel es una tabla resumen normativa: busca la cabecera
+ * "No. | Conceptos | Importe (CUP)" (fuzzy) y filas con nº de concepto
+ * tipo "1", "10.4", "4.18.1" seguido de importe numérico.
+ */
+export function esTablaNormativa(data: ArrayBuffer | Uint8Array): boolean {
+  const wb = XLSX.read(data, { type: 'array', cellDates: true })
+  for (const name of wb.SheetNames) {
+    const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets[name], {
+      header: 1, raw: true, defval: null, blankrows: false,
+    })
+    for (const row of rows.slice(0, 40)) {
+      const hasConceptos = row.some((c) => similarity(norm(c), 'conceptos') >= 0.75)
+      const hasImporte = row.some((c) => similarity(norm(c), 'importe') >= 0.7)
+      if (hasConceptos && hasImporte) return true
+    }
+  }
+  return false
+}
+
+/**
+ * Parsea la tabla resumen normativa (conceptos 1-23 con importes CUP).
+ * Estructura real (Tabla contrato.xlsx del Hotel Colony):
+ *   r9:  No. | Conceptos | (col vacía) | Importe (CUP)
+ *   r10: 1  | Materias primas y materiales ( 1.1 + 1.2 ) | | 20042193.44
+ *   r11:    | 1.1 | Materiales entregados por el Constructor | | 20042193.44
+ * El nº de concepto puede estar en col A o B; el importe es la ÚLTIMA
+ * celda numérica de la fila.
+ */
+export function parseNormativa(data: ArrayBuffer | Uint8Array): NormativaParseada {
+  const wb = XLSX.read(data, { type: 'array', cellDates: true })
+  // elegir la hoja con más conceptos
+  let best: NormativaParseada = { conceptos: [], nIgnoradas: 0, advertencias: [] }
+  for (const name of wb.SheetNames) {
+    const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets[name], {
+      header: 1, raw: true, defval: null, blankrows: true,
+    })
+    const out = parseNormativaHoja(rows)
+    if (out.conceptos.length > best.conceptos.length) best = out
+  }
+  if (!best.conceptos.length) {
+    throw new Error('No se detectó la tabla de conceptos (No. | Conceptos | Importe). Verifique que sea la hoja resumen.')
+  }
+  return best
+}
+
+function parseNormativaHoja(rows: unknown[][]): NormativaParseada {
+  const conceptos: ConceptoFila[] = []
+  const out: NormativaParseada = { conceptos, nIgnoradas: 0, advertencias: [] }
+  const numRe = /^\d{1,2}(?:\.\d{1,2}){0,2}$/
+  let enTabla = false
+
+  for (const row of rows) {
+    const cells = row.filter((c) => c != null && String(c).trim() !== '')
+    if (!cells.length) continue
+    const joined = row.map(norm).filter(Boolean).join(' ')
+
+    // Cabecera de la tabla: "No. | Conceptos | Importe (CUP)"
+    if (/^no\.?$/i.test(norm(row[0])) || similarity(norm(row[0]), 'conceptos') >= 0.8) {
+      if (row.some((c) => similarity(norm(c), 'conceptos') >= 0.75)) enTabla = true
+      continue
+    }
+    if (!enTabla) {
+      // Cabecera del documento: Constructor / Inversionista / Obra / Objetos
+      const mC = joined.match(/^constructor\s*:\s*(.+)$/i)
+      if (mC) { out.constructora = mC[1].trim().replace(/\.$/, ''); continue }
+      const mI = joined.match(/^inversionista\s*:\s*(.+)$/i)
+      if (mI) { out.inversionista = mI[1].trim(); continue }
+      const mO = joined.match(/^obra\s*:\s*(.+)$/i)
+      if (mO) { out.obra = mO[1].trim(); continue }
+      const mObj = joined.match(/^objetos de obra\s*:\s*(.+)$/i)
+      if (mObj) { out.objetoObra = mObj[1].trim(); continue }
+      continue
+    }
+
+    // Filas de la tabla: nº de concepto en col A o B + importe al final
+    const aRaw = norm(row[0]); const bRaw = norm(row[1])
+    let numero = ''; let descCell = -1
+    if (numRe.test(aRaw)) { numero = aRaw; descCell = 1 }
+    else if (numRe.test(bRaw)) { numero = bRaw; descCell = 2 }
+    else { out.nIgnoradas++; continue }
+
+    // Importe: última celda numérica finita de la fila
+    let importe = NaN
+    for (let i = row.length - 1; i >= 0; i--) {
+      const v = row[i]
+      if (v == null || String(v).trim() === '') continue
+      if (typeof v === 'number' && isFinite(v)) { importe = v; break }
+      const n = toNum(v)
+      if (!isNaN(n)) { importe = n; break }
+      break // primera celda no vacía desde la derecha que no es número
+    }
+    if (isNaN(importe)) { out.nIgnoradas++; continue }
+
+    // Descripción: primera celda de texto tras el nº (puede estar fusionada)
+    let descripcion = ''
+    for (let c = descCell; c < row.length; c++) {
+      const t = norm(row[c])
+      if (t && !/^\d/.test(t)) { descripcion = t; break }
+      if (t && /^\d/.test(t) && toNum(row[c]) === importe) break
+    }
+    conceptos.push({ numero, descripcion: descripcion || `Concepto ${numero}`, importe })
+  }
+  return out
+}

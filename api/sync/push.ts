@@ -13,6 +13,7 @@ const TABLES: Record<string, string> = {
   suplemento: 'suplementos',
   certificacion: 'certificaciones',
   lineaCert: 'lineas_cert',
+  conceptoNormativo: 'conceptos_normativa',
 }
 
 // Mapeo campo-camel → columna-snake por entidad
@@ -32,17 +33,25 @@ const COLS: Record<string, Record<string, string>> = {
   },
   suplemento: {
     id: 'id', obraId: 'obra_id', numero: 'numero', descripcion: 'descripcion', fecha: 'fecha',
-    montoCUP: 'monto_cup', nListados: 'n_listados', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted',
+    montoCUP: 'monto_cup', montoRenglonesCUP: 'monto_renglones_cup', nListados: 'n_listados',
+    createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted',
   },
   certificacion: {
     id: 'id', obraId: 'obra_id', numero: 'numero', periodo: 'periodo', fecha: 'fecha',
-    fechaRegistro: 'fecha_registro', montoCUP: 'monto_cup', analisis: 'analisis',
+    fechaRegistro: 'fecha_registro', montoCUP: 'monto_cup', montoRenglonesCUP: 'monto_renglones_cup',
+    analisis: 'analisis',
     createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted',
   },
   lineaCert: {
     id: 'id', certificacionId: 'certificacion_id', obraId: 'obra_id', partidaId: 'partida_id',
-    codigo: 'codigo', descripcion: 'descripcion', um: 'um', cantidad: 'cantidad',
-    precioUnitario: 'precio_unitario', importe: 'importe', etapa: 'etapa', createdAt: 'created_at',
+    codigo: 'codigo', codigoSuministro: 'codigo_suministro', descripcion: 'descripcion', um: 'um',
+    cantidad: 'cantidad', precioUnitario: 'precio_unitario', importe: 'importe', etapa: 'etapa',
+    createdAt: 'created_at',
+  },
+  conceptoNormativo: {
+    id: 'id', obraId: 'obra_id', origenDocumento: 'origen_documento', numero: 'numero',
+    descripcion: 'descripcion', importeCUP: 'importe_cup',
+    createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted',
   },
 }
 

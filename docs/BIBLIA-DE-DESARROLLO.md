@@ -219,3 +219,77 @@ Suplemento 1 (3,473,403.81) → Suplemento 2 (887,982.27) → Certificación 1.
       local del navegador de pruebas; la app real del usuario sincroniza sola).
 - [ ] Importar en producción los presupuestos/certificación reales cuando el
       usuario lo haga desde su navegador (o automático al abrir la app).
+
+---
+
+## Sesión 3 — 4 de diciembre de 2026 · Saldos con suministros, tabla normativa y editar/borrar
+
+**Entrada del usuario**: (1) los saldos de la certificación no cuadraban con la
+sumatoria real, (2) pedido de botones editar/borrar para obras, suplementos y
+certificaciones, (3) nueva "Tabla contrato.xlsx": hoja resumen normativa con
+los conceptos 1-23, para comparar los valores contra certificaciones y detectar
+cuando algo está "pasado".
+
+### 1. Bug de saldos (el hallazgo importante)
+
+El total real de la Certificación 1 es **11,029,261.08 CUP** (93 renglones =
+4,643,566.79 + 89 suministros = 6,385,694.29), pero la app guardaba como
+montoCUP solo los renglones (4.64M) mientras el presupuesto SÍ sumaba
+suministros → certificado 15.7% y saldo incoherente. Además
+`agruparPartidas` sumaba las cantidades de los SUMINISTROS a los techos de los
+códigos RC (80 códigos con techo inflado, p.ej. 063126: 1,870 en vez de 1,411).
+
+**Corrección de modelo** (regla 3 de dominio refinada):
+- Los suministros se importan como partidas con `cantidad = 0`: no inflan
+  techos pero conservan su importe (el valor del contrato los incluye).
+- `montoCUP` de suplementos y certificaciones = renglones + suministros;
+  `montoRenglonesCUP` guarda el desglose.
+- `AnalisisCertificacion` ahora trae `valorTotalCUP`, `valorSuministrosCUP` y
+  `nLineasSuministro`; las líneas de suministro se guardan en `lineasCert`
+  (con `codigoSuministro`) pero quedan fuera del análisis por actividad.
+- `resumirObra` certifica acumulado con montos totales → ejecución real 37.2%.
+
+Números verificados con los 4 archivos reales (cálculo independiente en
+Python + UI): presupuesto 29,635,931.65 = contrato 25,274,545.57 + supl1
+3,473,403.81 + supl2 887,982.27; certificado 11,029,261.08; saldo
+18,606,670.58.
+
+### 2. Tabla normativa (hoja resumen del constructor)
+
+Nuevo tipo de documento "Tabla normativa": parsea los conceptos 1-23 (No. |
+Conceptos | Importe CUP, con subconceptos 10.4, 4.18.1…). Se guardan en la
+nueva tabla `conceptosNormativa` (Dexie v2 + Neon). El control clave: el
+**concepto 17 "Precio del Servicio de Construcción"** (45,163,583.96 CUP en el
+contrato real) es el tope de facturación — al importar cada certificación la
+app compara el certificado acumulado contra ese tope y alerta "PASADO por X
+CUP" si se supera. Pestaña "Normativa" en la obra con la tabla completa y la
+barra de consumo; aviso también en el Resumen y en el análisis previo a
+confirmar una certificación.
+
+### 3. Editar y borrar
+
+- **Obra**: botones editar (modal con todos los campos) y borrar (modal de
+  confirmación que exige escribir ELIMINAR; soft-delete en cascada de
+  partidas, suplementos, certificaciones, líneas y conceptos + encolado sync).
+- **Suplemento**: editar nº/descripción; borrar devuelve los volúmenes al
+  presupuesto (soft-delete de sus partidas, ajuste de montoSuplementosCUP de
+  la obra). Probado E2E: borrar supl 1 → presupuesto 26,162,527.84 y saldo
+  15,133,266.77 (aritmética verificada); reimportado después sin problemas.
+- **Certificación**: editar nº/periodo; borrar ya existía (devuelve saldos).
+- Contrato: se sigue protegiendo contra reimportación (hay que borrar la obra
+  o hacerlo a propósito); edición de metadatos de obra disponible.
+
+### 4. Infraestructura
+
+- Dexie v2 (`conceptosNormativa`), `api/schema.sql` con `conceptos_normativa`
+  + ALTERs (monto_renglones_cup, codigo_suministro en lineas_cert).
+- push/pull con la entidad `conceptoNormativo`; pull mergea con LWW.
+- Tests: 40/40 (5 nuevos de parser normativa con la tabla real + tests de
+  valor total/suministros y comparación normativa en motor).
+
+### 5. Pendientes
+
+- [ ] Aplicar `api/schema.sql` en Neon tras el deploy (conceptos_normativa).
+- [ ] Cuando el constructor entregue las tablas resumen de los suplementos,
+      importarlas (origenDocumento por documento) y comparar subconceptos
+      (materiales 1.1, mano de obra 2.1…) contra lo certificado.

@@ -5,6 +5,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   Obra, Partida, Suplemento, Certificacion, LineaCertificacion, SyncOp, SyncState,
+  ConceptoNormativo,
 } from '@/shared/types'
 
 export class ControlObraDB extends Dexie {
@@ -13,6 +14,7 @@ export class ControlObraDB extends Dexie {
   suplementos!: Table<Suplemento, string>
   certificaciones!: Table<Certificacion, string>
   lineasCert!: Table<LineaCertificacion, string>
+  conceptosNormativa!: Table<ConceptoNormativo, string>
   syncOps!: Table<SyncOp, string>
   syncState!: Table<SyncState, string>
 
@@ -27,6 +29,10 @@ export class ControlObraDB extends Dexie {
       lineasCert: 'id, certificacionId, obraId, partidaId, [obraId+codigo], codigo',
       syncOps: 'opId, status, queuedAt, entity, entityId',
       syncState: 'id',
+    })
+    // v2 (2026-12-04): conceptosNormativa (hoja resumen normativa del constructor)
+    this.version(2).stores({
+      conceptosNormativa: 'id, obraId, numero, origenDocumento, updatedAt, rev, deleted',
     })
   }
 }

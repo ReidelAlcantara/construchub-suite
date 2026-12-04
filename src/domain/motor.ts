@@ -16,6 +16,7 @@
 import type {
   Partida, Certificacion, LineaCertificacion, SaldoPartida, ResumenObra,
   Obra, Suplemento, ExcesoPartida, AnalisisCertificacion, OrigenPartida,
+  ConceptoNormativo, ComparacionNormativa,
 } from '@/shared/types'
 
 export const EPS = 1e-6
@@ -157,11 +158,15 @@ export function calcularSaldos(
  * @param lineasPrevias      líneas de TODAS las certificaciones anteriores
  * @param lineasNuevas       líneas de la certificación que se importa
  *                           (cantidades ACUMULADAS según PRECONS)
+ * @param valorTotal         valor TOTAL de la certificación (renglones + suministros)
+ * @param valorSuministros   valor de los suministros incluidos
  */
 export function analizarCertificacion(
   partidas: Partida[],
   lineasPrevias: LineaCertificacion[],
   lineasNuevas: LineaCertificacion[],
+  valorTotal?: number,
+  valorSuministros?: number,
 ): AnalisisCertificacion {
   const grupos = agruparPartidas(partidas)
   const idToKey = new Map(partidas.map((p) => [p.id, keyPartida(p)]))
@@ -181,8 +186,11 @@ export function analizarCertificacion(
 
   // Map de las líneas nuevas por partida presupuestada (matching ya hecho por
   // partidaId en el orquestador); las sin match van a "no encontradas".
+  // Las líneas de SUMINISTRO (codigoSuministro) no son certificables: se
+  // excluyen del análisis por actividad; su valor entra por valorTotal.
   const nuevasPorKey = new Map<string, { cantidad: number; importe: number; descripcion: string; um: string }>()
   for (const l of lineasNuevas) {
+    if (l.codigoSuministro) continue // suministro: solo cuenta en valorTotal/valorSuministros
     valorCertificado += l.importe
     if (!l.partidaId) {
       const g2 = noEncontradas.find((n) => n.codigo === l.codigo)
@@ -227,15 +235,47 @@ export function analizarCertificacion(
 
   // Las no encontradas también cuentan como exceso en valor (no hay techo)
   const valorNoEncontradas = noEncontradas.reduce((a, n) => a + n.importe, 0)
+  const valorRenglones = valorCertificado
+  const vTotal = valorTotal != null ? valorTotal : valorRenglones
+  const vSums = valorSuministros != null ? valorSuministros : Math.max(0, vTotal - valorRenglones)
 
   return {
     excesos: excesos.sort((a, b) => b.valorExcesoCUP - a.valorExcesoCUP),
     nActividadesExceso: excesos.length + noEncontradas.length,
     valorExcesoCUP: excesos.reduce((a: number, e: ExcesoPartida) => a + e.valorExcesoCUP, 0) + valorNoEncontradas,
-    valorCertificadoCUP: valorCertificado,
-    nLineas: lineasNuevas.length,
+    valorCertificadoCUP: valorRenglones,
+    valorTotalCUP: vTotal,
+    valorSuministrosCUP: vSums,
+    nLineas: lineasNuevas.filter((l) => !l.codigoSuministro).length,
+    nLineasSuministro: lineasNuevas.filter((l) => l.codigoSuministro).length,
     nNoEncontradas: noEncontradas.length,
     noEncontradas,
+  }
+}
+
+/**
+ * COMPARACIÓN CONTRA LA TABLA NORMATIVA (hoja resumen del constructor).
+ * Control clave del inversionista: lo certificado acumulado (renglones +
+ * suministros de TODAS las certificaciones incluida la nueva) no puede
+ * superar el concepto 17 "Precio del Servicio de Construcción" (ni los
+ * parciales si el constructor los detalle).
+ */
+export function compararNormativa(
+  conceptos: ConceptoNormativo[],
+  valorCertificadoAcumuladoCUP: number,
+): ComparacionNormativa | undefined {
+  if (!conceptos.length) return undefined
+  // Concepto 17 = Precio del Servicio de Construcción (techo de facturación)
+  const c17 = conceptos.find((c) => !c.deleted && c.numero === '17')
+  if (!c17) return undefined
+  const acumulado = valorCertificadoAcumuladoCUP
+  return {
+    concepto: c17.numero,
+    descripcion: c17.descripcion,
+    valorNormativaCUP: c17.importeCUP,
+    valorAcumuladoCUP: acumulado,
+    diferenciaCUP: acumulado - c17.importeCUP,
+    pasado: acumulado > c17.importeCUP + EPS,
   }
 }
 
@@ -246,8 +286,10 @@ export function resumirObra(
   suplementos: Suplemento[],
   certificaciones: Certificacion[],
   lineasCert: LineaCertificacion[],
+  conceptosNormativa?: ConceptoNormativo[],
 ): ResumenObra {
   const saldos = calcularSaldos(partidas, lineasCert)
+  // Presupuesto: renglones + suministros (ambos aportan valor al contrato)
   const presupuestoContrato = partidas
     .filter((p) => !p.deleted && p.origen.tipo === 'contrato')
     .reduce((a, p) => a + p.importe, 0)
@@ -255,6 +297,7 @@ export function resumirObra(
     .filter((p) => !p.deleted && p.origen.tipo === 'suplemento')
     .reduce((a, p) => a + p.importe, 0)
   const total = presupuestoContrato + presupuestoSupl
+  // Certificado acumulado: monto TOTAL de cada certificación (ren + suministros)
   const certificado = certificaciones
     .filter((c) => !c.deleted)
     .reduce((a, c) => a + c.montoCUP, 0)
@@ -281,5 +324,6 @@ export function resumirObra(
     ultimaCertificacion: ultimaCert
       ? { numero: ultimaCert.numero, periodo: ultimaCert.periodo, fecha: ultimaCert.fechaRegistro }
       : undefined,
+    conceptosNormativa: conceptosNormativa?.filter((c) => !c.deleted),
   }
 }

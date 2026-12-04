@@ -104,7 +104,10 @@ export interface Suplemento {
   /** Nombre/descripción, p.ej. "Suplemento Fosa" */
   descripcion: string
   fecha?: ISODate
+  /** Valor TOTAL del suplemento: renglones RC/UO + suministros (CUP) */
   montoCUP: number
+  /** Valor de los renglones certificables (sin suministros) */
+  montoRenglonesCUP: number
   /** Número de listados de cantidades incluidos en el archivo */
   nListados: number
   createdAt: ISODate
@@ -127,7 +130,10 @@ export interface Certificacion {
   fecha?: ISODate
   /** Fecha real de registro en la app (orden de descuento) */
   fechaRegistro: ISODate
+  /** Valor TOTAL de la certificación: renglones + suministros (CUP) */
   montoCUP: number
+  /** Valor de los renglones certificables (sin suministros) */
+  montoRenglonesCUP: number
   /** Snapshot del análisis de excesos al momento de importar */
   analisis: AnalisisCertificacion
   createdAt: ISODate
@@ -144,6 +150,8 @@ export interface LineaCertificacion {
   partidaId: UUID | null
   /** Código RC/UO de la fila certificada (para matching) */
   codigo: string
+  /** Código/nombre de suministro si la fila es un suministro (no certificable sola) */
+  codigoSuministro?: string
   descripcion: string
   um: string
   /** Cantidad certificada EN ESTA certificación (acumulada, no incremental) */
@@ -165,14 +173,41 @@ export interface AnalisisCertificacion {
   nActividadesExceso: number
   /** Valor total del exceso (CUP) */
   valorExcesoCUP: number
-  /** Valor certificado en esta certificación (CUP) */
+  /** Valor certificado en esta certificación: SOLO renglones RC/UO (CUP) */
   valorCertificadoCUP: number
-  /** Nº total de líneas certificadas */
+  /** Valor TOTAL de la certificación: renglones + suministros (CUP) */
+  valorTotalCUP: number
+  /** Valor de los suministros incluidos (materiales) */
+  valorSuministrosCUP: number
+  /** Nº total de líneas certificadas (renglones) */
   nLineas: number
+  /** Nº de líneas de suministro certificadas */
+  nLineasSuministro: number
   /** Nº de líneas que no matchearon ninguna partida presupuestada */
   nNoEncontradas: number
   /** Detalle de líneas sin match (código + descripción) */
   noEncontradas: { codigo: string; descripcion: string; cantidad: number; importe: number }[]
+  /** Comparación contra la tabla normativa (hoja resumen) si está importada */
+  normativa?: ComparacionNormativa
+}
+
+/**
+ * Comparación del valor de un documento (certificación acumulada, suplemento…)
+ * contra la tabla resumen normativa importada (conceptos 1-23).
+ */
+export interface ComparacionNormativa {
+  /** Concepto comparado, p.ej. "17" (Precio del Servicio) o "1" (Materiales) */
+  concepto: string
+  /** Descripción corta del concepto */
+  descripcion: string
+  /** Valor límite de la normativa (CUP) */
+  valorNormativaCUP: number
+  /** Valor acumulado real (CUP) */
+  valorAcumuladoCUP: number
+  /** valorAcumulado − valorNormativa (positivo = pasado) */
+  diferenciaCUP: number
+  /** true si supera el límite */
+  pasado: boolean
 }
 
 export interface ExcesoPartida {
@@ -194,14 +229,41 @@ export interface ExcesoPartida {
 }
 
 /* ------------------------------------------------------------------ */
+/* Tabla resumen normativa (conceptos 1-23 de la normativa cubana)      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Una fila de la hoja resumen que entrega el constructor junto al presupuesto:
+ * p.ej. No. 17 "Precio del Servicio de Construcción" = 45,163,583.96 CUP.
+ * Se usa como TECHO de control: si lo certificado acumulado (o el presupuesto
+ * importado) supera el valor del concepto, la app alerta "pasado".
+ */
+export interface ConceptoNormativo {
+  id: UUID
+  obraId: UUID
+  /** Origen: 'contrato' | suplemento número N */
+  origenDocumento: 'contrato' | `suplemento:${number}`
+  /** Nº del concepto en la tabla, p.ej. "17", "10.4" */
+  numero: string
+  /** Texto del concepto */
+  descripcion: string
+  /** Valor del concepto (CUP) */
+  importeCUP: number
+  createdAt: ISODate
+  updatedAt: ISODate
+  rev: number
+  deleted: 0 | 1
+}
+
+/* ------------------------------------------------------------------ */
 /* Cola de sincronización (offline-first)                              */
 /* ------------------------------------------------------------------ */
 
 export interface SyncOp {
   /** id único de la operación (uuid) — sirve como idempotency key */
   opId: string
-  /** Entidad afectada: 'obra' | 'partida' | 'suplemento' | 'certificacion' | 'lineaCert' */
-  entity: 'obra' | 'partida' | 'suplemento' | 'certificacion' | 'lineaCert'
+  /** Entidad afectada */
+  entity: 'obra' | 'partida' | 'suplemento' | 'certificacion' | 'lineaCert' | 'conceptoNormativo'
   entityId: UUID
   /** 'upsert' | 'delete' */
   action: 'upsert' | 'delete'
@@ -228,7 +290,7 @@ export interface SyncState {
 /* ------------------------------------------------------------------ */
 
 /** Tipo de documento que el usuario dice que va a importar */
-export type TipoDocumento = 'contrato' | 'suplemento' | 'certificacion'
+export type TipoDocumento = 'contrato' | 'suplemento' | 'certificacion' | 'normativa'
 
 /** Resultado del análisis de un archivo Excel antes de confirmar import */
 export interface ImportPreview {
@@ -298,6 +360,7 @@ export interface ResumenObra {
   presupuestoContratoCUP: number
   presupuestoSuplementosCUP: number
   presupuestoTotalCUP: number
+  /** Certificado acumulado TOTAL: renglones + suministros */
   certificadoAcumuladoCUP: number
   saldoPorCertificarCUP: number
   pctEjecutado: number
@@ -306,4 +369,6 @@ export interface ResumenObra {
   nCertificaciones: number
   valorTotalExcesosCUP: number
   ultimaCertificacion?: { numero: number; periodo: string; fecha: ISODate }
+  /** Conceptos normativos importados (hoja resumen), si hay */
+  conceptosNormativa?: ConceptoNormativo[]
 }

@@ -145,6 +145,7 @@ export async function pull(): Promise<number> {
       serverTime: string
       changes: {
         obras: any[]; partidas: any[]; suplementos: any[]; certificaciones: any[]; lineas: any[]
+        conceptosNormativa?: any[]
       }
     }
     let merged = 0
@@ -159,9 +160,10 @@ export async function pull(): Promise<number> {
     }
     const obraMap = { id: 'id', nombre: 'nombre', codigoObra: 'codigo_obra', constructor: 'constructor', numeroContrato: 'numero_contrato', objetoObra: 'objeto_obra', ubicacion: 'ubicacion', inversionista: 'inversionista', fechaContrato: 'fecha_contrato', montoContratoCUP: 'monto_contrato_cup', montoSuplementosCUP: 'monto_suplementos_cup', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
     const partidaMap = { id: 'id', obraId: 'obra_id', codigo: 'codigo', codigoSuministro: 'codigo_suministro', descripcion: 'descripcion', um: 'um', cantidad: 'cantidad', precioUnitario: 'precio_unitario', importe: 'importe', etapa: 'etapa', brigada: 'brigada', listado: 'listado', origen: 'origen', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
-    const suplMap = { id: 'id', obraId: 'obra_id', numero: 'numero', descripcion: 'descripcion', fecha: 'fecha', montoCUP: 'monto_cup', nListados: 'n_listados', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
-    const certMap = { id: 'id', obraId: 'obra_id', numero: 'numero', periodo: 'periodo', fecha: 'fecha', fechaRegistro: 'fecha_registro', montoCUP: 'monto_cup', analisis: 'analisis', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
-    const lineaMap = { id: 'id', certificacionId: 'certificacion_id', obraId: 'obra_id', partidaId: 'partida_id', codigo: 'codigo', descripcion: 'descripcion', um: 'um', cantidad: 'cantidad', precioUnitario: 'precio_unitario', importe: 'importe', etapa: 'etapa', createdAt: 'created_at' }
+    const suplMap = { id: 'id', obraId: 'obra_id', numero: 'numero', descripcion: 'descripcion', fecha: 'fecha', montoCUP: 'monto_cup', montoRenglonesCUP: 'monto_renglones_cup', nListados: 'n_listados', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
+    const certMap = { id: 'id', obraId: 'obra_id', numero: 'numero', periodo: 'periodo', fecha: 'fecha', fechaRegistro: 'fecha_registro', montoCUP: 'monto_cup', montoRenglonesCUP: 'monto_renglones_cup', analisis: 'analisis', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
+    const lineaMap = { id: 'id', certificacionId: 'certificacion_id', obraId: 'obra_id', partidaId: 'partida_id', codigo: 'codigo', codigoSuministro: 'codigo_suministro', descripcion: 'descripcion', um: 'um', cantidad: 'cantidad', precioUnitario: 'precio_unitario', importe: 'importe', etapa: 'etapa', createdAt: 'created_at' }
+    const normativaMap = { id: 'id', obraId: 'obra_id', origenDocumento: 'origen_documento', numero: 'numero', descripcion: 'descripcion', importeCUP: 'importe_cup', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
 
     const mergeLWW = async (table: any, rows: any[], map: Record<string, string>, keyName = 'id') => {
       for (const raw of rows) {
@@ -172,7 +174,7 @@ export async function pull(): Promise<number> {
       }
     }
 
-    await db.transaction('rw', [db.obras, db.partidas, db.suplementos, db.certificaciones, db.lineasCert], async () => {
+    await db.transaction('rw', [db.obras, db.partidas, db.suplementos, db.certificaciones, db.lineasCert, db.conceptosNormativa], async () => {
       await mergeLWW(db.obras, json.changes.obras, obraMap)
       await mergeLWW(db.partidas, json.changes.partidas, partidaMap)
       await mergeLWW(db.suplementos, json.changes.suplementos, suplMap)
@@ -180,6 +182,9 @@ export async function pull(): Promise<number> {
       // líneas: sin rev, siempre sobreescribir
       for (const raw of json.changes.lineas) {
         await db.lineasCert.put(mapRow(raw, lineaMap)); merged++
+      }
+      if (json.changes.conceptosNormativa?.length) {
+        await mergeLWW(db.conceptosNormativa, json.changes.conceptosNormativa, normativaMap)
       }
     })
 

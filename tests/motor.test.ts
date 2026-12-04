@@ -3,8 +3,8 @@
  * Escenario simulado basado en la estructura real del contrato Hotel Colony.
  */
 import { describe, it, expect } from 'vitest'
-import { calcularSaldos, analizarCertificacion, resumirObra, keyPartida, agruparPartidas } from '@/domain/motor'
-import type { Partida, LineaCertificacion, Obra, Suplemento, Certificacion } from '@/shared/types'
+import { calcularSaldos, analizarCertificacion, resumirObra, keyPartida, agruparPartidas, compararNormativa } from '@/domain/motor'
+import type { Partida, LineaCertificacion, Obra, Suplemento, Certificacion, ConceptoNormativo } from '@/shared/types'
 
 const mkPartida = (over: Partial<Partida> & Pick<Partida, 'codigo' | 'cantidad' | 'precioUnitario'>): Partida => ({
   id: over.id ?? `p-${over.codigo}-${Math.random().toString(36).slice(2, 8)}`,
@@ -85,6 +85,8 @@ describe('análisis de excesos de una certificación (PRECONS: cantidades acumul
   const partidas = [
     mkPartida({ id: 'pa', codigo: '047111', cantidad: 998.28, precioUnitario: 31.475, etapa: 'Estructuras', descripcion: 'VERTICAL HACIA ABAJO' }),
     mkPartida({ id: 'pb', codigo: '063126', cantidad: 921.46, precioUnitario: 81.71, etapa: 'Estructuras', descripcion: 'DE PLATAFORMA HASTA 4 M' }),
+    // Suministro anidado bajo 063126: cantidad 0 (no infla techo) pero valor real
+    mkPartida({ id: 'ps', codigo: '063126', cantidad: 0, precioUnitario: 312.20, etapa: 'Estructuras', descripcion: 'Perfil Floor Decking', codigoSuministro: 'Floordek17', importe: 62440 } as any),
   ]
 
   it('certificación dentro de límites: sin excesos', () => {
@@ -94,6 +96,24 @@ describe('análisis de excesos de una certificación (PRECONS: cantidades acumul
     expect(a.nActividadesExceso).toBe(0)
     expect(a.valorExcesoCUP).toBe(0)
     expect(a.valorCertificadoCUP).toBeCloseTo(15737.5, 1)
+  })
+
+  it('el suministro con cantidad 0 NO infla el techo del código', () => {
+    // El grupo 063126 debe tener techo 921.46 (solo el renglón), no 921.46+200
+    const grupos = agruparPartidas(partidas)
+    expect(grupos.get('063126')!.contratado).toBeCloseTo(921.46, 2)
+  })
+
+  it('valor TOTAL de la certificación incluye renglones + suministros', () => {
+    const nuevas = [
+      mkLinea({ partidaId: 'pa', codigo: '047111', cantidad: 500, precioUnitario: 31.475, importe: 15737.5, etapa: 'Estructuras' }),
+      mkLinea({ partidaId: null, codigo: '063126', codigoSuministro: 'Floordek17', cantidad: 200, precioUnitario: 312.2, importe: 62440, etapa: 'Estructuras' } as any),
+    ]
+    const a = analizarCertificacion(partidas, [], nuevas, 15737.5 + 62440, 62440)
+    expect(a.valorCertificadoCUP).toBeCloseTo(15737.5, 1)
+    expect(a.valorSuministrosCUP).toBeCloseTo(62440, 1)
+    expect(a.valorTotalCUP).toBeCloseTo(78177.5, 1)
+    expect(a.nLineasSuministro).toBe(1)
   })
 
   it('certificación que excede el techo: reporta actividad y valor', () => {
@@ -120,6 +140,30 @@ describe('análisis de excesos de una certificación (PRECONS: cantidades acumul
   })
 })
 
+describe('comparación contra tabla normativa (concepto 17)', () => {
+  const conceptos: ConceptoNormativo[] = [
+    { id: 'n1', obraId: 'obra-1', origenDocumento: 'contrato', numero: '17', descripcion: 'Precio del Servicio de Construcción', importeCUP: 45_163_583.96, createdAt: '', updatedAt: '', rev: 1, deleted: 0 },
+    { id: 'n2', obraId: 'obra-1', origenDocumento: 'contrato', numero: '1', descripcion: 'Materias primas y materiales', importeCUP: 20_042_193.44, createdAt: '', updatedAt: '', rev: 1, deleted: 0 },
+  ]
+
+  it('sin pasar: certificado acumulado por debajo del Precio del Servicio', () => {
+    const c = compararNormativa(conceptos, 11_029_261.08)!
+    expect(c).toBeDefined()
+    expect(c.pasado).toBe(false)
+    expect(c.diferenciaCUP).toBeCloseTo(11_029_261.08 - 45_163_583.96, 1)
+  })
+
+  it('pasado: certificado acumulado supera el Precio del Servicio', () => {
+    const c = compararNormativa(conceptos, 46_000_000)!
+    expect(c.pasado).toBe(true)
+    expect(c.diferenciaCUP).toBeCloseTo(46_000_000 - 45_163_583.96, 1)
+  })
+
+  it('sin conceptos importados → undefined (no bloquea)', () => {
+    expect(compararNormativa([], 100)).toBeUndefined()
+  })
+})
+
 describe('resumen de obra', () => {
   it('integra presupuesto, certificaciones y excesos', () => {
     const obra: Obra = {
@@ -130,11 +174,11 @@ describe('resumen de obra', () => {
       mkPartida({ id: 'pa', codigo: '047111', cantidad: 100, precioUnitario: 50, etapa: 'Estructuras' }),
       mkPartida({ id: 'pb', codigo: '047111', cantidad: 40, precioUnitario: 50, etapa: 'Estructuras', origen: { tipo: 'suplemento', suplementoId: 's1', numeroSuplemento: 1 } }),
     ]
-    const suplementos: Suplemento[] = [{ id: 's1', obraId: 'obra-1', numero: 1, descripcion: 'Fosa', montoCUP: 2000, nListados: 1, createdAt: '', updatedAt: '', rev: 1, deleted: 0 }]
+    const suplementos: Suplemento[] = [{ id: 's1', obraId: 'obra-1', numero: 1, descripcion: 'Fosa', montoCUP: 2000, montoRenglonesCUP: 2000, nListados: 1, createdAt: '', updatedAt: '', rev: 1, deleted: 0 }]
     const lineas = [mkLinea({ partidaId: 'pa', codigo: '047111', cantidad: 90, precioUnitario: 50, importe: 4500, etapa: 'Estructuras' })]
     const certs: Certificacion[] = [{
       id: 'c1', obraId: 'obra-1', numero: 1, periodo: 'Noviembre 2026', fechaRegistro: '2026-11-30T00:00:00Z',
-      montoCUP: 4500, analisis: { excesos: [], nActividadesExceso: 0, valorExcesoCUP: 0, valorCertificadoCUP: 4500, nLineas: 1, nNoEncontradas: 0, noEncontradas: [] },
+      montoCUP: 4500, montoRenglonesCUP: 4500, analisis: { excesos: [], nActividadesExceso: 0, valorExcesoCUP: 0, valorCertificadoCUP: 4500, valorTotalCUP: 4500, valorSuministrosCUP: 0, nLineas: 1, nLineasSuministro: 0, nNoEncontradas: 0, noEncontradas: [] },
       createdAt: '', updatedAt: '', rev: 1, deleted: 0,
     }]
     const r = resumirObra(obra, partidas, suplementos, certs, lineas)
@@ -145,5 +189,24 @@ describe('resumen de obra', () => {
     expect(r.saldoPorCertificarCUP).toBe(2500)
     expect(r.pctEjecutado).toBeCloseTo(64.2857, 3)
     expect(r.nPartidasExcedidas).toBe(0)
+  })
+
+  it('certificado acumulado usa el monto TOTAL (renglones + suministros)', () => {
+    const obra: Obra = {
+      id: 'obra-1', nombre: 'X', constructor: 'Y', numeroContrato: 'Z',
+      montoContratoCUP: 0, montoSuplementosCUP: 0, createdAt: '', updatedAt: '', rev: 1, deleted: 0,
+    }
+    const partidas = [mkPartida({ id: 'pa', codigo: '047111', cantidad: 100, precioUnitario: 50, importe: 5000 })]
+    const certs: Certificacion[] = [{
+      id: 'c1', obraId: 'obra-1', numero: 1, periodo: 'Agosto 2026', fechaRegistro: '2026-08-03T00:00:00Z',
+      // renglones 4.64M + suministros 6.39M = 11.03M (como la Certificación 1 real)
+      montoCUP: 11_029_261.08, montoRenglonesCUP: 4_643_566.79,
+      analisis: { excesos: [], nActividadesExceso: 0, valorExcesoCUP: 0, valorCertificadoCUP: 4_643_566.79, valorTotalCUP: 11_029_261.08, valorSuministrosCUP: 6_385_694.29, nLineas: 93, nLineasSuministro: 89, nNoEncontradas: 0, noEncontradas: [] },
+      createdAt: '', updatedAt: '', rev: 1, deleted: 0,
+    }]
+    const r = resumirObra(obra, partidas, [], certs, [])
+    expect(r.certificadoAcumuladoCUP).toBeCloseTo(11_029_261.08, 0)
+    expect(r.saldoPorCertificarCUP).toBeCloseTo(5000 - 11_029_261.08, 0)
+    expect(r.pctEjecutado).toBeGreaterThan(100)
   })
 })

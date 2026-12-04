@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parsePresupuesto, detectarColumnas, esCodigoRC, esCodigoSuministro, similarity } from '@/importador/parser'
+import { parsePresupuesto, detectarColumnas, esCodigoRC, esCodigoSuministro, similarity, parseNormativa, esTablaNormativa } from '@/importador/parser'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const fixture = (name: string) => readFileSync(resolve(__dirname, 'fixtures', name))
@@ -206,5 +206,44 @@ describe('parser — Certificación 1 real del constructor (dialecto certificaci
     expect(total).toBeCloseTo(11_029_261.08, 0)
     const ref = p.totales.totalGeneralObra ?? p.totales.totalGeneral
     expect(Math.abs(total - ref!) / ref!).toBeLessThan(0.02)
+  })
+})
+
+describe('parser — Tabla normativa (hoja resumen del constructor)', () => {
+  const buf = fixture('Tabla contrato.xlsx')
+  const n = parseNormativa(buf)
+
+  it('detecta que es una tabla normativa', () => {
+    expect(esTablaNormativa(buf)).toBe(true)
+    // y los presupuestos NO lo son
+    expect(esTablaNormativa(fixture('Presupuesto contrato.xlsx'))).toBe(false)
+  })
+
+  it('parsea los 53 conceptos con cabecera', () => {
+    expect(n.conceptos.length).toBe(53)
+    expect(n.constructora).toMatch(/Mipyme Los Vel/i)
+    expect(n.obra).toMatch(/Puente y Ranch/i)
+  })
+
+  it('concepto 17 = Precio del Servicio de Construcción exacto', () => {
+    const c17 = n.conceptos.find((c) => c.numero === '17')!
+    expect(c17).toBeDefined()
+    expect(c17.importe).toBeCloseTo(45_163_583.96, 1)
+    expect(c17.descripcion).toMatch(/Precio del Servicio/i)
+  })
+
+  it('conceptos clave con valores exactos', () => {
+    expect(n.conceptos.find((c) => c.numero === '1')!.importe).toBeCloseTo(20_042_193.44, 1)
+    expect(n.conceptos.find((c) => c.numero === '2')!.importe).toBeCloseTo(6_229_490.79, 1)
+    expect(n.conceptos.find((c) => c.numero === '10.4')!.importe).toBeCloseTo(6_412_067.97, 1)
+    expect(n.conceptos.find((c) => c.numero === '4.18.1')!.importe).toBeCloseTo(37_589.80, 1)
+    expect(n.conceptos.find((c) => c.numero === '23')!.importe).toBeCloseTo(3_693_236.50, 1)
+  })
+
+  it('subconceptos presentes (1.1, 2.2, 3.2, 4.18.2)', () => {
+    expect(n.conceptos.find((c) => c.numero === '1.1')!.importe).toBeCloseTo(20_042_193.44, 1)
+    expect(n.conceptos.find((c) => c.numero === '2.2')!.importe).toBeCloseTo(1_022_590.19, 1)
+    expect(n.conceptos.find((c) => c.numero === '3.2')!.importe).toBeCloseTo(33_246.72, 1)
+    expect(n.conceptos.find((c) => c.numero === '4.18.2')!.importe).toBeCloseTo(56_939.28, 1)
   })
 })

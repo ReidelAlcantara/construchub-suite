@@ -98,6 +98,26 @@ CREATE INDEX IF NOT EXISTS idx_lineas_cert_cert ON lineas_cert (certificacion_id
 CREATE INDEX IF NOT EXISTS idx_lineas_obra_codigo ON lineas_cert (obra_id, codigo);
 CREATE INDEX IF NOT EXISTS idx_lineas_partida ON lineas_cert (partida_id);
 
+-- Tabla resumen normativa (conceptos 1-23 de la hoja resumen del constructor)
+CREATE TABLE IF NOT EXISTS conceptos_normativa (
+  id               UUID PRIMARY KEY,
+  obra_id          UUID NOT NULL REFERENCES obras(id) ON DELETE CASCADE,
+  origen_documento TEXT NOT NULL,                   -- 'contrato' | 'suplemento:N'
+  numero           TEXT NOT NULL,                   -- "17", "10.4"…
+  descripcion      TEXT NOT NULL,
+  importe_cup      NUMERIC(16,2) NOT NULL DEFAULT 0,
+  created_at       TIMESTAMPTZ NOT NULL,
+  updated_at       TIMESTAMPTZ NOT NULL,
+  rev              BIGINT NOT NULL DEFAULT 1,
+  deleted          SMALLINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_normativa_obra ON conceptos_normativa (obra_id, numero);
+
+-- Añadidos v2 (2026-12-04): desglose renglones/suministros + código suministro en líneas
+ALTER TABLE suplementos     ADD COLUMN IF NOT EXISTS monto_renglones_cup NUMERIC(16,2) NOT NULL DEFAULT 0;
+ALTER TABLE certificaciones ADD COLUMN IF NOT EXISTS monto_renglones_cup NUMERIC(16,2) NOT NULL DEFAULT 0;
+ALTER TABLE lineas_cert     ADD COLUMN IF NOT EXISTS codigo_suministro TEXT;
+
 -- Ledger de sincronización: auditoría de quién empujó qué y cuándo
 CREATE TABLE IF NOT EXISTS sync_log (
   op_id      TEXT PRIMARY KEY,   -- idempotencia

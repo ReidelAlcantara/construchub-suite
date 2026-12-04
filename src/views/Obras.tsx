@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
 import { resumirObra } from '@/domain/motor'
+import { eliminarObra, editarObra } from '@/importador/orquestador'
+import { encolar } from '@/sync/engine'
 import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion } from '@/shared/types'
 import { money, moneyCompact, fecha, pct } from '@/format'
 import TopBar from '@/views/TopBar'
@@ -15,6 +17,10 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
   const [busqueda, setBusqueda] = useState('')
   const [filtroConstructor, setFiltroConstructor] = useState('')
   const [loading, setLoading] = useState(true)
+  const [tick, setTick] = useState(0)
+  // edición / borrado de obra
+  const [editando, setEditando] = useState<Obra | null>(null)
+  const [borrando, setBorrando] = useState<Obra | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -39,7 +45,7 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
     })()
     // Dexie: db.on('versionchange') no devuelve unsub; usamos versionchange del navegador
     return () => { alive = false }
-  }, [])
+  }, [tick])
 
   const constructores = useMemo(
     () => [...new Set(obras.map((o) => o.constructor))].sort(),
@@ -124,11 +130,35 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
         ) : (
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filtrados.map((r, i) => (
-              <ObraCard key={r.obra.id} r={r} onClick={() => navigate(`/obras/${r.obra.id}`)} delay={i * 0.05} />
+              <ObraCard
+                key={r.obra.id}
+                r={r}
+                onClick={() => navigate(`/obras/${r.obra.id}`)}
+                onEdit={() => setEditando(r.obra)}
+                onDelete={() => setBorrando(r.obra)}
+                delay={i * 0.05}
+              />
             ))}
           </div>
         )}
       </main>
+
+      {/* Modal editar obra */}
+      {editando && (
+        <EditarObraModal
+          obra={editando}
+          onClose={() => setEditando(null)}
+          onSaved={() => { setEditando(null); setTick((t) => t + 1) }}
+        />
+      )}
+      {/* Modal borrar obra */}
+      {borrando && (
+        <BorrarObraModal
+          obra={borrando}
+          onClose={() => setBorrando(null)}
+          onDeleted={() => { setBorrando(null); setTick((t) => t + 1) }}
+        />
+      )}
     </div>
   )
 }
@@ -145,69 +175,206 @@ function KpiCard({ label, value, icon, danger }: { label: string; value: string;
   )
 }
 
-function ObraCard({ r, onClick, delay }: { r: ReturnType<typeof resumirObra>; onClick: () => void; delay: number }) {
+function ObraCard({
+  r, onClick, onEdit, onDelete, delay,
+}: { r: ReturnType<typeof resumirObra>; onClick: () => void; onEdit: () => void; onDelete: () => void; delay: number }) {
   const ejec = Math.min(100, r.pctEjecutado)
   return (
-    <button
-      onClick={onClick}
-      className="glass glass-hover p-5 text-left fade-up w-full"
+    <div
+      className="glass glass-hover p-5 text-left fade-up relative"
       style={{ animationDelay: `${delay}s` }}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-bold text-lg truncate">{r.obra.nombre}</h3>
+        <button onClick={onClick} className="text-left min-w-0 flex-1">
+          <h3 className="font-bold text-lg truncate hover:text-sky-300 transition-colors">{r.obra.nombre}</h3>
           <p className="text-sm text-slate-400 truncate">{r.obra.constructor}</p>
-        </div>
-        {r.nPartidasExcedidas > 0
-          ? <span className="badge badge-danger shrink-0">⚠ {r.nPartidasExcedidas} exc.</span>
-          : <span className="badge badge-ok shrink-0">OK</span>}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-400">
-        <span className="glass !rounded-lg px-2 py-0.5">Contrato {r.obra.numeroContrato}</span>
-        {r.obra.codigoObra && <span className="glass !rounded-lg px-2 py-0.5">Obra {r.obra.codigoObra}</span>}
-        {r.nCertificaciones > 0 && <span className="glass !rounded-lg px-2 py-0.5">{r.nCertificaciones} cert.</span>}
-        {r.presupuestoSuplementosCUP > 0 && <span className="glass !rounded-lg px-2 py-0.5">+ supl.</span>}
-      </div>
-
-      {/* Barra de ejecución */}
-      <div className="mt-4">
-        <div className="flex justify-between text-xs mb-1.5">
-          <span className="text-slate-400">Ejecutado</span>
-          <span className={`font-bold ${r.pctEjecutado > 100 ? 'text-red-400' : 'text-sky-300'}`}>{pct(r.pctEjecutado)}</span>
-        </div>
-        <div className="h-2 rounded-full bg-white/5 overflow-hidden">
-          <div
-            className="h-full rounded-full"
-            style={{
-              width: `${ejec}%`,
-              background: r.pctEjecutado > 100
-                ? 'linear-gradient(90deg,#f87171,#dc2626)'
-                : 'linear-gradient(90deg,#0ea5e9,#38bdf8)',
-            }}
-          />
+        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {r.nPartidasExcedidas > 0
+            ? <span className="badge badge-danger shrink-0">⚠ {r.nPartidasExcedidas} exc.</span>
+            : <span className="badge badge-ok shrink-0">OK</span>}
+          <button onClick={onEdit} title="Editar obra" aria-label="Editar obra"
+            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-sky-300 transition-colors">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+          </button>
+          <button onClick={onDelete} title="Eliminar obra" aria-label="Eliminar obra"
+            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-red-400 transition-colors">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Presupuesto</p>
-          <p className="font-semibold num">{money(r.presupuestoTotalCUP)}</p>
+      <button onClick={onClick} className="w-full text-left">
+        <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-400">
+          <span className="glass !rounded-lg px-2 py-0.5">Contrato {r.obra.numeroContrato}</span>
+          {r.obra.codigoObra && <span className="glass !rounded-lg px-2 py-0.5">Obra {r.obra.codigoObra}</span>}
+          {r.nCertificaciones > 0 && <span className="glass !rounded-lg px-2 py-0.5">{r.nCertificaciones} cert.</span>}
+          {r.presupuestoSuplementosCUP > 0 && <span className="glass !rounded-lg px-2 py-0.5">+ supl.</span>}
         </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Por certificar</p>
-          <p className={`font-semibold num ${r.saldoPorCertificarCUP < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-            {money(r.saldoPorCertificarCUP)}
+
+        {/* Barra de ejecución */}
+        <div className="mt-4">
+          <div className="flex justify-between text-xs mb-1.5">
+            <span className="text-slate-400">Ejecutado</span>
+            <span className={`font-bold ${r.pctEjecutado > 100 ? 'text-red-400' : 'text-sky-300'}`}>{pct(r.pctEjecutado)}</span>
+          </div>
+          <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${ejec}%`,
+                background: r.pctEjecutado > 100
+                  ? 'linear-gradient(90deg,#f87171,#dc2626)'
+                  : 'linear-gradient(90deg,#0ea5e9,#38bdf8)',
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Presupuesto</p>
+            <p className="font-semibold num">{money(r.presupuestoTotalCUP)}</p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Por certificar</p>
+            <p className={`font-semibold num ${r.saldoPorCertificarCUP < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+              {money(r.saldoPorCertificarCUP)}
+            </p>
+          </div>
+        </div>
+
+        {r.ultimaCertificacion && (
+          <p className="mt-3 text-[11px] text-slate-500">
+            Última certificación: No. {r.ultimaCertificacion.numero} · {r.ultimaCertificacion.periodo} · {fecha(r.ultimaCertificacion.fecha)}
           </p>
+        )}
+      </button>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Modales de obra                                                     */
+/* ------------------------------------------------------------------ */
+
+function EditarObraModal({ obra, onClose, onSaved }: { obra: Obra; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({
+    nombre: obra.nombre, codigoObra: obra.codigoObra || '', constructor: obra.constructor,
+    numeroContrato: obra.numeroContrato, objetoObra: obra.objetoObra || '',
+    ubicacion: obra.ubicacion || '', inversionista: obra.inversionista || '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  async function guardar() {
+    if (!form.nombre.trim() || !form.constructor.trim() || !form.numeroContrato.trim()) {
+      setError('Nombre, constructor y nº de contrato son obligatorios.')
+      return
+    }
+    setBusy(true); setError('')
+    try {
+      const editada = await editarObra(obra.id, {
+        nombre: form.nombre.trim(),
+        codigoObra: form.codigoObra.trim() || undefined,
+        constructor: form.constructor.trim(),
+        numeroContrato: form.numeroContrato.trim(),
+        objetoObra: form.objetoObra.trim() || undefined,
+        ubicacion: form.ubicacion.trim() || undefined,
+        inversionista: form.inversionista.trim() || undefined,
+      })
+      await encolar('obra', obra.id, 'upsert', editada)
+      onSaved()
+    } catch (e: any) {
+      setError(String(e?.message || e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(2,6,23,0.7)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
+      <div className="glass p-6 md:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-xl font-extrabold mb-1">Editar obra</h3>
+        <p className="text-sm text-slate-400 mb-6">Actualiza los datos del contrato. Los importes importados no se tocan.</p>
+        {error && <p className="text-red-300 text-sm mb-4 glass !rounded-xl p-3" style={{ background: 'rgba(239,68,68,0.08)' }}>{error}</p>}
+        <div className="grid md:grid-cols-2 gap-5">
+          <Field label="Nombre de la obra *"><input className="input-glass w-full" value={form.nombre} onChange={set('nombre')} /></Field>
+          <Field label="Constructor *"><input className="input-glass w-full" value={form.constructor} onChange={set('constructor')} /></Field>
+          <Field label="Nº de contrato *"><input className="input-glass w-full" value={form.numeroContrato} onChange={set('numeroContrato')} /></Field>
+          <Field label="Código de obra"><input className="input-glass w-full" value={form.codigoObra} onChange={set('codigoObra')} placeholder="Ej. 02603" /></Field>
+          <Field label="Ubicación"><input className="input-glass w-full" value={form.ubicacion} onChange={set('ubicacion')} /></Field>
+          <Field label="Inversionista"><input className="input-glass w-full" value={form.inversionista} onChange={set('inversionista')} /></Field>
+          <div className="md:col-span-2">
+            <Field label="Objeto de obra"><textarea className="input-glass w-full min-h-20" value={form.objetoObra} onChange={set('objetoObra')} /></Field>
+          </div>
+        </div>
+        <div className="flex justify-end gap-3 mt-6">
+          <button className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn-primary" disabled={busy} onClick={() => void guardar()}>{busy ? 'Guardando…' : 'Guardar cambios'}</button>
         </div>
       </div>
+    </div>
+  )
+}
 
-      {r.ultimaCertificacion && (
-        <p className="mt-3 text-[11px] text-slate-500">
-          Última certificación: No. {r.ultimaCertificacion.numero} · {r.ultimaCertificacion.periodo} · {fecha(r.ultimaCertificacion.fecha)}
+function BorrarObraModal({ obra, onClose, onDeleted }: { obra: Obra; onClose: () => void; onDeleted: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [confirmText, setConfirmText] = useState('')
+
+  async function borrar() {
+    setBusy(true)
+    try {
+      await eliminarObra(obra.id)
+      // encolar deletes para el sync
+      await encolar('obra', obra.id, 'delete', null)
+      const parts = await db.partidas.where('obraId').equals(obra.id).toArray()
+      for (const p of parts) await encolar('partida', p.id, 'delete', null)
+      const supls = await db.suplementos.where('obraId').equals(obra.id).toArray()
+      for (const s of supls) await encolar('suplemento', s.id, 'delete', null)
+      const cs = await db.certificaciones.where('obraId').equals(obra.id).toArray()
+      for (const c of cs) await encolar('certificacion', c.id, 'delete', null)
+      const lc = await db.lineasCert.where('obraId').equals(obra.id).toArray()
+      for (const l of lc) await encolar('lineaCert', l.id, 'delete', null)
+      const cn = await db.conceptosNormativa.where('obraId').equals(obra.id).toArray()
+      for (const c of cn) await encolar('conceptoNormativo', c.id, 'delete', null)
+      onDeleted()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(2,6,23,0.7)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
+      <div className="glass p-6 md:p-8 w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-xl font-extrabold text-red-300">⚠ Eliminar obra completa</h3>
+        <p className="text-sm text-slate-300 mt-3">
+          Se eliminarán <strong>{obra.nombre}</strong> con todos sus presupuestos, suplementos,
+          certificaciones y tabla normativa. Esta acción no se puede deshacer.
         </p>
-      )}
-    </button>
+        <p className="text-sm text-slate-400 mt-3">
+          Escribe <strong className="text-red-300 font-mono">ELIMINAR</strong> para confirmar:
+        </p>
+        <input className="input-glass w-full mt-2 font-mono" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="ELIMINAR" />
+        <div className="flex justify-end gap-3 mt-6">
+          <button className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn-danger" disabled={busy || confirmText !== 'ELIMINAR'} onClick={() => void borrar()}>
+            {busy ? 'Eliminando…' : 'Eliminar definitivamente'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="label-glass">{label}</span>
+      {children}
+    </label>
   )
 }
 

@@ -20,17 +20,18 @@ export default async function handler(req: any, res: any) {
   if (isNaN(sinceDate.getTime())) return res.status(400).json({ error: 'parámetro since inválido' })
 
   try {
-    const [obras, partidas, suplementos, certificaciones, lineas] = await Promise.all([
+    const [obras, partidas, suplementos, certificaciones, lineas, conceptosNormativa] = await Promise.all([
       sql`SELECT * FROM obras WHERE updated_at > ${sinceDate.toISOString()}`,
       sql`SELECT * FROM partidas WHERE updated_at > ${sinceDate.toISOString()} LIMIT 5000`,
       sql`SELECT * FROM suplementos WHERE updated_at > ${sinceDate.toISOString()}`,
       sql`SELECT * FROM certificaciones WHERE updated_at > ${sinceDate.toISOString()}`,
       sql`SELECT lc.* FROM lineas_cert lc JOIN certificaciones c ON c.id = lc.certificacion_id WHERE c.updated_at > ${sinceDate.toISOString()} LIMIT 20000`,
+      sql`SELECT * FROM conceptos_normativa WHERE updated_at > ${sinceDate.toISOString()}`,
     ])
     return res.status(200).json({
       since: sinceDate.toISOString(),
       serverTime: new Date().toISOString(),
-      changes: { obras, partidas, suplementos, certificaciones, lineas },
+      changes: { obras, partidas, suplementos, certificaciones, lineas, conceptosNormativa },
     })
   } catch (e: any) {
     return res.status(500).json({ error: String(e?.message || e).slice(0, 300) })
