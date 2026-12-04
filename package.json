@@ -1,6 +1,6 @@
 {
   "name": "preconsnav",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "PreconsNav — Navegador del PRECONS III para presupuestistas de la construcción en Cuba. Web PWA + Mini App Telegram + Escritorio Windows (Tauri 2). Offline-first.",
   "scripts": {
@@ -19,6 +19,7 @@
     "@neondatabase/serverless": "1.2.2",
     "@prisma/adapter-neon": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@tauri-apps/api": "^2.13.0",
     "dexie": "^4.2.0",
     "dexie-react-hooks": "^1.1.7",
     "next": "^16.0.0",

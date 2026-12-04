@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useBase } from "./proveedor-base";
 import { contarBase, db } from "@/lib/db";
 import { LS_ULTIMA } from "@/lib/sync";
+import { VERSION_APP } from "@/lib/version";
 
 export function Ajustes() {
   const { versionBase } = useBase();
@@ -16,6 +17,7 @@ export function Ajustes() {
   // Sincronización por diffs (F2): verificación manual de novedades del servidor
   const [buscando, setBuscando] = useState(false);
   const [mensajeSync, setMensajeSync] = useState<string | null>(null);
+  const [mensajeApp, setMensajeApp] = useState<string | null>(null);
   const [ultimaVerif, setUltimaVerif] = useState<number | null>(null);
 
   useEffect(() => {
@@ -46,19 +48,27 @@ export function Ajustes() {
       else setMensajeSync(null); // "actualizada": el Sincronizador avisa y recarga
     };
     window.addEventListener("pn-verificado", alVerificar);
+    // Resultado de la comprobación manual de la APP (la ejecuta el Vigía
+    // de actualizaciones al recibir "pn-verificar-app"): sin novedades,
+    // la app está al día (si hay versión nueva, se muestra el diálogo)
+    const alComprobarApp = () => setMensajeApp(`App al día: tienes la última versión (v${VERSION_APP}).`);
+    window.addEventListener("pn-app-al-dia", alComprobarApp);
     return () => {
       clearTimeout(t);
       window.removeEventListener("online", sincronizar);
       window.removeEventListener("offline", sincronizar);
       window.removeEventListener("pn-verificado", alVerificar);
+      window.removeEventListener("pn-app-al-dia", alComprobarApp);
     };
   }, []);
 
-  /** Dispara la verificación manual de novedades (la ejecuta el Sincronizador). */
+  /** Dispara la verificación manual (base de datos + versión de la app). */
   const verificarNovedades = () => {
     setBuscando(true);
     setMensajeSync(null);
-    window.dispatchEvent(new CustomEvent("pn-verificar"));
+    setMensajeApp(null);
+    window.dispatchEvent(new CustomEvent("pn-verificar")); // datos (Sincronizador)
+    window.dispatchEvent(new CustomEvent("pn-verificar-app")); // app (Vigía)
     // Seguro: si el servidor no responde en 20 s, soltar el botón
     setTimeout(() => setBuscando(false), 20000);
   };
@@ -72,6 +82,7 @@ export function Ajustes() {
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Base de datos PRECONS III</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <Fila etiqueta="Versión de la base" valor={versionBase ? `v${versionBase}` : "—"} />
+          <Fila etiqueta="Versión de la app" valor={`v${VERSION_APP}`} />
           <Fila etiqueta="Renglones instalados" valor={conteos ? conteos.renglones.toLocaleString("es-CU") : "…"} />
           <Fila etiqueta="Sub grupos" valor={conteos ? conteos.subGrupos.toLocaleString("es-CU") : "…"} />
           <Fila etiqueta="Grupos" valor={conteos ? conteos.grupos.toLocaleString("es-CU") : "…"} />
@@ -91,12 +102,17 @@ export function Ajustes() {
           >
             {buscando ? "Buscando…" : "Buscar actualizaciones"}
           </button>
-          <p className="min-w-0 flex-1 text-xs text-[var(--pn-texto-suave)]">
-            {mensajeSync ??
-              (ultimaVerif
-                ? `Última verificación: ${haceRato(ultimaVerif)} · se comprueba sola al abrir con red`
-                : "La base se comprueba sola al abrir la app con red")}
-          </p>
+          <div className="min-w-0 flex-1 space-y-1 text-xs text-[var(--pn-texto-suave)]">
+            {mensajeSync && <p>{mensajeSync}</p>}
+            {mensajeApp && <p>{mensajeApp}</p>}
+            {!mensajeSync && !mensajeApp && (
+              <p>
+                {ultimaVerif
+                  ? `Última verificación: ${haceRato(ultimaVerif)} · se comprueba sola al abrir con red`
+                  : "La base y la app se comprueban solas al abrir con red"}
+              </p>
+            )}
+          </div>
         </div>
         <p className="mt-4 rounded-xl bg-[var(--pn-verde-100)]/70 p-3 text-xs leading-relaxed text-[var(--pn-verde-900)] dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
           Los datos se guardan una sola vez en tu dispositivo: después la app funciona sin internet.
@@ -134,7 +150,7 @@ export function Ajustes() {
       <section className="pn-glass mt-4 rounded-2xl p-5">
         <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--pn-texto-suave)]">Acerca de PreconsNav</h2>
         <p className="mt-2 text-sm">
-          PreconsNav v0.10.0 — proyecto de código abierto para los presupuestistas cubanos.
+          PreconsNav v{VERSION_APP} — proyecto de código abierto para los presupuestistas cubanos.
         </p>
         <p className="mt-1 text-xs text-[var(--pn-texto-suave)]">
           Desarrollado por Reidel Alcantara Castellano (orquestador) y GLM 5.3 (agente de desarrollo, z.ai).

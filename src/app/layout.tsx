@@ -6,6 +6,7 @@ import BarraSuperior from "@/components/barra-superior";
 import RegistroSW from "@/components/registro-sw";
 import Sincronizador from "@/components/sincronizador";
 import PuenteTelegram from "@/components/puente-telegram";
+import { VigiaActualizacion } from "@/components/dialogo-actualizacion";
 
 /** Metadatos de la PWA (nombre, colores, manifest). */
 export const metadata: Metadata = {
@@ -50,6 +51,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main>{children}</main>
           {/* Sincronización por diffs: verifica novedades cuando hay red (F2) */}
           <Sincronizador />
+          {/* Diálogo de nueva versión de la app (web y escritorio) */}
+          <VigiaActualizacion />
         </ProveedorBase>
       </body>
     </html>
