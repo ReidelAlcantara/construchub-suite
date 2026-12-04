@@ -859,3 +859,27 @@ credencial MÁS estrecha que un PAT, 100 % automatizable:
 - Sin ADR nuevo: la decisión (deploy key + GITHUB_TOKEN en vez de PAT
   dedicado) queda documentada aquí con su motivo (los PAT no se pueden
   crear por API).
+
+### 12.7 Ajustes durante el primer despliegue del pipeline (registro honesto)
+
+El primer ciclo v0.11.0 destapó dos cosas que ningún test local podía
+atrapar, ambas corregidas en la misma tanda:
+
+1. **GitHub NO dispara workflows en pushes hechos con deploy key** (limitación
+   documentada): el push de la rama entrega llegó perfecto, pero el workflow
+   "Publicar Release" no se disparó. Solución sin PAT: el workflow añadió
+   `schedule: */5 * * * *` + `workflow_dispatch`; el cron comprueba con un
+   `git ls-remote --exit-code` si quedó una entrega pendiente (job "pendiente"
+   de ~15 s) y solo entonces publica. El push sigue declarado por si GitHub
+   cambia la limitación (sería disparo instantáneo). Retraso práctico ≤5 min
+   tras una build de ~7 min — irrelevante para releases de escritorio.
+2. **`git checkout -B main` reemplaza el árbol de trabajo**: el paso del
+   manifiesto intentaba `cp latest.json` DESPUÉS de cambiar a main y el
+   archivo ya no existía. Resguardo en `$RUNNER_TEMP` antes del checkout.
+
+Resultado verificado: release v0.11.0 con las notas reales del CHANGELOG,
+instaladores (exe 3,0 MB / msi 3,8 MB) + SHA256SUMS, `latest.json` en main
+con `notes` y firma, rama entrega limpiada, y CERO PAT del orquestador en
+todo el flujo. La cadena de auto-actualización: los equipos con v0.10.0 ven
+la 0.11.0 con el diálogo nativo (el de esa versión); desde la 0.11.0 el
+diálogo es el nuevo, con las novedades y el progreso de descarga.

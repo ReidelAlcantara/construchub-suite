@@ -11,6 +11,12 @@
 # en CI. Si la publicación falla, se re-lanza "Release Escritorio" en el
 # repo principal (reconstruye y vuelve a empujar "entrega" — idempotente).
 #
+# DISPARO: GitHub NO dispara workflows en pushes hechos con deploy key
+# (limitación documentada), así que el cron comprueba cada 5 minutos si
+# quedó una entrega pendiente y la publica. El push se deja declarado
+# por si GitHub cambia esa limitación (disparo instantáneo), y también
+# se puede lanzar a mano (workflow_dispatch).
+#
 # Este archivo es la copia canónica: vive en el repo principal en
 # herramientas/ci/publicar-release.yml y se publica aquí con
 # herramientas/ci/publicar-workflow-releases.py.
@@ -20,6 +26,9 @@ name: Publicar Release
 on:
   push:
     branches: [entrega]
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
 
 concurrency:
   group: publicar-release
@@ -29,8 +38,29 @@ permissions:
   contents: write
 
 jobs:
+  # ¿Hay una entrega pendiente? (el cron corre cada 5 min; esto lo hace
+  # casi gratis: un ls-remote y nada más)
+  pendiente:
+    name: ¿Hay entrega pendiente?
+    runs-on: ubuntu-latest
+    outputs:
+      hay: ${{ steps.check.outputs.hay }}
+    steps:
+      - name: Comprobar la rama entrega
+        id: check
+        run: |
+          if git ls-remote --exit-code "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/entrega >/dev/null 2>&1; then
+            echo "hay=true" >> "$GITHUB_OUTPUT"
+            echo "Hay una entrega pendiente: a publicar."
+          else
+            echo "hay=false" >> "$GITHUB_OUTPUT"
+            echo "Sin entrega pendiente: nada que publicar."
+          fi
+
   publicar:
     name: Release + manifiesto del updater
+    needs: pendiente
+    if: needs.pendiente.outputs.hay == 'true'
     runs-on: ubuntu-latest
     steps:
       # 1) La entrega: instaladores, SHA256SUMS.txt, latest.json,
@@ -56,15 +86,17 @@ jobs:
 
       # 3) Manifiesto del auto-updater: main/actualizaciones/latest.json
       #    (el endpoint configurado en tauri.conf.json lo lee desde
-      #    raw.githubusercontent.com).
+      #    raw.githubusercontent.com). OJO: se resguarda latest.json ANTES
+      #    de cambiar de rama (el checkout reemplaza el árbol de trabajo).
       - name: Publicar el manifiesto del updater (main)
         run: |
           version="$(tr -d '\r\n' < version.txt)"
+          cp latest.json "$RUNNER_TEMP/latest.json"
           git config user.name "preconsnav-ci"
           git config user.email "actions@github.com"
           git checkout -B main origin/main
           mkdir -p actualizaciones
-          cp latest.json actualizaciones/latest.json
+          cp "$RUNNER_TEMP/latest.json" actualizaciones/latest.json
           git add actualizaciones/latest.json
           git commit -m "actualizaciones: latest.json v$version" || echo "sin cambios en el manifiesto"
           git push origin main
