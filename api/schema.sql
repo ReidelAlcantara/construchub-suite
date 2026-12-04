@@ -127,3 +127,15 @@ CREATE TABLE IF NOT EXISTS sync_log (
   device_id  TEXT,
   pushed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Añadidos v3 (2026-12-04, v1.2.1 — fix cola interminable al eliminar obras):
+-- el sync ahora es soft-delete. Los UNIQUE(obra_id, numero) impedirían borrar
+-- una obra y re-crear otra con el mismo nº de suplemento/certificación, así
+-- que se convierten en índices parciales que solo aplican a filas vivas.
+DROP INDEX IF EXISTS suplementos_obra_id_numero_key;
+DROP INDEX IF EXISTS certificaciones_obra_id_numero_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_supl_obra_numero_vivo ON suplementos (obra_id, numero) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cert_obra_numero_vivo ON certificaciones (obra_id, numero) WHERE deleted = 0;
+
+-- Resurrección imposible: una fila borrada con rev alta ya no puede ser
+-- sobrevivida por upserts rezagados de rev menor (protección LWW del push).

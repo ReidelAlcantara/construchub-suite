@@ -326,3 +326,48 @@ verifican orden, formato y que la primera entrada coincide con APP_VERSION.
 **Verificación E2E** (vite preview + agent-browser): aparece en primera
 visita, no reaparece al recargar, chip reabre, Escape cierra. 50/50 tests,
 typecheck y build verdes.
+
+---
+
+## Sesión 5 — 4 de diciembre de 2026 · Fix: cola de sync interminable al eliminar obra (v1.2.1)
+
+**Síntoma reportado**: al eliminar una obra quedaban 93 operaciones "enganchadas"
+en el diálogo de sincronización que nunca se quitaban.
+
+**Diagnóstico** (reproducido contra producción con curl/python):
+1. La cola se enviaba en orden de opId (uuid aleatorio) → el DELETE de la obra
+   llegaba al servidor ANTES que los upserts de sus partidas/líneas → los hijos
+   quedaban huérfanos → `violates foreign key constraint` en cada reintento.
+2. `refreshPending()` contaba TODAS las `failed` sin filtrar por `attempts < 5`:
+   las ops agotadas dejaban de enviarse pero seguían inflando el badge eternamente.
+3. Bug colateral descubierto: `lineas_cert` NO tiene columna `rev` y el check LWW
+   la consultaba igual → las líneas de certificación NUNCA sincronizaron.
+4. El delete del servidor era hard-DELETE → el borrado nunca se propagaba a
+   otros dispositivos vía pull.
+
+**Fixes** (cliente `src/sync/`):
+- `orden.ts` (nuevo): orden de la cola por jerarquía FK — deletes hijos→padres,
+  upserts padres→hijos. Testeado en `tests/orden-sync.test.ts` (7 tests).
+- `engine.ts`: push ordena con `ordenarOps`; purga ops `failed` con intentos
+  agotados (el badge solo cuenta reintentables); recupera ops trabadas en
+  `syncing` (app cerrada a mitad de push); al recibir una certificación
+  eliminada por pull, borra también sus líneas locales.
+- `Obras.tsx`: tras eliminar obra dispara `sincronizar()` inmediato.
+
+**Fixes** (servidor `api/sync/push.ts`):
+- Ordena las ops del lote con la misma jerarquía FK (doble defensa).
+- Idempotencia real: consulta sync_log ANTES de ejecutar (antes re-ejecutaba
+  el DELETE en cada reintento del mismo opId).
+- Delete = soft-delete (`deleted=1, rev+1`) → el pull propaga borrados a otros
+  dispositivos. `lineas_cert` (sin rev/deleted) se purga físicamente.
+- Upserts huérfanos (padre eliminado/inexistente) se descartan como `skipped`
+  en vez de fallar por FK para siempre — es lo que sana la cola del usuario.
+- No consulta `rev` para `lineaCert` (fix del bug 3).
+
+**Esquema** (`api/schema.sql` v3, aplicado en Neon via endpoint temporal):
+- UNIQUE(obra_id, numero) → índices parciales WHERE deleted=0 (permiten
+  borrar y re-crear el mismo número).
+
+**Sanidad de data**: las ~93 ops reales del usuario se limpiarán solas al
+abrir la app: 1 intento más con el servidor nuevo (que ahora descarta
+huérfanos) y la purga de agotadas se encarga del resto.

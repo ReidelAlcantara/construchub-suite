@@ -11,6 +11,7 @@
  */
 import { db, uuid } from '@/db'
 import type { SyncOp } from '@/shared/types'
+import { ordenarOps } from '@/sync/orden'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
@@ -43,8 +44,18 @@ export function subscribeSync(fn: Listener): () => void {
 }
 function emit() { for (const l of listeners) l({ ...status }) }
 
+/** Máximo de intentos por op; agotados, se purgan de la cola (no cuentan como pendientes) */
+export const MAX_INTENTOS = 5
+
 async function refreshPending() {
-  status.pending = await db.syncOps.where('status').anyOf('pending', 'failed').count()
+  // Purgar ops muertas (status failed con intentos agotados): nunca se reenvían
+  // y no deben inflar el badge de pendientes (bug: "N pendientes" eterno tras
+  // borrar una obra). Se cuentan solo las reintentables.
+  const fallidas = await db.syncOps.where('status').equals('failed').toArray()
+  const muertas = fallidas.filter((o) => o.attempts >= MAX_INTENTOS)
+  if (muertas.length) await db.syncOps.bulkDelete(muertas.map((o) => o.opId))
+  status.pending = await db.syncOps.where('status').anyOf('pending', 'failed')
+    .and((o) => o.attempts < MAX_INTENTOS).count()
   emit()
 }
 
@@ -85,15 +96,26 @@ async function ensureDevice(): Promise<{ deviceId: string; deviceName: string }>
 
 /** PUSH: envía la cola pendiente al servidor */
 export async function push(): Promise<{ applied: number; failed: number }> {
+  // Recuperar ops trabadas en 'syncing' (app cerrada a mitad de push):
+  // sin esto quedan invisibles para siempre — ni se envían ni cuentan como pendientes.
+  const trabadas = await db.syncOps.where('status').equals('syncing').toArray()
+  if (trabadas.length) {
+    await db.syncOps.bulkPut(trabadas.map((o) => ({ ...o, status: 'pending' as const })))
+  }
   const ops = await db.syncOps.where('status').anyOf('pending', 'failed')
-    .and((o) => o.attempts < 5)
+    .and((o) => o.attempts < MAX_INTENTOS)
     .limit(200)
     .toArray()
   if (!ops.length) return { applied: 0, failed: 0 }
   status.syncing = true; status.error = null; emit()
 
+  // Orden por jerarquía FK: deletes hijos→padres, upserts padres→hijos.
+  // Sin esto, el DELETE de una obra puede llegar antes que los upserts de sus
+  // partidas y estos fallan por FK para siempre (cola interminable).
+  const ordenadas = ordenarOps(ops)
+
   // marcar syncing
-  await db.syncOps.bulkPut(ops.map((o) => ({ ...o, status: 'syncing' as const })))
+  await db.syncOps.bulkPut(ordenadas.map((o) => ({ ...o, status: 'syncing' as const })))
 
   try {
     const { deviceId } = await ensureDevice()
@@ -101,7 +123,7 @@ export async function push(): Promise<{ applied: number; failed: number }> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ops: ops.map((o) => ({ opId: o.opId, entity: o.entity, entityId: o.entityId, action: o.action, data: o.data, deviceId })),
+        ops: ordenadas.map((o) => ({ opId: o.opId, entity: o.entity, entityId: o.entityId, action: o.action, data: o.data, deviceId })),
       }),
     })
     if (!res.ok) throw new Error(`push HTTP ${res.status}`)
@@ -109,7 +131,7 @@ export async function push(): Promise<{ applied: number; failed: number }> {
 
     await db.transaction('rw', db.syncOps, async () => {
       for (const r of json.results) {
-        const op = ops.find((o) => o.opId === r.opId)
+        const op = ordenadas.find((o) => o.opId === r.opId)
         if (!op) continue
         if (r.status === 'applied' || r.status === 'skipped') {
           await db.syncOps.delete(op.opId)
@@ -124,9 +146,9 @@ export async function push(): Promise<{ applied: number; failed: number }> {
     return { applied: json.results.filter((r) => r.status === 'applied').length, failed: json.results.filter((r) => r.status === 'error').length }
   } catch (e: any) {
     // red caída: devolver a pending
-    await db.syncOps.bulkPut(ops.map((o) => ({ ...o, status: 'pending' as const })))
+    await db.syncOps.bulkPut(ordenadas.map((o) => ({ ...o, status: 'pending' as const })))
     status.error = String(e?.message || e)
-    return { applied: 0, failed: ops.length }
+    return { applied: 0, failed: ordenadas.length }
   } finally {
     status.syncing = false
     await refreshPending()
@@ -168,7 +190,17 @@ export async function pull(): Promise<number> {
     const mergeLWW = async (table: any, rows: any[], map: Record<string, string>, keyName = 'id') => {
       for (const raw of rows) {
         const incoming = mapRow(raw, map)
-        if (incoming.deleted === 1) { await table.delete(incoming[keyName]); merged++; continue }
+        if (incoming.deleted === 1) {
+          await table.delete(incoming[keyName])
+          // si es una certificación eliminada, sus líneas sobran también
+          // (el servidor las borra en cascada; local las limpiamos aquí)
+          if (table === db.certificaciones) {
+            const lineas = await db.lineasCert.where('certificacionId').equals(incoming[keyName]).toArray()
+            await db.lineasCert.bulkDelete(lineas.map((l) => l.id))
+          }
+          merged++
+          continue
+        }
         const local = await table.get(incoming[keyName])
         if (!local || Number(incoming.rev) > Number(local.rev)) { await table.put(incoming); merged++ }
       }

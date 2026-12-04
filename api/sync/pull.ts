@@ -25,7 +25,7 @@ export default async function handler(req: any, res: any) {
       sql`SELECT * FROM partidas WHERE updated_at > ${sinceDate.toISOString()} LIMIT 5000`,
       sql`SELECT * FROM suplementos WHERE updated_at > ${sinceDate.toISOString()}`,
       sql`SELECT * FROM certificaciones WHERE updated_at > ${sinceDate.toISOString()}`,
-      sql`SELECT lc.* FROM lineas_cert lc JOIN certificaciones c ON c.id = lc.certificacion_id WHERE c.updated_at > ${sinceDate.toISOString()} LIMIT 20000`,
+      sql`SELECT lc.* FROM lineas_cert lc JOIN certificaciones c ON c.id = lc.certificacion_id WHERE c.updated_at > ${sinceDate.toISOString()} AND c.deleted = 0 LIMIT 20000`,
       sql`SELECT * FROM conceptos_normativa WHERE updated_at > ${sinceDate.toISOString()}`,
     ])
     return res.status(200).json({

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
 import { resumirObra } from '@/domain/motor'
 import { eliminarObra, editarObra } from '@/importador/orquestador'
-import { encolar } from '@/sync/engine'
+import { encolar, sincronizar } from '@/sync/engine'
 import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion } from '@/shared/types'
 import { money, moneyCompact, fecha, pct } from '@/format'
 import TopBar from '@/views/TopBar'
@@ -328,7 +328,7 @@ function BorrarObraModal({ obra, onClose, onDeleted }: { obra: Obra; onClose: ()
     setBusy(true)
     try {
       await eliminarObra(obra.id)
-      // encolar deletes para el sync
+      // encolar deletes para el sync — TODAS las entidades de la obra
       await encolar('obra', obra.id, 'delete', null)
       const parts = await db.partidas.where('obraId').equals(obra.id).toArray()
       for (const p of parts) await encolar('partida', p.id, 'delete', null)
@@ -340,6 +340,8 @@ function BorrarObraModal({ obra, onClose, onDeleted }: { obra: Obra; onClose: ()
       for (const l of lc) await encolar('lineaCert', l.id, 'delete', null)
       const cn = await db.conceptosNormativa.where('obraId').equals(obra.id).toArray()
       for (const c of cn) await encolar('conceptoNormativo', c.id, 'delete', null)
+      // disparar el push ya mismo: el usuario no debería ver la cola crecer
+      void sincronizar()
       onDeleted()
     } finally {
       setBusy(false)

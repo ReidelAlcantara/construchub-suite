@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.2.0'
+export const APP_VERSION = '1.2.1'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,22 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+  {
+    version: '1.2.1',
+    fecha: '2026-12-04',
+    titulo: 'Reparación de la sincronización al eliminar obras',
+    novedades: [
+      'Al eliminar una obra, la cola de sincronización ya no se queda trabada con operaciones pendientes para siempre.',
+      'Las operaciones dañadas se limpian solas: la app reintenta un máximo de 5 veces y depura las que ya no tienen remedio.',
+      'Ahora al eliminar una obra, la sincronización sale inmediatamente, sin esperar al ciclo de 60 segundos.',
+      'Las líneas de certificación por fin sincronizan entre dispositivos (tenían un error que las impedía).',
+    ],
+    detalles: [
+      'El borrado de una obra ahora llega al servidor ordenado: primero los hijos y luego la obra, evitando el error de integridad que dejaba 90+ operaciones reintentando sin fin.',
+      'Si una operación pierde su obra de origen (porque fue eliminada), el servidor la descarta limpiamente en lugar de fallar en cada intento.',
+      'El contador de pendientes del indicador de sincronización solo cuenta operaciones que de verdad se pueden reenviar.',
+    ],
+  },
   {
     version: '1.2.0',
     fecha: '2026-12-04',
