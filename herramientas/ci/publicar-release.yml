@@ -1,0 +1,74 @@
+# ═══════════════════════════════════════════════════════════════════
+# Publicar Release — PreconsNav (repo público de releases)
+# Publica lo que el CI del repo principal entrega en la rama "entrega":
+#   1. GitHub Release vX con los instaladores (.exe/.msi) y checksums.
+#   2. actualizaciones/latest.json en main — el manifiesto que lee el
+#      auto-updater de la app (con las notas de la versión).
+#
+# Seguridad: el push de "entrega" llega desde el repo principal con una
+# DEPLOY KEY dedicada (secret DEPLOY_KEY_RELEASES allí), y este workflow
+# usa SOLO el GITHUB_TOKEN de este repo: ningún PAT del orquestador vive
+# en CI. Si la publicación falla, se re-lanza "Release Escritorio" en el
+# repo principal (reconstruye y vuelve a empujar "entrega" — idempotente).
+#
+# Este archivo es la copia canónica: vive en el repo principal en
+# herramientas/ci/publicar-release.yml y se publica aquí con
+# herramientas/ci/publicar-workflow-releases.py.
+# ═══════════════════════════════════════════════════════════════════
+name: Publicar Release
+
+on:
+  push:
+    branches: [entrega]
+
+concurrency:
+  group: publicar-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    name: Release + manifiesto del updater
+    runs-on: ubuntu-latest
+    steps:
+      # 1) La entrega: instaladores, SHA256SUMS.txt, latest.json,
+      #    notas.txt y version.txt en la raíz de la rama "entrega".
+      #    Se trae también main para publicar el manifiesto.
+      - name: Checkout de la entrega
+        uses: actions/checkout@v4
+        with:
+          ref: entrega
+          fetch-depth: 0
+
+      # 2) Crear la release (idempotente) y subir los artefactos
+      - name: Crear la release y subir artefactos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '\r\n' < version.txt)"
+          tag="v$version"
+          gh release view "$tag" >/dev/null 2>&1 || \
+            gh release create "$tag" --title "PreconsNav $tag" --notes-file notas.txt
+          gh release upload "$tag" PreconsNav_* SHA256SUMS.txt --clobber
+          echo "✓ Release publicada: https://github.com/${GITHUB_REPOSITORY}/releases/tag/$tag"
+
+      # 3) Manifiesto del auto-updater: main/actualizaciones/latest.json
+      #    (el endpoint configurado en tauri.conf.json lo lee desde
+      #    raw.githubusercontent.com).
+      - name: Publicar el manifiesto del updater (main)
+        run: |
+          version="$(tr -d '\r\n' < version.txt)"
+          git config user.name "preconsnav-ci"
+          git config user.email "actions@github.com"
+          git checkout -B main origin/main
+          mkdir -p actualizaciones
+          cp latest.json actualizaciones/latest.json
+          git add actualizaciones/latest.json
+          git commit -m "actualizaciones: latest.json v$version" || echo "sin cambios en el manifiesto"
+          git push origin main
+
+      # 4) Limpiar la rama de entrega (deja lista, limpia)
+      - name: Limpiar la rama de entrega
+        run: git push origin --delete entrega
