@@ -64,10 +64,15 @@ export default function BarraSuperior() {
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
         {/* Marca */}
         <Link href="/" className="flex min-w-0 shrink items-center gap-2 font-extrabold tracking-tight">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] text-base text-white shadow-sm ring-1 ring-white/20">
+          <span className="pn-anillo flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] text-base text-white">
             🏗️
           </span>
-          <span className="hidden xs:inline sm:inline">Precons<span className="-ml-1.5 bg-gradient-to-r from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] bg-clip-text text-transparent dark:from-emerald-400 dark:to-emerald-600">Nav</span></span>
+          <span className="hidden sm:inline">
+            Precons
+            <span className="bg-gradient-to-r from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] bg-clip-text text-transparent dark:from-emerald-400 dark:to-emerald-600">
+              Nav
+            </span>
+          </span>
         </Link>
 
         {/* Navegación principal (escritorio) */}
@@ -119,7 +124,7 @@ function Enlace({
       href={href}
       className={`shrink-0 rounded-xl px-2 py-1.5 transition sm:px-3 ${
         activo
-          ? "bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] font-bold text-white shadow-sm"
+          ? "pn-neon-suave bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-800)] font-bold text-white shadow-sm"
           : "text-[var(--pn-texto-suave)] hover:bg-[var(--pn-superficie-2)] hover:text-[var(--pn-texto)]"
       } ${icono ? "text-base" : ""}`}
     >

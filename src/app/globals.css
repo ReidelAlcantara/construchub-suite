@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
    PreconsNav — Estilos globales (Tailwind CSS 4, config en CSS)
-   Sistema de diseño "obra premium": verde construcción + ámbar,
-   superficies glass, gradientes profundos y modo oscuro de verdad.
+   Sistema de diseño "obra premium · ultrapremium": verde construcción
+   + ámbar, vidrio real (glassmorphism con capa ambiental que desenfocar),
+   acentos neón y modo oscuro profundo.
    ═══════════════════════════════════════════════════════════════════ */
 @import "tailwindcss";
 
@@ -31,7 +32,7 @@
      los pocos casos que lo necesiten. Así el contraste es correcto
      por construcción en ambos modos. */
   --pn-fondo: var(--pn-gris-50);
-  --pn-fondo-2: #ecf2ec;              /* fondo con matiz verde sutil */
+  --pn-fondo-2: #eef4ec;              /* fondo con matiz verde sutil */
   --pn-superficie: var(--pn-blanco);
   --pn-superficie-2: var(--pn-gris-50); /* superficie secundaria (chips, hover) */
   --pn-superficie-3: var(--pn-gris-100); /* chips de código, kbd */
@@ -46,60 +47,103 @@
   --pn-codigo-fondo: #e7f0e9;
   --pn-codigo-texto: #14532d;
   /* Superficie glass */
-  --pn-glass: rgba(255, 255, 255, 0.78);
-  --pn-glass-borde: rgba(255, 255, 255, 0.65);
-  /* Sombra de tarjeta */
+  --pn-glass: rgba(255, 255, 255, 0.72);
+  --pn-glass-borde: rgba(255, 255, 255, 0.68);
+  --pn-glass-brillo: rgba(255, 255, 255, 0.6); /* filo de luz superior del vidrio */
+  /* Sombras de tarjeta */
   --pn-sombra: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -8px rgba(15, 23, 42, 0.12);
   --pn-sombra-alta: 0 2px 4px rgba(15, 23, 42, 0.06), 0 16px 40px -12px rgba(15, 23, 42, 0.22);
+
+  /* Capa ambiental (aurora) que el vidrio desenfoca: sin algo detrás,
+     el glassmorphism es invisible. Alfa por modo. */
+  --pn-aurora-1: rgba(34, 197, 94, 0.17);
+  --pn-aurora-2: rgba(202, 138, 4, 0.13);
+  --pn-aurora-3: rgba(5, 150, 105, 0.11);
+  --pn-aurora-4: rgba(13, 148, 136, 0.07);
+  /* Retícula de obra (blueprint) */
+  --pn-rejilla: rgba(22, 101, 52, 0.055);
 }
 
 /* Modo oscuro: activado por la clase .dark en <html> (preferencia del usuario) */
 .dark {
-  --pn-fondo: #0b1220;
-  --pn-fondo-2: #0e1628;
-  --pn-superficie: #131c2e;
-  --pn-superficie-2: #18233a;
-  --pn-superficie-3: #1f2c46;
+  --pn-fondo: #0a101f;
+  --pn-fondo-2: #0c1424;
+  --pn-superficie: #111a2e;
+  --pn-superficie-2: #16213a;
+  --pn-superficie-3: #1d2b47;
   --pn-texto: #edf2f7;
   --pn-texto-suave: #8ea0b5;
-  --pn-borde: #273349;
-  --pn-borde-suave: #1e2a40;
+  --pn-borde: #26334c;
+  --pn-borde-suave: #1d2942;
 
   --pn-acento-texto: #4ade80;
-  --pn-codigo-fondo: #1d3a2a;
+  --pn-codigo-fondo: #17381f;
   --pn-codigo-texto: #86efac;
-  --pn-glass: rgba(19, 28, 46, 0.72);
-  --pn-glass-borde: rgba(148, 163, 184, 0.14);
-  --pn-sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
-  --pn-sombra-alta: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 40px -12px rgba(0, 0, 0, 0.65);
+  --pn-glass: rgba(15, 24, 43, 0.68);
+  --pn-glass-borde: rgba(148, 200, 180, 0.16);
+  --pn-glass-brillo: rgba(255, 255, 255, 0.07);
+  --pn-sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+  --pn-sombra-alta: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+
+  /* Aurora más viva en oscuro: aquí el neón brilla de verdad */
+  --pn-aurora-1: rgba(34, 197, 94, 0.2);
+  --pn-aurora-2: rgba(217, 119, 6, 0.13);
+  --pn-aurora-3: rgba(16, 185, 129, 0.15);
+  --pn-aurora-4: rgba(45, 212, 191, 0.09);
+  --pn-rejilla: rgba(52, 211, 153, 0.06);
 }
 
 /* ── Base ── */
+html {
+  background: var(--pn-fondo); /* evita el destello blanco en el overscroll */
+}
 body {
   color: var(--pn-texto);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background:
-    radial-gradient(1100px 480px at 85% -10%, rgba(22, 163, 74, 0.07), transparent 60%),
-    radial-gradient(900px 420px at -10% 0%, rgba(202, 138, 4, 0.06), transparent 55%),
-    linear-gradient(180deg, var(--pn-fondo-2) 0%, var(--pn-fondo) 320px);
-  background-attachment: fixed;
+  background: var(--pn-fondo);
   min-height: 100dvh;
 }
-.dark body {
+
+/* ── Capa ambiental fija (aurora): es lo que el vidrio desenfoca ──
+   Tres halos verdes/ámbar que respiran lentamente. Va sobre z-index:-2
+   para quedar detrás de todo el contenido y de la retícula. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -14%;
+  z-index: -2;
   background:
-    radial-gradient(1100px 480px at 85% -10%, rgba(34, 197, 94, 0.06), transparent 60%),
-    radial-gradient(900px 420px at -10% 0%, rgba(161, 129, 8, 0.05), transparent 55%),
-    linear-gradient(180deg, var(--pn-fondo-2) 0%, var(--pn-fondo) 320px);
-  background-attachment: fixed;
+    radial-gradient(38rem 24rem at 10% -8%, var(--pn-aurora-1), transparent 62%),
+    radial-gradient(34rem 22rem at 94% 2%, var(--pn-aurora-2), transparent 58%),
+    radial-gradient(46rem 30rem at 50% 110%, var(--pn-aurora-3), transparent 62%),
+    radial-gradient(30rem 20rem at 80% 60%, var(--pn-aurora-4), transparent 60%);
+  animation: pn-deriva 34s ease-in-out infinite alternate;
+  pointer-events: none;
+  will-change: transform;
 }
 
-/* ── Utilidades glass (premium) ── */
+/* ── Retícula de obra (blueprint) muy sutil, desvanecida hacia abajo ── */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--pn-rejilla) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pn-rejilla) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: radial-gradient(ellipse 95% 70% at 50% 0%, black 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 95% 70% at 50% 0%, black 35%, transparent 100%);
+  pointer-events: none;
+}
+
+/* ── Utilidades glass (vidrio de verdad: desenfoque + filo de luz) ── */
 .pn-glass {
   background: var(--pn-glass);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
   border: 1px solid var(--pn-glass-borde);
-  box-shadow: var(--pn-sombra);
+  box-shadow: var(--pn-sombra), inset 0 1px 0 var(--pn-glass-brillo);
 }
 .pn-sombra {
   box-shadow: var(--pn-sombra);
@@ -108,7 +152,43 @@ body {
   box-shadow: var(--pn-sombra-alta);
 }
 
-/* Borde superior degradado "línea de obra" para tarjetas destacadas */
+/* ── Neón: acentos con brillo ──
+   Uso: botones principales (pn-neon), chips/estados activos (pn-neon-suave),
+   texto destacado (pn-brillo) y la marca (pn-anillo). */
+.pn-neon {
+  box-shadow:
+    0 0 0 1px rgba(34, 197, 94, 0.22),
+    0 6px 20px -6px rgba(22, 163, 74, 0.5),
+    0 0 30px -10px rgba(34, 197, 94, 0.45);
+  transition: box-shadow 0.25s ease, filter 0.25s ease, transform 0.25s ease;
+}
+.pn-neon:hover {
+  box-shadow:
+    0 0 0 1px rgba(34, 197, 94, 0.3),
+    0 8px 26px -6px rgba(22, 163, 74, 0.65),
+    0 0 42px -8px rgba(34, 197, 94, 0.6);
+  filter: saturate(1.08) brightness(1.05);
+}
+.pn-neon:active {
+  filter: saturate(1) brightness(0.98);
+}
+.pn-neon-suave {
+  box-shadow:
+    0 0 0 1px rgba(34, 197, 94, 0.16),
+    0 0 18px -6px rgba(34, 197, 94, 0.38);
+}
+.pn-brillo {
+  text-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+}
+.pn-anillo {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 4px 18px -4px rgba(22, 163, 74, 0.55),
+    0 0 26px -8px rgba(34, 197, 94, 0.5);
+}
+
+/* Borde superior degradado "línea de obra" para tarjetas destacadas.
+   Ahora con brillo neón propio. */
 .pn-borde-top {
   position: relative;
 }
@@ -119,14 +199,16 @@ body {
   height: 3px;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--pn-verde-600), #22c55e 45%, var(--pn-acento) 110%);
-  opacity: 0.9;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.55);
+  opacity: 0.95;
 }
 
-/* Foco visible y consistente (accesibilidad) */
+/* Foco visible y consistente (accesibilidad) con halo */
 :focus-visible {
   outline: 2px solid var(--pn-verde-600);
   outline-offset: 2px;
   border-radius: 4px;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
 }
 
 /* ── Animaciones de la pantalla de bienvenida ── */
@@ -148,6 +230,11 @@ body {
 @keyframes pn-entrar {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* La aurora respira: deriva lentamente (solo transform: GPU) */
+@keyframes pn-deriva {
+  from { transform: translate3d(-1.2%, -1%, 0) scale(1); }
+  to { transform: translate3d(1.2%, 1.4%, 0) scale(1.07); }
 }
 
 /* Aparición escalonada de elementos */
@@ -180,23 +267,27 @@ body {
   animation: pn-entrar 0.4s cubic-bezier(0.2, 0.6, 0.25, 1) both;
 }
 
-/* Respeto del modo "reducir movimiento" (accesibilidad) */
+/* Respeto del modo "reducir movimiento" (accesibilidad):
+   se apagan también la deriva de la aurora y el latido */
 @media (prefers-reduced-motion: reduce) {
   .pn-animar, .pn-rotor, .pn-progreso, .pn-latido, .pn-entrar {
     animation: none;
     opacity: 1;
   }
+  body::before {
+    animation: none;
+  }
 }
 
-/* ── Scrollbars discretos (estética de app, no de documento web) ── */
+/* ── Scrollbars discretos con matiz de marca ── */
 .pn-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
 .pn-scroll::-webkit-scrollbar-thumb {
-  background: var(--pn-borde);
+  background: linear-gradient(var(--pn-verde-600), var(--pn-verde-800));
   border-radius: 8px;
 }
-.pn-scroll::-webkit-scrollbar-thumb:hover { background: var(--pn-texto-suave); }
+.pn-scroll::-webkit-scrollbar-thumb:hover { filter: brightness(1.2); }
 .pn-scroll::-webkit-scrollbar-track { background: transparent; }
-.pn-scroll { scrollbar-width: thin; scrollbar-color: var(--pn-borde) transparent; }
+.pn-scroll { scrollbar-width: thin; scrollbar-color: rgba(22, 163, 74, 0.55) transparent; }
 
 /* ── Marca de agua sutil con el código en las filas ── */
 .pn-codigo {
@@ -212,15 +303,15 @@ body {
 
 /* Selección de texto con la marca */
 ::selection {
-  background: rgba(34, 197, 94, 0.25);
+  background: rgba(34, 197, 94, 0.28);
 }
 
 /* ── Mini App de Telegram (F4): html[data-tg="1"] lo marca <PuenteTelegram/> ──
-   El tema lo manda Telegram → ocultar el interruptor propio (reusa 'pn-tema').
-   Respetar el notch/área segura y evitar el rebote de scroll del WebView. */
-html[data-tg="1"] .pn-interruptor-tema {
-  display: none;
-}
+   El interruptor de tema SIGUE visible también dentro de Telegram (decisión
+   del orquestador: control manual por encima del tema del cliente): al
+   pulsarlo se aplica igual (localStorage 'pn-tema'); el tema de Telegram solo
+   se impone cuando el propio usuario lo cambia en Telegram.
+   Aquí queda el respeto del notch/área segura y el fin del rebote de scroll. */
 html[data-tg="1"] body {
   padding-top: env(safe-area-inset-top, 0);
   overscroll-behavior-y: none;

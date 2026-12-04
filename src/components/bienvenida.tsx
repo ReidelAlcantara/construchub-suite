@@ -30,11 +30,14 @@ export function Bienvenida() {
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center px-6 py-10 text-center">
-      {/* Marca con latido suave */}
-      <div className="pn-animar pn-sombra-alta relative mb-4 flex h-20 w-20 items-center justify-center rounded-[1.4rem] bg-gradient-to-br from-[var(--pn-verde-600)] via-[var(--pn-verde-700)] to-[var(--pn-verde-900)] text-4xl text-white ring-1 ring-white/20">
-        <span className="pn-latido">🏗️</span>
-        {/* reflejo de luz */}
-        <span className="pointer-events-none absolute inset-0 rounded-[1.4rem] bg-gradient-to-b from-white/25 to-transparent" />
+      {/* Marca con latido suave + halo neón */}
+      <div className="pn-animar relative mb-4">
+        <span className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-emerald-500/20 blur-2xl dark:bg-emerald-500/25" />
+        <div className="pn-anillo relative flex h-20 w-20 items-center justify-center rounded-[1.4rem] bg-gradient-to-br from-[var(--pn-verde-600)] via-[var(--pn-verde-700)] to-[var(--pn-verde-900)] text-4xl text-white">
+          <span className="pn-latido">🏗️</span>
+          {/* reflejo de luz */}
+          <span className="pointer-events-none absolute inset-0 rounded-[1.4rem] bg-gradient-to-b from-white/25 to-transparent" />
+        </div>
       </div>
 
       <h1 className="pn-animar pn-animar-1 text-4xl font-extrabold tracking-tight">
@@ -92,7 +95,7 @@ export function Bienvenida() {
           {/* Acceso principal */}
           <Link
             href="/navegar"
-            className="pn-animar pn-animar-4 pn-sombra-alta group mt-8 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-900)] px-10 py-4 text-lg font-bold text-white ring-1 ring-white/20 transition hover:scale-[1.02] hover:shadow-xl active:scale-[0.99]"
+            className="pn-neon pn-animar pn-animar-4 pn-sombra-alta group mt-8 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-900)] px-10 py-4 text-lg font-bold text-white ring-1 ring-white/20 transition hover:scale-[1.02] hover:shadow-xl active:scale-[0.99]"
           >
             Comenzar a navegar
             <span className="transition-transform group-hover:translate-x-1">→</span>
@@ -113,7 +116,7 @@ function TarjetaDato({ valor, etiqueta, icono }: { valor: string; etiqueta: stri
   return (
     <div className="pn-glass pn-entrar relative overflow-hidden rounded-2xl p-3 text-left">
       <span className="absolute -right-1 -top-1 select-none text-2xl opacity-15">{icono}</span>
-      <div className="bg-gradient-to-b from-[var(--pn-acento-texto)] to-[var(--pn-verde-700)] bg-clip-text text-xl font-extrabold text-transparent dark:to-emerald-500">
+      <div className="bg-gradient-to-b from-[var(--pn-acento-texto)] to-[var(--pn-verde-700)] bg-clip-text text-xl font-extrabold text-transparent pn-brillo dark:to-emerald-500">
         {valor}
       </div>
       <div className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-[var(--pn-texto-suave)]">
