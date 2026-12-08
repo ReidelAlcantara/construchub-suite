@@ -135,3 +135,36 @@ presupuesto VIGENTE (techo = contrato + todos los suplementos vivos). Los
 cambios suben rev+1 y se propagan por el sync normal. Es la materialización
 de la regla «certificación presentada antes del suplemento se verifica
 contra él aunque haya llegado después».
+
+## Anexo (Sesión 7, v1.4.0): exportación, alertas al límite y gráficos
+
+**Exportación de la hoja de resumen** (`src/domain/exportar.ts`): workbook
+SheetJS con 5 hojas (Resumen/Saldos/Alertas/Certificaciones/Normativa;
+Normativa solo si hay conceptos importados). Los constructores `aoa*` son
+funciones puras testeables en Node; solo `exportarObraExcel` toca el
+navegador (XLSX.writeFile → descarga). Formatos de celda z: moneda,
+cantidades y %; autofiltro en Saldos; nombre de archivo
+«Hoja de resumen - Obra - fecha.xlsx» (saneado para Windows).
+
+**Reporte imprimible** (`src/views/ReporteImprimible.tsx`, ruta
+`#/obras/:id/reporte`): tema papel `.reporte-hoja` con `.rep-*`. La regla
+`@media print` (index.css) oculta `.no-print` y elimina el fondo glass; el
+usuario imprime en papel o «Guardar como PDF» desde el diálogo de impresión
+del navegador. Tablas anchas envueltas en `overflow-x:auto` (móvil 375px
+verificado). Alternativa evaluada y descartada: librerías de PDF (jsPDF) —
+mayor peso (ya 926 KB de bundle) y el pipeline nativo del navegador es
+suficiente y dependencia-cero.
+
+**Alertas al límite del techo**: `UMBRAL_AL_LIMITE_PCT = 90` en el motor;
+`detectarCercaDeTecho` (≥90% con certificado > 0, sin exceder, orden por %
+desc), `estadoActividad` (Excedida/Al límite/Saldo) y `resumirAlertas`
+(excedidas + alLimite + pendienteAlLimiteCUP). Se muestran en: banner del
+Resumen (ámbar, desplegable), badge y filtro «Solo al límite» en Partidas
+(sustituye al antiguo «Al tope» ≥95), KPI y tabla en Estadísticas, y la hoja
+«Alertas» del Excel (excedidas arriba, al límite abajo).
+
+**Gráfico de evolución** (`GraficoEvolucion` en ObraDetalle): SVG sin
+dependencias — barras por certificación (gradiente sky) + línea punteada
+ámbar del certificado acumulado sobre escala común, guías de eje con formato
+compacto (k/M), tooltips nativos por barra y punto. ViewBox 720×240
+responsivo con scroll horizontal en móvil.

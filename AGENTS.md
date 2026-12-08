@@ -20,7 +20,7 @@ suplementados), reportando cuántas actividades se exceden y por qué valor (CUP
 | Sincronización | Cola de ops en Dexie + API serverless en Vercel (`api/sync/*`) + **Neon Postgres** |
 | Parser Excel | SheetJS (`xlsx`) — parser PRECONS III propio en `src/importador/parser.ts` |
 | PWA | `public/manifest.webmanifest` + `public/sw.js` (cache-first shell) |
-| Tests | Vitest (`tests/`) — **72 tests con los Excel reales del usuario** |
+| Tests | Vitest (`tests/`) — **86 tests con los Excel reales del usuario** |
 | CI/CD | GitHub Actions (`.github/workflows/ci.yml`, `cd-deploy.yml`) → Vercel |
 
 ## 3. Reglas de dominio (la biblia del negocio)
@@ -57,13 +57,15 @@ src/
   db.ts                  # Esquema Dexie (IndexedDB) + uuid helpers
   format.ts              # Formateadores es-CU (money, qty, pct, fecha)
   router.ts              # Router hash minimalista (#/obras/:id/:tab, #/config)
-  domain/motor.ts        # Saldos, excesos, resúmenes (LÓGICA PURA, testeada)
+  domain/motor.ts        # Saldos, excesos, resúmenes, alertas al límite ≥90% (LÓGICA PURA, testeada)
   domain/catalogo.ts     # Catálogo de configuración (listas desplegables)
+  domain/exportar.ts     # Exportación de la hoja de resumen a Excel (5 hojas, SheetJS)
   importador/parser.ts   # Parser inteligente Excel PRECONS III (fuzzy + detección tipo)
   importador/orquestador.ts  # Aplica parseos a Dexie + matching + reanálisis retro
   sync/engine.ts         # Cola de sincronización offline-first (push/pull LWW)
   views/                 # UI glass: Splash, Obras, ObraNueva, ObraDetalle, Importar,
-                         #   Configuracion (catálogos), TopBar, NovedadesDialog
+                         #   Configuracion (catálogos), ReporteImprimible (hoja de
+                         #   resumen para PDF/papel), TopBar, NovedadesDialog
   App.tsx / main.tsx / index.css
 api/
   schema.sql             # Esquema PostgreSQL (Neon)
@@ -72,6 +74,7 @@ api/
 tests/
   parser.test.ts         # Tests contra los Excel REALES del usuario (+ detección tipo)
   motor.test.ts          # Saldos/excesos/resúmenes + verificación retroactiva
+  alertas-export.test.ts # Alertas al límite ≥90% + exportación Excel (86 tests en total)
   changelog.test.ts      # Consistencia de versiones
   orden-sync.test.ts     # Orden FK de la cola de sync
   fixtures/              # Copias de los Excel reales (contrato, supl 1-2, certs, tabla)

@@ -151,6 +151,58 @@ export function calcularSaldos(
   return saldos
 }
 
+/* ------------------------------------------------------------------ */
+/* v1.4.0: actividades cerca del techo (alerta temprana)                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Umbral (% de ejecución) a partir del cual una actividad se considera
+ * «al límite del techo». Lo elige el inversionista como alerta temprana:
+ * con ≥90% ejecutado conviene revisar el contrato antes de la próxima
+ * certificación (solicitar suplemento o frenar esa actividad).
+ */
+export const UMBRAL_AL_LIMITE_PCT = 90
+
+/**
+ * Actividades CERCA DEL TECHO pero NO excedidas: ejecución ≥ umbral%
+ * (90% por defecto) sin superar el 100%. Las excedidas van aparte (ya
+ * se reportan en rojo); esta lista es la alerta temprana del inversionista.
+ * Orden: mayor % de ejecución primero.
+ */
+export function detectarCercaDeTecho(saldos: SaldoPartida[], umbral: number = UMBRAL_AL_LIMITE_PCT): SaldoPartida[] {
+  return saldos
+    .filter((s) => !s.excedida && s.certificadoAcumulado > 0 && s.pctEjecutado >= umbral)
+    .sort((a, b) => b.pctEjecutado - a.pctEjecutado || b.importeSaldo - a.importeSaldo)
+}
+
+/** Estado legible de una actividad para tablas y exportaciones */
+export function estadoActividad(s: SaldoPartida): 'Excedida' | 'Al límite' | 'Saldo' {
+  if (s.excedida) return 'Excedida'
+  if (s.pctEjecutado >= UMBRAL_AL_LIMITE_PCT && s.certificadoAcumulado > 0) return 'Al límite'
+  return 'Saldo'
+}
+
+/**
+ * RESUMEN de saldos + alertas para el reporte ejecutivo (exportar/imprimir).
+ * Concentra lo que el inversionista mira primero: excesos y al límite.
+ */
+export interface ResumenAlertas {
+  excedidas: SaldoPartida[]
+  alLimite: SaldoPartida[]
+  /** Valor pendiente en las actividades al límite (lo que queda por certificar ahí) */
+  pendienteAlLimiteCUP: number
+}
+
+export function resumirAlertas(saldos: SaldoPartida[]): ResumenAlertas {
+  const excedidas = saldos.filter((s) => s.excedida)
+  const alLimite = detectarCercaDeTecho(saldos)
+  return {
+    excedidas,
+    alLimite,
+    pendienteAlLimiteCUP: alLimite.reduce((a, s) => a + Math.max(0, s.importeSaldo), 0),
+  }
+}
+
 /**
  * ANÁLISIS DE EXCESOS de una certificación candidata contra el presupuesto.
  *

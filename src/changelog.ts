@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.3.0'
+export const APP_VERSION = '1.4.0'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,23 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+  {
+    version: '1.4.0',
+    fecha: '2026-12-08',
+    titulo: 'Exportación de la hoja de resumen, alertas al límite y gráficos',
+    novedades: [
+      'Exporta la hoja de resumen de la obra en Excel (5 hojas: resumen, saldos, alertas, certificaciones y normativa) desde el botón «Exportar Excel».',
+      'Nueva «Hoja de resumen» imprimible en papel o PDF: pulsa «Imprimir / PDF» y elige «Guardar como PDF».',
+      'Alerta temprana: la app marca en ámbar las actividades al límite del techo (≥90% ejecutado sin exceder) en el resumen, las partidas y las estadísticas.',
+      'Estadísticas con gráfico nuevo: barras por certificación y línea de certificado acumulado, además de tabla con las actividades al límite.',
+      'Las tablas de partidas ganan el filtro «Solo al límite» y el estado «Al límite» alineado al umbral del 90%.',
+    ],
+    detalles: [
+      'El Excel exporta cifras y cantidades con formato (moneda #.##0,00, cantidades y porcentajes) y autofiltro en la hoja de saldos; el nombre del archivo es «Hoja de resumen - Obra - fecha.xlsx».',
+      'La vista imprimible usa tema papel y al imprimir se ocultan los botones: solo queda el informe (datos, presupuesto, control de techos, saldos, certificaciones y normativa con sus totales).',
+      'El umbral «al límite» es 90% de ejecución con volumen certificado > 0; las excedidas siguen reportándose aparte en rojo.',
+    ],
+  },
   {
     version: '1.3.0',
     fecha: '2026-12-08',

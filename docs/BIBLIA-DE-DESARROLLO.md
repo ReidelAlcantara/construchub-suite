@@ -459,3 +459,61 @@ temporal `api/migrar-v4.ts` (eliminado en el commit siguiente, patrón v3).
 - Bundle servido `index-DSMl0lbw.js` idéntico al build local; contiene
   `1.3.0` y el módulo de Configuración.
 - CI #15 y CD #15 en verde (commit `022bad6`): main desplegado completo.
+
+---
+
+## Sesión 7 — 8 de diciembre de 2026 · Exportación, alertas al límite y gráficos (v1.4.0)
+
+**Pedido del propietario** (tercera ronda de pulido):
+1. Exportar la hoja de resumen a Excel/PDF para imprimir.
+2. Alertas de actividades cerca del techo (ej. >90%).
+3. Gráficos de barras en Estadísticas.
+
+### Función 1 — Exportación de la hoja de resumen
+
+- **Excel** (`src/domain/exportar.ts`): workbook SheetJS con 5 hojas —
+  Resumen (datos de obra + presupuesto + certificaciones + control),
+  Saldos (una fila por actividad + TOTAL con %), Alertas (excedidas +
+  al límite), Certificaciones (filas + TOTAL) y Normativa (solo si hay
+  conceptos). Formatos de celda (moneda/cantidades/%), autofiltro en
+  Saldos, nombre «Hoja de resumen - Obra - fecha.xlsx». Los constructores
+  `aoa*` son funciones puras testeables; solo `exportarObraExcel` toca
+  el navegador. Botón «Exportar Excel» en la cabecera de la obra.
+- **PDF/papel** (`src/views/ReporteImprimible.tsx`, ruta `#/obras/:id/reporte`):
+  tema papel `.reporte-hoja` con 5 bloques (presupuesto, control de techos,
+  saldos completos, certificaciones, normativa) y totales. `@media print`
+  oculta la toolbar (`.no-print`) y limpia el fondo glass. Verificado con
+  el pipeline real de impresión de Chromium (PDF sin toolbar, contenido
+  completo) y a 375px (tablas envueltas en overflow-x).
+
+### Función 2 — Alertas al límite del techo (≥90%)
+
+- Motor: `UMBRAL_AL_LIMITE_PCT=90`, `detectarCercaDeTecho` (≥90% con
+  certificado>0, sin exceder), `estadoActividad` (Excedida/Al límite/Saldo)
+  y `resumirAlertas` (excedidas + alLimite + pendienteAlLimiteCUP).
+- UI: banner ámbar desplegable en Resumen; badge «Al límite» y filtro
+  «Solo al límite» en Partidas (el antiguo «Al tope» ≥95 se alineó a 90);
+  KPI + tabla dedicada en Estadísticas; hoja «Alertas» en el Excel y
+  bloque «Control de techos» en el reporte imprimible.
+
+### Función 3 — Gráfico de evolución en Estadísticas
+
+- `GraficoEvolucion`: SVG sin dependencias (viewBox 720×240) — barras por
+  certificación (gradiente sky, tooltips con valor y acumulado) + línea
+  punteada ámbar del certificado acumulado, guías de eje compactas (k/M),
+  escala común barra/línea. Reemplaza el bloque de barras div-based.
+
+### Verificación
+
+- 86/86 tests (14 nuevos en `tests/alertas-export.test.ts`: 6 de motor
+  sobre 5 actividades con 95/89/120/100/0% + 8 de exportación).
+  Typecheck y build verdes.
+- **E2E con agent-browser** sobre `vite preview` + fixtures reales:
+  registro de obra → diálogo de novedades v1.4.0 aparece y cierra →
+  importar contrato (331 partidas) → importar Certificación 1 real
+  (35 actividades excedidas detectadas) → banner «5 actividades al
+  límite» con tabla desplegable → Estadísticas con SVG y sección al
+  límite → reporte imprimible → **descarga real del Excel verificada**
+  (4 hojas, cifras exactas 25,274,545.57 / 11,029,261.08, 6 excedidas
+  + 5 al límite, 93 actividades + TOTAL) → PDF de Chromium sin toolbar
+  → 375px sin overflow. Consola sin errores.

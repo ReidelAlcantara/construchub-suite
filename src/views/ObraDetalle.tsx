@@ -1,8 +1,9 @@
 /** Detalle de obra: pestañas Resumen · Partidas · Suplementos · Certificaciones · Estadísticas · Normativa */
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
-import { calcularSaldos, resumirObra, compararNormativa } from '@/domain/motor'
+import { calcularSaldos, resumirObra, compararNormativa, estadoActividad, resumirAlertas, UMBRAL_AL_LIMITE_PCT } from '@/domain/motor'
 import { eliminarCertificacion, eliminarSuplemento, editarSuplemento, editarCertificacion, reanalizarCertificacionesObra } from '@/importador/orquestador'
+import { exportarObraExcel } from '@/domain/exportar'
 import { encolar } from '@/sync/engine'
 import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion, ConceptoNormativo, SaldoPartida } from '@/shared/types'
 import type { ComparacionNormativa } from '@/shared/types'
@@ -44,6 +45,7 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
     [obra, partidas, suplementos, certs, lineas, conceptos],
   )
   const saldos = useMemo(() => calcularSaldos(partidas, lineas), [partidas, lineas]) as SaldoPartidaView[]
+  const alertas = useMemo(() => resumirAlertas(saldos), [saldos])
   const comparNorm = useMemo<ComparacionNormativa | undefined>(
     () => conceptos.length ? compararNormativa(conceptos, certs.reduce((a, c) => a + c.montoCUP, 0)) : undefined,
     [conceptos, certs],
@@ -82,10 +84,33 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
               </p>
               {obra.ubicacion && <p className="text-slate-500 text-xs mt-0.5">{obra.ubicacion}</p>}
             </div>
-            <div className="flex gap-2">
-              <button className="btn-primary" onClick={() => navigate(`/obras/${id}/importar/contrato`)}>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="btn-primary"
+                onClick={() => navigate(`/obras/${id}/importar/contrato`)}
+                title="Importar presupuesto, suplemento, certificación o tabla normativa"
+              >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
                 Importar documento
+              </button>
+              <button
+                className="btn-ghost"
+                onClick={() => { if (resumen) void exportarObraExcel(obra, resumen, saldos, certs, conceptos, comparNorm) }}
+                disabled={!resumen}
+                title="Descarga la hoja de resumen completa en Excel (5 hojas: resumen, saldos, alertas, certificaciones y normativa)"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                <span className="hidden sm:inline">Exportar Excel</span>
+                <span className="sm:hidden">Excel</span>
+              </button>
+              <button
+                className="btn-ghost"
+                onClick={() => navigate(`/obras/${id}/reporte`)}
+                title="Hoja de resumen imprimible (Ctrl+P → «Guardar como PDF»)"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+                <span className="hidden sm:inline">Imprimir / PDF</span>
+                <span className="sm:hidden">PDF</span>
               </button>
             </div>
           </div>
@@ -107,7 +132,9 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
           ))}
         </div>
 
-        {tab === 'resumen' && resumen && <TabResumen r={resumen} navigate={navigate} id={id} normativa={comparNorm} />}
+        {tab === 'resumen' && resumen && (
+          <TabResumen r={resumen} navigate={navigate} id={id} normativa={comparNorm} alertas={alertas} />
+        )}
         {tab === 'partidas' && <TabPartidas saldos={saldos} partidas={partidas} />}
         {tab === 'suplementos' && (
           <TabSuplementos suplementos={suplementos} partidas={partidas} obraId={id} onChanged={() => setTick((t) => t + 1)} />
@@ -116,7 +143,7 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
           <TabCertificaciones certs={certs} onDeleted={() => setTick((t) => t + 1)} obraId={id} />
         )}
         {tab === 'estadisticas' && resumen && (
-          <TabEstadisticas r={resumen} saldos={saldos} certs={certs} />
+          <TabEstadisticas r={resumen} saldos={saldos} certs={certs} alertas={alertas} />
         )}
         {tab === 'normativa' && <TabNormativa conceptos={conceptos} comparacion={comparNorm} certificadoAcumulado={resumen?.certificadoAcumuladoCUP ?? 0} />}
       </main>
@@ -126,11 +153,12 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
 
 /* --------------------------------------------------------------- */
 
-function TabResumen({ r, navigate, id, normativa }: {
+function TabResumen({ r, navigate, id, normativa, alertas }: {
   r: ReturnType<typeof resumirObra>
   navigate: (to: string) => void
   id: string
   normativa?: ComparacionNormativa
+  alertas: ReturnType<typeof resumirAlertas>
 }) {
   const ejec = Math.min(100, r.pctEjecutado)
   const pctSumin = r.presupuestoTotalCUP > 0 ? (r.presupuestoSuministrosCUP / r.presupuestoTotalCUP) * 100 : 0
@@ -244,9 +272,70 @@ function TabResumen({ r, navigate, id, normativa }: {
           <p className="text-sm text-slate-300 mt-2">
             Los excesos acumulados representan <strong className="text-red-300">{money(r.valorTotalExcesosCUP)} CUP</strong> por encima de los volúmenes contratados y suplementados.
           </p>
+          {alertas.excedidas.length > 0 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-red-300 select-none">
+                Ver {alertas.excedidas.length} actividad{alertas.excedidas.length !== 1 ? 'es' : ''} excedida{alertas.excedidas.length !== 1 ? 's' : ''} →
+              </summary>
+              <div className="mt-3 overflow-x-auto">
+                <table className="table-glass min-w-[700px]">
+                  <thead><tr><th>Código</th><th>Descripción</th><th className="num">Contratado</th><th className="num">Certificado</th><th className="num">Exceso</th><th className="num">Valor exceso</th></tr></thead>
+                  <tbody>
+                    {alertas.excedidas.map((s) => (
+                      <tr key={s.partidaId}>
+                        <td className="font-mono text-sky-300">{s.codigo}</td>
+                        <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
+                        <td className="num">{qty(s.contratado)} {s.um}</td>
+                        <td className="num">{qty(s.certificadoAcumulado)}</td>
+                        <td className="num text-red-400 font-semibold">+{qty(s.certificadoAcumulado - s.contratado)}</td>
+                        <td className="num text-red-400 font-bold">{money(Math.max(0, s.importeCertificado - s.importeContratado))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
           <button className="btn-ghost mt-4 !text-red-300" onClick={() => navigate(`/obras/${id}/partidas`)}>
             Ver detalle de partidas →
           </button>
+        </div>
+      )}
+
+      {/* Alerta temprana: actividades cerca del techo (≥90% sin exceder) — v1.4.0 */}
+      {alertas.alLimite.length > 0 && (
+        <div className="glass p-6 border-l-4 !border-amber-500" style={{ background: 'rgba(245,158,11,0.07)' }}>
+          <h3 className="font-bold text-amber-300 flex items-center gap-2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            {alertas.alLimite.length} actividad{alertas.alLimite.length !== 1 ? 'es' : ''} al límite del techo (≥{UMBRAL_AL_LIMITE_PCT}% ejecutado)
+          </h3>
+          <p className="text-sm text-slate-300 mt-2">
+            Están a punto de agotar su volumen contratado: les queda <strong className="text-amber-300">{money(alertas.pendienteAlLimiteCUP)} CUP</strong> por certificar.
+            Revisa el contrato antes de la próxima certificación (solicita suplemento o frena esa actividad).
+          </p>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-xs font-semibold text-amber-300 select-none">
+              Ver {alertas.alLimite.length} actividad{alertas.alLimite.length !== 1 ? 'es' : ''} al límite →
+            </summary>
+            <div className="mt-3 overflow-x-auto">
+              <table className="table-glass min-w-[760px]">
+                <thead><tr><th>Código</th><th>Descripción</th><th className="num">Contratado</th><th className="num">Certificado</th><th className="num">Pendiente</th><th className="num">% Ejec.</th><th className="num">Pendiente (CUP)</th></tr></thead>
+                <tbody>
+                  {alertas.alLimite.map((s) => (
+                    <tr key={s.partidaId}>
+                      <td className="font-mono text-sky-300">{s.codigo}</td>
+                      <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
+                      <td className="num">{qty(s.contratado)} {s.um}</td>
+                      <td className="num">{qty(s.certificadoAcumulado)}</td>
+                      <td className="num text-amber-300 font-semibold">{qty(Math.max(0, s.saldoCantidad))}</td>
+                      <td className="num font-bold">{pct(s.pctEjecutado)}</td>
+                      <td className="num text-amber-300 font-bold">{money(Math.max(0, s.importeSaldo))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
       )}
 
@@ -265,6 +354,7 @@ function TabResumen({ r, navigate, id, normativa }: {
 function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partidas: Partida[] }) {
   const [q, setQ] = useState('')
   const [soloExcedidas, setSoloExcedidas] = useState(false)
+  const [soloAlLimite, setSoloAlLimite] = useState(false)
   const [etapa, setEtapa] = useState('')
   /** fila expandida para ver los suministros anidados bajo su renglón RC */
   const [expandida, setExpandida] = useState<string | null>(null)
@@ -273,6 +363,7 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
 
   const filtrados = saldos.filter((s) => {
     if (soloExcedidas && !s.excedida) return false
+    if (soloAlLimite && estadoActividad(s) !== 'Al límite') return false
     if (etapa && s.etapa !== etapa) return false
     const t = q.trim().toLowerCase()
     if (!t) return true
@@ -310,6 +401,10 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
         <label className="btn-ghost cursor-pointer select-none whitespace-nowrap">
           <input type="checkbox" className="accent-red-500" checked={soloExcedidas} onChange={(e) => setSoloExcedidas(e.target.checked)} />
           Solo excedidas
+        </label>
+        <label className="btn-ghost cursor-pointer select-none whitespace-nowrap" title={`Actividades con ≥${UMBRAL_AL_LIMITE_PCT}% ejecutado, sin exceder`}>
+          <input type="checkbox" className="accent-amber-500" checked={soloAlLimite} onChange={(e) => setSoloAlLimite(e.target.checked)} />
+          Solo al límite
         </label>
         <label className="btn-ghost cursor-pointer select-none whitespace-nowrap" title="Muestra los suministros (materiales) anidados bajo cada renglón">
           <input type="checkbox" className="accent-sky-500" checked={verSuministros} onChange={(e) => setVerSuministros(e.target.checked)} />
@@ -354,8 +449,8 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
                       <td className={`num font-semibold ${s.saldoCantidad < 0 ? 'text-red-400' : 'text-emerald-400'}`}>{qty(s.saldoCantidad)}</td>
                       <td className={`num ${s.pctEjecutado > 100 ? 'text-red-400 font-bold' : ''}`}>{pct(s.pctEjecutado)}</td>
                       <td>
-                        {s.excedida ? <span className="badge badge-danger">Excedida</span>
-                          : s.pctEjecutado >= 95 ? <span className="badge badge-warn">Al tope</span>
+                        {estadoActividad(s) === 'Excedida' ? <span className="badge badge-danger">Excedida</span>
+                          : estadoActividad(s) === 'Al límite' ? <span className="badge badge-warn" title={`≥${UMBRAL_AL_LIMITE_PCT}% ejecutado — cerca del techo`}>Al límite</span>
                           : <span className="badge badge-ok">Saldo</span>}
                       </td>
                     </tr>
@@ -721,10 +816,11 @@ function EditarCertModal({ cert, onClose, onSaved }: { cert: Certificacion; onCl
 /* Pestaña Estadísticas: información y análisis para el inversionista   */
 /* ------------------------------------------------------------------ */
 
-function TabEstadisticas({ r, saldos, certs }: {
+function TabEstadisticas({ r, saldos, certs, alertas }: {
   r: ReturnType<typeof resumirObra>
   saldos: SaldoPartidaView[]
   certs: Certificacion[]
+  alertas: ReturnType<typeof resumirAlertas>
 }) {
   // --- Ejecución por etapa (importe contratado vs certificado) ---
   const porEtapa = useMemo(() => {
@@ -745,8 +841,6 @@ function TabEstadisticas({ r, saldos, certs }: {
     () => [...certs].sort((a, b) => a.numero - b.numero),
     [certs],
   )
-  const maxMonto = certsOrdenadas.reduce((a, c) => Math.max(a, c.montoCUP), 0)
-  let acumul = 0
 
   // --- Top actividades ---
   const topSaldo = useMemo(
@@ -763,6 +857,7 @@ function TabEstadisticas({ r, saldos, certs }: {
     [saldos],
   )
   const totalContratado = r.presupuestoTotalCUP || 1
+  const maxMonto = certs.reduce((a, c) => Math.max(a, c.montoCUP), 0)
 
   return (
     <div className="fade-up space-y-5">
@@ -770,35 +865,20 @@ function TabEstadisticas({ r, saldos, certs }: {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <Kpi label="Media por certificación" value={certs.length ? `${money(r.certificadoAcumuladoCUP / certs.length)} CUP` : '—'} />
         <Kpi label="Mayor certificación" value={certs.length ? `${money(maxMonto)} CUP` : '—'} accent />
-        <Kpi label="Actividades al tope (≥95%)" value={String(saldos.filter((s) => !s.excedida && s.pctEjecutado >= 95).length)} />
+        <Kpi label={`Actividades al límite (≥${UMBRAL_AL_LIMITE_PCT}%)`} value={String(alertas.alLimite.length)} />
         <Kpi label="Sin ejecutar (0%)" value={String(saldos.filter((s) => s.certificadoAcumulado <= 0).length)} />
       </div>
 
-      {/* Evolución de certificaciones */}
+      {/* Evolución de certificaciones: barras por certificación + línea de acumulado (SVG) */}
       <div className="glass p-6">
         <h3 className="font-bold mb-1">Evolución de certificaciones</h3>
-        <p className="text-xs text-slate-500 mb-5">Valor de cada certificación presentada (renglones + suministros).</p>
+        <p className="text-xs text-slate-500 mb-5">
+          Barras: valor de cada certificación (renglones + suministros). Línea: certificado acumulado.
+        </p>
         {certsOrdenadas.length === 0 ? (
           <p className="text-sm text-slate-500">Aún no hay certificaciones importadas.</p>
         ) : (
-          <div className="flex items-end gap-3 md:gap-4 overflow-x-auto pb-2" style={{ minHeight: 160 }}>
-            {certsOrdenadas.map((c) => {
-              acumul += c.montoCUP
-              const h = maxMonto > 0 ? Math.max(6, (c.montoCUP / maxMonto) * 120) : 6
-              return (
-                <div key={c.id} className="flex flex-col items-center gap-1.5 shrink-0" title={`Acumulado tras No. ${c.numero}: ${money(acumul)} CUP`}>
-                  <span className="text-[10px] num text-slate-300 font-semibold">{moneyCompact(c.montoCUP)}</span>
-                  <div className="w-10 md:w-14 rounded-t-lg transition-all" style={{
-                    height: h,
-                    background: 'linear-gradient(180deg,#38bdf8,#0ea5e9)',
-                    boxShadow: '0 0 10px rgba(56,189,248,0.35)',
-                  }} />
-                  <span className="text-[10px] text-slate-500 font-mono">No. {c.numero}</span>
-                  <span className="text-[9px] text-slate-600 text-center max-w-20 truncate" title={c.periodo}>{c.periodo}</span>
-                </div>
-              )
-            })}
-          </div>
+          <GraficoEvolucion certs={certsOrdenadas} />
         )}
       </div>
 
@@ -832,6 +912,39 @@ function TabEstadisticas({ r, saldos, certs }: {
           </div>
         )}
       </div>
+
+      {/* Actividades al límite del techo (alerta temprana v1.4.0) */}
+      {alertas.alLimite.length > 0 && (
+        <div className="glass p-6 border-l-4 !border-amber-500" style={{ background: 'rgba(245,158,11,0.06)' }}>
+          <h3 className="font-bold text-amber-300 mb-1">
+            {alertas.alLimite.length} actividad{alertas.alLimite.length !== 1 ? 'es' : ''} al límite del techo (≥{UMBRAL_AL_LIMITE_PCT}%)
+          </h3>
+          <p className="text-xs text-slate-500 mb-4">
+            Les queda {money(alertas.pendienteAlLimiteCUP)} CUP por certificar: conviene gestionar suplemento antes de la próxima certificación.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="table-glass min-w-[760px]">
+              <thead>
+                <tr><th>Código</th><th>Descripción</th><th>Etapa</th><th className="num">Contratado</th><th className="num">Certificado</th><th className="num">Pendiente</th><th className="num">% Ejec.</th><th className="num">Pendiente (CUP)</th></tr>
+              </thead>
+              <tbody>
+                {alertas.alLimite.map((s) => (
+                  <tr key={s.partidaId}>
+                    <td className="font-mono text-sky-300">{s.codigo}</td>
+                    <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
+                    <td className="text-slate-400 text-xs">{s.etapa}</td>
+                    <td className="num">{qty(s.contratado)} {s.um}</td>
+                    <td className="num">{qty(s.certificadoAcumulado)}</td>
+                    <td className="num text-amber-300 font-semibold">{qty(Math.max(0, s.saldoCantidad))}</td>
+                    <td className="num font-bold">{pct(s.pctEjecutado)}</td>
+                    <td className="num text-amber-300 font-bold">{money(Math.max(0, s.importeSaldo))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="grid md:grid-cols-2 gap-4">
         {/* Top 5 por saldo pendiente */}
@@ -873,6 +986,137 @@ function TabEstadisticas({ r, saldos, certs }: {
           extra: `${pct((s.importeContratado / totalContratado) * 100)} del presupuesto · ${pct(s.pctEjecutado)} ejecutado`,
         }))}
       />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Gráfico de evolución: barras por certificación + línea acumulada     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * SVG responsivo sin dependencias. Barras = valor de cada certificación;
+ * línea punteada = certificado acumulado (misma escala). Etiquetas de
+ * valor sobre cada barra y tooltip nativo por certificación.
+ */
+function GraficoEvolucion({ certs }: { certs: Certificacion[] }) {
+  const W = 720
+  const H = 240
+  const PAD_L = 56   // eje Y
+  const PAD_R = 14
+  const PAD_T = 26   // etiquetas de valor
+  const PAD_B = 42   // eje X
+  const anchoUtil = W - PAD_L - PAD_R
+  const altoUtil = H - PAD_T - PAD_B
+
+  const maxMonto = certs.reduce((a, c) => Math.max(a, c.montoCUP), 0) || 1
+  let acumul = 0
+  const puntos = certs.map((c) => {
+    acumul += c.montoCUP
+    return { cert: c, monto: c.montoCUP, acumulado: acumul }
+  })
+  const maxAcum = acumul || 1
+  // Escala común: el mayor acumulado define el techo del eje
+  const escala = Math.max(maxMonto, maxAcum)
+  const paso = certs.length > 0 ? anchoUtil / certs.length : anchoUtil
+  const barW = Math.min(46, paso * 0.56)
+
+  // 4 líneas de guía + etiquetas del eje Y (en CUP compactos)
+  const guias = [0.25, 0.5, 0.75, 1].map((f) => ({
+    y: PAD_T + altoUtil * (1 - f),
+    v: escala * f,
+  }))
+  const fmtEje = (v: number) => {
+    if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`
+    if (v >= 1e3) return `${(v / 1e3).toFixed(0)}k`
+    return String(Math.round(v))
+  }
+
+  // Puntos de la línea de acumulado (centrados sobre cada barra)
+  const lineaPts = puntos.map((p, i) => {
+    const x = PAD_L + paso * (i + 0.5)
+    const y = PAD_T + altoUtil * (1 - p.acumulado / escala)
+    return `${x.toFixed(1)},${y.toFixed(1)}`
+  })
+
+  return (
+    <div className="overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Evolución de certificaciones: barras por certificación y línea de acumulado"
+        style={{ width: '100%', minWidth: 560, height: 'auto' }}
+      >
+        {/* Guías horizontales */}
+        {guias.map((g, i) => (
+          <g key={i}>
+            <line x1={PAD_L} x2={W - PAD_R} y1={g.y} y2={g.y} stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
+            <text x={PAD_L - 8} y={g.y + 4} textAnchor="end" fontSize={10} fill="#64748b" className="num">
+              {fmtEje(g.v)}
+            </text>
+          </g>
+        ))}
+
+        {/* Barras + etiquetas */}
+        {puntos.map((p, i) => {
+          const x = PAD_L + paso * (i + 0.5) - barW / 2
+          const h = Math.max(3, altoUtil * (p.monto / escala))
+          const y = PAD_T + altoUtil - h
+          return (
+            <g key={p.cert.id}>
+              <rect
+                x={x} y={y} width={barW} height={h} rx={6}
+                fill="url(#gradBar)"
+                opacity={0.92}
+              >
+                <title>{`No. ${p.cert.numero} · ${p.cert.periodo}\nValor: ${money(p.monto)} CUP\nAcumulado: ${money(p.acumulado)} CUP`}</title>
+              </rect>
+              <text x={x + barW / 2} y={y - 6} textAnchor="middle" fontSize={10} fill="#cbd5e1" className="num">
+                {moneyCompact(p.monto)}
+              </text>
+              <text x={x + barW / 2} y={H - PAD_B + 16} textAnchor="middle" fontSize={10} fill="#94a3b8" fontFamily="monospace">
+                No. {p.cert.numero}
+              </text>
+              <text x={x + barW / 2} y={H - PAD_B + 30} textAnchor="middle" fontSize={9} fill="#475569">
+                {p.cert.periodo.length > 14 ? `${p.cert.periodo.slice(0, 13)}…` : p.cert.periodo}
+              </text>
+            </g>
+          )
+        })}
+
+        {/* Línea de acumulado */}
+        {puntos.length > 1 && (
+          <>
+            <polyline
+              points={lineaPts.join(' ')}
+              fill="none" stroke="#fbbf24" strokeWidth={2.5}
+              strokeDasharray="7 5" strokeLinecap="round"
+            />
+            {puntos.map((p, i) => {
+              const [x, y] = lineaPts[i].split(',').map(Number)
+              return (
+                <circle key={p.cert.id} cx={x} cy={y} r={4} fill="#fbbf24" stroke="#0b1220" strokeWidth={2}>
+                  <title>{`Acumulado tras No. ${p.cert.numero}: ${money(p.acumulado)} CUP`}</title>
+                </circle>
+              )
+            })}
+            {/* Etiqueta de leyenda de la línea */}
+            <text x={W - PAD_R} y={PAD_T - 10} textAnchor="end" fontSize={10} fill="#fbbf24">
+              ― ― acumulado: {moneyCompact(acumul)} CUP
+            </text>
+          </>
+        )}
+
+        {/* Eje X base */}
+        <line x1={PAD_L} x2={W - PAD_R} y1={PAD_T + altoUtil} y2={PAD_T + altoUtil} stroke="rgba(255,255,255,0.16)" strokeWidth={1.5} />
+
+        <defs>
+          <linearGradient id="gradBar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="100%" stopColor="#0369a1" />
+          </linearGradient>
+        </defs>
+      </svg>
     </div>
   )
 }

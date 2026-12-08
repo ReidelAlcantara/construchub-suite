@@ -150,3 +150,36 @@ select.input-glass option { background: #0b1220; color: var(--text); }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(56,189,248,.35); border: 2px solid transparent; background-clip: content-box; }
+
+/* ============================================================
+   IMPRESIÓN / EXPORTAR PDF (v1.4.0)
+   La vista de reporte usa tema claro (papel). Al imprimir:
+   - se oculta todo lo marcado .no-print (toolbar, botones),
+   - se elimina el fondo de la app y las sombras.
+   ============================================================ */
+
+.reporte-hoja {
+  color: #0f172a;
+  background: #ffffff;
+}
+.reporte-hoja .rep-card { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem; break-inside: avoid; }
+.reporte-hoja .rep-tabla { width: 100%; border-collapse: collapse; font-size: 11px; }
+.reporte-hoja .rep-tabla th {
+  text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
+  color: #475569; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; padding: 6px 8px;
+}
+.reporte-hoja .rep-tabla td { border-bottom: 1px solid #e2e8f0; padding: 5px 8px; vertical-align: top; }
+.reporte-hoja .rep-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+.reporte-hoja .rep-tabla tfoot td { border-top: 2px solid #94a3b8; font-weight: 700; background: #f8fafc; }
+.reporte-hoja .rep-pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; }
+.reporte-hoja .rep-pill-excedida { background: #fee2e2; color: #b91c1c; }
+.reporte-hoja .rep-pill-limite { background: #fef3c7; color: #b45309; }
+.reporte-hoja .rep-pill-saldo { background: #d1fae5; color: #047857; }
+
+@media print {
+  body { background: #ffffff !important; }
+  .no-print { display: none !important; }
+  .reporte-hoja { box-shadow: none !important; }
+  .reporte-hoja .rep-card { break-inside: avoid; }
+  @page { margin: 14mm 12mm; }
+}
