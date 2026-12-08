@@ -139,3 +139,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_cert_obra_numero_vivo ON certificaciones (o
 
 -- Resurrección imposible: una fila borrada con rev alta ya no puede ser
 -- sobrevivida por upserts rezagados de rev menor (protección LWW del push).
+
+-- v4 (2026-12-08, v1.3.0): catálogo de configuración global (listas
+-- desplegables). Sin FK (entidad global) y sin UNIQUE para que el sync LWW
+-- nunca falle por duplicados entre dispositivos (la lectura deduplica).
+CREATE TABLE IF NOT EXISTS config_items (
+  id          UUID PRIMARY KEY,
+  tipo        TEXT NOT NULL,          -- 'constructor' | 'objetoObra' | 'ubicacion' | 'inversionista'
+  valor       TEXT NOT NULL,
+  descripcion TEXT,
+  created_at  TIMESTAMPTZ NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL,
+  rev         BIGINT NOT NULL DEFAULT 1,
+  deleted     SMALLINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_config_tipo ON config_items (tipo, valor);

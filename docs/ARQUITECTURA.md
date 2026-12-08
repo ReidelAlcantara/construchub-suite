@@ -114,3 +114,24 @@ AGENTS.md). Índices Dexie: `[obraId+codigo]` para el matching O(1).
 | 5 | Parser propio sobre SheetJS | usar sheet_to_json directo | El formato es de bloques anidados, no tabular; se necesita fuzzy matching de cabeceras |
 | 6 | PWA instalable en vez de Electron/Tauri | .exe nativo | Cero mantenimiento extra, mismo stack, offline garantizado por SW |
 | 7 | API serverless Vercel + Neon serverless driver | contenedor Express | Plan free del usuario, escala a cero, sin servidores |
+
+## Anexo (Sesión 6, v1.3.0): catálogo de configuración y reanálisis retroactivo
+
+**config_items (Dexie v3 / Neon v4)**: entidad global (sin FK a obras) con
+`tipo` (constructor | objetoObra | ubicacion | inversionista), `valor`,
+`descripcion`, rev/deleted para LWW. Sin UNIQUE en Neon: la lectura
+(`valoresSugeridos`) deduplica catálogo + valores ya usados en obras, y así
+el push nunca puede fallar por duplicados creados en dos dispositivos (la
+lección aprendida de la cola interminable). Sincroniza como cualquier otra
+entidad (`configItem`, FK_RANK 0).
+
+**Reanálisis retroactivo** (`reanalizarCertificacionesObra`): cuando cambia
+el presupuesto (suplemento/normativa importados o eliminados, certificación
+eliminada) se recorren las certificaciones en orden de `fechaRegistro`:
+1) re-matcheo de líneas con `partidaId=null` contra las partidas actuales
+(un código certificado sin presupuesto queda cubierto si el suplemento que
+lo trae llegó después); 2) recálculo del snapshot `analisis` contra el
+presupuesto VIGENTE (techo = contrato + todos los suplementos vivos). Los
+cambios suben rev+1 y se propagan por el sync normal. Es la materialización
+de la regla «certificación presentada antes del suplemento se verifica
+contra él aunque haya llegado después».

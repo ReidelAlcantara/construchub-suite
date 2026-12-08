@@ -297,12 +297,20 @@ export function resumirObra(
     .filter((p) => !p.deleted && p.origen.tipo === 'suplemento')
     .reduce((a, p) => a + p.importe, 0)
   const total = presupuestoContrato + presupuestoSupl
+  // Desglose: renglones certificables vs suministros (materiales)
+  const presupuestoRenglones = partidas
+    .filter((p) => !p.deleted && !p.codigoSuministro)
+    .reduce((a, p) => a + p.importe, 0)
+  const presupuestoSuministros = partidas
+    .filter((p) => !p.deleted && p.codigoSuministro)
+    .reduce((a, p) => a + p.importe, 0)
   // Certificado acumulado: monto TOTAL de cada certificación (ren + suministros)
-  const certificado = certificaciones
-    .filter((c) => !c.deleted)
-    .reduce((a, c) => a + c.montoCUP, 0)
+  const certsVivas = certificaciones.filter((c) => !c.deleted)
+  const certificado = certsVivas.reduce((a, c) => a + c.montoCUP, 0)
+  const certificadoRenglones = certsVivas.reduce((a, c) => a + (c.montoRenglonesCUP ?? 0), 0)
+  const certificadoSuministros = Math.max(0, certificado - certificadoRenglones)
   const excedidas = saldos.filter((s) => s.excedida)
-  const ultimaCert = [...certificaciones].filter((c) => !c.deleted)
+  const ultimaCert = [...certsVivas]
     .sort((a, b) => a.fechaRegistro.localeCompare(b.fechaRegistro)).at(-1)
 
   return {
@@ -310,12 +318,16 @@ export function resumirObra(
     presupuestoContratoCUP: presupuestoContrato,
     presupuestoSuplementosCUP: presupuestoSupl,
     presupuestoTotalCUP: total,
+    presupuestoRenglonesCUP: presupuestoRenglones,
+    presupuestoSuministrosCUP: presupuestoSuministros,
     certificadoAcumuladoCUP: certificado,
+    certificadoRenglonesCUP: certificadoRenglones,
+    certificadoSuministrosCUP: certificadoSuministros,
     saldoPorCertificarCUP: total - certificado,
     pctEjecutado: total > 0 ? (certificado / total) * 100 : 0,
     nPartidas: saldos.length,
     nPartidasExcedidas: excedidas.length,
-    nCertificaciones: certificaciones.filter((c) => !c.deleted).length,
+    nCertificaciones: certsVivas.length,
     valorTotalExcesosCUP: excedidas.reduce((a, s) => {
       // exceso en valor = importeCertificado − importeContratado (si supera)
       const exc = Math.max(0, s.importeCertificado - s.importeContratado)

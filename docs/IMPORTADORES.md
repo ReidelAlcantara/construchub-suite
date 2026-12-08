@@ -162,3 +162,27 @@ No. | Conceptos | (col vacía) | Importe (CUP)
 - Certificaciones: `montoCUP` = renglones + suministros (total del archivo);
   `montoRenglonesCUP` = solo renglones. Las líneas de suministro se guardan
   con `codigoSuministro` para el desglose.
+
+## Anexo (Sesión 6, v1.3.0): código de suministro a 10 dígitos y detección automática
+
+**`normalizarCodigoSuministro`**: PRECONS identifica los suministros con un
+código de ~10 dígitos ("0000001101"), pero Excel suele leerlo como número
+(1101) y se pierden los ceros a la izquierda. Si la celda de suministro trae
+solo dígitos (1-10) se rellena con ceros hasta 10; si trae letras (nombre de
+material tipo "Floordek17", "Perfil Tabla") se conserva tal cual. El código
+queda visible en la tabla de partidas al desplegar el renglón RC.
+
+**`detectarTipoDocumento(parse, {tieneContrato})`** — el importador ya no
+depende solo de lo que el usuario eligió:
+- **certificacion**: total «de los Listados de Cantidades» (dialecto), fecha
+  «Hasta :» en cabecera, o listado/bloque llamado «Certificacion …».
+- **suplemento**: algún listado menciona «Suplemento», o la obra ya tiene
+  presupuesto de contrato (un presupuesto adicional entonces es casi
+  seguro un suplemento, pues el contrato es único por obra).
+- **contrato**: el resto (primer presupuesto por renglones).
+
+El wizard auto-selecciona el tipo detectado (confianza ≥0.85 o suplemento
+por contexto) y muestra un aviso ambarillo si difiere de lo que el usuario
+había elegido. Además cruza la cabecera del archivo contra la obra
+registrada: si el constructor o el código de obra no coinciden, advierte
+antes de confirmar.

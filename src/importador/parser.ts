@@ -66,6 +66,8 @@ export interface PresupuestoParseado {
   advertencias: string[]
   /** Hoja activa usada */
   sheetName: string
+  /** true si el archivo usa el dialecto de certificaciones ("Total de los Listados de Cantidades") */
+  dialectoCertificacion?: boolean
 }
 
 /* ------------------------------------------------------------------ */
@@ -114,6 +116,58 @@ export function esCodigoRC(v: unknown): boolean {
 export function esCodigoSuministro(v: unknown): boolean {
   const s = norm(v)
   return /^\d{7,10}$/.test(s)
+}
+
+/**
+ * Normaliza el identificador de un suministro a su código PRECONS canónico de
+ * 10 dígitos. Excel suele leer "0000001101" como número 1101 y pierde los
+ * ceros a la izquierda: si la celda trae solo dígitos (1-10), se rellena a 10
+ * dígitos. Los identificadores con letras (nombres de material tipo
+ * "Floordek17") se conservan tal cual.
+ */
+export function normalizarCodigoSuministro(v: unknown): string {
+  const s = norm(v)
+  if (/^\d{1,10}$/.test(s)) return s.padStart(10, '0')
+  return s
+}
+
+/**
+ * Detección automática del tipo de documento PRECONS a partir del parseo:
+ *  - certificacion: dialecto con "Total de los Listados de Cantidades",
+ *    cabecera con fecha "Hasta :" o listado/etapa que menciona «Certificación».
+ *  - suplemento: algún listado/bloque menciona "Suplemento", o bien la obra
+ *    YA tiene presupuesto de contrato (un presupuesto adicional entonces es
+ *    casi seguro un suplemento, pues el contrato es único por obra).
+ *  - contrato: el resto (primer presupuesto por renglones del constructor).
+ * Devuelve tipo + confianza + motivo entendible para la UI.
+ */
+export function detectarTipoDocumento(
+  p: PresupuestoParseado,
+  ctx?: { tieneContrato?: boolean },
+): { tipo: TipoDocumento; confianza: number; motivo: string } {
+  const esCert = p.dialectoCertificacion
+    || !!p.cabecera.periodo
+    || /certificacion/i.test(p.cabecera.listado || '')
+    || p.bloques.some((b) => /certificacion/i.test(b.nombre))
+  if (esCert) {
+    const motivos: string[] = []
+    if (p.dialectoCertificacion) motivos.push('total «de los Listados de Cantidades»')
+    if (p.cabecera.periodo) motivos.push('cabecera con fecha «Hasta»')
+    if (/certificacion/i.test(p.cabecera.listado || '')) motivos.push(`listado «${p.cabecera.listado}»`)
+    return { tipo: 'certificacion', confianza: 0.9, motivo: `Formato de certificación (${motivos.join(' · ')})` }
+  }
+  const nombraSuplemento = p.bloques.some((b) => /suplemento/i.test(b.nombre))
+    || /suplemento/i.test(p.cabecera.listado || '')
+  if (nombraSuplemento) {
+    return { tipo: 'suplemento', confianza: 0.85, motivo: 'Los listados mencionan «Suplemento»' }
+  }
+  if (ctx?.tieneContrato) {
+    return {
+      tipo: 'suplemento', confianza: 0.75,
+      motivo: 'La obra ya tiene presupuesto de contrato: un presupuesto adicional suele ser un suplemento',
+    }
+  }
+  return { tipo: 'contrato', confianza: 0.6, motivo: 'Presupuesto sin marcadores de suplemento ni certificación' }
 }
 
 const toNum = (v: unknown): number => {
@@ -240,6 +294,8 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
   const bloques: BloqueListado[] = []
   let nIgnoradas = 0
   const totales: PresupuestoParseado['totales'] = {}
+  /** Dialecto de certificación: el total global se llama "Total de los Listados de Cantidades :" */
+  let dialectoCertificacion = false
   // "Total General" aparece una vez POR LISTADO; el general de obra es la suma
   let totalGeneralListados = 0
 
@@ -306,6 +362,7 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
       const val = nums.length ? Math.max(...nums) : undefined
       if (/total (general obra|de los listados)/i.test(joined)) {
         // total global del archivo (obras: "Total General Obra"; certs: "Total de los Listados de Cantidades :")
+        if (/de los listados/i.test(joined)) dialectoCertificacion = true
         totales.totalGeneralObra = val
       } else if (/total general/i.test(joined)) {
         if (val != null) { totales.totalGeneral = (totales.totalGeneral || 0) + val; totalGeneralListados++ }
@@ -332,12 +389,13 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
       const pu = toNum(row[colPU])
       const imp = det.importe !== undefined ? toNum(row[colImp]) : NaN
 
-      // Suministro: la col B trae cualquier identificador NO numérico de 6
-      // dígitos — código (0000001101) o NOMBRE propio ("Floordek17").
-      // Renglón certificable: col B vacía.
+      // Suministro: la col B trae cualquier identificador NO vacío — código
+      // PRECONS de ~10 dígitos (0000001101) o NOMBRE propio ("Floordek17").
+      // Los códigos numéricos pierden los ceros a la izquierda al leer Excel:
+      // se normalizan a 10 dígitos. Renglón certificable: col B vacía.
       const rawSum = row[colSum]
       const haySuministro = rawSum != null && norm(rawSum) !== ''
-      const codigoSum = haySuministro ? norm(rawSum) : undefined
+      const codigoSum = haySuministro ? normalizarCodigoSuministro(rawSum) : undefined
       if (codigoSum) {
         // Suministro anidado: va al renglón padre pero NO es certificable
         if (!desc || isNaN(cant)) { nIgnoradas++; continue }
@@ -379,7 +437,7 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
     )
   }
 
-  return { cabecera: cab, bloques, totales, nIgnoradas, advertencias, sheetName: best.name }
+  return { cabecera: cab, bloques, totales, nIgnoradas, advertencias, sheetName: best.name, dialectoCertificacion }
 }
 
 /* ------------------------------------------------------------------ */

@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.2.1'
+export const APP_VERSION = '1.3.0'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,24 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+  {
+    version: '1.3.0',
+    fecha: '2026-12-08',
+    titulo: 'Configuración con catálogos, control retroactivo y estadísticas',
+    novedades: [
+      'Nuevo módulo de Configuración: gestiona constructores, objetos de obra, ubicaciones e inversionistas y se despliegan como listas al registrar o editar una obra.',
+      'La app aprende sola: cualquier valor nuevo que escribas en un formulario entra al catálogo para la próxima obra.',
+      'Las certificaciones presentadas antes de un suplemento ahora se verifican y descuentan contra ese suplemento, aunque haya llegado después.',
+      'Los suministros muestran su código PRECONS de 10 dígitos y se despliegan anidados bajo su renglón, bien diferenciados de los códigos de actividades.',
+      'Nueva pestaña Estadísticas: evolución de certificaciones, ejecución por etapa, mayores saldos y concentración del presupuesto.',
+      'El importador detecta el tipo de documento automáticamente y avisa si el constructor del archivo no coincide con el de la obra.',
+    ],
+    detalles: [
+      'El techo de cada código RC es la suma de contrato + TODOS los suplementos vivos sin importar el orden de llegada: al importar o eliminar un suplemento (o la tabla normativa), las certificaciones existentes se reverifican contra el presupuesto vigente y su análisis se re-congela.',
+      'Excel lee los códigos de suministro como números y pierde los ceros a la izquierda: se normalizan a 10 dígitos; los nombres de material (con letras) se conservan tal cual.',
+      'Las tablas de partidas y normativa ganan totales, porcentajes y desglose renglones/suministros; los catálogos se sincronizan entre dispositivos.',
+    ],
+  },
   {
     version: '1.2.1',
     fecha: '2026-12-04',

@@ -8,7 +8,8 @@ export type Route =
   | { name: 'splash' }
   | { name: 'obras' }
   | { name: 'obra-nueva' }
-  | { name: 'obra'; id: string; tab?: 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'importar' }
+  | { name: 'configuracion' }
+  | { name: 'obra'; id: string; tab?: 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'estadisticas' | 'importar' }
   | { name: 'importar'; id: string; tipo?: 'contrato' | 'suplemento' | 'certificacion' }
 
 export function parseHash(hash: string): Route {
@@ -17,6 +18,7 @@ export function parseHash(hash: string): Route {
   if (parts.length === 0) return { name: 'splash' }
   if (parts[0] === 'obras' && parts.length === 1) return { name: 'obras' }
   if (parts[0] === 'obras' && parts[1] === 'nueva') return { name: 'obra-nueva' }
+  if (parts[0] === 'config') return { name: 'configuracion' }
   if (parts[0] === 'obras' && parts.length >= 2) {
     const id = parts[1]
     if (parts[2] === 'importar') return { name: 'importar', id, tipo: parts[3] as any }

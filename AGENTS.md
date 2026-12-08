@@ -20,7 +20,7 @@ suplementados), reportando cuántas actividades se exceden y por qué valor (CUP
 | Sincronización | Cola de ops en Dexie + API serverless en Vercel (`api/sync/*`) + **Neon Postgres** |
 | Parser Excel | SheetJS (`xlsx`) — parser PRECONS III propio en `src/importador/parser.ts` |
 | PWA | `public/manifest.webmanifest` + `public/sw.js` (cache-first shell) |
-| Tests | Vitest (`tests/`) — **24 tests con los Excel reales del usuario** |
+| Tests | Vitest (`tests/`) — **72 tests con los Excel reales del usuario** |
 | CI/CD | GitHub Actions (`.github/workflows/ci.yml`, `cd-deploy.yml`) → Vercel |
 
 ## 3. Reglas de dominio (la biblia del negocio)
@@ -40,8 +40,13 @@ Estas reglas están testeadas en `tests/motor.test.ts`. NO cambiarlas sin entend
 4. **Totales PRECONS**: "Total Etapa" = solo renglones; "Total General (Obra)" =
    renglones + suministros. El importador valida su suma contra el total del
    archivo con ±2% y avisa si difiere.
-5. **Análisis congelado**: el análisis de excesos de una certificación se guarda
-   como snapshot en el momento de importar; informes futuros no lo modifican.
+5. **Análisis retro-vigente (v1.3.0)**: el análisis de excesos de una
+   certificación se congela como snapshot al importar, PERO se re-verifica
+   contra el presupuesto VIGENTE cuando llegan suplementos/normativa
+   posteriores (`reanalizarCertificacionesObra`): una certificación presentada
+   antes de un suplemento se descuenta y verifica contra ese suplemento
+   aunque haya llegado después. El techo por código RC es siempre contrato +
+   TODOS los suplementos vivos, sin importar el orden de presentación.
 6. **Moneda única**: CUP, sin conversión.
 
 ## 4. Estructura del repo
@@ -51,21 +56,25 @@ src/
   shared/types.ts        # Modelo de dominio compartido (cliente+servidor)
   db.ts                  # Esquema Dexie (IndexedDB) + uuid helpers
   format.ts              # Formateadores es-CU (money, qty, pct, fecha)
-  router.ts              # Router hash minimalista (#/obras/:id/:tab)
+  router.ts              # Router hash minimalista (#/obras/:id/:tab, #/config)
   domain/motor.ts        # Saldos, excesos, resúmenes (LÓGICA PURA, testeada)
-  importador/parser.ts   # Parser inteligente Excel PRECONS III (fuzzy columns)
-  importador/orquestador.ts  # Aplica parseos a Dexie + matching código RC
+  domain/catalogo.ts     # Catálogo de configuración (listas desplegables)
+  importador/parser.ts   # Parser inteligente Excel PRECONS III (fuzzy + detección tipo)
+  importador/orquestador.ts  # Aplica parseos a Dexie + matching + reanálisis retro
   sync/engine.ts         # Cola de sincronización offline-first (push/pull LWW)
-  views/                 # UI glass: Splash, Obras, ObraNueva, ObraDetalle, Importar, TopBar
+  views/                 # UI glass: Splash, Obras, ObraNueva, ObraDetalle, Importar,
+                         #   Configuracion (catálogos), TopBar, NovedadesDialog
   App.tsx / main.tsx / index.css
 api/
   schema.sql             # Esquema PostgreSQL (Neon)
   sync/push.ts           # POST /api/sync/push (idempotente, LWW por rev)
   sync/pull.ts           # GET /api/sync/pull?since=...
 tests/
-  parser.test.ts         # 16 tests contra los Excel REALES del usuario
-  motor.test.ts          # 8 tests de saldos/excesos/resúmenes
-  fixtures/              # Copias de los Excel reales (contrato, supl 1-2, cert prueba)
+  parser.test.ts         # Tests contra los Excel REALES del usuario (+ detección tipo)
+  motor.test.ts          # Saldos/excesos/resúmenes + verificación retroactiva
+  changelog.test.ts      # Consistencia de versiones
+  orden-sync.test.ts     # Orden FK de la cola de sync
+  fixtures/              # Copias de los Excel reales (contrato, supl 1-2, certs, tabla)
 docs/
   BIBLIA-DE-DESARROLLO.md   # Registro histórico de todo el proceso (obligatorio mantenerlo)
   ARQUITECTURA.md           # Decisiones técnicas y flujo de datos

@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
 import { resumirObra } from '@/domain/motor'
 import { eliminarObra, editarObra } from '@/importador/orquestador'
+import { aprenderDeObra, valoresSugeridos } from '@/domain/catalogo'
 import { encolar, sincronizar } from '@/sync/engine'
-import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion } from '@/shared/types'
+import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion, TipoCatalogo } from '@/shared/types'
 import { money, moneyCompact, fecha, pct } from '@/format'
 import TopBar from '@/views/TopBar'
 
@@ -116,6 +117,10 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
             <option value="">Todos los constructores</option>
             {constructores.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
+          <button className="btn-ghost shrink-0" onClick={() => navigate('/config')} title="Catálogos: constructores, objetos de obra, ubicaciones…">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Configuración
+          </button>
           <button className="btn-primary shrink-0" onClick={() => navigate('/obras/nueva')}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
             Nueva obra
@@ -264,8 +269,23 @@ function EditarObraModal({ obra, onClose, onSaved }: { obra: Obra; onClose: () =
     numeroContrato: obra.numeroContrato, objetoObra: obra.objetoObra || '',
     ubicacion: obra.ubicacion || '', inversionista: obra.inversionista || '',
   })
+  const [sugerencias, setSugerencias] = useState<Record<TipoCatalogo, string[]>>({
+    constructor: [], objetoObra: [], ubicacion: [], inversionista: [],
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      const tipos: TipoCatalogo[] = ['constructor', 'objetoObra', 'ubicacion', 'inversionista']
+      const out = {} as Record<TipoCatalogo, string[]>
+      for (const t of tipos) out[t] = await valoresSugeridos(t)
+      if (alive) setSugerencias(out)
+    })()
+    return () => { alive = false }
+  }, [])
+
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }))
 
@@ -286,6 +306,9 @@ function EditarObraModal({ obra, onClose, onSaved }: { obra: Obra; onClose: () =
         inversionista: form.inversionista.trim() || undefined,
       })
       await encolar('obra', obra.id, 'upsert', editada)
+      // aprendizaje: valores nuevos escritos en la edición entran al catálogo
+      const aprendidos = await aprenderDeObra(editada)
+      for (const item of aprendidos) await encolar('configItem', item.id, 'upsert', item)
       onSaved()
     } catch (e: any) {
       setError(String(e?.message || e))
@@ -302,15 +325,19 @@ function EditarObraModal({ obra, onClose, onSaved }: { obra: Obra; onClose: () =
         {error && <p className="text-red-300 text-sm mb-4 glass !rounded-xl p-3" style={{ background: 'rgba(239,68,68,0.08)' }}>{error}</p>}
         <div className="grid md:grid-cols-2 gap-5">
           <Field label="Nombre de la obra *"><input className="input-glass w-full" value={form.nombre} onChange={set('nombre')} /></Field>
-          <Field label="Constructor *"><input className="input-glass w-full" value={form.constructor} onChange={set('constructor')} /></Field>
+          <Field label="Constructor *"><input className="input-glass w-full" list="dl-ed-constructor" value={form.constructor} onChange={set('constructor')} /></Field>
           <Field label="Nº de contrato *"><input className="input-glass w-full" value={form.numeroContrato} onChange={set('numeroContrato')} /></Field>
           <Field label="Código de obra"><input className="input-glass w-full" value={form.codigoObra} onChange={set('codigoObra')} placeholder="Ej. 02603" /></Field>
-          <Field label="Ubicación"><input className="input-glass w-full" value={form.ubicacion} onChange={set('ubicacion')} /></Field>
-          <Field label="Inversionista"><input className="input-glass w-full" value={form.inversionista} onChange={set('inversionista')} /></Field>
+          <Field label="Ubicación"><input className="input-glass w-full" list="dl-ed-ubicacion" value={form.ubicacion} onChange={set('ubicacion')} /></Field>
+          <Field label="Inversionista"><input className="input-glass w-full" list="dl-ed-inversionista" value={form.inversionista} onChange={set('inversionista')} /></Field>
           <div className="md:col-span-2">
-            <Field label="Objeto de obra"><textarea className="input-glass w-full min-h-20" value={form.objetoObra} onChange={set('objetoObra')} /></Field>
+            <Field label="Objeto de obra"><input className="input-glass w-full" list="dl-ed-objetoObra" value={form.objetoObra} onChange={set('objetoObra')} /></Field>
           </div>
         </div>
+        <Datalist id="dl-ed-constructor" valores={sugerencias.constructor} />
+        <Datalist id="dl-ed-objetoObra" valores={sugerencias.objetoObra} />
+        <Datalist id="dl-ed-ubicacion" valores={sugerencias.ubicacion} />
+        <Datalist id="dl-ed-inversionista" valores={sugerencias.inversionista} />
         <div className="flex justify-end gap-3 mt-6">
           <button className="btn-ghost" onClick={onClose}>Cancelar</button>
           <button className="btn-primary" disabled={busy} onClick={() => void guardar()}>{busy ? 'Guardando…' : 'Guardar cambios'}</button>
@@ -377,6 +404,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="label-glass">{label}</span>
       {children}
     </label>
+  )
+}
+
+function Datalist({ id, valores }: { id: string; valores: string[] }) {
+  return (
+    <datalist id={id}>
+      {valores.map((v) => <option key={v} value={v} />)}
+    </datalist>
   )
 }
 

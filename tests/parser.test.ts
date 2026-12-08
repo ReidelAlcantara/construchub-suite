@@ -247,3 +247,73 @@ describe('parser — Tabla normativa (hoja resumen del constructor)', () => {
     expect(n.conceptos.find((c) => c.numero === '4.18.2')!.importe).toBeCloseTo(56_939.28, 1)
   })
 })
+
+/* ------------------------------------------------------------------ */
+/* v1.3.0: código de suministro de 10 dígitos + detección de tipo      */
+/* ------------------------------------------------------------------ */
+
+import { normalizarCodigoSuministro, detectarTipoDocumento } from '@/importador/parser'
+
+describe('normalización del código de suministro (10 dígitos PRECONS)', () => {
+  it('rellena con ceros a la izquierda los códigos numéricos cortos', () => {
+    // Excel lee "0000001101" como número 1101 y pierde los ceros
+    expect(normalizarCodigoSuministro(1101)).toBe('0000001101')
+    expect(normalizarCodigoSuministro('1101')).toBe('0000001101')
+    expect(normalizarCodigoSuministro('11114')).toBe('0000011114')
+  })
+
+  it('conserva intactos los códigos que ya tienen 10 dígitos', () => {
+    expect(normalizarCodigoSuministro('0000001101')).toBe('0000001101')
+    expect(normalizarCodigoSuministro('0000011114')).toBe('0000011114')
+  })
+
+  it('conserva los nombres de material con letras (Floordek17)', () => {
+    expect(normalizarCodigoSuministro('Floordek17')).toBe('Floordek17')
+    expect(normalizarCodigoSuministro('Perfil Tabla')).toBe('Perfil Tabla')
+  })
+
+  it('los suministros parseados de los archivos reales usan código de 10 dígitos', () => {
+    const p = parsePresupuesto(fixture(CONTRATO))
+    const sums = p.bloques.flatMap((b) => b.renglones).filter((r) => r.codigoSuministro)
+    expect(sums.length).toBeGreaterThan(10)
+    for (const s of sums) {
+      if (/^\d+$/.test(s.codigoSuministro!)) expect(s.codigoSuministro).toHaveLength(10)
+    }
+  })
+})
+
+describe('detección automática del tipo de documento (v1.3.0)', () => {
+  it('certificación real → certificacion (dialecto + fecha Hasta)', () => {
+    const p = parsePresupuesto(fixture('Certificacion 1 real.xlsx'))
+    const det = detectarTipoDocumento(p)
+    expect(det.tipo).toBe('certificacion')
+    expect(det.confianza).toBeGreaterThanOrEqual(0.9)
+  })
+
+  it('certificación de prueba (listado «Certificacion …») → certificacion', () => {
+    const p = parsePresupuesto(fixture('Certificacion prueba 1.xlsx'))
+    const det = detectarTipoDocumento(p)
+    expect(det.tipo).toBe('certificacion')
+  })
+
+  it('suplemento 2 (listados «Suplemento …») → suplemento', () => {
+    const p = parsePresupuesto(fixture(SUPLE2))
+    const det = detectarTipoDocumento(p)
+    expect(det.tipo).toBe('suplemento')
+    expect(det.confianza).toBeGreaterThanOrEqual(0.85)
+  })
+
+  it('suplemento 1 (listados sin «Suplemento») → suplemento si la obra YA tiene contrato', () => {
+    const p = parsePresupuesto(fixture(SUPLE1))
+    expect(detectarTipoDocumento(p).tipo).toBe('contrato') // sin contexto: es un presupuesto normal
+    const det = detectarTipoDocumento(p, { tieneContrato: true })
+    expect(det.tipo).toBe('suplemento')
+    expect(det.motivo).toMatch(/ya tiene presupuesto de contrato/i)
+  })
+
+  it('presupuesto de contrato → contrato (primer presupuesto de la obra)', () => {
+    const p = parsePresupuesto(fixture(CONTRATO))
+    const det = detectarTipoDocumento(p, { tieneContrato: false })
+    expect(det.tipo).toBe('contrato')
+  })
+})

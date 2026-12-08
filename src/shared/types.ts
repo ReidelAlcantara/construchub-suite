@@ -256,6 +256,30 @@ export interface ConceptoNormativo {
 }
 
 /* ------------------------------------------------------------------ */
+/* Catálogo de configuración (listas desplegables globales)           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Tipos de catálogo configurables. Al registrar/editar una obra, estos
+ * valores se ofrecen como listas desplegables (datalist) y la app aprende
+ * automáticamente los valores nuevos que el usuario escriba.
+ */
+export type TipoCatalogo = 'constructor' | 'objetoObra' | 'ubicacion' | 'inversionista'
+
+export interface ConfigItem {
+  id: UUID
+  tipo: TipoCatalogo
+  /** Valor que se muestra en la lista desplegable */
+  valor: string
+  /** Detalle opcional (p.ej. datos de contacto del constructor) */
+  descripcion?: string
+  createdAt: ISODate
+  updatedAt: ISODate
+  rev: number
+  deleted: 0 | 1
+}
+
+/* ------------------------------------------------------------------ */
 /* Cola de sincronización (offline-first)                              */
 /* ------------------------------------------------------------------ */
 
@@ -263,7 +287,7 @@ export interface SyncOp {
   /** id único de la operación (uuid) — sirve como idempotency key */
   opId: string
   /** Entidad afectada */
-  entity: 'obra' | 'partida' | 'suplemento' | 'certificacion' | 'lineaCert' | 'conceptoNormativo'
+  entity: 'obra' | 'partida' | 'suplemento' | 'certificacion' | 'lineaCert' | 'conceptoNormativo' | 'configItem'
   entityId: UUID
   /** 'upsert' | 'delete' */
   action: 'upsert' | 'delete'
@@ -360,8 +384,14 @@ export interface ResumenObra {
   presupuestoContratoCUP: number
   presupuestoSuplementosCUP: number
   presupuestoTotalCUP: number
+  /** Desglose del presupuesto: solo renglones certificables RC/UO */
+  presupuestoRenglonesCUP: number
+  /** Desglose del presupuesto: solo suministros (materiales) */
+  presupuestoSuministrosCUP: number
   /** Certificado acumulado TOTAL: renglones + suministros */
   certificadoAcumuladoCUP: number
+  certificadoRenglonesCUP: number
+  certificadoSuministrosCUP: number
   saldoPorCertificarCUP: number
   pctEjecutado: number
   nPartidas: number

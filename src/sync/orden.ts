@@ -9,6 +9,7 @@
  */
 export const FK_RANK: Record<string, number> = {
   obra: 0,
+  configItem: 0,
   partida: 1,
   suplemento: 1,
   conceptoNormativo: 1,

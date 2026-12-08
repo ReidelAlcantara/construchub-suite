@@ -32,6 +32,7 @@ const TABLES: Record<string, string> = {
   certificacion: 'certificaciones',
   lineaCert: 'lineas_cert',
   conceptoNormativo: 'conceptos_normativa',
+  configItem: 'config_items',
 }
 
 /** Tablas SIN columna rev (LWW no aplica) */
@@ -40,6 +41,7 @@ const SIN_REV = new Set(['lineaCert'])
 /** Padre FK de cada entidad: entidad → [tabla padre, columna fk] */
 const PADRE: Record<string, [string, string] | null> = {
   obra: null,
+  configItem: null,
   partida: ['obras', 'obra_id'],
   suplemento: ['obras', 'obra_id'],
   conceptoNormativo: ['obras', 'obra_id'],
@@ -48,7 +50,7 @@ const PADRE: Record<string, [string, string] | null> = {
 }
 
 /** Orden de aplicación por jerarquía FK (idéntico al cliente src/sync/orden.ts) */
-const FK_RANK: Record<string, number> = { obra: 0, partida: 1, suplemento: 1, conceptoNormativo: 1, certificacion: 2, lineaCert: 3 }
+const FK_RANK: Record<string, number> = { obra: 0, configItem: 0, partida: 1, suplemento: 1, conceptoNormativo: 1, certificacion: 2, lineaCert: 3 }
 
 interface SyncOpIn { opId: string; entity: string; entityId: string; action: string; data?: any; deviceId?: string }
 
@@ -215,6 +217,10 @@ const COLS: Record<string, Record<string, string>> = {
   conceptoNormativo: {
     id: 'id', obraId: 'obra_id', origenDocumento: 'origen_documento', numero: 'numero',
     descripcion: 'descripcion', importeCUP: 'importe_cup',
+    createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted',
+  },
+  configItem: {
+    id: 'id', tipo: 'tipo', valor: 'valor', descripcion: 'descripcion',
     createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted',
   },
 }

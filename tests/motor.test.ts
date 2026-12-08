@@ -210,3 +210,89 @@ describe('resumen de obra', () => {
     expect(r.pctEjecutado).toBeGreaterThan(100)
   })
 })
+
+/* ------------------------------------------------------------------ */
+/* v1.3.0: verificación retroactiva contra suplementos tardíos          */
+/* ------------------------------------------------------------------ */
+
+describe('certificación presentada ANTES del suplemento (v1.3.0)', () => {
+  // Escenario del propietario: se certifica 120 m de una actividad con
+  // 100 m contratados → hay exceso. Llega DESPUÉS un suplemento que adiciona
+  // 60 m: la certificación debe ahora quedar dentro del techo (contrato +
+  // suplementos, sin importar el orden de presentación).
+  it('el exceso desaparece al adicionar el suplemento posterior', () => {
+    const contrato = [mkPartida({ codigo: '047111', cantidad: 100, precioUnitario: 50 })]
+    const linea: LineaCertificacion = mkLinea({
+      codigo: '047111', cantidad: 120, precioUnitario: 50, partidaId: contrato[0].id,
+    })
+
+    // 1. Análisis con solo el contrato → exceso de 20 m
+    const antes = analizarCertificacion(contrato, [], [linea], 6000)
+    expect(antes.excesos).toHaveLength(1)
+    expect(antes.excesos[0].excesoCantidad).toBeCloseTo(20, 6)
+    expect(antes.valorExcesoCUP).toBeCloseTo(1000, 2)
+
+    // 2. Llega el suplemento DESPUÉS de la certificación: +60 m al techo
+    const suplemento = [mkPartida({
+      codigo: '047111', cantidad: 60, precioUnitario: 50,
+      origen: { tipo: 'suplemento', suplementoId: 's1', numeroSuplemento: 1 },
+    })]
+    const presupuestoVigente = [...contrato, ...suplemento]
+    const despues = analizarCertificacion(presupuestoVigente, [], [linea], 6000)
+    expect(despues.excesos).toHaveLength(0)
+    expect(despues.nActividadesExceso).toBe(0)
+    expect(despues.valorExcesoCUP).toBe(0)
+  })
+
+  it('una actividad sin presupuesto queda cubierta por el suplemento tardío (re-matching)', () => {
+    const codigoNuevo = '098613'
+    const linea: LineaCertificacion = mkLinea({
+      codigo: codigoNuevo, cantidad: 5, precioUnitario: 100, partidaId: null, // sin match inicial
+    })
+    // 1. Sin partida: es «no encontrada» (exceso sin techo)
+    const antes = analizarCertificacion([], [], [linea], 500)
+    expect(antes.nNoEncontradas).toBe(1)
+    expect(antes.valorExcesoCUP).toBeCloseTo(500, 2)
+
+    // 2. El suplemento posterior trae la partida (p.ej. 10 uds): re-matched
+    const partidaTardia = mkPartida({
+      codigo: codigoNuevo, cantidad: 10, precioUnitario: 100,
+      origen: { tipo: 'suplemento', suplementoId: 's2', numeroSuplemento: 2 },
+    })
+    const lineaRematch = { ...linea, partidaId: partidaTardia.id }
+    const despues = analizarCertificacion([partidaTardia], [], [lineaRematch], 500)
+    expect(despues.nNoEncontradas).toBe(0)
+    expect(despues.excesos).toHaveLength(0)
+  })
+})
+
+describe('resumen de obra con desglose renglones/suministros (v1.3.0)', () => {
+  it('separa presupuesto y certificado entre renglones y suministros', () => {
+    const partidas = [
+      mkPartida({ codigo: '047111', cantidad: 100, precioUnitario: 50 }),                    // renglón contrato 5000
+      mkPartida({ codigo: '047111', cantidad: 0, precioUnitario: 40, importe: 8000, codigoSuministro: '0000001101' }), // suministro 8000
+    ]
+    const cert: Certificacion = {
+      id: 'cert-r', obraId: 'obra-1', numero: 1, periodo: 'Noviembre 2026',
+      fechaRegistro: '2026-11-20T00:00:00Z',
+      montoCUP: 9000, montoRenglonesCUP: 4000,
+      analisis: { excesos: [], nActividadesExceso: 0, valorExcesoCUP: 0, valorCertificadoCUP: 4000, valorTotalCUP: 9000, valorSuministrosCUP: 5000, nLineas: 1, nLineasSuministro: 1, nNoEncontradas: 0, noEncontradas: [] },
+      createdAt: '2026-11-20T00:00:00Z', updatedAt: '2026-11-20T00:00:00Z', rev: 1, deleted: 0,
+    }
+    const obra: Obra = {
+      id: 'obra-1', nombre: 'X', constructor: 'C', numeroContrato: 'CT-1',
+      montoContratoCUP: 13000, montoSuplementosCUP: 0,
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', rev: 1, deleted: 0,
+    }
+    const lineas: LineaCertificacion[] = [
+      mkLinea({ codigo: '047111', cantidad: 80, precioUnitario: 50, partidaId: partidas[0].id }),
+    ]
+    const r = resumirObra(obra, partidas, [], [cert], lineas)
+    expect(r.presupuestoRenglonesCUP).toBeCloseTo(5000, 2)
+    expect(r.presupuestoSuministrosCUP).toBeCloseTo(8000, 2)
+    expect(r.presupuestoTotalCUP).toBeCloseTo(13000, 2)
+    expect(r.certificadoRenglonesCUP).toBeCloseTo(4000, 2)
+    expect(r.certificadoSuministrosCUP).toBeCloseTo(5000, 2)
+    expect(r.certificadoAcumuladoCUP).toBeCloseTo(9000, 2)
+  })
+})

@@ -1,17 +1,17 @@
-/** Detalle de obra: pestañas Resumen · Partidas · Suplementos · Certificaciones · Normativa */
-import { useEffect, useMemo, useState } from 'react'
+/** Detalle de obra: pestañas Resumen · Partidas · Suplementos · Certificaciones · Estadísticas · Normativa */
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
 import { calcularSaldos, resumirObra, compararNormativa } from '@/domain/motor'
-import { eliminarCertificacion, eliminarSuplemento, editarSuplemento, editarCertificacion } from '@/importador/orquestador'
+import { eliminarCertificacion, eliminarSuplemento, editarSuplemento, editarCertificacion, reanalizarCertificacionesObra } from '@/importador/orquestador'
 import { encolar } from '@/sync/engine'
 import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion, ConceptoNormativo, SaldoPartida } from '@/shared/types'
 import type { ComparacionNormativa } from '@/shared/types'
 
 type SaldoPartidaView = SaldoPartida
-import { money, qty, pct, fecha } from '@/format'
+import { money, moneyCompact, qty, pct, fecha } from '@/format'
 import TopBar from '@/views/TopBar'
 
-type Tab = 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'normativa'
+type Tab = 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'estadisticas' | 'normativa'
 
 export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Tab; navigate: (to: string) => void }) {
   const [obra, setObra] = useState<Obra | null>(null)
@@ -63,6 +63,7 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
     { key: 'partidas', label: 'Partidas', badge: saldos.length ? String(saldos.length) : undefined },
     { key: 'suplementos', label: 'Suplementos', badge: suplementos.length ? String(suplementos.length) : undefined },
     { key: 'certificaciones', label: 'Certificaciones', badge: certs.length ? String(certs.length) : undefined },
+    { key: 'estadisticas', label: 'Estadísticas' },
     ...(conceptos.length ? [{ key: 'normativa' as Tab, label: 'Normativa', badge: String(conceptos.length) }] : []),
   ]
 
@@ -107,12 +108,15 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
         </div>
 
         {tab === 'resumen' && resumen && <TabResumen r={resumen} navigate={navigate} id={id} normativa={comparNorm} />}
-        {tab === 'partidas' && <TabPartidas saldos={saldos} />}
+        {tab === 'partidas' && <TabPartidas saldos={saldos} partidas={partidas} />}
         {tab === 'suplementos' && (
-          <TabSuplementos suplementos={suplementos} partidas={partidas} onChanged={() => setTick((t) => t + 1)} />
+          <TabSuplementos suplementos={suplementos} partidas={partidas} obraId={id} onChanged={() => setTick((t) => t + 1)} />
         )}
         {tab === 'certificaciones' && (
           <TabCertificaciones certs={certs} onDeleted={() => setTick((t) => t + 1)} obraId={id} />
+        )}
+        {tab === 'estadisticas' && resumen && (
+          <TabEstadisticas r={resumen} saldos={saldos} certs={certs} />
         )}
         {tab === 'normativa' && <TabNormativa conceptos={conceptos} comparacion={comparNorm} certificadoAcumulado={resumen?.certificadoAcumuladoCUP ?? 0} />}
       </main>
@@ -129,6 +133,7 @@ function TabResumen({ r, navigate, id, normativa }: {
   normativa?: ComparacionNormativa
 }) {
   const ejec = Math.min(100, r.pctEjecutado)
+  const pctSumin = r.presupuestoTotalCUP > 0 ? (r.presupuestoSuministrosCUP / r.presupuestoTotalCUP) * 100 : 0
   return (
     <div className="fade-up space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
@@ -172,6 +177,41 @@ function TabResumen({ r, navigate, id, normativa }: {
           )}
         </div>
       )}
+
+      {/* Composición del presupuesto: renglones certificables vs suministros */}
+      <div className="glass p-6">
+        <div className="flex justify-between text-sm mb-2">
+          <span className="text-slate-400 font-semibold">Composición del presupuesto</span>
+          <span className="text-xs text-slate-500">renglones RC/UO vs suministros (materiales)</span>
+        </div>
+        <div className="h-3 rounded-full bg-white/5 overflow-hidden flex">
+          <div className="h-full" style={{
+            width: `${Math.min(100, 100 - pctSumin)}%`,
+            background: 'linear-gradient(90deg,#0ea5e9,#38bdf8)',
+            boxShadow: '0 0 12px rgba(56,189,248,0.4)',
+          }} title={`Renglones: ${money(r.presupuestoRenglonesCUP)} CUP`} />
+          <div className="h-full" style={{ width: `${Math.min(100, pctSumin)}%`, background: 'linear-gradient(90deg,#f59e0b,#fbbf24)' }}
+            title={`Suministros: ${money(r.presupuestoSuministrosCUP)} CUP`} />
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 text-sm">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Renglones presupuestados</p>
+            <p className="font-bold num text-sky-300">{money(r.presupuestoRenglonesCUP)} <span className="text-xs text-slate-500">CUP</span></p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Suministros presupuestados</p>
+            <p className="font-bold num text-amber-300">{money(r.presupuestoSuministrosCUP)} <span className="text-xs text-slate-500">CUP</span></p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Certificado en renglones</p>
+            <p className="font-bold num">{money(r.certificadoRenglonesCUP)} <span className="text-xs text-slate-500">CUP</span></p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Certificado en suministros</p>
+            <p className="font-bold num text-amber-300">{money(r.certificadoSuministrosCUP)} <span className="text-xs text-slate-500">CUP</span></p>
+          </div>
+        </div>
+      </div>
 
       <div className="glass p-6">
         <div className="flex justify-between text-sm mb-2">
@@ -222,10 +262,13 @@ function TabResumen({ r, navigate, id, normativa }: {
   )
 }
 
-function TabPartidas({ saldos }: { saldos: SaldoPartidaView[] }) {
+function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partidas: Partida[] }) {
   const [q, setQ] = useState('')
   const [soloExcedidas, setSoloExcedidas] = useState(false)
   const [etapa, setEtapa] = useState('')
+  /** fila expandida para ver los suministros anidados bajo su renglón RC */
+  const [expandida, setExpandida] = useState<string | null>(null)
+  const [verSuministros, setVerSuministros] = useState(true)
   const etapas = [...new Set(saldos.map((s) => s.etapa).filter(Boolean))] as string[]
 
   const filtrados = saldos.filter((s) => {
@@ -235,6 +278,26 @@ function TabPartidas({ saldos }: { saldos: SaldoPartidaView[] }) {
     if (!t) return true
     return s.codigo.includes(t) || s.descripcion.toLowerCase().includes(t)
   })
+
+  // Suministros por código RC (los anida bajo su renglón constructivo)
+  const sumisPorRC = useMemo(() => {
+    const m = new Map<string, Partida[]>()
+    for (const p of partidas) {
+      if (p.deleted || !p.codigoSuministro) continue
+      const arr = m.get(p.codigo) || []
+      arr.push(p)
+      m.set(p.codigo, arr)
+    }
+    return m
+  }, [partidas])
+
+  // Totales del subconjunto filtrado (información de control al pie)
+  const totales = useMemo(() => filtrados.reduce((acc, s) => ({
+    contratado: acc.contratado + s.importeContratado,
+    certificado: acc.certificado + s.importeCertificado,
+    saldo: acc.saldo + Math.max(0, s.importeSaldo),
+    exceso: acc.exceso + Math.max(0, -(s.importeSaldo)),
+  }), { contratado: 0, certificado: 0, saldo: 0, exceso: 0 }), [filtrados])
 
   return (
     <div className="fade-up space-y-4">
@@ -247,6 +310,10 @@ function TabPartidas({ saldos }: { saldos: SaldoPartidaView[] }) {
         <label className="btn-ghost cursor-pointer select-none whitespace-nowrap">
           <input type="checkbox" className="accent-red-500" checked={soloExcedidas} onChange={(e) => setSoloExcedidas(e.target.checked)} />
           Solo excedidas
+        </label>
+        <label className="btn-ghost cursor-pointer select-none whitespace-nowrap" title="Muestra los suministros (materiales) anidados bajo cada renglón">
+          <input type="checkbox" className="accent-sky-500" checked={verSuministros} onChange={(e) => setVerSuministros(e.target.checked)} />
+          Ver suministros
         </label>
       </div>
 
@@ -261,37 +328,88 @@ function TabPartidas({ saldos }: { saldos: SaldoPartidaView[] }) {
               </tr>
             </thead>
             <tbody>
-              {filtrados.map((s) => (
-                <tr key={s.partidaId + s.codigo}>
-                  <td className="font-mono text-sky-300 font-semibold">{s.codigo}</td>
-                  <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
-                  <td className="text-slate-400">{s.um}</td>
-                  <td className="text-slate-400 text-xs max-w-32 truncate" title={s.etapa}>{s.etapa}</td>
-                  <td className="num">{qty(s.contratado)}</td>
-                  <td className="num">{qty(s.certificadoAcumulado)}</td>
-                  <td className={`num font-semibold ${s.saldoCantidad < 0 ? 'text-red-400' : 'text-emerald-400'}`}>{qty(s.saldoCantidad)}</td>
-                  <td className={`num ${s.pctEjecutado > 100 ? 'text-red-400 font-bold' : ''}`}>{pct(s.pctEjecutado)}</td>
-                  <td>
-                    {s.excedida ? <span className="badge badge-danger">Excedida</span>
-                      : s.pctEjecutado >= 95 ? <span className="badge badge-warn">Al tope</span>
-                      : <span className="badge badge-ok">Saldo</span>}
-                  </td>
-                </tr>
-              ))}
+              {filtrados.map((s) => {
+                const sumis = verSuministros ? (sumisPorRC.get(s.codigo) || []) : []
+                const abierta = expandida === s.codigo && sumis.length > 0
+                return (
+                  <Fragment key={s.partidaId + s.codigo}>
+                    <tr className={abierta ? '!bg-sky-500/10' : ''}>
+                      <td className="font-mono text-sky-300 font-semibold">
+                        {sumis.length > 0 && verSuministros ? (
+                          <button
+                            className="inline-flex items-center gap-1.5 hover:text-sky-100 transition-colors"
+                            onClick={() => setExpandida(abierta ? null : s.codigo)}
+                            title={`${sumis.length} suministro${sumis.length !== 1 ? 's' : ''} anidado${sumis.length !== 1 ? 's' : ''}`}
+                          >
+                            <span className="text-[9px] text-slate-500">{abierta ? '▼' : '▶'}</span>
+                            {s.codigo}
+                          </button>
+                        ) : s.codigo}
+                      </td>
+                      <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
+                      <td className="text-slate-400">{s.um}</td>
+                      <td className="text-slate-400 text-xs max-w-32 truncate" title={s.etapa}>{s.etapa}</td>
+                      <td className="num">{qty(s.contratado)}</td>
+                      <td className="num">{qty(s.certificadoAcumulado)}</td>
+                      <td className={`num font-semibold ${s.saldoCantidad < 0 ? 'text-red-400' : 'text-emerald-400'}`}>{qty(s.saldoCantidad)}</td>
+                      <td className={`num ${s.pctEjecutado > 100 ? 'text-red-400 font-bold' : ''}`}>{pct(s.pctEjecutado)}</td>
+                      <td>
+                        {s.excedida ? <span className="badge badge-danger">Excedida</span>
+                          : s.pctEjecutado >= 95 ? <span className="badge badge-warn">Al tope</span>
+                          : <span className="badge badge-ok">Saldo</span>}
+                      </td>
+                    </tr>
+                    {abierta && sumis.map((p) => (
+                      <tr key={p.id} className="!bg-amber-500/5">
+                        <td className="pl-8 font-mono text-amber-300 text-xs" title="Código del suministro (materiales)">{p.codigoSuministro}</td>
+                        <td className="text-xs text-slate-400 max-w-xs truncate" title={p.descripcion}>
+                          <span className="badge badge-warn !text-[9px] !px-1.5 !py-0 mr-1.5">SUM</span>{p.descripcion}
+                        </td>
+                        <td className="text-xs text-slate-500">{p.um}</td>
+                        <td className="text-xs text-slate-600" />
+                        <td colSpan={3} className="text-xs text-slate-600">Suministro (materiales) del renglón — no certificable solo</td>
+                        <td className="num text-xs text-amber-300">{money(p.importe)}</td>
+                        <td />
+                      </tr>
+                    ))}
+                  </Fragment>
+                )
+              })}
               {filtrados.length === 0 && (
                 <tr><td colSpan={9} className="text-center text-slate-500 py-8">Sin partidas que coincidan.</td></tr>
               )}
             </tbody>
+            <tfoot>
+              <tr className="!border-t !border-white/10">
+                <td colSpan={4} className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  {filtrados.length} actividades · totales del filtro
+                </td>
+                <td className="num font-bold">{money(totales.contratado)}</td>
+                <td className="num font-bold">{money(totales.certificado)}</td>
+                <td className={`num font-bold ${totales.exceso > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+                  {money(totales.exceso > 0 ? totales.exceso : totales.saldo)}
+                </td>
+                <td className="num font-bold">{pct(totales.contratado > 0 ? (totales.certificado / totales.contratado) * 100 : 0)}</td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
+
+      <p className="text-xs text-slate-500">
+        Los renglones RC/UO (código de 6 dígitos) son certificables; los suministros anidados (código de ~10 dígitos,
+        marcados <span className="badge badge-warn !text-[9px] !px-1.5 !py-0">SUM</span>) son materiales del renglón:
+        aportan valor al presupuesto pero no se certifican solos. Pulsa un código con ▶ para desplegar sus suministros.
+      </p>
     </div>
   )
 }
 
-function TabSuplementos({ suplementos, partidas, onChanged }: {
+function TabSuplementos({ suplementos, partidas, obraId, onChanged }: {
   suplementos: Suplemento[]
   partidas: Partida[]
+  obraId: string
   onChanged: () => void
 }) {
   const [borrando, setBorrando] = useState<Suplemento | null>(null)
@@ -301,11 +419,16 @@ function TabSuplementos({ suplementos, partidas, onChanged }: {
   async function confirmarBorrado() {
     if (!borrando) return
     try {
-      const { obraId, partidaIds } = await eliminarSuplemento(borrando.id)
+      const { obraId: obraDeSupl, partidaIds } = await eliminarSuplemento(borrando.id)
       await encolar('suplemento', borrando.id, 'delete', null)
       for (const pid of partidaIds) await encolar('partida', pid, 'delete', null)
-      const obra = await db.obras.get(obraId)
-      if (obra) await encolar('obra', obraId, 'upsert', obra)
+      const obra = await db.obras.get(obraDeSupl)
+      if (obra) await encolar('obra', obraDeSupl, 'upsert', obra)
+      // REANÁLISIS RETROACTIVO: sin este suplemento, las certificaciones
+      // presentadas antes de él deben reverificarse contra el presupuesto restante.
+      const re = await reanalizarCertificacionesObra(obraId)
+      for (const c of re.certs) await encolar('certificacion', c.id, 'upsert', c)
+      for (const l of re.lineasRematcheadas) await encolar('lineaCert', l.id, 'upsert', l)
       setBorrando(null)
       onChanged()
     } catch (e: any) {
@@ -439,6 +562,11 @@ function TabCertificaciones({ certs, onDeleted, obraId }: { certs: Certificacion
     if (c) await encolar('certificacion', c.id, 'delete', null)
     const lineas = await db.lineasCert.where('certificacionId').equals(certId).toArray()
     for (const l of lineas) await encolar('lineaCert', l.id, 'delete', null)
+    // REANÁLISIS RETROACTIVO: al quitar una certificación, las siguientes
+    // pierden «previas» y deben recalcularse sus excesos/acumulado.
+    const re = await reanalizarCertificacionesObra(obraId)
+    for (const cc of re.certs) await encolar('certificacion', cc.id, 'upsert', cc)
+    for (const l of re.lineasRematcheadas) await encolar('lineaCert', l.id, 'upsert', l)
     setConfirmar(null)
     onDeleted()
   }
@@ -590,6 +718,205 @@ function EditarCertModal({ cert, onClose, onSaved }: { cert: Certificacion; onCl
 }
 
 /* ------------------------------------------------------------------ */
+/* Pestaña Estadísticas: información y análisis para el inversionista   */
+/* ------------------------------------------------------------------ */
+
+function TabEstadisticas({ r, saldos, certs }: {
+  r: ReturnType<typeof resumirObra>
+  saldos: SaldoPartidaView[]
+  certs: Certificacion[]
+}) {
+  // --- Ejecución por etapa (importe contratado vs certificado) ---
+  const porEtapa = useMemo(() => {
+    const m = new Map<string, { contratado: number; certificado: number; n: number }>()
+    for (const s of saldos) {
+      const k = s.etapa || 'Sin etapa'
+      const acc = m.get(k) || { contratado: 0, certificado: 0, n: 0 }
+      acc.contratado += s.importeContratado
+      acc.certificado += s.importeCertificado
+      acc.n += 1
+      m.set(k, acc)
+    }
+    return [...m.entries()].sort((a, b) => b[1].contratado - a[1].contratado)
+  }, [saldos])
+
+  // --- Evolución de certificaciones (valor por periodo) ---
+  const certsOrdenadas = useMemo(
+    () => [...certs].sort((a, b) => a.numero - b.numero),
+    [certs],
+  )
+  const maxMonto = certsOrdenadas.reduce((a, c) => Math.max(a, c.montoCUP), 0)
+  let acumul = 0
+
+  // --- Top actividades ---
+  const topSaldo = useMemo(
+    () => [...saldos].filter((s) => s.importeSaldo > 0).sort((a, b) => b.importeSaldo - a.importeSaldo).slice(0, 5),
+    [saldos],
+  )
+  const topExceso = useMemo(
+    () => [...saldos].filter((s) => s.excedida)
+      .sort((a, b) => (b.importeCertificado - b.importeContratado) - (a.importeCertificado - a.importeContratado)).slice(0, 5),
+    [saldos],
+  )
+  const topPeso = useMemo(
+    () => [...saldos].sort((a, b) => b.importeContratado - a.importeContratado).slice(0, 5),
+    [saldos],
+  )
+  const totalContratado = r.presupuestoTotalCUP || 1
+
+  return (
+    <div className="fade-up space-y-5">
+      {/* KPIs rápidos de estadística */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <Kpi label="Media por certificación" value={certs.length ? `${money(r.certificadoAcumuladoCUP / certs.length)} CUP` : '—'} />
+        <Kpi label="Mayor certificación" value={certs.length ? `${money(maxMonto)} CUP` : '—'} accent />
+        <Kpi label="Actividades al tope (≥95%)" value={String(saldos.filter((s) => !s.excedida && s.pctEjecutado >= 95).length)} />
+        <Kpi label="Sin ejecutar (0%)" value={String(saldos.filter((s) => s.certificadoAcumulado <= 0).length)} />
+      </div>
+
+      {/* Evolución de certificaciones */}
+      <div className="glass p-6">
+        <h3 className="font-bold mb-1">Evolución de certificaciones</h3>
+        <p className="text-xs text-slate-500 mb-5">Valor de cada certificación presentada (renglones + suministros).</p>
+        {certsOrdenadas.length === 0 ? (
+          <p className="text-sm text-slate-500">Aún no hay certificaciones importadas.</p>
+        ) : (
+          <div className="flex items-end gap-3 md:gap-4 overflow-x-auto pb-2" style={{ minHeight: 160 }}>
+            {certsOrdenadas.map((c) => {
+              acumul += c.montoCUP
+              const h = maxMonto > 0 ? Math.max(6, (c.montoCUP / maxMonto) * 120) : 6
+              return (
+                <div key={c.id} className="flex flex-col items-center gap-1.5 shrink-0" title={`Acumulado tras No. ${c.numero}: ${money(acumul)} CUP`}>
+                  <span className="text-[10px] num text-slate-300 font-semibold">{moneyCompact(c.montoCUP)}</span>
+                  <div className="w-10 md:w-14 rounded-t-lg transition-all" style={{
+                    height: h,
+                    background: 'linear-gradient(180deg,#38bdf8,#0ea5e9)',
+                    boxShadow: '0 0 10px rgba(56,189,248,0.35)',
+                  }} />
+                  <span className="text-[10px] text-slate-500 font-mono">No. {c.numero}</span>
+                  <span className="text-[9px] text-slate-600 text-center max-w-20 truncate" title={c.periodo}>{c.periodo}</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Ejecución por etapa */}
+      <div className="glass p-6">
+        <h3 className="font-bold mb-1">Ejecución por etapa</h3>
+        <p className="text-xs text-slate-500 mb-5">Presupuesto certificado por etapa o especialidad PRECONS.</p>
+        {porEtapa.length === 0 ? (
+          <p className="text-sm text-slate-500">Sin partidas importadas.</p>
+        ) : (
+          <div className="space-y-4">
+            {porEtapa.map(([et, v]) => {
+              const p = v.contratado > 0 ? (v.certificado / v.contratado) * 100 : 0
+              const w = Math.min(100, p)
+              return (
+                <div key={et}>
+                  <div className="flex flex-wrap justify-between text-sm mb-1.5 gap-x-3">
+                    <span className="font-semibold truncate" title={et}>{et} <span className="text-slate-500 font-normal">({v.n} act.)</span></span>
+                    <span className="num text-slate-400">{money(v.certificado)} / {money(v.contratado)} CUP</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-white/5 overflow-hidden">
+                    <div className="h-full rounded-full" style={{
+                      width: `${Math.max(2, w)}%`,
+                      background: p > 100 ? 'linear-gradient(90deg,#f87171,#dc2626)' : 'linear-gradient(90deg,#0ea5e9,#38bdf8)',
+                    }} />
+                  </div>
+                  <p className={`text-[11px] mt-1 num ${p > 100 ? 'text-red-400 font-bold' : 'text-slate-500'}`}>{pct(p)} ejecutado</p>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        {/* Top 5 por saldo pendiente */}
+        <TopLista
+          titulo="Mayores saldos por certificar"
+          ayuda="Actividades con más valor pendiente de certificación."
+          vacio="No hay saldos pendientes."
+          filas={topSaldo.map((s) => ({
+            codigo: s.codigo,
+            desc: s.descripcion,
+            valor: s.importeSaldo,
+            extra: `${qty(s.saldoCantidad)} ${s.um} pendientes`,
+          }))}
+        />
+        {/* Top 5 excedidas */}
+        <TopLista
+          titulo="Mayores excesos"
+          ayuda="Actividades certificadas por encima del presupuesto."
+          vacio="Ninguna actividad está excedida. ✓"
+          filas={topExceso.map((s) => ({
+            codigo: s.codigo,
+            desc: s.descripcion,
+            valor: Math.max(0, s.importeCertificado - s.importeContratado),
+            extra: `${qty(s.certificadoAcumulado - s.contratado)} ${s.um} de más`,
+            peligro: true,
+          }))}
+        />
+      </div>
+
+      {/* Concentración del presupuesto */}
+      <TopLista
+        titulo="Concentración del presupuesto"
+        ayuda="Las 5 actividades con mayor peso dentro del presupuesto total (incluye suministros anidados)."
+        vacio="Sin partidas importadas."
+        filas={topPeso.map((s) => ({
+          codigo: s.codigo,
+          desc: s.descripcion,
+          valor: s.importeContratado,
+          extra: `${pct((s.importeContratado / totalContratado) * 100)} del presupuesto · ${pct(s.pctEjecutado)} ejecutado`,
+        }))}
+      />
+    </div>
+  )
+}
+
+function TopLista({ titulo, ayuda, vacio, filas }: {
+  titulo: string
+  ayuda: string
+  vacio: string
+  filas: { codigo: string; desc: string; valor: number; extra: string; peligro?: boolean }[]
+}) {
+  const max = filas.reduce((a, f) => Math.max(a, f.valor), 0) || 1
+  return (
+    <div className="glass p-6">
+      <h3 className="font-bold mb-1">{titulo}</h3>
+      <p className="text-xs text-slate-500 mb-4">{ayuda}</p>
+      {filas.length === 0 ? (
+        <p className="text-sm text-slate-500">{vacio}</p>
+      ) : (
+        <ol className="space-y-3.5">
+          {filas.map((f, i) => (
+            <li key={f.codigo + i} className="flex items-center gap-3">
+              <span className="text-[10px] font-mono text-slate-600 w-4">{i + 1}.</span>
+              <div className="flex-1 min-w-0">
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="truncate"><span className="font-mono text-sky-300">{f.codigo}</span> — <span className="text-slate-300" title={f.desc}>{f.desc}</span></span>
+                  <span className={`num font-bold shrink-0 ${f.peligro ? 'text-red-400' : 'text-slate-200'}`}>{money(f.valor)}</span>
+                </div>
+                <div className="h-1.5 mt-1.5 rounded-full bg-white/5 overflow-hidden">
+                  <div className="h-full rounded-full" style={{
+                    width: `${Math.max(3, (f.valor / max) * 100)}%`,
+                    background: f.peligro ? 'linear-gradient(90deg,#f87171,#dc2626)' : 'linear-gradient(90deg,#38bdf8,#0ea5e9)',
+                  }} />
+                </div>
+                <p className="text-[10px] text-slate-600 mt-1">{f.extra}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* Tabla normativa (conceptos 1-23)                                    */
 /* ------------------------------------------------------------------ */
 
@@ -599,6 +926,9 @@ function TabNormativa({ conceptos, comparacion, certificadoAcumulado }: {
   certificadoAcumulado: number
 }) {
   const c17 = conceptos.find((c) => c.numero === '17')
+  const ordenados = [...conceptos].sort((a, b) => a.numero.localeCompare(b.numero, undefined, { numeric: true }))
+  const totalTabla = ordenados.reduce((a, c) => a + c.importeCUP, 0)
+  const top3 = [...ordenados].sort((a, b) => b.importeCUP - a.importeCUP).slice(0, 3)
   return (
     <div className="space-y-4 fade-up">
       {comparacion && (
@@ -627,20 +957,53 @@ function TabNormativa({ conceptos, comparacion, certificadoAcumulado }: {
         </div>
       )}
 
+      {/* KPIs de la tabla: total y conceptos de mayor peso */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <MiniStat label="Total de la tabla" value={`${money(totalTabla)} CUP`} />
+        <MiniStat label="Conceptos" value={String(ordenados.length)} />
+        {top3.map((c) => (
+          <MiniStat
+            key={c.id}
+            label={`No. ${c.numero} · ${pct(totalTabla > 0 ? (c.importeCUP / totalTabla) * 100 : 0)} de la tabla`}
+            value={`${money(c.importeCUP)} CUP`}
+          />
+        ))}
+      </div>
+
       <div className="glass overflow-hidden">
-        <div className="px-5 pt-4 pb-2 font-bold">Tabla resumen normativa del constructor ({conceptos.length} conceptos)</div>
+        <div className="px-5 pt-4 pb-2 font-bold">Tabla resumen normativa del constructor ({ordenados.length} conceptos)</div>
         <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
-          <table className="table-glass min-w-[720px]">
-            <thead><tr><th className="w-20">No.</th><th>Concepto</th><th className="num">Importe (CUP)</th></tr></thead>
+          <table className="table-glass min-w-[820px]">
+            <thead><tr><th className="w-20">No.</th><th>Concepto</th><th className="num">Importe (CUP)</th><th className="num">% de la tabla</th><th className="w-40">Peso</th></tr></thead>
             <tbody>
-              {conceptos.sort((a, b) => a.numero.localeCompare(b.numero, undefined, { numeric: true })).map((c) => (
-                <tr key={c.id} className={c.numero === '17' ? '!bg-sky-500/10' : ''}>
-                  <td className="font-mono text-sky-300 font-semibold">{c.numero}</td>
-                  <td className="max-w-lg" title={c.descripcion}>{c.descripcion}</td>
-                  <td className="num font-semibold">{money(c.importeCUP)}</td>
-                </tr>
-              ))}
+              {ordenados.map((c) => {
+                const share = totalTabla > 0 ? (c.importeCUP / totalTabla) * 100 : 0
+                return (
+                  <tr key={c.id} className={c.numero === '17' ? '!bg-sky-500/10' : ''}>
+                    <td className="font-mono text-sky-300 font-semibold">{c.numero}</td>
+                    <td className="max-w-lg" title={c.descripcion}>{c.descripcion}</td>
+                    <td className="num font-semibold">{money(c.importeCUP)}</td>
+                    <td className="num text-slate-400">{pct(share)}</td>
+                    <td>
+                      <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
+                        <div className="h-full rounded-full" style={{
+                          width: `${Math.max(1, Math.min(100, share))}%`,
+                          background: c.numero === '17' ? 'linear-gradient(90deg,#38bdf8,#0ea5e9)' : 'linear-gradient(90deg,#64748b,#94a3b8)',
+                        }} />
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
+            <tfoot>
+              <tr className="!border-t !border-white/10">
+                <td colSpan={2} className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total de la tabla resumen</td>
+                <td className="num font-bold">{money(totalTabla)}</td>
+                <td className="num font-bold">100%</td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>

@@ -63,3 +63,24 @@ describe('orden de la cola por jerarquía FK', () => {
     expect(ops).toEqual(copia)
   })
 })
+
+/* v1.3.0: configItem (catálogo) en la jerarquía de sync */
+
+describe('orden de la cola con configItem (v1.3.0)', () => {
+  it('FK_RANK cubre configItem', () => {
+    expect(FK_RANK['configItem']).toBeDefined()
+  })
+
+  it('configItem y obra comparten jerarquía (sin padre FK)', () => {
+    expect(FK_RANK['configItem']).toBe(FK_RANK['obra'])
+  })
+
+  it('los upserts de configItem van antes que los de partidas', () => {
+    const ops = [mk('partida', 'upsert'), mk('configItem', 'upsert'), mk('obra', 'upsert')]
+    const out = ordenarOps(ops)
+    // orden estable por jerarquía: obra/configItem (0) antes que partida (1)
+    expect(out.findIndex((o) => o.entity === 'partida')).toBeGreaterThan(
+      Math.max(out.findIndex((o) => o.entity === 'obra'), out.findIndex((o) => o.entity === 'configItem')),
+    )
+  })
+})

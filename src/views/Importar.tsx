@@ -1,13 +1,13 @@
 /**
  * Wizard de importación inteligente:
  *   1. Elegir tipo (contrato / suplemento / certificación)
- *   2. Soltar el Excel → parseo + preview con validación contra totales
+ *   2. Soltar el Excel → parseo + detección automática del tipo + preview con validación
  *   3. Confirmar → aplicar (contrato/suplemento) o analizar excesos (certificación)
  */
 import { useRef, useState } from 'react'
-import { parsePresupuesto, construirPreview, esTablaNormativa, parseNormativa } from '@/importador/parser'
+import { parsePresupuesto, construirPreview, esTablaNormativa, parseNormativa, detectarTipoDocumento } from '@/importador/parser'
 import type { NormativaParseada } from '@/importador/parser'
-import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion, importarNormativa } from '@/importador/orquestador'
+import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion, importarNormativa, reanalizarCertificacionesObra } from '@/importador/orquestador'
 import { encolar } from '@/sync/engine'
 import { db } from '@/db'
 import type { TipoDocumento, ImportPreview, AnalisisCertificacion, ConceptoNormativo } from '@/shared/types'
@@ -30,6 +30,8 @@ export default function Importar({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  /** Detección automática del tipo del archivo parseado */
+  const [deteccion, setDeteccion] = useState<{ tipo: TipoDocumento; confianza: number; motivo: string; ajustado: boolean } | null>(null)
   // metadatos editables
   const [numeroSupl, setNumeroSupl] = useState<number | ''>('')
   const [descSupl, setDescSupl] = useState('')
@@ -48,11 +50,41 @@ export default function Importar({
         const n = parseNormativa(buf)
         setNormativa(n)
         setFileName(file.name)
+        setDeteccion(null)
         setPaso(2)
         return
       }
       const p = parsePresupuesto(buf)
-      const pv = construirPreview(p, tipo ?? 'contrato', 0.95)
+      // --- DETECCIÓN AUTOMÁTICA del tipo de documento ---
+      // Se auto-selecciona si el usuario no fijó tipo o si la confianza de la
+      // detección es alta; con confianza baja se respeta al usuario y solo se
+      // avisa del desacuerdo para que decida. Contexto: si la obra ya tiene
+      // contrato, un presupuesto adicional se sugiere como suplemento.
+      const nContrato = await db.partidas.where('obraId').equals(obraId)
+        .filter((x) => x.origen.tipo === 'contrato' && !x.deleted).count()
+      const det = detectarTipoDocumento(p, { tieneContrato: nContrato > 0 })
+      const desacuerdo = tipo != null && tipo !== det.tipo
+      const ajustar = tipo == null
+        || (desacuerdo && (det.confianza >= 0.85 || (det.tipo === 'suplemento' && nContrato > 0)))
+      const tipoFinal = ajustar ? det.tipo : (tipo ?? det.tipo)
+      if (ajustar) setTipo(tipoFinal)
+      setDeteccion({ ...det, ajustado: desacuerdo })
+      const pv = construirPreview(p, tipoFinal, det.confianza)
+      // --- Inteligencia extra: cruzar la cabecera contra la obra registrada ---
+      const obra = await db.obras.get(obraId)
+      if (obra) {
+        if (p.cabecera.constructora && obra.constructor
+          && p.cabecera.constructora.toLowerCase() !== obra.constructor.toLowerCase()) {
+          pv.advertencias.push(
+            `El archivo dice «Constructor: ${p.cabecera.constructora}» pero la obra tiene a «${obra.constructor}». Verifica que sea el presupuesto/certificación correcto.`,
+          )
+        }
+        if (p.cabecera.codigoObra && obra.codigoObra && p.cabecera.codigoObra !== obra.codigoObra) {
+          pv.advertencias.push(
+            `El archivo indica obra ${p.cabecera.codigoObra} y la obra registrada tiene código ${obra.codigoObra}.`,
+          )
+        }
+      }
       setParse(p)
       setNormativa(null)
       setPreview(pv)
@@ -85,6 +117,16 @@ export default function Importar({
     }
   }
 
+  /** Reanálisis retroactivo tras cambiar el presupuesto/normativa de la obra:
+   * certificaciones presentadas antes de suplementos tardíos se re-verifican
+   * contra el presupuesto vigente. Encola los cambios para el sync. */
+  async function reverificar(obraId: string): Promise<number> {
+    const re = await reanalizarCertificacionesObra(obraId)
+    for (const c of re.certs) await encolar('certificacion', c.id, 'upsert', c)
+    for (const l of re.lineasRematcheadas) await encolar('lineaCert', l.id, 'upsert', l)
+    return re.certs.length
+  }
+
   async function confirmar() {
     if (!parse && !normativa) return
     setBusy(true)
@@ -96,9 +138,11 @@ export default function Importar({
         for (const c of conceptos.filter((x: ConceptoNormativo) => !x.deleted)) {
           await encolar('conceptoNormativo', c.id, 'upsert', c)
         }
+        const nReverif = await reverificar(obraId)
         setDone({
           msg: `Tabla normativa importada: ${r.nConceptos} conceptos` +
-            (r.montoServicioCUP != null ? `. Precio del Servicio de Construcción: ${money(r.montoServicioCUP)} CUP.` : '.'),
+            (r.montoServicioCUP != null ? `. Precio del Servicio de Construcción: ${money(r.montoServicioCUP)} CUP.` : '.') +
+            (nReverif > 0 ? ` Se reverificaron ${nReverif} certificaciones contra el tope normativo.` : ''),
         })
       } else if (tipo === 'contrato' && parse) {
         const r = await importarContrato(obraId, parse)
@@ -106,7 +150,8 @@ export default function Importar({
         await encolar('obra', obraId, 'upsert', obra)
         const parts = await db.partidas.where('obraId').equals(obraId).toArray()
         for (const p of parts) await encolar('partida', p.id, 'upsert', p)
-        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` })
+        const nReverif = await reverificar(obraId)
+        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros)` + (nReverif > 0 ? `. Se reverificaron ${nReverif} certificaciones.` : '.') })
       } else if (tipo === 'suplemento' && parse) {
         if (numeroSupl === '' || !descSupl.trim()) throw new Error('Indica el número y la descripción del suplemento.')
         const r = await importarSuplemento(obraId, parse, Number(numeroSupl), descSupl.trim())
@@ -118,7 +163,15 @@ export default function Importar({
         }
         const obra = await db.obras.get(obraId)!
         await encolar('obra', obraId, 'upsert', obra)
-        setDone({ msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` })
+        // REANÁLISIS RETROACTIVO: certificaciones presentadas antes de este
+        // suplemento ahora se verifican contra él (regla del propietario).
+        const nReverif = await reverificar(obraId)
+        setDone({
+          msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` +
+            (nReverif > 0
+              ? ` Se reverificaron ${nReverif} certificaciones contra el presupuesto actualizado (incluye este suplemento).`
+              : ' No hay certificaciones previas que reverificar.'),
+        })
       } else if (tipo === 'certificacion' && parse && analisis) {
         if (numeroCert === '' || !periodoCert.trim()) throw new Error('Indica el número y el periodo de la certificación.')
         const r = await importarCertificacion(obraId, parse, Number(numeroCert), periodoCert.trim(), analisis)
@@ -270,9 +323,25 @@ export default function Importar({
                       <p className="text-xs uppercase tracking-wider text-slate-500 font-bold">Archivo analizado</p>
                       <p className="font-semibold mt-0.5">{fileName}</p>
                     </div>
-                    <button className="btn-ghost !py-2 !text-xs" onClick={() => { setParse(null); setPreview(null) }}>Cambiar archivo</button>
+                    <button className="btn-ghost !py-2 !text-xs" onClick={() => { setParse(null); setPreview(null); setDeteccion(null) }}>Cambiar archivo</button>
                   </div>
                 </div>
+
+                {/* Aviso de detección automática del tipo */}
+                {deteccion && (
+                  <div className={`glass p-4 border-l-4 ${deteccion.ajustado ? '!border-amber-500' : '!border-emerald-500'} text-sm`}>
+                    {deteccion.ajustado ? (
+                      <p className="text-amber-300">
+                        ⚠ El archivo parece ser <strong>{etiquetaTipo(deteccion.tipo)}</strong> y ajustamos la selección para que coincida
+                        ({deteccion.motivo}). Verifica los metadatos antes de confirmar.
+                      </p>
+                    ) : (
+                      <p className="text-emerald-300">
+                        ✓ Tipo confirmado automáticamente: <strong>{etiquetaTipo(deteccion.tipo)}</strong> ({deteccion.motivo}).
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {preview && (
                   <div className="glass p-6 space-y-4">
@@ -450,6 +519,16 @@ function Det({ label, value, danger }: { label: string; value: string; danger?: 
       <p className={`mt-1 font-bold text-sm truncate ${danger ? 'text-red-400' : 'text-slate-100'}`} title={value}>{value}</p>
     </div>
   )
+}
+
+/** Etiqueta amigable del tipo detectado para los avisos del importador */
+function etiquetaTipo(t: TipoDocumento): string {
+  return {
+    contrato: 'presupuesto de contrato',
+    suplemento: 'suplemento',
+    certificacion: 'certificación',
+    normativa: 'tabla normativa',
+  }[t]
 }
 
 function Exito({ done, onVolver, onOtro }: { done: { msg: string; analisis?: AnalisisCertificacion }; onVolver: () => void; onOtro: () => void }) {

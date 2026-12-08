@@ -349,6 +349,112 @@ export async function editarCertificacion(
 }
 
 /* ------------------------------------------------------------------ */
+/* Reanálisis retroactivo de certificaciones                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * REANÁLISIS RETROACTIVO (regla del propietario): una certificación
+ * presentada ANTES de uno o más suplementos debe igualmente descontarse y
+ * verificarse contra esos suplementos, aunque hayan llegado después.
+ *
+ * El techo de cada código RC es la suma de contrato + TODOS los suplementos
+ * vivos, sin importar el orden de llegada. Los saldos vivos ya lo hacen así
+ * (motor puro); esta función re-congela el snapshot `analisis` de cada
+ * certificación contra el presupuesto VIGENTE para que:
+ *   - los excesos calculados con un suplemento tardío desaparezcan/aparezcan,
+ *   - las líneas que antes no matcheaban ninguna partida (el código llegó
+ *     con un suplemento posterior) se re-matcheen,
+ *   - la comparación normativa use el acumulado real.
+ *
+ * Se invoca tras: importar/eliminar suplemento, importar/eliminar normativa,
+ * eliminar certificación y al importar el contrato.
+ * Devuelve certs cuyo análisis cambió y líneas re-matcheadas (para encolar sync).
+ */
+export interface ResultadoReanalisis {
+  certs: Certificacion[]
+  lineasRematcheadas: LineaCertificacion[]
+}
+
+export async function reanalizarCertificacionesObra(obraId: UUID): Promise<ResultadoReanalisis> {
+  const partidas = (await db.partidas.where('obraId').equals(obraId).toArray()).filter((x) => !x.deleted)
+  const renglonesCert = partidas.filter((x) => !x.codigoSuministro)
+  const certs = (await db.certificaciones.where('obraId').equals(obraId).toArray())
+    .filter((c) => !c.deleted)
+    .sort((a, b) => a.fechaRegistro.localeCompare(b.fechaRegistro) || a.numero - b.numero)
+  if (!certs.length) return { certs: [], lineasRematcheadas: [] }
+
+  // Índices de matching actuales (para re-matchear líneas huérfanas)
+  const idxExacto = new Map<string, Partida>()
+  const porCodigo = new Map<string, Partida[]>()
+  for (const p2 of renglonesCert) {
+    idxExacto.set(keyPartida(p2), p2)
+    const arr = porCodigo.get(p2.codigo) || []
+    arr.push(p2)
+    porCodigo.set(p2.codigo, arr)
+  }
+
+  const certIds = certs.map((c) => c.id)
+  const lineasTodas = await db.lineasCert.where('certificacionId').anyOf(certIds).toArray()
+  const porCert = new Map<string, LineaCertificacion[]>()
+  for (const l of lineasTodas) {
+    const arr = porCert.get(l.certificacionId) || []
+    arr.push(l)
+    porCert.set(l.certificacionId, arr)
+  }
+
+  const conceptos = (await db.conceptosNormativa.where('obraId').equals(obraId).toArray()).filter((c) => !c.deleted)
+
+  const actualizadas: Certificacion[] = []
+  const lineasRematcheadas: LineaCertificacion[] = []
+  let previas: LineaCertificacion[] = []
+  let valorPrevioAcum = 0
+  const ts = nowISO()
+
+  for (const c of certs) {
+    const lineas = porCert.get(c.id) || []
+
+    // 1. Re-matchear líneas huérfanas: el código pudo llegar con un
+    //    suplemento posterior a la certificación.
+    let rematch = false
+    for (const l of lineas) {
+      if (!l.partidaId && !l.codigoSuministro) {
+        const m = matchPartida(idxExacto, porCodigo, l.codigo, l.etapa)
+        if (m) { l.partidaId = m.id; rematch = true; lineasRematcheadas.push(l) }
+      }
+    }
+    if (rematch) await db.lineasCert.bulkPut(lineas)
+
+    // 2. Recalcular el análisis contra el presupuesto VIGENTE
+    const valorTotal = lineas.reduce((a, l) => a + l.importe, 0)
+    const valorSums = lineas.filter((l) => l.codigoSuministro).reduce((a, l) => a + l.importe, 0)
+    const analisis = analizarCertificacion(renglonesCert, previas, lineas, valorTotal, valorSums)
+    if (conceptos.length) {
+      analisis.normativa = compararNormativa(conceptos, valorPrevioAcum + analisis.valorTotalCUP)
+    }
+
+    const cambio = JSON.stringify(analisis) !== JSON.stringify(c.analisis)
+      || c.montoCUP !== analisis.valorTotalCUP
+      || c.montoRenglonesCUP !== analisis.valorCertificadoCUP
+
+    if (cambio) {
+      const actualizada: Certificacion = {
+        ...c,
+        analisis,
+        montoCUP: analisis.valorTotalCUP,
+        montoRenglonesCUP: analisis.valorCertificadoCUP,
+        updatedAt: ts,
+        rev: c.rev + 1,
+      }
+      await db.certificaciones.put(actualizada)
+      actualizadas.push(actualizada)
+    }
+    previas = previas.concat(lineas)
+    valorPrevioAcum += analisis.valorTotalCUP
+  }
+  return { certs: actualizadas, lineasRematcheadas }
+}
+
+/* ------------------------------------------------------------------ */
 /* Eliminación (soft-delete + sync)                                    */
 /* ------------------------------------------------------------------ */
 

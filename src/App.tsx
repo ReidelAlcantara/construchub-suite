@@ -6,6 +6,7 @@ import Obras from '@/views/Obras'
 import ObraNueva from '@/views/ObraNueva'
 import ObraDetalle from '@/views/ObraDetalle'
 import Importar from '@/views/Importar'
+import Configuracion from '@/views/Configuracion'
 import NovedadesDialog, { useNovedades } from '@/views/NovedadesDialog'
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
     <div className="min-h-screen">
       {route.name === 'obras' && <Obras navigate={navigate} />}
       {route.name === 'obra-nueva' && <ObraNueva navigate={navigate} />}
+      {route.name === 'configuracion' && <Configuracion navigate={navigate} />}
       {route.name === 'obra' && <ObraDetalle id={route.id} tab={(route.tab ?? 'resumen') as any} navigate={navigate} />}
       {route.name === 'importar' && <Importar obraId={route.id} tipoInicial={route.tipo} navigate={navigate} />}
       <NovedadesDialog abierto={novedadesAbierto} onClose={() => abrirNovedades(false)} />
