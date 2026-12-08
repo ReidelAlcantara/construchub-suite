@@ -517,3 +517,9 @@ temporal `api/migrar-v4.ts` (eliminado en el commit siguiente, patrón v3).
   (4 hojas, cifras exactas 25,274,545.57 / 11,029,261.08, 6 excedidas
   + 5 al límite, 93 actividades + TOTAL) → PDF de Chromium sin toolbar
   → 375px sin overflow. Consola sin errores.
+
+**Verificación de producción** (post-deploy, 2026-12-08):
+- CI #17 y CD #17 en verde (commit `e691b53`).
+- Bundle servido `index-DjQLW7L1.js` idéntico al build local; contiene
+  `v1.4.0` y los módulos Exportar Excel / Hoja de resumen.
+- API `/api/sync/pull` → HTTP 200.
