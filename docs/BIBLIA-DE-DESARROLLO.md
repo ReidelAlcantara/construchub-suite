@@ -451,3 +451,11 @@ etapa, top saldos/excesos); tablas con totales y porcentajes.
 72/72 tests (15 nuevos: parser 35, motor 17, orden 10, changelog 10),
 typecheck y build verdes. Esquema v4 aplicado en Neon mediante endpoint
 temporal `api/migrar-v4.ts` (eliminado en el commit siguiente, patrón v3).
+
+**Verificación de producción** (post-deploy, 2026-12-08):
+- `GET /api/sync/pull` → HTTP 200 en 2.7s; devuelve `configItems` (tabla
+  `config_items` viva en Neon) con 1 ítem ya sincronizado desde producción,
+  junto a 2 obras, 665 partidas, 2 suplementos y 4 certificaciones.
+- Bundle servido `index-DSMl0lbw.js` idéntico al build local; contiene
+  `1.3.0` y el módulo de Configuración.
+- CI #15 y CD #15 en verde (commit `022bad6`): main desplegado completo.
