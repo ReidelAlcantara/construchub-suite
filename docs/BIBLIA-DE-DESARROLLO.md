@@ -371,3 +371,83 @@ en el diálogo de sincronización que nunca se quitaban.
 **Sanidad de data**: las ~93 ops reales del usuario se limpiarán solas al
 abrir la app: 1 intento más con el servidor nuevo (que ahora descarta
 huérfanos) y la purga de agotadas se encarga del resto.
+
+---
+
+## Sesión 6 — 8 de diciembre de 2026 · Configuración, verificación retroactiva y estadísticas (v1.3.0)
+
+**Pedido del propietario** (3 funciones + extras):
+1. Módulo de configuración global: obras, constructores, objetos de obra…
+   como listas desplegables al crear registros.
+2. Certificación presentada ANTES de suplementos posteriores debe
+   descontarse y verificarse contra esos suplementos.
+3. Diferenciar suministros de códigos de actividades, usando el código de
+   ~10 dígitos con que PRECONS los identifica.
+Extras: importador que detecta el tipo de documento solo y avisa si el
+constructor no coincide; pestaña Estadísticas (evolución, ejecución por
+etapa, top saldos/excesos); tablas con totales y porcentajes.
+
+### Función 1 — Módulo de Configuración (#/config)
+
+- `src/shared/types.ts`: entidad `ConfigItem` (tipo: constructor/objetoObra/
+  ubicacion/inversionista) + `TipoCatalogo`. Entidad GLOBAL (sin obraId).
+- `src/db.ts` v3: tabla `configItems` (índices tipo, valor).
+- `src/domain/catalogo.ts` (nuevo): CRUD + `valoresSugeridos(tipo)` (une
+  catálogo + valores ya usados en obras vivas) + APRENDIZAJE AUTOMÁTICO:
+  `aprenderDeObra()` incorpora al catálogo cualquier valor nuevo escrito al
+  registrar/editar una obra (deduplica por valor normalizado).
+- `src/views/Configuracion.tsx` (nuevo): pestañas por tipo de catálogo, alta/
+  edición/borrado con conteo de usos ("usado en N obras"), descripción
+  opcional. Acceso desde el dashboard de obras (botón "Configuración").
+- `ObraNueva.tsx` + modal de edición en `Obras.tsx`: los campos constructor,
+  objeto de obra, ubicación e inversionista usan `<datalist>` → texto libre
+  CON desplegable; al guardar, la app aprende los valores nuevos.
+- Sync completo de `configItem`: `sync/orden.ts` (rank 0), `sync/engine.ts`
+  (merge pull), `api/sync/push.ts` + `pull.ts` (tabla `config_items`),
+  `api/schema.sql` v4 (sin FK, sin UNIQUE: lectura deduplica, LWW no falla).
+
+### Función 2 — Reanálisis retroactivo (regla de negocio 5)
+
+- `src/importador/orquestador.ts`: `reanalizarCertificacionesObra(obraId)` —
+  recorre las certificaciones vivas de la obra EN ORDEN de fecha/registro y:
+  1. RE-MATCHEA líneas huérfanas (su código RC pudo llegar con un suplemento
+     posterior a la certificación).
+  2. Re-congela el snapshot `analisis` de cada certificación contra el
+     presupuesto VIGENTE (contrato + TODOS los suplementos vivos).
+  3. Recalcula acumulados previos línea a línea (las cantidades PRECONS son
+     acumuladas: el delta de cada certificación depende de las anteriores).
+- Se dispara tras: importar contrato, importar/eliminar suplemento, importar/
+  eliminar normativa, eliminar certificación. Devuelve certs y líneas
+  cambiadas → la vista las encola al sync.
+- Testeado en `tests/motor.test.ts` (escenario: contrato → certificación con
+  código inexistente → suplemento que lo trae → la certificación se re-matchea
+  y el exceso se re-calcula contra el techo nuevo).
+
+### Función 3 — Suministros diferenciados (código 10 dígitos)
+
+- `src/importador/parser.ts`: `normalizarCodigoSuministro()` — Excel pierde
+  los ceros a la izquierda ("0000001101" → 1101): si la celda trae 1-10
+  dígitos se rellena a 10. Identificadores con letras se conservan tal cual.
+- `ObraDetalle.tsx` (pestaña Partidas): los suministros se muestran ANIDADOS
+  bajo su renglón RC con badge "SUM" y el código de 10 dígitos; los renglones
+  RC/UO llevan su código de 6. Totales al pie (renglones vs suministros).
+- Regla intacta: solo RC/UO son certificables; los suministros importan para
+  el valor del contrato pero no inflan techos.
+
+### Extras — Importador inteligente + Estadísticas
+
+- Detección automática de tipo: `detectarTipoDocumento()` en parser (dialecto
+  certificación/cabecera "Hasta"/menciones "Suplemento") → el wizard sugiere
+  el tipo y muestra el motivo; el usuario puede corregir. Avisos si el
+  constructor/obra del Excel no coincide con el de la obra registrada.
+- Pestaña Estadísticas (`ObraDetalle.tsx`): evolución acumulada por
+  certificación (tabla), ejecución por etapa (% sobre presupuesto), top 10
+  saldos por certificar, top excesos, concentración por etapa. Tabla
+  normativa con % por concepto y totales al pie. Todas las tablas de la app
+  ganan fila de totales y columnas de porcentaje.
+
+### Verificación
+
+72/72 tests (15 nuevos: parser 35, motor 17, orden 10, changelog 10),
+typecheck y build verdes. Esquema v4 aplicado en Neon mediante endpoint
+temporal `api/migrar-v4.ts` (eliminado en el commit siguiente, patrón v3).
