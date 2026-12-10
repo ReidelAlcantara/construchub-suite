@@ -4,10 +4,10 @@ packages:
 
 # pnpm >= 12 bloquea por defecto los scripts de instalación de las
 # dependencias y los permisos que solicitan. Clasificación generada con
-# `pnpm approve-builds --all` + `pnpm approve --all` durante la integración
-# de ConstrucHub (F-A.3): motores de Prisma, binarios nativos (sharp,
-# @swc/core, @parcel/watcher, tesseract.js); core-js y es5-ext solo
-# imprimen banners de donación.
+# `pnpm approve-builds --all` + `pnpm approve --all` durante las integraciones
+# de ConstrucHub (F-A.3) y PreconsNav (F-A.4): motores de Prisma, binarios
+# nativos (sharp, @swc/core, @parcel/watcher, tesseract.js); core-js y es5-ext
+# solo imprimen banners de donación.
 allowBuilds:
   "@parcel/watcher": true
   "@prisma/client": true
@@ -19,7 +19,10 @@ allowBuilds:
   sharp: true
   tesseract.js: true
 
-# dotenv: permiso para leer archivos .env (su función por diseño).
+# Permisos puntuales: dotenv lee archivos .env (su función por diseño);
+# esbuild (vía vitest, F-A.4) ejecuta su build para el binario nativo.
 permissions:
   dotenv:
     skills: true
+  esbuild:
+    build: true
