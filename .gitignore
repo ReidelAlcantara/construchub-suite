@@ -1,0 +1,41 @@
+# =============================================================
+# Higiene operacional (regla de la Fase 1: nada de esto en git)
+# =============================================================
+upload/
+download/
+tool-results/
+*.log
+.zscripts/
+
+# =============================================================
+# Dependencias y builds
+# =============================================================
+node_modules/
+.pnpm-store/
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+.turbo/
+.cache/
+coverage/
+
+# =============================================================
+# Entornos y secretos (JAMÁS en el repositorio)
+# =============================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# =============================================================
+# Sistema y editores
+# =============================================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
