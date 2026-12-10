@@ -1,0 +1,1988 @@
+// ===================================================================
+// Configuración de Prisma para ConstrucHub
+// Proveedor: PostgreSQL (Neon) — despliegue objetivo: Vercel + Neon
+// ===================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===================================================================
+// MODELO: Usuario
+// Roles: DUEÑO (acceso total), ADMINISTRADOR (gestión operativa),
+// USUARIO (acceso solo a sus propios datos).
+// El acceso se realiza mediante PIN numérico (no contraseña).
+// ===================================================================
+
+enum RolUsuario {
+  DUEÑO
+  ADMINISTRADOR
+  USUARIO
+}
+
+model Usuario {
+  id        String      @id @default(cuid())
+  nombre    String      @unique // Nombre visible en la lista de acceso
+  pinHash   String             // PIN hasheado con bcrypt (jamás en claro)
+  rol       RolUsuario @default(USUARIO)
+  activo    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  obras              Obra[]
+  objetosObra        ObjetoObra[]
+  movimientos        Movimiento[]
+  sesiones           Sesion[]
+  configuracionItems ConfiguracionItem[]
+  valesSalida        ValeSalida[]
+  ofertasComerciales OfertaComercial[]
+  facturasComerciales FacturaComercial[]
+  adjuntos           AdjuntoDocumento[]
+  presupuestosObra  PresupuestoObra[]
+  certificacionesObra CertificacionObra[]
+  facturasServicio   FacturaServicio[]
+  documentosExpediente DocumentoExpediente[]
+  bloqueosObra         BloqueoObra[]
+  fotosObra            FotoObra[]
+  notificaciones       Notificacion[]
+  modelosPrecons3      ModeloPrecons3[]
+  cartasLimites       CartaLimite[]
+  areasEjecucion      AreaEjecucion[]
+  informesEjecucion   InformeEjecucionInversion[]
+  notificacionesLeidas NotificacionLeida[]
+  actividadesCronograma  ActividadCronograma[]
+  importacionesCronograma ImportacionCronograma[]
+  lineasBaseCronograma    LineaBaseCronograma[]
+  solicitudesOferta       SolicitudOferta[]
+  representantesDesignados RepresentanteDesignado[]
+  anotacionesLibroObra    AnotacionLibroObra[]
+  // v1.39.0: obras/objetos cuya "última edición" corresponde a este usuario.
+  obrasUltimaEdicion      Obra[]        @relation("ObraUltimaEdicion")
+  objetosUltimaEdicion    ObjetoObra[]  @relation("ObjetoUltimaEdicion")
+  // v1.40.0: certificaciones/expedientes cuya "última edición" es suya.
+  certificacionesUltimaEdicion CertificacionObra[] @relation("CertificacionUltimaEdicion")
+  expedientesUltimaEdicion     ExpedienteObra[]    @relation("ExpedienteUltimaEdicion")
+  // v1.41.0: actividades/vales/fotos cuya "última edición" es suya.
+  actividadesUltimaEdicion  ActividadCronograma[] @relation("ActividadUltimaEdicion")
+  valesUltimaEdicion        ValeSalida[]          @relation("ValeUltimaEdicion")
+  fotosUltimaEdicion        FotoObra[]            @relation("FotoUltimaEdicion")
+  // v1.42.0: habitaciones fuera de orden registradas por este usuario.
+  habitacionesFueraOrden    HabitacionFueraOrden[]
+
+  @@index([rol])
+  @@index([activo])
+}
+
+// ===================================================================
+// MODELO: EjercicioContable
+// Permite el aislamiento de datos por años. Los OBJETOS DE OBRA
+// (donde corren las estadísticas) se asocian a un ejercicio.
+// ===================================================================
+
+model EjercicioContable {
+  id      String  @id @default(cuid())
+  anio    Int     @unique // Año del ejercicio (ej. 2026)
+  nombre  String         // Etiqueta visible (ej. "Ejercicio 2026")
+  activo  Boolean @default(true)
+  cerrado Boolean @default(false) // Ejercicios cerrados no admiten cambios
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  objetosObra        ObjetoObra[]
+  movimientos        Movimiento[]
+  configuracionItems ConfiguracionItem[]
+  valesSalida        ValeSalida[]
+  ofertasComerciales OfertaComercial[]
+  facturasComerciales FacturaComercial[]
+  presupuestosObra  PresupuestoObra[]
+  certificacionesObra CertificacionObra[]
+  facturasServicio   FacturaServicio[]
+  documentosExpediente DocumentoExpediente[]
+  obras              Obra[]
+  inventarioItems    InventarioItem[]
+  fotosObra          FotoObra[]
+  notificaciones     Notificacion[]
+  modelosPrecons3    ModeloPrecons3[]
+  cartasLimites     CartaLimite[]
+  areasEjecucion    AreaEjecucion[]
+  informesEjecucion InformeEjecucionInversion[]
+  actividadesCronograma    ActividadCronograma[]
+  importacionesCronograma  ImportacionCronograma[]
+  lineasBaseCronograma    LineaBaseCronograma[]
+  solicitudesOferta       SolicitudOferta[]
+  representantesDesignados RepresentanteDesignado[]
+  anotacionesLibroObra    AnotacionLibroObra[]
+
+  @@index([activo])
+}
+
+// ===================================================================
+// MODELO: Obra
+// Una obra pertenece a un usuario responsable y está asociada al
+// ejercicio contable activo en el momento de su creación. Las obras
+// se aíslan por ejercicio contable (año) al igual que el resto de
+// las entidades del sistema.
+//
+// Campos:
+//   - nombre: Nombre de la obra
+//   - instalacionHotelera: Nombre de la instalación hotelera
+//   - cadenaHotelera: Cadena hotelera a la que pertenece
+//   - habitacionesTotales: Número total de habitaciones
+// ===================================================================
+
+model Obra {
+  id                   String   @id @default(cuid())
+  nombre               String
+  instalacionHotelera  String
+  cadenaHotelera       String
+  habitacionesTotales  Int
+  usuarioId            String   // Responsable de la obra
+  // v1.42.0: la obra es GLOBAL (se registra una sola vez y es visible
+  // en TODOS los ejercicios contables). El campo queda como referencia
+  // del ejercicio donde se originó (las obras legadas lo conservan);
+  // null = obra global creada con la nueva semántica. Los OBJETOS de
+  // obra son los que sí se aíslan por ejercicio.
+  ejercicioId          String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  // Soft-delete: si tiene fecha, la obra está "eliminada" pero se conserva
+  // para auditoría y posible restauración. Los queries normales la excluyen.
+  deletedAt            DateTime?
+  // Nota: el cronograma de ejecución de la obra NO se almacena aquí:
+  // se registra en cada objeto de obra (ObjetoObra) y la obra lo CONSOLIDA
+  // en runtime (fecha de inicio = la más antigua de sus objetos, fecha de
+  // terminación = la más lejana). Ver domain/cronograma.ts (v1.19.0).
+
+  // v1.39.0: última EDICIÓN/APERTURA de la obra (columna "Última edición"
+  // en la lista de obras). Se estampa cuando un usuario ABRE la obra
+  // (ruta /apertura) o la MODIFICA (editar obra, crear/editar/eliminar
+  // sus objetos, actualizar cronograma, restaurar). No confundir con
+  // updatedAt (fecha de la última escritura en la tabla): esta pareja
+  // guarda QUIÉN tocó la obra por última vez.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
+  usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ultimaEdicionUsuario Usuario?  @relation("ObraUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+  ejercicio    EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: SetNull)
+  objetosObra  ObjetoObra[]
+  movimientos  Movimiento[]
+  valesSalida  ValeSalida[]
+  ofertasComerciales OfertaComercial[]
+  facturasComerciales FacturaComercial[]
+  presupuestosObra PresupuestoObra[]
+  certificacionesObra CertificacionObra[]
+  bloqueo          BloqueoObra?
+  fotosObra        FotoObra[]
+  // v1.42.0: habitaciones fuera de orden registradas a nivel de obra
+  habitacionesFueraOrden HabitacionFueraOrden[]
+
+  @@index([usuarioId])
+  @@index([ejercicioId])
+  @@index([cadenaHotelera])
+  @@index([instalacionHotelera])
+}
+
+// ===================================================================
+// MODELO: FotoObra
+// ===================================================================
+// Registro fotográfico de avance de obras. Permite llevar control
+// visual mensual, semanal o detallado de los objetos de obra en
+// ejecución. Las fotos se suben a Cloudinary.
+//
+// Campos:
+//   - url: URL pública de Cloudinary
+//   - publicId: ID en Cloudinary (para eliminar)
+//   - descripcion: comentario sobre la foto
+//   - fecha: fecha en que se tomó la foto
+//   - periodo: 'SEMANAL' | 'MENSUAL' | 'DETALLADO'
+//   - obraId / objetoObraId: a qué obra/objeto pertenece
+// ===================================================================
+
+enum PeriodoFoto {
+  SEMANAL
+  MENSUAL
+  DETALLADO
+}
+
+model FotoObra {
+  id              String       @id @default(cuid())
+  url             String                    // URL de Cloudinary
+  publicId        String?                   // public_id en Cloudinary
+  nombre          String                    // Nombre original del archivo
+  tamaño          Int                       // Bytes
+  mimeType        String                    // image/jpeg, image/png, etc.
+  descripcion     String?                   // Comentario sobre la foto
+  fecha           DateTime      @default(now()) // Fecha de la foto
+  periodo         PeriodoFoto   @default(DETALLADO) // Tipo de registro
+
+  obraId          String
+  objetoObraId    String?                   // Opcional: si es de un objeto específico
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime      @default(now())
+
+  obra            Obra           @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  objetoObra      ObjetoObra?    @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  // v1.41.0: última EDICIÓN de la foto (sello «Última edición» en la
+  // galería). Se estampa al ABRIR (lightbox) y al MODIFICAR (subir,
+  // editar descripción/periodo).
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+  ultimaEdicionUsuario   Usuario? @relation("FotoUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([periodo, ejercicioId])
+  @@index([fecha])
+  @@index([ultimaEdicionUsuarioId])
+}
+
+// ===================================================================
+// MODELO: HabitacionFueraOrden (v1.42.0)
+// ===================================================================
+// Registro de habitaciones FUERA DE ORDEN a nivel de OBRA (el total
+// de habitaciones ya existe en el formulario de creación de obra).
+//
+// Cada registro describe:
+//   - habitacion: identificación de la habitación o grupo (ej. "204",
+//     "204-A", "Bloque 300 — 301 a 312"). Etiqueta libre y editable.
+//   - cantidad: número de habitaciones que representa el registro
+//     (1 por defecto; útil para rangos o bloques).
+//   - motivo: nota/breve descripción de POR QUÉ está fuera de orden.
+//   - responsable: a quién corresponde la reparación — la CADENA
+//     HOTELERA que opera el inmueble o la ENTIDAD INVERSIONISTA
+//     (dueña del inmueble).
+//   - fechaFueraOrden: desde cuándo está fuera de orden.
+//   - recuperadaEn: si tiene fecha, la habitación volvió a servicio
+//     (se conserva el registro para historial; null = fuera de orden
+//     AHORA).
+//
+// Función pensada para ser fácil de editar y actualizar: el diálogo
+// de alta es el mismo que el de edición, y hay acciones rápidas para
+// marcar recuperada / reabrir y para eliminar.
+// ===================================================================
+
+enum ResponsabilidadHabitacion {
+  CADENA_HOTELERA
+  ENTIDAD_INVERSIONISTA
+}
+
+model HabitacionFueraOrden {
+  id              String   @id @default(cuid())
+  obraId          String   // Obra (nivel de obra, global)
+  habitacion      String   // Etiqueta: "204", "204-A", "Bloque 300 — 301 a 312"
+  cantidad        Int      @default(1)  // Habitaciones que representa
+  motivo          String   // Por qué está fuera de orden (nota breve)
+  responsable     ResponsabilidadHabitacion
+  fechaFueraOrden DateTime @default(now())
+  // null = sigue fuera de orden; con fecha = recuperada (historial)
+  recuperadaEn    DateTime?
+
+  usuarioId       String   // Quién registró/actualizó
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime? // Soft-delete (auditoría, restauración)
+
+  obra            Obra      @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  usuario         Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([obraId])
+  @@index([obraId, recuperadaEn])
+  @@index([responsable, recuperadaEn])
+}
+
+// ===================================================================
+// MODELO: ObjetoObra
+// Es donde se llevan las ESTADÍSTICAS de la obra. SÍ se aísla
+// por ejercicio contable: cada año tiene sus propios objetos.
+// Una misma obra puede tener diferentes objetos en diferentes años
+// (con diferentes constructores/contratos).
+//
+// Campos básicos:
+//   - nombre: Nombre del objeto de obra
+//   - constructorContratado: Empresa/constructor responsable
+//   - numeroContrato: Número de contrato asociado
+//
+// Campos financieros (todos en CUP - moneda nacional cubana):
+//   - valorContratoInicial: Valor del contrato inicial
+//   - suplemento1..4: Suplementos del contrato (hasta 4)
+//
+// Campos calculados (no se almacenan, se calculan en runtime):
+//   - valorTotalContratado = valorContratoInicial + suplementos
+//   - totalCertificado = Σ (valor de certificaciones asociadas)
+//   - pendientePorFacturar = valorTotalContratado - totalCertificado
+//     (positivo = azul / negativo = rojo en la UI)
+// ===================================================================
+
+model ObjetoObra {
+  id                    String   @id @default(cuid())
+  nombre                String
+  constructorContratado String
+  numeroContrato        String
+
+  // === Identificación fiscal ===
+  // NIT del constructor contratado (identificación tributaria)
+  constructorNit        String?
+  // Entidad inversionista (cliente que invierte en la obra)
+  entidadInversionistaNombre String?
+  entidadInversionistaNit    String?
+
+  // === Campos financieros (CUP) ===
+  // Todos permiten null para soportar objetos creados sin valores
+  // iniciales (se completan después).
+  valorContratoInicial  Decimal? @db.Decimal(14, 2)
+  suplemento1           Decimal? @db.Decimal(14, 2)
+  suplemento2           Decimal? @db.Decimal(14, 2)
+  suplemento3           Decimal? @db.Decimal(14, 2)
+  suplemento4           Decimal? @db.Decimal(14, 2)
+
+  obraId                String   // Obra a la que pertenece
+  ejercicioId           String   // Aislamiento por año
+  usuarioId             String   // Quién registra el objeto
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  // Soft-delete: si tiene fecha, el objeto está "eliminado" pero se conserva.
+  deletedAt             DateTime?
+  // === Cronograma de ejecución (v1.19.0) ===
+  // fechaInicio / fechaFin: plazo planificado del objeto, registrado en
+  // su detalle. terminada: marcador de objeto terminado. fechaFinReal:
+  // fecha real de terminación, se registra al marcar el objeto terminado.
+  // El estado del cronograma se calcula: en término (días restantes),
+  // atrasado (días de atraso), terminado en plazo o con atraso.
+  // La OBRA no guarda cronograma propio: consolida el de sus objetos
+  // (inicio = fecha más antigua, terminación = la más lejana).
+  fechaInicio           DateTime?
+  fechaFin              DateTime?
+  terminada             Boolean  @default(false)
+  fechaFinReal          DateTime?
+
+  // v1.31.0: días de PARO TÉCNICO del objeto (JSON de ParoTecnico:
+  // [{inicio, fin, motivo}]). Ciclones, falta de materiales, apagones,
+  // roturas de equipo… días en que la obra estuvo detenida por causas
+  // ajenas al ritmo del ejecutor: NO CONSUMEN PLAZO en ninguna
+  // modalidad — el atraso se cuenta sin ellos (atraso honesto).
+  // Se gestionan desde el cronograma de actividades del objeto.
+  parosTecnicos         String?
+
+  // v1.39.0: última EDICIÓN/APERTURA del objeto de obra (mismo mecanismo
+  // que Obra.ultimaEdicion*): se estampa al ABRIR el detalle del objeto
+  // (ruta /apertura) o al MODIFICARLO (editar datos, cronograma de
+  // ejecución, valores financieros, restaurar). Muestra en la tarjeta
+  // del objeto y alimenta la columna "Última edición" de la obra.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
+  // === Continuidad (v1.42.0) ===
+  // A final de año, un objeto que NO terminó se marca DE CONTINUIDAD y
+  // pasa al siguiente ejercicio: se crea una copia "tal como está"
+  // (constructor, contrato, valores, cronograma planificado) en el
+  // ejercicio destino, con las ESTADÍSTICAS EN CERO (certificaciones,
+  // vales, movimientos y avance NO se copian: quedan en su periodo).
+  //   - continuidad: el ORIGINAL quedó marcado de continuidad (se pasó
+  //     al ejercicio siguiente). Solo se marca en el original.
+  //   - pasoAEjercicioAnio: año del ejercicio al que se pasó (badge
+  //     "De continuidad → 2027" en la tarjeta del original).
+  //   - pasadoEn: momento exacto del pase.
+  //   - continuidadDeId: en la COPIA, apunta al objeto original del
+  //     ejercicio anterior (badge "Continuidad de 2026"). Si el
+  //     original se borra, el vínculo se suelta pero la copia sigue.
+  continuidad           Boolean  @default(false)
+  pasoAEjercicioAnio    Int?
+  pasadoEn              DateTime?
+  continuidadDeId       String?
+  continuidadDe         ObjetoObra?  @relation("ObjetoContinuidad", fields: [continuidadDeId], references: [id], onDelete: SetNull)
+  continuidades         ObjetoObra[] @relation("ObjetoContinuidad")
+
+  obra        Obra             @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  ultimaEdicionUsuario Usuario? @relation("ObjetoUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario     Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  movimientos Movimiento[]
+  valesSalida ValeSalida[]
+  ofertasComerciales OfertaComercial[]
+  facturasComerciales FacturaComercial[]
+  presupuestosObra PresupuestoObra[]
+  certificacionesObra CertificacionObra[]
+  expediente   ExpedienteObra?
+  fotosObra    FotoObra[]
+  modelosPrecons3 ModeloPrecons3[]
+  cartasLimites   CartaLimite[]
+  areasEjecucion  AreaEjecucion[]
+  informesEjecucion InformeEjecucionInversion[]
+
+  @@index([obraId])
+  @@index([ejercicioId])
+  @@index([usuarioId])
+  @@index([obraId, ejercicioId])
+  @@index([ejercicioId, usuarioId])
+
+  // v1.28.0: cronograma de actividades constructivas del objeto
+  actividadesCronograma   ActividadCronograma[]
+  importacionesCronograma ImportacionCronograma[]
+  // v1.31.0: líneas base congeladas (historial; la vigente es la última)
+  lineasBase              LineaBaseCronograma[]
+}
+
+// ===================================================================
+// MÓDULO: Cronograma de Actividades Constructivas (v1.28.0)
+// ===================================================================
+// El cronograma de EJECUCIÓN por OBJETO (plazo de todo el objeto:
+// fechaInicio/fechaFin/terminada, v1.19.0) NO se toca: sigue intacto
+// y la obra lo consolida igual que siempre.
+//
+// Este módulo DESPLIEGA ese plazo en ACTIVIDADES CONSTRUCTIVAS:
+// cada actividad es una tarea del objeto (excavación, cimentación,
+// estructura, cubierta...) con su plan (inicio/fin/duración en días
+// contables), su avance real (% y fechas reales) y su peso
+// financiero (costo planificado/ejecutado) — para las cuatro vistas
+// del panel: Gantt, físico-financiero mensual, curva S y red CPM.
+//
+// Las dependencias entre actividades (red CPM) usan la gramática
+// estándar de proyectos: FS (fin→comienzo), SS (inicio→inicio),
+// FF (fin→fin), SF (comienzo→fin), con LAG en días contables.
+// La ruta crítica, holguras y atrasos los CALCULA el dominio en
+// runtime (domain/cronograma-actividades.ts): aquí solo se guarda
+// el plan y el real — nunca resultados calculados.
+// ===================================================================
+
+/** Tipo de vínculo entre predecesora y sucesora (gramática CPM). */
+enum TipoRelacionActividad {
+  FIN_COMIENZO // FS: la sucesora empieza N días tras FIN de la predecesora
+  INICIO_INICIO // SS: la sucesora empieza N días tras el INICIO de la predecesora
+  FIN_FIN // FF: la sucesora termina N días tras el FIN de la predecesora
+  COMIENZO_FIN // SF: la sucesora termina N días tras el INICIO de la predecesora
+}
+
+/** De dónde vino una importación masiva de actividades. */
+enum OrigenImportacionCronograma {
+  EXCEL
+  IMAGEN
+  MANUAL
+}
+
+model ActividadCronograma {
+  id           String    @id @default(cuid())
+  objetoObraId String
+  orden        Int       @default(0) // Posición de fila (importación y orden manual)
+  codigo       String? // Código de partida (ej. "A-1.2", "III-04")
+  nombre       String
+  descripcion  String?
+
+  // === Plan (lo que DEBÍA suceder) ===
+  // fechaInicio: inicio planificado. Si viene null, la red CPM la
+  // programa según sus dependencias (ES calculado).
+  fechaInicio  DateTime?
+  // fechaFin: fin planificado. Si viene, DEFINE la duración del
+  // plan (días contables inicio→fin); si no, se usa duracionDias.
+  fechaFin     DateTime?
+  duracionDias Int? // Duración en días CONTABLES de la modalidad del negocio
+  esHito       Boolean   @default(false) // Hito: duración 0, rombo en el Gantt
+
+  // === Avance real (lo que HA sucedido) ===
+  progreso        Float     @default(0) // Avance físico ejecutado, 0–100 %
+  fechaInicioReal DateTime?
+  fechaFinReal    DateTime?
+  terminada       Boolean   @default(false)
+
+  // === Peso financiero (CUP, opcional — para curva S y físico-financiero) ===
+  costoPlanificado Decimal? @db.Decimal(14, 2)
+  costoEjecutado   Decimal? @db.Decimal(14, 2)
+
+  // Responsable/ejecutor de la actividad (texto libre)
+  responsable String?
+
+  // v1.41.0: última EDICIÓN/APERTURA de la actividad (sello «Última
+  // edición» en la tabla del cronograma). Se estampa al MODIFICAR la
+  // actividad (crear, editar, parte de avance, dependencias creadas
+  // o cortadas) — la fila queda con el nombre y momento de quien la tocó.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
+  ejercicioId String
+  usuarioId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  objetoObra ObjetoObra  @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ultimaEdicionUsuario Usuario? @relation("ActividadUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+
+  // Dependencias DONDE YO SOY PREDECESORA (yo → sucesora)
+  dependenciasSalientes DependenciaActividad[] @relation("DependenciaSaliente")
+  // Dependencias DONDE YO SOY SUCESORA (predecesora → yo)
+  dependenciasEntrantes DependenciaActividad[] @relation("DependenciaEntrante")
+
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([usuarioId])
+  @@index([objetoObraId, orden])
+  @@index([fechaInicio])
+  @@index([fechaFin])
+  @@index([ejercicioId, deletedAt])
+  @@index([ultimaEdicionUsuarioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: DependenciaActividad
+// -------------------------------------------------------------------
+// Vínculo de precedencia entre dos actividades (arista de la red
+// CPM). Una sola dependencia por par predecesora→sucesora: el TIPO
+// (FS/SS/FF/SF) y el LAG se editan, no se duplican. Eliminar una
+// actividad elimina en cascada sus dependencias.
+// -------------------------------------------------------------------
+model DependenciaActividad {
+  id            String   @id @default(cuid())
+  predecesoraId String
+  sucesoraId    String
+  tipo          TipoRelacionActividad @default(FIN_COMIENZO)
+  // LAG en días contables: la sucesora espera N días; negativo =
+  // adelanto (solape). 0 = enlace directo.
+  lagDias       Int      @default(0)
+
+  createdAt DateTime @default(now())
+
+  predecesora ActividadCronograma @relation("DependenciaSaliente", fields: [predecesoraId], references: [id], onDelete: Cascade)
+  sucesora   ActividadCronograma @relation("DependenciaEntrante", fields: [sucesoraId], references: [id], onDelete: Cascade)
+
+  @@unique([predecesoraId, sucesoraId])
+  @@index([predecesoraId])
+  @@index([sucesoraId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: ImportacionCronograma
+// -------------------------------------------------------------------
+// Auditoría de cada importación masiva de actividades (Excel o
+// imagen asistida): cuántas filas traía, cuántas se importaron y
+// las advertencias de las ignoradas — para poder rastrear qué pasó
+// con cada importación desde el detalle del objeto.
+// -------------------------------------------------------------------
+model ImportacionCronograma {
+  id            String  @id @default(cuid())
+  objetoObraId  String
+  origen        OrigenImportacionCronograma
+  nombreArchivo String?
+  totalFilas    Int     @default(0)
+  filasImportadas Int   @default(0)
+  advertencias  String?
+
+  ejercicioId String
+  usuarioId   String
+  createdAt   DateTime @default(now())
+
+  objetoObra ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([createdAt])
+}
+
+// -------------------------------------------------------------------
+// MODELO: LineaBaseCronograma (v1.31.0)
+// -------------------------------------------------------------------
+// Fotografía CONGELADA del plan aprobado del objeto (la "línea base"
+// de gestión de proyectos): snapshot de las actividades vivas en el
+// momento de congelar (id, código, nombre, fechas del plan, duración,
+// costo) + el plazo vigente en ese instante.
+//
+// Comparar el plan actual contra la última línea base distingue «el
+// plan cambió» (replanificación) de «la obra se atrasó» (desempeño) —
+// la base de cualquier reclamación contractual seria.
+//
+// Se permiten varias líneas base (historial de aprobaciones); la
+// VIGENTE es la más reciente. El snapshot es un JSON de
+// EntradaLineaBase (dominio); la BD nunca guarda cálculos derivados.
+// -------------------------------------------------------------------
+model LineaBaseCronograma {
+  id           String   @id @default(cuid())
+  objetoObraId String
+  nombre       String   @default("Línea base")
+
+  // Snapshot JSON de las actividades congeladas:
+  // [{actividadId, codigo, nombre, orden, fechaInicio, fechaFin,
+  //   duracionDias, esHito, costoPlanificado}]
+  snapshot     String
+  cantidad     Int      @default(0)
+
+  // Plazo del objeto vigente al congelar (para el membrete del
+  // informe y la comparación del fin de obra).
+  plazoInicio  DateTime?
+  plazoFin     DateTime?
+
+  comentario   String?
+  ejercicioId  String
+  usuarioId    String
+  createdAt    DateTime @default(now())
+
+  objetoObra ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([objetoObraId, createdAt])
+}
+
+// ===================================================================
+// MÓDULO: Cartas Límites por Especialidad
+// ===================================================================
+// Una Carta Límite es el documento técnico-normativo (basado en la
+// NC 1134:2012 y Resoluciones del MICONS) que establece el valor
+// límite de gasto por especialidad para un objeto de obra.
+// Un objeto puede tener múltiples cartas límites (una por especialidad).
+//
+// Cada carta contiene ítems (partidas) con código, descripción,
+// unidad, cantidad, precio unitario y valor total.
+//
+// Normativa cubana de referencia:
+//   - NC 1134:2012 "Sistema de normas para la inversión"
+//   - Resolución 153/2025 del MICONS (modelo PRECONS 3)
+//   - Indicaciones 1/2015 sobre cartas límites
+// ===================================================================
+
+enum EspecialidadCartaLimite {
+  ARQUITECTURA
+  ESTRUCTURAL
+  ELECTRICA
+  HIDROSANITARIA
+  CLIMATIZACION
+  VENTILACION
+  COMUNICACIONES
+  GAS
+  URBANISMO
+  ESPECIAL             // Cualquier otra especialidad no listada
+}
+
+model CartaLimite {
+  id            String   @id @default(cuid())
+  objetoObraId String
+  especialidad  EspecialidadCartaLimite
+  codigo        String   // Código interno de la carta (ej: CL-ARQ-001)
+  titulo        String   // Título descriptivo de la carta
+  normaReferencia String @default("NC 1134:2012") // Normativa cubana aplicable
+  // Sumatoria calculada a partir de los ítems (no almacenada, se calcula en runtime)
+  valorTotal    Decimal? @db.Decimal(14, 2) // Cache del valor total (se actualiza al guardar ítems)
+  moneda        String   @default("CUP") // CUP o MLC
+  fechaEmision  DateTime?
+  elaboradoPor  String?  // Nombre del especialista que elaboró la carta
+  aprobadoPor   String?  // Nombre del responsable que aprobó la carta
+  estado        String   @default("BORRADOR") // BORRADOR | EMITIDO | APROBADO
+  observaciones String?
+  ejercicioId   String   // Aislamiento por año
+  usuarioId     String   // Quién registra la carta
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  objetoObra  ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  items       CartaLimiteItem[]
+
+  @@unique([objetoObraId, especialidad]) // Solo una carta por especialidad por objeto
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([especialidad])
+}
+
+model CartaLimiteItem {
+  id           String   @id @default(cuid())
+  cartaLimiteId String
+  codigo       String   // Código de la partida (ej: 03.01.01)
+  descripcion  String   // Descripción de la partida
+  unidad       String   // Unidad de medida (m², m³, m, und, kg, etc.)
+  cantidad     Decimal  @db.Decimal(14, 3)
+  precioUnit   Decimal  @db.Decimal(14, 2) // Precio unitario en la moneda de la carta
+  valorTotal   Decimal  @db.Decimal(14, 2) // cantidad * precioUnit (cacheado)
+  orden        Int      @default(0) // Orden de visualización
+  observaciones String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cartaLimite CartaLimite @relation(fields: [cartaLimiteId], references: [id], onDelete: Cascade)
+
+  @@index([cartaLimiteId])
+  @@index([codigo])
+}
+
+// ===================================================================
+// MÓDULO: Estructura de Áreas de Ejecución
+// ===================================================================
+// Sistema jerárquico para desglosar un objeto de obra en áreas,
+// sub-áreas y cantidades por tipo de trabajo.
+//
+// Estructura:
+//   Objeto
+//     └── Área (ej: "Habitación 1 Bloque 1")
+//           └── Sub-área (ej: "Baño", "Closet", "Área de estar")
+//                 └── Cantidad por tipo de trabajo
+//                   (ej: área piso 25m², enchape paredes 30m², pintura 60m²)
+//
+// Se implementa con auto-referencia (padreId) para soportar
+// jerarquías de profundidad arbitraria (aunque típicamente 2 niveles).
+//
+// Cada cantidad por tipo de trabajo se asocia con:
+//   - Tipo de trabajo (catálogo libre: "Piso", "Enchape", "Pintura", etc.)
+//   - Unidad de medida (m², m, und)
+//   - Cantidad
+//   - (Opcional) Especialidad asociada para cruzar con Cartas Límites
+// ===================================================================
+
+model AreaEjecucion {
+  id           String   @id @default(cuid())
+  objetoObraId String
+  padreId      String?  // null = área raíz; ID = sub-área de ese padre
+  nombre       String   // Nombre visible (ej: "Habitación 1", "Baño", "Closet")
+  tipo         String   @default("AREA") // AREA | SUBAREA (para distinguir niveles)
+  nivel        Int      @default(0) // 0 = raíz, 1 = sub-área, 2 = sub-sub-área
+  orden        Int      @default(0) // Orden de visualización entre hermanos
+  descripcion  String?
+  ejercicioId  String   // Aislamiento por año
+  usuarioId    String   // Quién registró el área
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  objetoObra  ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  padre       AreaEjecucion?    @relation("AreaJerarquia", fields: [padreId], references: [id], onDelete: Cascade)
+  hijos       AreaEjecucion[]   @relation("AreaJerarquia")
+  cantidades  AreaCantidad[]
+  ejercicio   EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([padreId])
+  @@index([ejercicioId])
+}
+
+model AreaCantidad {
+  id           String   @id @default(cuid())
+  areaId       String
+  // Tipo de trabajo — catálogo libre para máxima flexibilidad
+  // (ej: "Piso", "Enchape paredes", "Pintura", "Cielo falso", "Carpintería")
+  tipoTrabajo  String
+  // Unidad de medida (m², m, und, kg, m³, etc.)
+  unidad       String
+  // Cantidad ejecutada o planeada
+  cantidad     Decimal  @db.Decimal(14, 3)
+  // (Opcional) Para vincular con CartaLimite (especialidad)
+  especialidad String?  // ARQUITECTURA | ESTRUCTURAL | ELECTRICA | ...
+  // (Opcional) Para referencia cruzada con un ítem de CartaLimite
+  partidaCodigo String? // Ej: "03.01.01"
+  // (Opcional) Precio unitario de referencia (para estimar costos)
+  precioUnit   Decimal? @db.Decimal(14, 2)
+  // (Opcional) Valor total = cantidad * precioUnit (cacheado)
+  valorTotal   Decimal? @db.Decimal(14, 2)
+  observaciones String?
+  orden        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  area         AreaEjecucion @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@index([areaId])
+  @@index([tipoTrabajo])
+  @@index([especialidad])
+}
+
+// ===================================================================
+// MODELO: InformeEjecucionInversion (v1.23.0)
+// ===================================================================
+// Informe de Ejecución de Inversiones: registro periódico del
+// estado de la inversión de un OBJETO de obra. Cada cierto tiempo
+// (semanal/mensual, según el negocio) se elabora un informe con el
+// avance por constructor, afectaciones, estado de los suministros,
+// etc.
+//
+// Diseño: SNAPSHOT desnormalizado al momento de elaborar — el
+// informe es un REGISTRO HISTÓRICO que no cambia si después se
+// editan el objeto o su obra. Se guardan:
+//   - fecha: fecha de elaboración;
+//   - actores: inversionista (entidad configurada en el objeto),
+//     operador (cadena hotelera de la obra del objeto), nombre del
+//     objeto y ejecutor (constructor contratado);
+//   - cronograma: fechas y estadísticas del plazo al elaborar (plan
+//     100% días totales · real % días transcurridos · situación de
+//     atraso/pendientes), con la modalidad con la que se contó;
+//   - redacción: estado de la inversión, estado de los suministros
+//     y afectaciones (textos redactados al elaborar).
+//
+// El ÚLTIMO informe de cada objeto se incorpora a la Ficha de
+// Objetos del módulo Informes.
+// ===================================================================
+
+model InformeEjecucionInversion {
+  id           String   @id @default(cuid())
+  objetoObraId String
+  ejercicioId  String   // Aislamiento por año
+  usuarioId    String   // Quién elaboró el informe
+
+  // Fecha de elaboración del informe (la que indica el usuario;
+  // por defecto hoy).
+  fecha        DateTime @default(now())
+
+  // === Snapshot de actores (tal cual al momento de elaborar) ===
+  inversionista String? // Entidad inversionista configurada en el objeto
+  operador      String? // Cadena hotelera registrada para el objeto (su obra)
+  nombreObjeto  String  // Nombre del objeto de obra
+  ejecutor      String? // Constructor contratado en el objeto
+
+  // === Snapshot del cronograma de ejecución (si procede) ===
+  cronogramaInicio          DateTime?
+  cronogramaFin             DateTime?
+  // Modalidad de conteo con la que se calcularon las estadísticas.
+  cronogramaModalidad       String    @default("sabados-habiles")
+  // Plan: 100% — días totales del plazo en la modalidad.
+  cronogramaDiasTotales     Int?
+  // Real: días transcurridos a la fecha del informe.
+  cronogramaDiasTranscurridos Int?
+  // Real % (transcurridos / totales × 100).
+  cronogramaPorcientoReal   Float?
+  // Situación legible: "Atrasado 12 días", "En fecha, 30 días
+  // pendientes", "Terminado con 5 días de atraso", ...
+  cronogramaSituacion       String?
+
+  // === Redacción del informe (lo que teclea el usuario) ===
+  estadoInversion   String   // Estado de la inversión hasta la fecha
+  estadoSuministros String   // Estado actual de los suministros para la obra
+  afectaciones      String   // Afectaciones que pueda tener la obra
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  objetoObra ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([objetoObraId])
+  @@index([ejercicioId])
+  @@index([usuarioId])
+  @@index([objetoObraId, fecha])
+  @@index([ejercicioId, usuarioId])
+}
+
+// ===================================================================
+// MODELO: Movimiento
+// Registro transaccional base. Se especializará en módulos futuros.
+// ===================================================================
+
+enum TipoMovimiento {
+  INGRESO
+  GASTO
+  ASIGNACION
+  AJUSTE
+}
+
+model Movimiento {
+  id            String        @id @default(cuid())
+  tipo          TipoMovimiento
+  monto         Decimal       @db.Decimal(14, 2)
+  concepto      String
+  fecha         DateTime
+  usuarioId     String
+  ejercicioId   String
+  obraId        String?
+  objetoObraId  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  usuario    Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  obra       Obra?             @relation(fields: [obraId], references: [id], onDelete: SetNull)
+  objetoObra ObjetoObra?       @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId])
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([usuarioId, ejercicioId])
+  @@index([ejercicioId, tipo])
+}
+
+// ===================================================================
+// MODELO: Sesion
+// Registro de sesiones activas (JWT). Permite auditoría y logout.
+// ===================================================================
+
+
+// ===================================================================
+// MODELO: IntentoLogin (SEC-01)
+// Registro de intentos de login fallidos para rate-limiting
+// persistente (5 fallos/15 min por usuario, 20/15 min por IP) y
+// auditoría de ataques de fuerza bruta contra el PIN.
+// ===================================================================
+
+model IntentoLogin {
+  id        String   @id @default(cuid())
+  usuarioId String
+  ip        String   @default("desconocida")
+  createdAt DateTime @default(now())
+
+  @@index([usuarioId, createdAt])
+  @@index([ip, createdAt])
+}
+
+// ===================================================================
+// MODELO: Sesion (SEC-05 — ahora SÍ se usa)
+// Sesiones persistidas para revocación real: el JWT lleva el jti y
+// el servidor verifica en cada petición que la sesión siga viva,
+// el usuario activo y el rol vigente.
+// ===================================================================
+
+model Sesion {
+
+  id          String   @id @default(cuid())
+  token       String   @unique
+  usuarioId   String
+  ejercicioId String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([expiresAt])
+}
+
+// ===================================================================
+// MÓDULO DE CONFIGURACIÓN
+// ===================================================================
+// Listas desplegables preconfiguradas que se usan en toda la app.
+// Cada lista pertenece a un usuario (dueño/admin) para que cada
+// uno tenga sus propias listas, y está aislada por ejercicio contable.
+//
+// Tipos de configuración:
+//   - CONSTRUCTOR: Empresas constructoras (para vales, presupuestos, etc.)
+//   - CLIENTE: Clientes (para vales, ofertas, facturas)
+//   - ELABORADO_POR: Personas que elaboran documentos
+//   - APROBADO_POR: Personas que aprueban documentos
+//   - ENTREGADO_A: Personas a quienes se les entrega
+//   - SOLICITADO_POR: Personas que solicitan
+//   - SERVICIO: Tipos de servicio (para facturas de servicios)
+// ===================================================================
+
+enum TipoConfiguracion {
+  CONSTRUCTOR
+  CLIENTE
+  ENTIDAD_INVERSIONISTA
+  ELABORADO_POR
+  APROBADO_POR
+  ENTREGADO_A
+  SOLICITADO_POR
+  SERVICIO
+  FACTOR_CERTIFICACION
+  ACTIVIDAD_EJECUCION
+}
+
+model ConfiguracionItem {
+  id            String           @id @default(cuid())
+  tipo          TipoConfiguracion
+  nombre        String
+  nit           String?          // NIT para constructores y entidades (identificación tributaria)
+  factor        Decimal? @db.Decimal(5, 2)  // Factor personalizado para constructores (anula el global)
+  descripcion   String?
+  activo        Boolean          @default(true)
+  // ejercicioId ahora es nullable: si es null, el item es GLOBAL y se
+  // comparte entre todos los ejercicios. Si tiene valor, es específico
+  // de un ejercicio (por compatibilidad hacia atrás).
+  // En la práctica, todos los items nuevos se crean como globales (null).
+  ejercicioId   String?
+  usuarioId     String           // Quién creó el item
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  ejercicio   EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: SetNull)
+  usuario     Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  // Referencias inversas desde los documentos que usan este item
+  // como cliente, constructor, elaborador, aprobador, etc.
+  // Cada una usa @relation con un nombre único porque hay varias
+  // relaciones entre ConfiguracionItem y ValeSalida/OfertaComercial/etc.
+  valesComoCliente       ValeSalida[]       @relation("ValeCliente")
+  valesComoEntregadoA    ValeSalida[]       @relation("ValeEntregadoA")
+  valesComoSolicitadoPor ValeSalida[]       @relation("ValeSolicitadoPor")
+  valesComoElaboradoPor  ValeSalida[]       @relation("ValeElaboradoPor")
+  valesComoAprobadoPor   ValeSalida[]       @relation("ValeAprobadoPor")
+  ofertasComoCliente     OfertaComercial[]  @relation("OfertaCliente")
+  ofertasComoElaboradoPor OfertaComercial[] @relation("OfertaElaboradoPor")
+  ofertasComoAprobadoPor OfertaComercial[]  @relation("OfertaAprobadoPor")
+  facturasComoCliente    FacturaComercial[] @relation("FacturaCliente")
+  facturasComoElaboradoPor FacturaComercial[] @relation("FacturaElaboradoPor")
+  facturasComoAprobadoPor FacturaComercial[] @relation("FacturaAprobadoPor")
+  presupuestosComoConstructor PresupuestoObra[]  @relation("PresupuestoConstructor")
+  presupuestosComoElaboradoPor PresupuestoObra[] @relation("PresupuestoElaboradoPor")
+  presupuestosComoAprobadoPor PresupuestoObra[]  @relation("PresupuestoAprobadoPor")
+  certificacionesComoConstructor CertificacionObra[]  @relation("CertificacionConstructor")
+  certificacionesComoElaboradoPor CertificacionObra[] @relation("CertificacionElaboradoPor")
+  certificacionesComoAprobadoPor CertificacionObra[]  @relation("CertificacionAprobadoPor")
+  facturasServicioComoServicio FacturaServicio[]      @relation("FacturaServicioServicio")
+
+  @@unique([tipo, nombre]) // No duplicar nombre dentro del mismo tipo (global)
+  @@index([tipo])
+  @@index([ejercicioId])
+  @@index([activo])
+}
+
+// ===================================================================
+// MÓDULO 2: ALMACÉN
+// ===================================================================
+// Tres documentos principales que se asocian en cascada:
+//   ValeSalida → OfertaComercial → FacturaComercial
+//
+// Todos se asocian a Obra + ObjetoObra + ConfiguracionItem (cliente,
+// elaborado por, aprobado por, etc.) y están aislados por ejercicio.
+//
+// Cada documento puede tener AdjuntoDocumento (PDFs e imágenes
+// almacenados en Vercel Blob).
+// ===================================================================
+
+// Enum: estado de los documentos del almacén.
+enum EstadoDocumento {
+  BORRADOR
+  EMITIDO
+  APROBADO
+  ANULADO
+}
+
+// Enum: tipo de archivo adjunto.
+enum TipoAdjunto {
+  PDF
+  IMAGEN
+}
+
+// Enum: a qué tipo de documento pertenece un adjunto.
+enum RefAdjunto {
+  VALE_SALIDA
+  OFERTA_COMERCIAL
+  FACTURA_COMERCIAL
+  PRESUPUESTO_OBRA
+  CERTIFICACION_OBRA
+  FACTURA_SERVICIO
+}
+
+// -------------------------------------------------------------------
+// MODELO: AdjuntoDocumento
+// -------------------------------------------------------------------
+// Archivos adjuntos (PDFs o imágenes) asociados a cualquier documento
+// del sistema. Se almacena la URL de Cloudinary, no el archivo.
+// -------------------------------------------------------------------
+model AdjuntoDocumento {
+  id            String       @id @default(cuid())
+  tipo          TipoAdjunto
+  refTipo       RefAdjunto    // A qué tipo de documento pertenece
+  refId         String        // ID del documento referenciado
+  url           String        // URL pública en Cloudinary
+  publicId      String?       // public_id en Cloudinary (para eliminar/reemplazar)
+  nombre        String        // Nombre original del archivo
+  tamaño        Int           // Tamaño en bytes
+  mimeType      String        // Tipo MIME (application/pdf, image/jpeg, etc.)
+  usuarioId     String        // Quién subió el archivo
+  createdAt     DateTime     @default(now())
+
+  usuario       Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([refTipo, refId])
+  @@index([usuarioId])
+  @@index([createdAt])
+}
+
+// -------------------------------------------------------------------
+// MODELO: ValeSalida
+// -------------------------------------------------------------------
+// Documento que registra la salida de materiales del almacén hacia
+// un objeto de obra. Contiene:
+//   - Datos generales (fecha, observaciones, personas)
+//   - Materiales asociados (relación 1:N con MaterialVale)
+//   - Adjuntos (PDFs e imágenes)
+//
+// Se asocia a un ValeAsociado cuando se crea una OfertaComercial.
+// El vale asociado deja de estar disponible para nuevas ofertas.
+// -------------------------------------------------------------------
+model ValeSalida {
+  id              String          @id @default(cuid())
+  fecha           DateTime
+  observaciones   String?
+
+  // Relaciones con listas preconfiguradas (nullable para permitir borrador)
+  clienteId           String? // ConfiguracionItem CLIENTE
+  entregadoAId        String? // ConfiguracionItem ENTREGADO_A
+  solicitadoPorId     String? // ConfiguracionItem SOLICITADO_POR
+  elaboradoPorId      String? // ConfiguracionItem ELABORADO_POR
+  aprobadoPorId       String? // ConfiguracionItem APROBADO_POR
+
+  // Relaciones con obra y objeto de obra
+  obraId              String
+  objetoObraId        String?
+
+  // Estado del vale (afecta si aparece en listas de selección)
+  estado              EstadoDocumento @default(BORRADOR)
+  // Indica si este vale ya fue asociado a una oferta comercial.
+  // Si true, no aparece en listas desplegables de nuevas ofertas.
+  asociadoAOferta     Boolean         @default(false)
+
+  ejercicioId         String
+  usuarioId           String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  // Relaciones
+  cliente             ConfiguracionItem? @relation("ValeCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+  entregadoA          ConfiguracionItem? @relation("ValeEntregadoA", fields: [entregadoAId], references: [id], onDelete: SetNull)
+  solicitadoPor       ConfiguracionItem? @relation("ValeSolicitadoPor", fields: [solicitadoPorId], references: [id], onDelete: SetNull)
+  elaboradoPor        ConfiguracionItem? @relation("ValeElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+  aprobadoPor         ConfiguracionItem? @relation("ValeAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  // v1.41.0: última EDICIÓN/APERTURA del vale (sello «Última edición»
+  // en la lista de vales). Se estampa al ABRIR (edición/adjuntos) y al
+  // MODIFICAR (crear, editar, cambiar estado, tocar materiales o
+  // adjuntar/eliminar el escáner).
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+  ultimaEdicionUsuario   Usuario? @relation("ValeUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+  materiales          MaterialVale[]
+  // OfertaComercial que tiene este vale asociado (si existe)
+  ofertaAsociada      OfertaComercial?
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([estado, ejercicioId])
+  @@index([asociadoAOferta, ejercicioId])
+  @@index([ultimaEdicionUsuarioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: MaterialVale
+// -------------------------------------------------------------------
+// Items individuales dentro de un ValeSalida. Cada material tiene
+// código, descripción, unidad de medida y cantidad.
+// -------------------------------------------------------------------
+model MaterialVale {
+  id            String   @id @default(cuid())
+  valeId        String
+  codigo        String
+  descripcion   String
+  um            String   // Unidad de medida (m, m², m³, kg, und, etc.)
+  cantidad      Decimal  @db.Decimal(14, 2)
+  observaciones String?
+  createdAt     DateTime @default(now())
+
+  vale          ValeSalida @relation(fields: [valeId], references: [id], onDelete: Cascade)
+
+  @@index([valeId])
+  @@index([codigo])
+}
+
+// -------------------------------------------------------------------
+// MODELO: OfertaComercial
+// -------------------------------------------------------------------
+// Documento que se asocia a un ValeSalida (1:1). Cuando se crea una
+// oferta, el vale asociado se marca como `asociadoAOferta = true`
+// para que no aparezca en próximas listas desplegables.
+// -------------------------------------------------------------------
+model OfertaComercial {
+  id              String          @id @default(cuid())
+  fecha           DateTime
+  observaciones   String?
+
+  // Vale asociado (relación 1:1). El vale queda "consumido".
+  valeId          String          @unique
+
+  // Relaciones con listas preconfiguradas
+  clienteId           String?
+  elaboradoPorId      String?
+  aprobadoPorId       String?
+
+  // Relaciones con obra y objeto
+  obraId              String
+  objetoObraId        String?
+
+  estado              EstadoDocumento @default(BORRADOR)
+  // Indica si esta oferta ya fue asociada a una factura comercial.
+  asociadoAFactura    Boolean         @default(false)
+
+  ejercicioId         String
+  usuarioId           String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  // Relaciones
+  vale                ValeSalida         @relation(fields: [valeId], references: [id], onDelete: Restrict)
+  cliente             ConfiguracionItem? @relation("OfertaCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+  elaboradoPor        ConfiguracionItem? @relation("OfertaElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+  aprobadoPor         ConfiguracionItem? @relation("OfertaAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  // FacturaComercial que tiene esta oferta asociada (si existe)
+  facturaAsociada     FacturaComercial?
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([estado, ejercicioId])
+  @@index([asociadoAFactura, ejercicioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: FacturaComercial
+// -------------------------------------------------------------------
+// Documento que se asocia a una OfertaComercial (1:1). Cuando se
+// crea una factura, la oferta asociada se marca como
+// `asociadoAFactura = true`.
+// -------------------------------------------------------------------
+model FacturaComercial {
+  id              String          @id @default(cuid())
+  fecha           DateTime
+  observaciones   String?
+
+  // Oferta asociada (relación 1:1)
+  ofertaId        String          @unique
+
+  // Relaciones con listas preconfiguradas
+  clienteId           String?
+  elaboradoPorId      String?
+  aprobadoPorId       String?
+
+  // Relaciones con obra y objeto
+  obraId              String
+  objetoObraId        String?
+
+  estado              EstadoDocumento @default(BORRADOR)
+
+  ejercicioId         String
+  usuarioId           String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  // Relaciones
+  oferta              OfertaComercial    @relation(fields: [ofertaId], references: [id], onDelete: Restrict)
+  cliente             ConfiguracionItem? @relation("FacturaCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+  elaboradoPor        ConfiguracionItem? @relation("FacturaElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+  aprobadoPor         ConfiguracionItem? @relation("FacturaAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([estado, ejercicioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: InventarioItem
+// -------------------------------------------------------------------
+// Items del inventario del almacén. Se importan desde Excel con las
+// columnas: REFERENCIA, DESCRIPCION, UM, CANTIDAD, DISP., COSTO MN.
+//
+// - CANTIDAD: total recibido en el inventario
+// - disponible: cantidad disponible (se descuenta al crear vales)
+// - costoMN: costo unitario en moneda nacional (CUP)
+//
+// Aislado por ejercicio contable.
+// -------------------------------------------------------------------
+model InventarioItem {
+  id           String   @id @default(cuid())
+  referencia   String              // Columna REFERENCIA (código del item)
+  descripcion  String              // Columna DESCRIPCION
+  um           String              // Columna UM (unidad de medida)
+  cantidad     Decimal  @db.Decimal(14, 2)  // Columna CANTIDAD (total recibido)
+  disponible   Decimal  @db.Decimal(14, 2)  // Columna DISP. (disponible actual)
+  costoMN      Decimal  @db.Decimal(14, 2)  // Columna COSTO MN (costo unitario CUP)
+  ejercicioId  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ejercicio    EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+
+  @@unique([referencia, ejercicioId])  // No duplicar referencia en el mismo ejercicio
+  @@index([ejercicioId])
+  @@index([referencia])
+  @@index([descripcion])
+}
+
+// ===================================================================
+// MÓDULO 3: CONTROL DE PRESUPUESTOS
+// ===================================================================
+// Presupuestos y certificaciones asociados a objetos de obra.
+// Las certificaciones afectan el cálculo de pendientePorFacturar
+// en el ObjetoObra (restan del total contratado).
+// ===================================================================
+
+// -------------------------------------------------------------------
+// MODELO: PresupuestoObra
+// -------------------------------------------------------------------
+// Presupuesto vinculado a un ObjetoObra. Repite los valores
+// financieros del objeto (plan, contrato, suplementos) y añade
+// información del constructor y aprobadores.
+// -------------------------------------------------------------------
+model PresupuestoObra {
+  id              String          @id @default(cuid())
+  observaciones   String?
+
+  // Relaciones con obra y objeto
+  obraId              String
+  objetoObraId        String
+
+  // Constructor (de configuración)
+  constructorId       String?
+
+  // Número de contrato
+  numeroContrato      String?
+
+  // Valores financieros (vinculados a ObjetoObra)
+  valorContratoInicial Decimal? @db.Decimal(14, 2)
+  suplemento1         Decimal? @db.Decimal(14, 2)
+  suplemento2         Decimal? @db.Decimal(14, 2)
+  suplemento3         Decimal? @db.Decimal(14, 2)
+  suplemento4         Decimal? @db.Decimal(14, 2)
+
+  // Aprobadores
+  elaboradoPorId      String?
+  aprobadoPorId       String?
+
+  estado              EstadoDocumento @default(BORRADOR)
+
+  ejercicioId         String
+  usuarioId           String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  // Relaciones
+  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  constructorItem     ConfiguracionItem? @relation("PresupuestoConstructor", fields: [constructorId], references: [id], onDelete: SetNull)
+  elaboradoPor        ConfiguracionItem? @relation("PresupuestoElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+  aprobadoPor         ConfiguracionItem? @relation("PresupuestoAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  certificaciones     CertificacionObra[]
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([estado, ejercicioId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: ModeloPrecons3
+// -------------------------------------------------------------------
+// Modelo de cálculo PRECONS 3 (Resolución 153/2025 de Cuba).
+// Estructura de 19 filas para calcular el precio de los servicios
+// de construcción y montaje.
+//
+// Se vincula a un ObjetoObra y puede ser de tipo CONTRATO_INICIAL
+// o SUPLEMENTO_1..4. El total (fila 19) debe coincidir con el
+// valor contratado del objeto de obra.
+//
+// Se puede importar desde Excel.
+// -------------------------------------------------------------------
+
+enum TipoModeloPrecons3 {
+  CONTRATO_INICIAL
+  SUPLEMENTO_1
+  SUPLEMENTO_2
+  SUPLEMENTO_3
+  SUPLEMENTO_4
+}
+
+model ModeloPrecons3 {
+  id              String            @id @default(cuid())
+  tipo            TipoModeloPrecons3 @default(CONTRATO_INICIAL)
+  objetoObraId    String
+  ejercicioId     String
+  usuarioId       String
+
+  // Las 22 filas del modelo PRECONS 3 (Resolución 153/2025 Anexo I)
+  // SECCIÓN PRIMERA: Gastos directos de producción
+  fila1           Decimal? @db.Decimal(14, 2)  // Materias primas y materiales
+  fila2           Decimal? @db.Decimal(14, 2)  // Mano de obra
+  fila3           Decimal? @db.Decimal(14, 2)  // Uso de equipos
+  fila4           Decimal? @db.Decimal(14, 2)  // Otros gastos directos
+  fila5           Decimal? @db.Decimal(14, 2)  // Subtotal de gastos directos (1+2+3+4)
+  // SECCIÓN SEGUNDA: Gastos indirectos y margen
+  fila6           Decimal? @db.Decimal(14, 2)  // Gastos indirectos
+  fila7           Decimal? @db.Decimal(14, 2)  // Subtotal costo total (5+6)
+  fila8           Decimal? @db.Decimal(14, 2)  // Utilidad
+  fila9           Decimal? @db.Decimal(14, 2)  // Costo total + utilidad (7+8)
+  // SECCIÓN TERCERA: Impuestos
+  fila10          Decimal? @db.Decimal(14, 2)  // Impuesto sobre el trabajo
+  fila11          Decimal? @db.Decimal(14, 2)  // Contribución a la seguridad social
+  fila12          Decimal? @db.Decimal(14, 2)  // Otros impuestos/contribuciones
+  fila13          Decimal? @db.Decimal(14, 2)  // Total impuestos (10+11+12)
+  fila14          Decimal? @db.Decimal(14, 2)  // Subtotal con impuestos (9+13)
+  // SECCIÓN CUARTA: Componentes del precio
+  fila15          Decimal? @db.Decimal(14, 2)  // Materiales entregados por el inversionista
+  fila16          Decimal? @db.Decimal(14, 2)  // Otros componentes del precio
+  fila17          Decimal? @db.Decimal(14, 2)  // Precio del Servicio de Construcción (15+16)
+  fila18          Decimal? @db.Decimal(14, 2)  // A Cobrar (17 - 1.2)
+  fila19          Decimal? @db.Decimal(14, 2)  // Impuesto sobre las ventas a aportar a la ONAT (% x 18)
+  // SECCIÓN QUINTA: Resumen final
+  fila20          Decimal? @db.Decimal(14, 2)  // Otros componentes finales
+  fila21          Decimal? @db.Decimal(14, 2)  // Impuesto s/ventas a aportar ONAT (10% Serv. Const.)
+  fila22          Decimal? @db.Decimal(14, 2)  // Total (debe coincidir con valor contratado)
+
+  observaciones   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  objetoObra      ObjetoObra        @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([objetoObraId, tipo])
+  @@index([ejercicioId])
+  @@index([objetoObraId])
+}
+
+// -------------------------------------------------------------------
+// MODELO: CertificacionObra
+// -------------------------------------------------------------------
+// Certificación mensual asociada a un ObjetoObra (y opcionalmente
+// a un PresupuestoObra). Cada certificación representa una facturación
+// parcial que se descuenta del valor total contratado para calcular
+// el pendiente por facturar.
+//
+// totalFactura = valorCertificado - descuentoMateriales
+// -------------------------------------------------------------------
+model CertificacionObra {
+  id              String          @id @default(cuid())
+  fecha           DateTime
+  mes             String          // Mes certificado (ej. "Enero 2026")
+  observaciones   String?
+
+  // Relaciones
+  obraId              String
+  objetoObraId        String
+  presupuestoId       String? // Opcional: si está asociado a un presupuesto
+
+  // Constructor (de configuración)
+  constructorId       String?
+  numeroContrato      String?
+  numeroFactura       String?
+
+  // Valores financieros
+  valorCertificado    Decimal  @db.Decimal(14, 2)
+  descuentoMateriales Decimal  @db.Decimal(14, 2) @default(0)
+  // Factor configurable por Dueño/Administrador (ej. 2.5 = 2.5%)
+  // valorCalculado = totalFactura * (factor / 100)
+  factor              Decimal? @db.Decimal(5, 2)
+  // totalFactura se calcula en runtime: valorCertificado - descuentoMateriales
+  // valorCalculado se calcula en runtime: totalFactura * (factor / 100)
+
+  // Estado de pago: false = pendiente, true = pagada
+  pagada              Boolean  @default(false)
+  // Fecha en la que se marcó como pagada. Se establece automáticamente
+  // cuando pagada cambia de false → true. Permite saber en qué mes se
+  // efectuó el pago (independientemente del mes de la certificación).
+  fechaPago           DateTime?
+  // Mes calculado a partir de fechaPago (ej: "Agosto 2026"). Se guarda
+  // como string para evitar recálculos de zona horaria.
+  mesPago             String?
+
+  // v1.40.0: última EDICIÓN/APERTURA de la certificación (sello
+  // "Última edición" en las tarjetas del módulo Certificaciones).
+  // Se estampa al ABRIR (editar/adjuntos escáner) y al MODIFICAR
+  // (crear, editar, marcar pagada, adjuntar/eliminar escáner).
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
+  // Aprobadores
+  elaboradoPorId      String?
+  aprobadoPorId       String?
+
+  estado              EstadoDocumento @default(BORRADOR)
+
+  ejercicioId         String
+  usuarioId           String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  // Relaciones
+  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  objetoObra          ObjetoObra?        @relation(fields: [objetoObraId], references: [id], onDelete: SetNull)
+  presupuesto         PresupuestoObra?  @relation(fields: [presupuestoId], references: [id], onDelete: SetNull)
+  constructorItem     ConfiguracionItem? @relation("CertificacionConstructor", fields: [constructorId], references: [id], onDelete: SetNull)
+  elaboradoPor        ConfiguracionItem? @relation("CertificacionElaboradoPor", fields: [elaboradoPorId], references: [id], onDelete: SetNull)
+  aprobadoPor         ConfiguracionItem? @relation("CertificacionAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
+  ultimaEdicionUsuario Usuario?          @relation("CertificacionUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+  // v1.35.0: actas de revisión de certificación del expediente que
+  // revisan esta certificación (resultado aprobatorio/negativo).
+  actasRevision       DocumentoExpediente[]
+  ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([ejercicioId])
+  @@index([obraId])
+  @@index([objetoObraId])
+  @@index([presupuestoId])
+  @@index([estado, ejercicioId])
+  @@index([objetoObraId, ejercicioId, estado])
+  @@index([fecha, ejercicioId])
+  @@index([pagada, ejercicioId])
+  @@index([fechaPago, ejercicioId])
+}
+
+// ===================================================================
+// MÓDULO 4: FACTURAS DE SERVICIOS
+// ===================================================================
+// 7 categorías de facturas de servicios: alimentación, alojamiento,
+// TaxiCuba, Transcargo, EPROB, materiales de construcción, Escambray.
+// ===================================================================
+
+enum CategoriaFacturaServicio {
+  ALIMENTACION
+  ALOJAMIENTO
+  TAXICUBA
+  TRANSCARGO
+  EPROB
+  MATERIALES_CONSTRUCCION
+  ESCAMBRAY
+}
+
+// -------------------------------------------------------------------
+// MODELO: FacturaServicio
+// -------------------------------------------------------------------
+model FacturaServicio {
+  id              String                   @id @default(cuid())
+  categoria       CategoriaFacturaServicio
+  numeroFactura   String
+  fecha           DateTime
+  monto           Decimal                  @db.Decimal(14, 2)
+  observaciones   String?
+
+  // Servicio (de configuración)
+  servicioId      String?
+
+  estado          EstadoDocumento          @default(BORRADOR)
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  // Relaciones
+  servicio        ConfiguracionItem?       @relation("FacturaServicioServicio", fields: [servicioId], references: [id], onDelete: SetNull)
+  ejercicio       EjercicioContable        @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario                  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([categoria, numeroFactura, ejercicioId])
+  @@index([categoria, ejercicioId])
+  @@index([ejercicioId])
+  @@index([fecha])
+  @@index([estado, ejercicioId])
+}
+
+// ===================================================================
+// MÓDULO 7: EXPEDIENTES DE OBRA
+// ===================================================================
+// Cada objeto de obra tiene un expediente 1:1 que centraliza toda la
+// documentación: contrato, solicitud de trabajo, certificaciones,
+// actas, planos, licencias, especificaciones técnicas, libro de obra,
+// cronograma, control de calidad, presupuesto y liquidación.
+//
+// Se crea automáticamente al crear un ObjetoObra.
+// ===================================================================
+
+enum EstadoExpediente {
+  ABIERTO
+  EN_REVISION
+  CERRADO
+}
+
+/** Resultado de un documento evaluativo (dictámenes, actas de revisión). */
+enum ResultadoDocumento {
+  N_A
+  APROBATORIO
+  NEGATIVO
+}
+
+enum TipoDocumentoExpediente {
+  CONTRATO
+  SOLICITUD_TRABAJO
+  CERTIFICACION
+  ACTA_INICIO
+  ACTA_INSPECCION
+  ACTA_ENTREGA_RECEPCION
+  PLANO
+  LICENCIA
+  ESPECIFICACION_TECNICA
+  CRONOGRAMA
+  CONTROL_CALIDAD
+  LIBRO_OBRA
+  PRESUPUESTO
+  LIQUIDACION
+  OTRO
+
+  // === v1.35.0: conformación completa del expediente de obra ===
+  // (proceso inversionista cubano — Decreto 327/2014)
+  COMUNICACION_ACEPTACION_OFERTA // Inversionista → constructor: oferta aceptada
+  COMUNICACION_NEGACION_OFERTA   // Inversionista → constructor: oferta negada
+  DICTAMEN_TECNICO               // Dictamen técnico de la oferta de contrato (aprobatorio/negativo)
+  ACTA_TRABAJOS_OCULTOS          // Acta de trabajos ocultos (enterrados antes de inspección)
+  ACTA_PARALIZACION              // Acta de paralización de la obra
+  ACTA_REVISION_CERTIFICACION    // Acta de revisión de certificación (aprobatoria/negativa)
+  ACTA_TERMINACION_OBRA          // Acta de terminación emitida por el constructor
+  ACTA_ENTREGA_EXPLOTADOR        // Acta de terminación y entrega del inversionista al explotador
+}
+
+/** Estado de una solicitud de oferta a un constructor (licitación). */
+enum EstadoOferta {
+  EN_EVALUACION // Presentada, pendiente de decisión del inversionista
+  ACEPTADA      // La seleccionada (solo puede haber UNA por expediente)
+  NEGATIVA      // No seleccionada por el inversionista
+}
+
+/** Rol de la entidad que designa un representante para la obra. */
+enum RolRepresentante {
+  INVERSIONISTA // Representante del inversionista (atención y control)
+  CONSTRUCTOR   // Representante del constructor (atención y control)
+}
+
+model ExpedienteObra {
+  id              String            @id @default(cuid())
+  objetoObraId    String            @unique // 1:1 con ObjetoObra
+  estado          EstadoExpediente  @default(ABIERTO)
+  observaciones   String?
+  fechaApertura   DateTime          @default(now())
+  fechaCierre     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // v1.40.0: última EDICIÓN/APERTURA del expediente (sello "Última
+  // edición" en las tarjetas del selector de objetos y en el header
+  // del expediente detallado). Se estampa al ABRIR la pantalla
+  // detallada y al MODIFICAR cualquier sección: estado/observaciones,
+  // contrato, documentos/actas, ofertas, representantes y libro de obra.
+  ultimaEdicionUsuarioId String?
+  ultimaEdicionEn        DateTime?
+
+  // === v1.36.0: SECCIÓN "SOLICITUD DE SERVICIO" DEPRECADA ===
+  // La solicitud de servicio es el MISMO documento que la Solicitud
+  // de Oferta al constructor (Fase 1). Las columnas se conservan en
+  // BD por compatibilidad (prisma db push no puede eliminarlas sin
+  // --accept-data-loss) pero la app ya NO las lee ni escribe.
+  solFechaSolicitud     DateTime?  // [DEPRECADA v1.36.0] sin uso
+  solAlcanceTrabajos    String?    // [DEPRECADA v1.36.0] sin uso
+  solDescripcionObra    String?    // [DEPRECADA v1.36.0] sin uso
+  solFechaRespuesta     DateTime?  // [DEPRECADA v1.36.0] sin uso
+  solAceptada           Boolean?   // [DEPRECADA v1.36.0] sin uso
+  solObservacionesResp  String?    // [DEPRECADA v1.36.0] sin uso
+  solDocUrl             String?    // [DEPRECADA v1.36.0] sin uso
+  solDocNombre          String?    // [DEPRECADA v1.36.0] sin uso
+  solDocPublicId        String?    // [DEPRECADA v1.36.0] sin uso
+
+  // === SECCIÓN 2: Contrato de Ejecución de Obra (v1.36.0) ===
+  // El contrato se vincula al ObjetoObra: constructor, Nº de contrato,
+  // VALOR (inicial + suplementos) y PLAZO son los mismos registrados
+  // en el objeto de obra — única fuente de verdad. Las columnas de
+  // valor/plazo/fechas propias quedan deprecadas (compatibilidad BD).
+  conFechaFirma         DateTime?  // Fecha de firma del contrato
+  conValorContrato      Decimal?  @db.Decimal(14, 2)  // [DEPRECADA v1.36.0] usar ObjetoObra
+  conPlazoEjecucion     Int?      // [DEPRECADA v1.36.0] usar ObjetoObra
+  conFechaInicio        DateTime? // [DEPRECADA v1.36.0] usar ObjetoObra
+  conFechaFin           DateTime? // [DEPRECADA v1.36.0] usar ObjetoObra
+  conDocUrl             String?    // URL del contrato (PDF/foto) en Cloudinary
+  conDocNombre          String?    // Nombre original del archivo
+  conDocPublicId        String?    // public_id en Cloudinary (para eliminar)
+
+  objetoObra      ObjetoObra          @relation(fields: [objetoObraId], references: [id], onDelete: Cascade)
+  ultimaEdicionUsuario Usuario?       @relation("ExpedienteUltimaEdicion", fields: [ultimaEdicionUsuarioId], references: [id], onDelete: SetNull)
+  documentos      DocumentoExpediente[]
+  solicitudesOferta       SolicitudOferta[]
+  representantesDesignados RepresentanteDesignado[]
+  anotacionesLibroObra    AnotacionLibroObra[]
+
+  @@index([estado])
+}
+
+model DocumentoExpediente {
+  id              String                  @id @default(cuid())
+  expedienteId    String
+  tipo            TipoDocumentoExpediente
+  titulo          String
+  descripcion     String?
+  fecha           DateTime                @default(now())
+  url             String?  // URL del archivo (Vercel Blob en futuro)
+  nombreArchivo   String?
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  // === v1.35.0: campos de la conformación del expediente ===
+  // resultado: para documentos evaluativos — DICTAMEN_TECNICO y
+  // ACTA_REVISION_CERTIFICACION pueden ser NEGATIVOS (repetibles hasta
+  // solventar los problemas) o APROBATORIOS (el que cierra el ciclo).
+  // N_A para el resto de los documentos.
+  resultado       ResultadoDocumento @default(N_A)
+  // numero: número del acta/dictamen según el consecutivo del documento
+  // físico anexado (ej. "Dictamen Técnico No. 2").
+  numero          String?
+  // refCertificacionId: vínculo del ACTA_REVISION_CERTIFICACION con la
+  // certificación de obra que revisa (módulo Certificaciones).
+  refCertificacionId String?
+
+  expediente      ExpedienteObra    @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio       EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario         Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  certificacion   CertificacionObra? @relation(fields: [refCertificacionId], references: [id], onDelete: SetNull)
+
+  @@index([expedienteId])
+  @@index([tipo, expedienteId])
+  @@index([ejercicioId])
+  @@index([refCertificacionId])
+}
+
+// ===================================================================
+// v1.35.0: SOLICITUD DE OFERTA (licitación de constructores)
+// ===================================================================
+// El inversionista presenta la Solicitud de Oferta a un mínimo de
+// TRES constructores; cada uno presenta su oferta (se anexa como
+// imagen o PDF). El inversionista selecciona UNA (ACEPTADA) y las
+// demás quedan como NEGATIVA, bien identificadas. A partir de la
+// oferta aceptada comienza la conformación del expediente.
+// El constructor se vincula con el módulo Configuración
+// (ConfiguracionItem tipo CONSTRUCTOR) para trazabilidad total.
+// ===================================================================
+
+model SolicitudOferta {
+  id              String       @id @default(cuid())
+  expedienteId    String
+  // Vínculo con Configuración (constructores registrados). Nullable:
+  // se permite un constructor no registrado aún (queda el nombre).
+  constructorItemId String?
+  constructorNombre String     // Nombre del constructor en el momento
+  constructorNit    String?    // NIT del constructor (identificación tributaria)
+
+  fechaSolicitud  DateTime?    // Fecha en que el inversionista emite la solicitud
+  fechaOferta     DateTime?    // Fecha en que el constructor presenta la oferta
+  valorOfertado   Decimal?     @db.Decimal(14, 2) // Valor ofertado (CUP)
+  plazoOfertado   Int?         // Plazo ofertado en días
+  estado          EstadoOferta @default(EN_EVALUACION)
+  observaciones   String?
+
+  // Documento anexado (oferta presentada — PDF o foto)
+  docUrl          String?
+  docNombre       String?
+  docPublicId     String?
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  expediente  ExpedienteObra   @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([expedienteId])
+  @@index([ejercicioId])
+  @@index([estado, expedienteId])
+}
+
+// ===================================================================
+// v1.35.0: REPRESENTANTE DESIGNADO (atención y control de la obra)
+// ===================================================================
+// Documento de designación de representantes: uno presentado por el
+// INVERSIONISTA y otro por el CONSTRUCTOR, para la atención y
+// control del objeto de obra. Cada designación anexa su documento
+// (PDF o foto) y se vincula con la entidad de Configuración.
+// ===================================================================
+
+model RepresentanteDesignado {
+  id              String           @id @default(cuid())
+  expedienteId    String
+  rol             RolRepresentante
+  // Vínculo con Configuración: ENTIDAD_INVERSIONISTA/CLIENTE para el
+  // inversionista; CONSTRUCTOR para el constructor. Nullable.
+  entidadItemId   String?
+  entidadNombre   String           // Nombre de la entidad que designa
+  representanteNombre String       // Nombre del representante designado
+  cargo           String?          // Cargo del representante
+  fechaDesignacion DateTime?       // Fecha del documento de designación
+
+  // Documento de designación anexado (PDF o foto)
+  docUrl          String?
+  docNombre       String?
+  docPublicId     String?
+
+  observaciones   String?
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  expediente  ExpedienteObra   @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([expedienteId])
+  @@index([ejercicioId])
+  @@index([rol, expedienteId])
+}
+
+// ===================================================================
+// v1.35.0: LIBRO DE OBRA — registro de anotaciones
+// ===================================================================
+// Modelo de Libro de Obra cubano: Resolución No. 742 de 2000 del
+// MICONS (Reglamento del Libro de Obra, GOC-2000-850-O61), que
+// establece los procedimientos que aseguran el registro de la
+// actividad que se desarrolla en la ejecución de una obra. Cada
+// anotación lleva su FOLIO consecutivo dentro del expediente, la
+// fecha, el texto de la anotación y quién la realiza; puede anexar
+// una foto de la página del libro físico.
+// ===================================================================
+
+model AnotacionLibroObra {
+  id              String   @id @default(cuid())
+  expedienteId    String
+  folio           Int      // Consecutivo dentro del expediente (asignado al crear)
+  fecha           DateTime // Fecha de la anotación
+  descripcion     String   // Texto de la anotación
+  realizadaPorNombre String // Quién realiza la anotación (usuario de la app)
+
+  // Foto/escaneo opcional de la página del libro físico
+  adjuntoUrl      String?
+  adjuntoNombre   String?
+
+  ejercicioId     String
+  usuarioId       String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  expediente  ExpedienteObra   @relation(fields: [expedienteId], references: [id], onDelete: Cascade)
+  ejercicio  EjercicioContable @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
+  usuario    Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([expedienteId, folio])
+  @@index([expedienteId])
+  @@index([ejercicioId])
+}
+
+// ===================================================================
+// SISTEMA DE BLOQUEO DE OBRAS
+// ===================================================================
+// Cuando un usuario abre una obra para trabajar, se crea un registro
+// de bloqueo. Otros usuarios ven un diálogo informativo y no pueden
+// acceder hasta que el primero libere el bloqueo o expire (30 min).
+// ===================================================================
+
+model BloqueoObra {
+  id              String   @id @default(cuid())
+  obraId          String
+  usuarioId       String   // Quién tiene el bloqueo
+  usuarioNombre   String   // Nombre del usuario (para mostrar)
+  fechaBloqueo    DateTime @default(now())
+  fechaExpiracion DateTime // 30 minutos desde fechaBloqueo
+  createdAt       DateTime @default(now())
+
+  obra            Obra     @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  usuario         Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([obraId]) // Solo un bloqueo por obra
+  @@index([obraId])
+  @@index([fechaExpiracion])
+}
+
+// ===================================================================
+// VERSIÓN DE LA APP (para notificación de deploy)
+// ===================================================================
+// Se actualiza automáticamente con cada deploy. La app consulta
+// este valor para saber si hay una nueva versión disponible.
+// ===================================================================
+
+model AppVersion {
+  id        String   @id @default(cuid())
+  version   String   @unique
+  deployAt  DateTime @default(now())
+  commit    String?
+}
+
+// ===================================================================
+// MODELO: Notificacion
+// ===================================================================
+// Sistema de notificaciones para alertar a los usuarios sobre:
+//   - Contratos sobregirados (pendiente por facturar negativo)
+//   - Certificaciones pendientes de pago
+//   - Obras sin actividad
+//   - Inventario bajo
+//   - Actualizaciones del sistema
+//
+// Las notificaciones se generan automáticamente al consultar el
+// endpoint GET /api/notificaciones (que escanea anomalías en tiempo
+// real) y también pueden crearse manualmente.
+// ===================================================================
+
+enum TipoNotificacion {
+  SOBREGIRO         // Contrato sobregirado
+  PENDIENTE_PAGO    // Certificaciones pendientes de pago
+  SIN_ACTIVIDAD     // Obra/objeto sin actividad
+  INVENTARIO_BAJO   // Item de inventario agotado o bajo
+  CRONOGRAMA_ATRASO // Cronograma de actividades: ruta crítica atrasada o pronóstico fuera del plazo (v1.34.0)
+  SISTEMA           // Notificación del sistema (actualización, etc.)
+  INFO              // Información general
+}
+
+model Notificacion {
+  id           String           @id @default(cuid())
+  tipo         TipoNotificacion
+  titulo       String
+  mensaje      String
+  leida        Boolean          @default(false)
+  link         String?                     // Vista a la que navigar (ej: 'obras')
+  refId        String?                     // ID del elemento relacionado
+  ejercicioId  String?
+  usuarioId    String?                     // null = para todos los usuarios
+  createdAt    DateTime         @default(now())
+
+  ejercicio    EjercicioContable? @relation(fields: [ejercicioId], references: [id], onDelete: Cascade)
+  usuario      Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  leidasPor    NotificacionLeida[]
+
+  @@index([usuarioId, leida])
+  @@index([ejercicioId, leida])
+  @@index([ejercicioId])
+  @@index([tipo])
+  @@index([createdAt])
+}
+
+// ===================================================================
+// MODELO: NotificacionLeida (SEC-11/BUG-03)
+// Registro POR USUARIO de las notificaciones leídas (incluidas las
+// globales, usuarioId = null). Antes el campo `leida` era de la fila
+// compartida: un usuario marcaba como leídas las de TODO el equipo y
+// "leer todas" silenciaba las alertas globales para todos.
+// ===================================================================
+
+model NotificacionLeida {
+  id             String       @id @default(cuid())
+  notificacionId String
+  usuarioId      String
+  leidaEn        DateTime     @default(now())
+
+  notificacion Notificacion @relation(fields: [notificacionId], references: [id], onDelete: Cascade)
+  usuario      Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([notificacionId, usuarioId])
+  @@index([usuarioId])
+}

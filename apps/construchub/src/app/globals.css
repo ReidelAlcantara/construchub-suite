@@ -1,0 +1,487 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* =========================================================
+     SPRINT 1 — CAPA 0: elevación, tipografía y motion
+     (Plan UI Nivel Dios — docs/UI-NIVEL-DIOS.md)
+     ========================================================= */
+  /* Elevación: utilities shadow-e1 … shadow-e5 */
+  --shadow-e1: var(--elevation-1);
+  --shadow-e2: var(--elevation-2);
+  --shadow-e3: var(--elevation-3);
+  --shadow-e4: var(--elevation-4);
+  --shadow-e5: var(--elevation-5);
+
+  /* Tipografía extendida: display y caption */
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.03em;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.02em;
+
+  /* Curvas de movimiento */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ============================================================
+   TEMA CLARO — Blanco perla con neón violeta/cian
+   Fondo claro pero no plano: gradientes sutiles.
+   Neón funciona sobre fondos claros con sombras de color.
+   ============================================================ */
+:root {
+  --radius: 0.875rem;
+
+  /* Fondo: blanco perla con tinte cálido */
+  --background: oklch(0.97 0.005 280);
+  --foreground: oklch(0.15 0.01 280);
+
+  /* Cards: blanco puro translúcido */
+  --card: oklch(1 0 0 / 70%);
+  --card-foreground: oklch(0.15 0.01 280);
+
+  --popover: oklch(1 0 0 / 90%);
+  --popover-foreground: oklch(0.15 0.01 280);
+
+  /* Primary: violeta eléctrico */
+  --primary: oklch(0.55 0.28 295);
+  --primary-foreground: oklch(0.98 0.005 280);
+
+  /* Secondary: gris claro con tinte */
+  --secondary: oklch(0.93 0.01 280);
+  --secondary-foreground: oklch(0.2 0.01 280);
+
+  --muted: oklch(0.94 0.008 280);
+  --muted-foreground: oklch(0.5 0.015 280);
+
+  /* Accent: cian eléctrico */
+  --accent: oklch(0.65 0.2 200);
+  --accent-foreground: oklch(0.1 0.01 280);
+
+  /* Destructive: rojo coral (Sprint 4: L 0.58→0.55 para contraste AA
+     4.5:1 como texto y con texto blanco encima) */
+  --destructive: oklch(0.55 0.24 15);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  /* Bordes: sutiles pero perceptibles (Sprint 4: reforzados para
+     identificar límites de componentes en fondos claros) */
+  --border: oklch(0.80 0.01 280);
+  --input: oklch(0.83 0.01 280);
+  --ring: oklch(0.55 0.28 295);
+
+  /* Charts */
+  --chart-1: oklch(0.55 0.28 295); /* violeta */
+  --chart-2: oklch(0.65 0.2 200);  /* cian */
+  --chart-3: oklch(0.6 0.22 160);  /* verde */
+  --chart-4: oklch(0.65 0.24 40);  /* naranja */
+  --chart-5: oklch(0.58 0.24 15);  /* rojo */
+
+  /* Sidebar: translúcido claro */
+  --sidebar: oklch(1 0 0 / 60%);
+  --sidebar-foreground: oklch(0.15 0.01 280);
+  --sidebar-primary: oklch(0.55 0.28 295);
+  --sidebar-primary-foreground: oklch(0.98 0.005 280);
+  --sidebar-accent: oklch(0.93 0.01 280);
+  --sidebar-accent-foreground: oklch(0.15 0.01 280);
+  --sidebar-border: oklch(0.80 0.01 280);
+  --sidebar-ring: oklch(0.55 0.28 295);
+
+  /* Elevación (Capa 0) — 5 niveles; los superiores llevan tinte neón */
+  --elevation-1: 0 1px 2px oklch(0.15 0.01 280 / 0.06);
+  --elevation-2: 0 2px 6px -1px oklch(0.15 0.01 280 / 0.08), 0 1px 2px oklch(0.15 0.01 280 / 0.05);
+  --elevation-3: 0 8px 24px -6px oklch(0.15 0.01 280 / 0.12), 0 2px 6px -2px oklch(0.15 0.01 280 / 0.06);
+  --elevation-4: 0 16px 40px -12px oklch(0.15 0.01 280 / 0.16), 0 0 24px -8px oklch(0.55 0.28 295 / 0.18);
+  --elevation-5: 0 24px 64px -16px oklch(0.15 0.01 280 / 0.2), 0 0 48px -12px oklch(0.55 0.28 295 / 0.28);
+}
+
+/* ============================================================
+   TEMA OSCURO — Azul medianoche con neón violeta/cian
+   Fondo oscuro pero NO negro: azul profundo.
+   ============================================================ */
+.dark {
+  --background: oklch(0.14 0.015 265);
+  --foreground: oklch(0.93 0.008 265);
+
+  --card: oklch(0.18 0.018 265 / 70%);
+  --card-foreground: oklch(0.93 0.008 265);
+
+  --popover: oklch(0.18 0.018 265 / 90%);
+  --popover-foreground: oklch(0.93 0.008 265);
+
+  /* Primary: violeta neón brillante */
+  --primary: oklch(0.72 0.28 295);
+  --primary-foreground: oklch(0.12 0.015 265);
+
+  --secondary: oklch(0.24 0.018 265);
+  --secondary-foreground: oklch(0.93 0.008 265);
+
+  --muted: oklch(0.22 0.015 265);
+  --muted-foreground: oklch(0.62 0.015 265);
+
+  /* Accent: cian neón brillante */
+  --accent: oklch(0.78 0.18 200);
+  --accent-foreground: oklch(0.12 0.015 265);
+
+  --destructive: oklch(0.68 0.24 15);
+  /* Sprint 4: texto OSCURO sobre el rojo brillante (mismo patrón que
+     primary-foreground) → 5.8:1 en vez de 3.5:1 con blanco */
+  --destructive-foreground: oklch(0.12 0.015 265);
+
+  /* Sprint 4: bordes reforzados (10%→16%, 12%→20%) para que los
+     límites de tarjetas y campos sean perceptibles sin romper el
+     acabado glass del tema oscuro */
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 20%);
+  --ring: oklch(0.72 0.28 295);
+
+  --chart-1: oklch(0.72 0.28 295);
+  --chart-2: oklch(0.78 0.18 200);
+  --chart-3: oklch(0.72 0.22 160);
+  --chart-4: oklch(0.75 0.24 40);
+  --chart-5: oklch(0.68 0.24 15);
+
+  --sidebar: oklch(0.16 0.015 265 / 60%);
+  --sidebar-foreground: oklch(0.85 0.008 265);
+  --sidebar-primary: oklch(0.72 0.28 295);
+  --sidebar-primary-foreground: oklch(0.12 0.015 265);
+  --sidebar-accent: oklch(0.22 0.018 265);
+  --sidebar-accent-foreground: oklch(0.93 0.008 265);
+  --sidebar-border: oklch(1 0 0 / 16%);
+  --sidebar-ring: oklch(0.72 0.28 295);
+
+  /* Elevación (Capa 0) — sombras profundas con glow neón en oscuridad */
+  --elevation-1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --elevation-2: 0 2px 6px -1px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.3);
+  --elevation-3: 0 8px 24px -6px oklch(0 0 0 / 0.55), 0 2px 6px -2px oklch(0 0 0 / 0.35);
+  --elevation-4: 0 16px 40px -12px oklch(0 0 0 / 0.6), 0 0 24px -8px oklch(0.72 0.28 295 / 0.3);
+  --elevation-5: 0 24px 64px -16px oklch(0 0 0 / 0.65), 0 0 48px -12px oklch(0.72 0.28 295 / 0.45);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* Sprint 4 · foco visible global: anillo para TODO control
+     interactivo. En capa base para que `outline-none` (utilidad,
+     capa utilities) lo desactive donde el control define su
+     propio anillo (primitivos shadcn). Los botones custom (dock,
+     chips) que no definen focus-visible heredan este contorno —
+     antes eran invisibles al navegar con Tab. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    /* Fondo con gradientes dinámicos */
+    background-image:
+      radial-gradient(ellipse 60% 40% at 20% 0%, oklch(0.55 0.28 295 / 0.08), transparent),
+      radial-gradient(ellipse 50% 35% at 80% 100%, oklch(0.65 0.2 200 / 0.06), transparent),
+      radial-gradient(ellipse 40% 30% at 50% 50%, oklch(0.6 0.22 160 / 0.03), transparent);
+    background-attachment: fixed;
+  }
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 60% 40% at 20% 0%, oklch(0.72 0.28 295 / 0.12), transparent),
+      radial-gradient(ellipse 50% 35% at 80% 100%, oklch(0.78 0.18 200 / 0.1), transparent),
+      radial-gradient(ellipse 40% 30% at 50% 50%, oklch(0.72 0.22 160 / 0.05), transparent);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* ============================================================
+   CAPA 1 — PRIMITIVOS DE MARCA (Plan UI Nivel Dios)
+   ============================================================
+   Los primitivos shadcn adoptan la identidad de marca:
+   - Button: gradiente violeta + glow (shadow-e2→e4), variante
+     "neon" para acciones hero (aro cian, glow e5);
+   - Input/Textarea/Select: focus ring violeta de marca (primary)
+     con halo suave (shadow-e1) y borde con afinidad al hover;
+   - Card: glassmorphism — el token --card translúcido + backdrop
+     -blur; variante "glass" con blur-2xl y línea de luz superior
+     (.card-brillo).
+   El contraste AA de Sprint 4 se conserva (primary-foreground
+   sobre primary, idéntico al token).
+   ============================================================ */
+
+/* Línea de luz superior de las tarjetas glass (Capa 1) */
+.card-brillo {
+  position: relative;
+}
+.card-brillo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, oklch(1 0 0 / 0.14), transparent 22%);
+}
+.dark .card-brillo::before {
+  background: linear-gradient(to bottom, oklch(1 0 0 / 0.09), transparent 16%);
+}
+
+/* ============================================================
+   UTILIDADES NEÓN — funcionan en ambos temas
+   ============================================================ */
+
+/* Gradiente de texto: violeta → cian */
+.text-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Gradiente de texto: multicolor animado */
+.text-gradient-animated {
+  background: linear-gradient(135deg, var(--primary), var(--accent), var(--primary));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: gradient-shift 6s ease infinite;
+}
+
+/* Glassmorphism premium */
+.glass {
+  background: oklch(1 0 0 / 60%);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid oklch(1 0 0 / 50%);
+}
+.dark .glass {
+  background: oklch(1 0 0 / 5%);
+  border: 1px solid oklch(1 0 0 / 8%);
+}
+
+.glass-strong {
+  background: oklch(1 0 0 / 75%);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid oklch(1 0 0 / 60%);
+}
+.dark .glass-strong {
+  background: oklch(1 0 0 / 8%);
+  border: 1px solid oklch(1 0 0 / 12%);
+}
+
+/* Patrón grid */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--primary) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--primary) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.03;
+}
+.dark .bg-grid {
+  opacity: 0.05;
+}
+
+/* Patrón de puntos */
+.bg-dots {
+  background-image: radial-gradient(var(--primary) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.04;
+}
+.dark .bg-dots {
+  opacity: 0.06;
+}
+
+/* Glow neón */
+.glow-primary {
+  box-shadow: 0 0 60px -15px var(--primary), 0 0 20px -5px var(--primary);
+}
+.glow-accent {
+  box-shadow: 0 0 60px -15px var(--accent), 0 0 20px -5px var(--accent);
+}
+
+/* Borde con glow al hover */
+.border-glow {
+  transition: all 0.3s ease;
+}
+.border-glow:hover {
+  border-color: var(--primary);
+  box-shadow: 0 0 30px -8px var(--primary);
+  transform: translateY(-2px);
+}
+
+/* Animaciones */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s ease-out forwards;
+}
+
+@keyframes pulse-neon {
+  0%, 100% { box-shadow: 0 0 20px -5px var(--primary); }
+  50% { box-shadow: 0 0 40px -5px var(--primary), 0 0 10px -2px var(--primary); }
+}
+.animate-pulse-neon {
+  animation: pulse-neon 3s ease-in-out infinite;
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+/* Línea neón */
+.neon-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--primary);
+  opacity: 0.3;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+  opacity: 0.5;
+}
+
+/* Shimmer en botones */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shimmer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.3), transparent);
+  transition: left 0.6s ease;
+}
+.btn-shimmer:hover::before {
+  left: 100%;
+}
+
+/* Dock flotante */
+.dock {
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  box-shadow:
+    0 8px 32px -4px oklch(0 0 0 / 0.15),
+    0 2px 8px -2px oklch(0 0 0 / 0.1),
+    inset 0 1px 0 0 oklch(1 0 0 / 0.1);
+}
+
+/* ============================================================
+   SPRINT 1 — CAPA 0: gramática de movimiento y datos numéricos
+   (tokens consumibles también desde framer-motion: var(--motion-*))
+   ============================================================ */
+
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+  --motion-stagger: 30ms;
+}
+
+/* Números tabulares: montos alineados por columna en tablas y cards */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.monto {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.01em;
+}
+
+/* Accesibilidad: respetar la preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   SPRINT 3 — CAPA 4: estado de error de los campos de formulario
+   CampoFormulario añade .campo-invalido al wrapper cuando el
+   campo tiene error; cualquier control descendiente (input,
+   textarea o trigger de select) adopta el borde destructivo
+   sin repetir clases control por control.
+   ============================================================ */
+
+.campo-invalido :where(input, textarea, [role="combobox"]) {
+  border-color: var(--destructive);
+}
+.campo-invalido :where(input, textarea, [role="combobox"]):focus-visible {
+  outline-color: var(--destructive);
+}

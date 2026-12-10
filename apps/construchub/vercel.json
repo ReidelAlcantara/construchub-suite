@@ -1,0 +1,9 @@
+{
+  "buildCommand": "npx prisma db push && npx prisma db execute --file prisma/sql/backfill-ultima-edicion.sql --schema prisma/schema.prisma && next build",
+  "crons": [
+    {
+      "path": "/api/cron/alertas",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}

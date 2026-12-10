@@ -1,0 +1,16 @@
+/* ===================================================================
+   TOKENS DE FUENTES — ConstrucHub Desktop
+   En la web, next/font inyecta las variables --font-sans/--font-display/
+   --font-mono. En el desktop usamos @fontsource-variable (archivos
+   locales empaquetados → 100% offline) y definimos las mismas
+   variables que espera globals.css.
+   =================================================================== */
+
+:root {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Outfit Variable', 'Inter Variable', ui-sans-serif,
+    system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono',
+    'Segoe UI Mono', Consolas, monospace;
+}

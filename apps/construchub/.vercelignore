@@ -1,0 +1,19 @@
+# Exclusiones para despliegue fuente-vía-CLI (vercel --prod sin git).
+# El despliegue desde GitHub usa .gitignore; este archivo aplica cuando
+# se despliega con la CLI de Vercel como respaldo (p. ej. si la
+# credencial git de Vercel caduca — ocurrió con v1.42.0).
+node_modules
+.next
+desktop/node_modules
+desktop/dist
+desktop/src-tauri/target
+desktop/.vite
+desktop/src-tauri
+desktop
+tool-results
+upload
+scripts
+docs
+tests
+*.md
+prisma/migrations
