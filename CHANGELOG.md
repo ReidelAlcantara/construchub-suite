@@ -5,6 +5,31 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.2.0] — 2026-12-10
+
+### Añadido
+
+- **F-A.2:** andamiaje pnpm + Turborepo: `pnpm-workspace.yaml` (`apps/*` +
+  `packages/*`), `turbo.json` (tareas `build`/`lint`/`typecheck`/`test` con caché),
+  `.npmrc` (`engine-strict=true`), `package.json` raíz (pnpm 12.28.0,
+  turbo ^2.11.14) y lockfile raíz `pnpm-lock.yaml` versionado. El paquete de
+  verificación temporal `packages/prueba` (se retira en F-A.3) acredita el criterio
+  «turbo run verde con caché»: cache hit y banner FULL TURBO en la segunda ejecución.
+
+### Cambiado
+
+- **F-A.1:** la estructura base quedó publicada en `main` (commit `ada287a`, 13
+  archivos). El bloqueo de la sesión 1 (la integración del agente no podía crear
+  repos) se resolvió con las credenciales de trabajo facilitadas por el orquestador:
+  el repositorio se creó por API y la sección está cerrada.
+
+### Cerrado (fuera del monorepo)
+
+- **F-0.1:** PR n.º 1 de `control-obra-cuba` fusionado (`ab22d30`, v1.4.1), variables
+  `SYNC_SERVICE_SECRET`/`VITE_SYNC_SECRET` configuradas en Vercel y verificación
+  desde internet completada: 401 sin credencial, 200 con credencial. Pendiente solo
+  la confirmación visual del badge de sync por el orquestador.
+
 ## [0.1.0] — 2026-12-10
 
 ### Añadido

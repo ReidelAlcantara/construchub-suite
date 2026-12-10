@@ -12,4 +12,7 @@ sin cambiar su comportamiento visible (F-C.5).
 | `auth/` | Envoltorio de Better Auth (cliente servidor + tipos) | F-C.4 |
 | `config/` | ESLint 9 + Prettier + TypeScript estricto + Tailwind 4 compartidos | F-B.7 |
 
-Las carpetas se crean en su fase; este README es el único archivo hasta entonces.
+Las carpetas se crean en su fase; este README es el único archivo de los cinco
+paquetes del plan hasta entonces. Excepción temporal: `prueba/` existe desde F-A.2
+como paquete de verificación del andamiaje (turbo run verde con caché) y se retira
+en F-A.3.

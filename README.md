@@ -36,9 +36,17 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 
 ## Estado (2026-12-10)
 
-- **F-0.1 en revisión:** PR n.º 1 de control-obra-cuba protege los endpoints de sincronización (pendiente: variables de entorno en Vercel y merge).
-- **F-A.1 ejecutándose:** repositorio creado con la estructura base; el andamiaje pnpm + Turborepo llega en la siguiente sesión (F-A.2).
-- **Ficha de Costo Cuba:** valoración de incorporación en `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (pendiente de aprobación del orquestador).
+- **F-0.1 cerrada:** PR n.º 1 de control-obra-cuba fusionado (`ab22d30`), variables de
+  sync configuradas en Vercel y endpoints verificados desde internet (401 sin
+  credencial / 200 con credencial). Pendiente solo la confirmación visual del badge
+  de sync por el orquestador.
+- **F-A.1 publicada:** repositorio creado y estructura base en `main` (`ada287a`).
+- **F-A.2 publicada:** andamiaje pnpm + Turborepo verificado con caché (`042888f`).
+- **Ficha de Costo Cuba:** valoración de incorporación en
+  `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (pendiente de aprobación del
+  orquestador).
+- **Siguiente:** F-A.3 (importación de ConstrucHub con historial) y, previa
+  autorización, F-0.4 (mitigación de la API abierta de ficha-de-costo-cuba).
 
 ---
 
