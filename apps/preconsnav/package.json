@@ -2,6 +2,7 @@
   "name": "preconsnav",
   "version": "0.11.0",
   "private": true,
+  "packageManager": "pnpm@12.28.0",
   "description": "PreconsNav — Navegador del PRECONS III para presupuestistas de la construcción en Cuba. Web PWA + Mini App Telegram + Escritorio Windows (Tauri 2). Offline-first.",
   "scripts": {
     "dev": "next dev",

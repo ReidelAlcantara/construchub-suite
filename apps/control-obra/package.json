@@ -1,6 +1,7 @@
 {
   "name": "control-obra-cuba",
   "private": true,
+  "packageManager": "pnpm@12.28.0",
   "version": "1.0.0",
   "description": "Control de obra y certificaciones PRECONS III para el inversionista (Cuba) — offline-first",
   "type": "module",
