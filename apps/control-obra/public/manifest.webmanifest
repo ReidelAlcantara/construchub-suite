@@ -1,0 +1,16 @@
+{
+  "name": "Control de Obra — Inversionista",
+  "short_name": "Control Obra",
+  "description": "Control de obra y certificaciones PRECONS III para el inversionista (Cuba) — offline-first",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#060b16",
+  "theme_color": "#0b1220",
+  "orientation": "any",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
