@@ -7,6 +7,11 @@
  *   2. Cuando hay red, un push por lotes aplica en el servidor (idempotente).
  *   3. Luego pull trae cambios de otros dispositivos (merge LWW por rev).
  *   4. El estado (online/offline, pendientes) se expone a la UI vía suscripción.
+ *
+ * Seguridad (F-0.1 del plan de fusión construchub-suite): las peticiones a
+ * /api/sync/* viajan con la cabecera 'x-sync-secret' (VITE_SYNC_SECRET,
+ * horneada por Vite en tiempo de build; el servidor la valida contra
+ * SYNC_SERVICE_SECRET). Sin coincidencia el servidor responde 401/503.
  * ============================================================================
  */
 import { db, uuid } from '@/db'
@@ -14,6 +19,8 @@ import type { SyncOp } from '@/shared/types'
 import { ordenarOps } from '@/sync/orden'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+/** Secreto de servicio para /api/sync/* (F-0.1): horneado por Vite en build. */
+const SYNC_SECRET = import.meta.env.VITE_SYNC_SECRET ?? ''
 
 type Listener = (s: SyncStatus) => void
 export interface SyncStatus {
@@ -121,7 +128,7 @@ export async function push(): Promise<{ applied: number; failed: number }> {
     const { deviceId } = await ensureDevice()
     const res = await fetch(`${API_BASE}/api/sync/push`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-sync-secret': SYNC_SECRET },
       body: JSON.stringify({
         ops: ordenadas.map((o) => ({ opId: o.opId, entity: o.entity, entityId: o.entityId, action: o.action, data: o.data, deviceId })),
       }),
@@ -161,7 +168,7 @@ export async function pull(): Promise<number> {
   try {
     const st = await db.syncState.get('global')
     const since = st?.lastPullAt ? new Date(st.lastPullAt).toISOString() : '1970-01-01T00:00:00Z'
-    const res = await fetch(`${API_BASE}/api/sync/pull?since=${encodeURIComponent(since)}`)
+    const res = await fetch(`${API_BASE}/api/sync/pull?since=${encodeURIComponent(since)}`, { headers: { 'x-sync-secret': SYNC_SECRET } })
     if (!res.ok) throw new Error(`pull HTTP ${res.status}`)
     const json = await res.json() as {
       serverTime: string

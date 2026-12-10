@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.4.0'
+export const APP_VERSION = '1.4.1'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,17 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+  {
+    version: '1.4.1',
+    fecha: '2026-12-10',
+    titulo: 'Seguridad de la sincronización',
+    novedades: [
+      'La sincronización con el servidor viaja ahora protegida con una credencial de servicio exclusiva de la app.',
+    ],
+    detalles: [
+      'Medida F-0.1 del plan de fusión (construchub-suite): los endpoints /api/sync/* exigen la cabecera x-sync-secret y quedan inhabilitados (503) hasta que SYNC_SERVICE_SECRET esté configurada en Vercel. La mitigación definitiva es la sesión de plataforma (F-D.1).',
+    ],
+  },
   {
     version: '1.4.0',
     fecha: '2026-12-08',

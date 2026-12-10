@@ -41,6 +41,20 @@ npm run typecheck
 npm run build
 ```
 
+## Variables de entorno
+
+| Variable | Uso | Ejemplo |
+|---|---|---|
+| `DATABASE_URL` | Neon PostgreSQL (servidor) | `postgresql://…neon.tech/neondb` |
+| `VITE_API_BASE` | Base de la API para el cliente (vacía = mismo origen) | — |
+| `SYNC_SERVICE_SECRET` | Secreto del servicio `/api/sync/*` (servidor, **F-0.1**) | `openssl rand -hex 32` |
+| `VITE_SYNC_SECRET` | Misma clave, horneada en el cliente en build (Vite) | ídem |
+
+> **Seguridad (F-0.1):** los endpoints de sincronización rechazan sin la
+> cabecera `x-sync-secret` correcta (401) y quedan inhabilitados (503) si
+> `SYNC_SERVICE_SECRET` no está configurada en Vercel. Mitigación mínima
+> hasta la sesión de plataforma (F-D.1 del plan de fusión).
+
 ## Documentación
 
 - [`AGENTS.md`](AGENTS.md) — directrices del repo y reglas de dominio.

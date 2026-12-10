@@ -19,8 +19,16 @@
  *   5. lineas_cert no tiene columna rev: el check LWW se salta para ella
  *      (antes fallaba SIEMPRE con 'column "rev" does not exist' y las líneas
  *      de certificación nunca llegaron a sincronizar).
+ *
+ * Seguridad (F-0.1 del plan de fusión construchub-suite):
+ *   el endpoint exige el secreto de servicio en la cabecera 'x-sync-secret'
+ *   (SYNC_SERVICE_SECRET en el servidor, VITE_SYNC_SECRET horneada en el
+ *   cliente). Sin la variable configurada responde 503 (fail-closed) y no
+ *   toca la base de datos. Mitigación mínima hasta la sesión de plataforma
+ *   (F-D.1).
  */
 import { neon } from '@neondatabase/serverless'
+import { timingSafeEqual } from 'crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
 export const config = { runtime: "nodejs" }
@@ -54,10 +62,33 @@ const FK_RANK: Record<string, number> = { obra: 0, configItem: 0, partida: 1, su
 
 interface SyncOpIn { opId: string; entity: string; entityId: string; action: string; data?: any; deviceId?: string }
 
+/**
+ * Autorización de servicio (F-0.1): compara la cabecera 'x-sync-secret' con
+ * SYNC_SERVICE_SECRET usando comparación en tiempo constante. Falla cerrado.
+ */
+function autorizado(req: VercelRequest): boolean {
+  const secreto = process.env.SYNC_SERVICE_SECRET
+  if (!secreto) return false
+  const crudo = req.headers['x-sync-secret']
+  const recibido = Array.isArray(crudo) ? String(crudo[0]) : String(crudo ?? '')
+  if (!recibido || recibido.length !== secreto.length) return false
+  try {
+    return timingSafeEqual(Buffer.from(recibido), Buffer.from(secreto))
+  } catch {
+    return false
+  }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     return res.status(405).json({ error: 'Método no permitido' })
+  }
+  if (!process.env.SYNC_SERVICE_SECRET) {
+    return res.status(503).json({ error: 'SYNC_SERVICE_SECRET no configurada: sincronización inhabilitada (fail-closed)' })
+  }
+  if (!autorizado(req)) {
+    return res.status(401).json({ error: 'No autorizado' })
   }
   const url = process.env.DATABASE_URL
   if (!url) return res.status(500).json({ error: 'DATABASE_URL no configurada' })
