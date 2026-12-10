@@ -7,7 +7,7 @@
 | Módulo | Qué hace | Origen | Fase de entrada |
 |---|---|---|---|
 | `apps/construchub` | Gestión integral de la inversión (obras, cronogramas CPM, almacén, facturación, expediente) | repo `ConstrucHub` | **F-A.3 ✓** (importada con historial, v1.44.0) |
-| `apps/preconsnav` | Navegador del PRECONS III (Res. 173/2025 MICONS), 16 847 renglones, offline-first | repo `preconsnav` | F-A.4 |
+| `apps/preconsnav` | Navegador del PRECONS III (Res. 173/2025 MICONS), 16 847 renglones, offline-first | repo `preconsnav` | **F-A.4 ✓** (importada con historial, v0.11.0) |
 | `apps/control-obra` | Control de obra y certificaciones del inversionista, offline-first | repo `control-obra-cuba` | F-A.5 |
 | `apps/calcmat` | Cálculo de materiales | repo `calcmat-cuba` | F-F.1 |
 | `apps/fichacosto` | Fichas de costos y gastos (Res. 148/2023 MFP) — *en valoración* | repo `Ficha-de-Costo-Cuba` | F-G.1 (propuesta) |
@@ -49,11 +49,13 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - **F-A.2 publicada:** andamiaje pnpm + Turborepo verificado con caché (`042888f`).
 - **F-A.3 cerrada:** ConstrucHub v1.44.0 importado con todo su historial (179 commits)
   a `apps/construchub` (`e4ac452` + `868307b`); `turbo run build` verde con caché.
+- **F-A.4 cerrada:** PreconsNav v0.11.0 importado con todo su historial (32 commits)
+  a `apps/preconsnav` (`f699935`); `turbo run build` del workspace completo 2/2
+  exitosos, con caché en la reejecución.
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-A.4 (importación de PreconsNav con historial, mismo método de
-  F-A.3).
+- **Siguiente:** F-A.5 (importación de control-obra-cuba con historial, mismo método).
 
 ---
 

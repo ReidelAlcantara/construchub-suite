@@ -5,6 +5,18 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.4.0] — 2026-12-10
+
+### Añadido
+
+- **F-A.4:** importación de PreconsNav v0.11.0 con TODO su historial git (32
+  commits, punta `18f7414`) a `apps/preconsnav` mediante `git subtree` (merge
+  `f699935`) e integración en el workspace: lockfile con sus dependencias y
+  `esbuild@0.28.2` (vía vitest) clasificado en `pnpm-workspace.yaml`
+  (`permissions`). `turbo run build` del workspace completo: 2/2 exitosos
+  (preconsnav + regresión de construchub), con caché en la reejecución (FULL
+  TURBO). El método verificado en F-A.3 se reutilizó sin cambios estructurales.
+
 ## [0.3.0] — 2026-12-10
 
 ### Añadido
