@@ -5,6 +5,33 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.6.0] — 2026-12-10
+
+### Añadido
+
+- **F-A.6:** los tres proyectos Vercel (`construc-hub`, `preconsnav`,
+  `control-obra-cuba`) repunteros a este monorepo (rama `main`) con Root
+  Directory `apps/<app>`; los tres despliegues de producción sirven desde
+  `main` (READY + HTTP 200 verificados; `/api/sync/pull` de control-obra
+  sigue fail-closed 401). Los repos originales quedan intactos como rollback.
+  Cada push a `main` despliega los tres proyectos; Vercel cancela los no
+  afectados por el cambio (con Turbo detectado).
+- **F-0.3:** volcados con SHA-256 de las 4 bases Neon del plan (ConstrucHub DB,
+  preconsnav, control-obra-cuba, Calculo de Materiales DB) más la base de
+  ficha de costo, con **restauración de prueba 5/5** en un clúster PostgreSQL
+  18 local (tablas y filas contadas). Los archivos y su manifiesto se entregan
+  al orquestador; no se suben al repo.
+
+### Corregido
+
+- `apps/preconsnav/package-lock.json` retirado (`66f0375`; llegó con el subtree
+  de F-A.4): su presencia en el Root Directory hacía que Vercel dejara de
+  usar el par raíz `pnpm-lock.yaml` + `packageManager` y el build de preconsnav
+  corriera con un pnpm heredado incompatible con Node 26 (ERROR dos veces). El
+  lockfile raíz queda como el único del monorepo, como establecía F-A.5.
+- `packageManager` fijado a `pnpm@12.28.0` en los package.json de las tres
+  apps (`c6605de`): detección determinista del gestor en cada Root Directory.
+
 ## [0.5.0] — 2026-12-10
 
 ### Añadido
