@@ -5,6 +5,22 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.5.0] — 2026-12-10
+
+### Añadido
+
+- **F-A.5:** importación de Control de Obra v1.4.1 con TODO su historial git (21
+  commits, punta `ab22d30`) a `apps/control-obra` mediante `git subtree` (merge
+  `e22e4ed`) e integración en el workspace: lockfile con sus dependencias y
+  **doble lockfile resuelto** (`bun.lock` y `package-lock.json` fuera del módulo,
+  como exige el plan). `pnpm-workspace.yaml` y `turbo.json` sin cambios (la entrada
+  `esbuild` de F-A.4 ya cubre cualquier versión y el build de Vite del módulo no
+  consume variables de entorno). Verificación completa: `turbo run build` 3/3
+  exitosos (control-obra + regresión de construchub y preconsnav), reejecución
+  FULL TURBO (182 ms); funciones `/api` tipadas por `tsc -b` y compiladas con
+  esbuild; suite del módulo 86/86 en verde. **Fase A completa** — las tres apps
+  viven en el monorepo y F-A.6 (repuntero de Vercel) queda habilitada.
+
 ## [0.4.0] — 2026-12-10
 
 ### Añadido
