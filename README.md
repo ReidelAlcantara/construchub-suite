@@ -6,7 +6,7 @@
 
 | Módulo | Qué hace | Origen | Fase de entrada |
 |---|---|---|---|
-| `apps/construchub` | Gestión integral de la inversión (obras, cronogramas CPM, almacén, facturación, expediente) | repo `ConstrucHub` | F-A.3 |
+| `apps/construchub` | Gestión integral de la inversión (obras, cronogramas CPM, almacén, facturación, expediente) | repo `ConstrucHub` | **F-A.3 ✓** (importada con historial, v1.44.0) |
 | `apps/preconsnav` | Navegador del PRECONS III (Res. 173/2025 MICONS), 16 847 renglones, offline-first | repo `preconsnav` | F-A.4 |
 | `apps/control-obra` | Control de obra y certificaciones del inversionista, offline-first | repo `control-obra-cuba` | F-A.5 |
 | `apps/calcmat` | Cálculo de materiales | repo `calcmat-cuba` | F-F.1 |
@@ -40,13 +40,20 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   sync configuradas en Vercel y endpoints verificados desde internet (401 sin
   credencial / 200 con credencial). Pendiente solo la confirmación visual del badge
   de sync por el orquestador.
+- **F-0.4 cerrada:** PR n.º 1 de Ficha-de-Costo-Cuba fusionado (`2313eae`), variables
+  `FICHA_SERVICE_SECRET`/`NEXT_PUBLIC_FICHA_SECRET` configuradas en Vercel y API
+  verificada desde internet (401 sin credencial / 200 con credencial, con el bundle
+  del cliente ya enviando la cabecera). Pendiente la confirmación visual del
+  orquestador.
 - **F-A.1 publicada:** repositorio creado y estructura base en `main` (`ada287a`).
 - **F-A.2 publicada:** andamiaje pnpm + Turborepo verificado con caché (`042888f`).
+- **F-A.3 cerrada:** ConstrucHub v1.44.0 importado con todo su historial (179 commits)
+  a `apps/construchub` (`e4ac452` + `868307b`); `turbo run build` verde con caché.
 - **Ficha de Costo Cuba:** valoración de incorporación en
-  `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (pendiente de aprobación del
-  orquestador).
-- **Siguiente:** F-A.3 (importación de ConstrucHub con historial) y, previa
-  autorización, F-0.4 (mitigación de la API abierta de ficha-de-costo-cuba).
+  `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
+  aprobación del orquestador).
+- **Siguiente:** F-A.4 (importación de PreconsNav con historial, mismo método de
+  F-A.3).
 
 ---
 

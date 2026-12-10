@@ -5,6 +5,32 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.3.0] — 2026-12-10
+
+### Añadido
+
+- **F-A.3:** importación de ConstrucHub v1.44.0 con TODO su historial git (179
+  commits, punta `4c6536e`) a `apps/construchub` mediante `git subtree` (merge
+  `e4ac452`) e integración en el workspace (`868307b`): lockfile con sus
+  dependencias, `turbo.json` con las variables del task `build` declaradas
+  (`env`) y `pnpm-workspace.yaml` con la clasificación `allowBuilds` +
+  `permissions` de pnpm 12. Build verificado: `turbo run build
+  --filter=construchub` verde y con caché (FULL TURBO en la segunda ejecución).
+
+### Cambiado
+
+- `packages/prueba` retirado: su función de verificación del andamiaje la cumple
+  ya la primera aplicación real del workspace.
+
+### Cerrado (fuera del monorepo)
+
+- **F-0.4:** PR n.º 1 de `Ficha-de-Costo-Cuba` fusionado (`2313eae`): la API de
+  fichas exige la cabecera `x-service-secret` (fail-closed 503 sin
+  `FICHA_SERVICE_SECRET`; 401 con la cabecera incorrecta; `/api/health` abierto).
+  Variables configuradas en Vercel antes del merge y verificación desde
+  internet: 401 sin credencial / 200 con credencial; el bundle del cliente en
+  producción ya envía la cabecera.
+
 ## [0.2.0] — 2026-12-10
 
 ### Añadido
