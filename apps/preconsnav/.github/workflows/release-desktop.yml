@@ -1,0 +1,126 @@
+# ═══════════════════════════════════════════════════════════════════
+# Release Escritorio — PreconsNav (F3 · Sección 12)
+# Construye la app de escritorio Windows (Tauri 2: instaladores NSIS .exe y
+# WiX .msi), firma el artefacto del updater (minisign), calcula checksums
+# SHA-256 y ENTREGA todo al repo público de releases
+# (ReidelAlcantara/preconsnav-releases) empujando la rama huérfana "entrega".
+#
+# La PUBLICACIÓN (GitHub Release + actualizaciones/latest.json en main) la
+# hace el workflow "Publicar Release" DEL REPO DE RELEASES con su propio
+# GITHUB_TOKEN: ningún PAT del orquestador vive en CI (Sección 12).
+#
+# Disparo: manual (pestaña Actions) o al empujar un tag v* al repo principal.
+#
+# Secretos necesarios (GitHub Secrets de este repo):
+#   - TAURI_SIGNING_PRIVATE_KEY: clave privada minisign del updater
+#     (la pública vive en src-tauri/tauri.conf.json → plugins.updater.pubkey).
+#   - DEPLOY_KEY_RELEASES: clave privada SSH de la deploy key con acceso de
+#     escritura SOLO en ReidelAlcantara/preconsnav-releases (para empujar
+#     la rama "entrega").
+# ═══════════════════════════════════════════════════════════════════
+name: Release Escritorio
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build-windows:
+    name: Windows (NSIS + MSI)
+    runs-on: windows-latest
+    # Permisos mínimos en ESTE repo: la publicación la hace el repo de
+    # releases (el push de "entrega" va con la deploy key dedicada).
+    permissions:
+      contents: read
+    steps:
+      # 1) Descargar el código del repositorio principal
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2) Node.js 22 con caché de dependencias npm
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # 3) Rust estable (requerido por Tauri)
+      - name: Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      # 4) Caché de los crates de Rust (acelera muchísimo las builds seguidas)
+      - name: Caché de Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # 5) Instalar dependencias exactas del package-lock.json
+      #    (el postinstall ejecuta `prisma generate`, sin base de datos)
+      - name: Instalar dependencias
+        run: npm ci
+
+      # 6) Construir Tauri: frontend estático (NEXT_OUTPUT=export) + binario
+      #    Rust + instaladores NSIS y MSI + firma del updater (.exe.sig)
+      - name: Build Tauri (NSIS + MSI + firma updater)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          # La clave se generó SIN contraseña (ver docs/flujos-trabajo/).
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx tauri build
+
+      # 7) Checksums SHA-256 de los instaladores (verificación de descargas)
+      - name: Checksums SHA-256
+        shell: pwsh
+        run: |
+          $dest = "src-tauri/artefactos"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe", `
+                        "src-tauri/target/release/bundle/msi/*.msi" | ForEach-Object {
+            Copy-Item $_.FullName -Destination $dest
+          }
+          Get-ChildItem "$dest/*.exe", "$dest/*.msi" | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Add-Content "$dest/SHA256SUMS.txt"
+          }
+          Get-Content "$dest/SHA256SUMS.txt"
+
+      # 8) Entregar al repo de releases: rama huérfana "entrega" con los
+      #    instaladores, checksums, notas y el manifiesto del updater
+      #    (con las notas reales de la versión). El push usa la DEPLOY KEY
+      #    dedicada; la publicación la hace el workflow "Publicar Release"
+      #    del repo de releases con SU GITHUB_TOKEN.
+      - name: Entregar al repo de releases (rama entrega)
+        shell: pwsh
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY_RELEASES }}
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $tag = "v$version"
+          $dest = "src-tauri/artefactos"
+
+          # Notas de la release + manifiesto del updater: el MISMO extractor
+          # que la web (notas idénticas en release, latest.json y el diálogo)
+          node herramientas/ingesta/generar-version.mjs --notas-escritorio --salida notas.txt
+          $sig = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe.sig").FullName
+          $exe = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").Name
+          node herramientas/ingesta/generar-version.mjs --latest --sig $sig --exe $exe --salida latest.json
+          [IO.File]::WriteAllText("$PWD/version.txt", $version)
+
+          # Clave SSH de la deploy key (solo este repo de releases puede firmar)
+          $keyFile = Join-Path $env:RUNNER_TEMP "deploy_key"
+          [IO.File]::WriteAllText($keyFile, $env:DEPLOY_KEY.Replace("`r`n", "`n") + "`n")
+          git config --global core.sshCommand "ssh -i `"$keyFile`" -o StrictHostKeyChecking=accept-new"
+
+          # Clonar el repo de releases, crear la rama huérfana y empujar el payload
+          $repo = Join-Path $env:RUNNER_TEMP "releases-repo"
+          if (Test-Path $repo) { Remove-Item -Recurse -Force $repo }
+          git clone --depth 1 git@github.com:ReidelAlcantara/preconsnav-releases.git $repo
+          git -C $repo checkout --orphan entrega
+          git -C $repo rm -rf --quiet .
+          Copy-Item "$dest/*" $repo
+          Copy-Item notas.txt, latest.json, version.txt $repo
+          git -C $repo add -A
+          git -C $repo -c user.name="preconsnav-ci" -c user.email="actions@github.com" commit -m "entrega $tag"
+          git -C $repo push -f origin entrega
+          Write-Host "✓ Entrega $tag empujada: el workflow Publicar Release del repo de releases crea la release y publica el manifiesto"

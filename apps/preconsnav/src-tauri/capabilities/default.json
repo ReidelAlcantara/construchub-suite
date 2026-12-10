@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permisos de PreconsNav escritorio: auto-actualización (updater). El diálogo de actualización lo muestra la misma UI de la web (Sección 12); los datos viven en IndexedDB sin permisos nativos.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "updater:default"
+  ]
+}

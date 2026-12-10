@@ -1,0 +1,43 @@
+{
+  "name": "preconsnav",
+  "version": "0.11.0",
+  "private": true,
+  "description": "PreconsNav — Navegador del PRECONS III para presupuestistas de la construcción en Cuba. Web PWA + Mini App Telegram + Escritorio Windows (Tauri 2). Offline-first.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "build:desktop": "node herramientas/ingesta/build-desktop.mjs",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "postinstall": "prisma generate",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
+    "@prisma/adapter-neon": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@tauri-apps/api": "^2.13.0",
+    "dexie": "^4.2.0",
+    "dexie-react-hooks": "^1.1.7",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "@tailwindcss/postcss": "^4.1.14",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.2",
+    "eslint-config-next": "^16.0.0",
+    "prisma": "7.10.1",
+    "tailwindcss": "^4.1.14",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
