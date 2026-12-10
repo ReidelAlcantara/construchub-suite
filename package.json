@@ -1,0 +1,16 @@
+{
+  "name": "construchub-suite",
+  "version": "0.2.0",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "description": "Suite unificada de aplicaciones para el sector de la construcción en Cuba",
+  "scripts": {
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14"
+  }
+}
