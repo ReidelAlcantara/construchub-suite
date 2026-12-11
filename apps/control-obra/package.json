@@ -18,7 +18,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:reset": "prisma migrate reset",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "e2e": "playwright test"
   },
   "repository": {
     "type": "git",
@@ -49,7 +50,8 @@
     "dotenv": "^17.4.2",
     "prisma": "7.10.1",
     "@suite/config": "workspace:*",
-    "eslint": "^9.39.0"
+    "eslint": "^9.39.0",
+    "@playwright/test": "1.57.0"
   },
   "engines": {
     "node": ">=26.0.0"

@@ -13,6 +13,12 @@
 # Prettier; construchub conserva sus excepciones heredadas documentadas,
 # control-obra estrena lint (los 129 `any` heredados quedan como
 # warnings visibles) y los tests de construchub llegan con F-B.8.
+#
+# F-B.8 (arnés de pruebas): matriz completa con tests (vitest) + job
+# `e2e` con Playwright para los tres flujos críticos (sesión de
+# ConstrucHub, sync de PreconsNav, importación de Control de Obra)
+# contra builds de producción reales, con postgres efímero para las
+# apps con BD.
 # ═══════════════════════════════════════════════════════════════════
 name: CI
 
@@ -37,12 +43,12 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # F-B.7: bloqueo completo por calidad. construchub aún no define
-      # `test` (llega con F-B.8); las demás, todo.
+      # F-B.8: bloqueo completo — lint + typecheck + test + build en
+      # las tres apps (construchub estrena su suite de tests).
       matrix:
         include:
           - app: construchub
-            tasks: lint typecheck build
+            tasks: lint typecheck test build
           - app: preconsnav
             tasks: lint typecheck test build
           - app: control-obra-cuba
@@ -88,3 +94,79 @@ jobs:
       # holgado dentro del timeout de 20 min.
       - name: Turbo · ${{ matrix.tasks }} (--filter=${{ matrix.app }})
         run: pnpm exec turbo run ${{ matrix.tasks }} --filter=${{ matrix.app }} --continue --concurrency=1
+
+  # ═════════════════════════════════════════════════════════════════
+  # E2E de los flujos críticos — F-B.8 del plan de fusión
+  #
+  # Playwright contra builds de PRODUCCIÓN reales (next start / vite
+  # preview), no contra mocks:
+  #   - construchub: sesión (login UI + API + fail-closed del proxy).
+  #   - preconsnav: sincronización (delta del servidor → IndexedDB →
+  #     navegador jerárquico).
+  #   - control-obra: importación (obra real por UI + fixture XLSX).
+  #
+  # Las dos apps con BD montan un postgres de servicio EFÍMERO por job
+  # (nunca producción): migraciones (construchub) o db push (preconsnav)
+  # + seed propio en e2e:setup. El contenedor arranca también para
+  # control-obra (los services no son condicionales); simplemente no se
+  # usa.
+  # ═════════════════════════════════════════════════════════════════
+  e2e:
+    name: e2e · ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [construchub, preconsnav, control-obra-cuba]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # BD efímera del contenedor de servicio — jamás un secreto real.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
+      JWT_SECRET: valor-de-prueba-para-la-ci-0123456789ABCDEF
+      CLOUDINARY_CLOUD_NAME: ci
+      CLOUDINARY_API_KEY: ci
+      CLOUDINARY_API_SECRET: ci
+      NEXT_TELEMETRY_DISABLED: 1
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pnpm (versión de packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Node (versión de .nvmrc) + caché del store
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Los seeds de construchub y preconsnav corren con bun.
+      - name: bun (seeds de E2E)
+        uses: oven-sh/setup-bun@v2
+
+      - name: Instalar dependencias (lockfile congelado)
+        run: pnpm install --frozen-lockfile
+
+      - name: Chromium de Playwright
+        run: pnpm --filter ${{ matrix.app }} exec playwright install --with-deps chromium
+
+      - name: BD de E2E (esquema + seed)
+        if: matrix.app != 'control-obra-cuba'
+        run: pnpm --filter ${{ matrix.app }} run e2e:setup
+
+      - name: Playwright · flujo crítico
+        run: pnpm --filter ${{ matrix.app }} run e2e
