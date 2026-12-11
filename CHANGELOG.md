@@ -5,6 +5,42 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.12.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.6:** Control de Obra de SQL crudo a Prisma 7 — las 8 tablas de
+  Neon (obras, suplementos, partidas, certificaciones, lineas_cert,
+  conceptos_normativa, config_items, sync_log) como esquema
+  `prisma/schema.prisma` con los tipos exactos de producción
+  (SMALLINT/BIGINT/NUMERIC/TIMESTAMPTZ/JSONB/UUID), FK en cascada y
+  baseline de migraciones `0_init` (SQL verbatim del esquema real,
+  incluidos los DOS índices únicos parciales sobre filas vivas y el
+  índice de expresión de partidas, que viven solo en el SQL del
+  baseline: Prisma no los expresa en el DSL). `/api/sync/push|pull`
+  reescritos sobre Prisma 7 + `@prisma/adapter-neon` (PrismaNeonHttp)
+  con el núcleo LWW extraído a módulo puro (`src/servidor/sync/logica.ts`)
+  detrás de una interfaz de repositorio, conservando el contrato de red
+  (filas snake_case, timestamps ISO, números JS) y las 6 reglas del push:
+  orden FK, idempotencia por `op_id`, LWW por `rev` (>=), soft-delete,
+  purga física de lineas_cert y descarte de huérfanos. Pruebas de
+  paridad del push/pull + superficie HTTP: suite 86 → 130. `db push`
+  queda solo para local; el bootstrap `migrate resolve --applied 0_init`
+  de la BD real queda documentado para F-D.6 (este build NO toca la BD).
+
+### Corregido
+
+- Fix ESM del bundle de Vercel (hallazgo del primer despliegue de F-B.6):
+  @vercel/node transpila archivo por archivo sin reescribir
+  especificadores, y con la app en `type: module` los imports relativos
+  sin extensión no resuelven en runtime (`ERR_MODULE_NOT_FOUND`).
+  Módulos de soporte fuera de `api/` (a `src/servidor/sync/`) — todo .ts
+  en api/ se convierte en función aparte —, imports `.js` explícitos y
+  generador con `moduleFormat esm` + `importFileExtension js`.
+  Verificado ejecutando el bundle real construido en local: la cadena
+  handler → logica → repo → Prisma → fetch (contra BD falsa) carga
+  completa; producción responde 401 fail-closed en ambos endpoints.
+
 ## [0.11.0] — 2026-12-11
 
 ### Añadido

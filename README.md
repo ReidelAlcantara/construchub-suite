@@ -96,9 +96,25 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-B.6 (Control de Obra: de SQL crudo a Prisma 7 — las 8
-  tablas con `rev`/`deleted` para LWW, índices únicos parciales sobre
-  filas vivas e idempotencia por `op_id`).
+- **F-B.6 cerrada:** Control de Obra ya no ejecuta SQL crudo — las 8 tablas
+  de Neon expresadas como esquema Prisma 7 (`fdc861a` + fix ESM `bfe0330`)
+  con `rev`/`deleted` (LWW), FK en cascada, baseline `0_init` (verbatim del
+  esquema real, con los índices únicos parciales sobre filas vivas y el
+  índice de expresión que viven solo en SQL crudo) e idempotencia por
+  `op_id` intacta. `/api/sync/push|pull` corren sobre Prisma 7 +
+  `@prisma/adapter-neon` con el MISMO contrato de red (filas snake_case,
+  ISO, números), el núcleo LWW extraído a módulo puro y probado: suite
+  86 → 130 (paridad push/pull + superficie HTTP 503/401/405). Las
+  funciones de Vercel quedan solo con push/pull (soporte en
+  `src/servidor/sync/`), con imports ESM `.js` explícitos y el generador
+  en `moduleFormat esm + importFileExtension js` (la salida por defecto
+  importa `./internal/class.ts`, que no resuelve sin bundler — hallazgo
+  del despliegue, documentado en la bitácora). CI verde 3/3, producción
+  sirviendo con 401 fail-closed verificado desde internet. Pendiente la
+  confirmación visual del badge de sync (madrugada en Cuba: sin tráfico
+  de dispositivos aún).
+- **Siguiente:** F-B.7 (`packages/config`: ESLint 9 + Prettier + TS
+  estricto compartido; la CI pasa a bloquear por lint/typecheck).
 
 ---
 
