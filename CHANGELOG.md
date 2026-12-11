@@ -5,6 +5,30 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.7.0] — 2026-12-11
+
+### Añadido
+
+- **F-A.7:** CI unificada en la raíz (`.github/workflows/ci.yml`): matriz por
+  app (construchub, preconsnav, control-obra-cuba) con filtros Turbo sobre
+  los scripts que cada app define y corre en verde — lint + typecheck + test
+  + build (preconsnav), typecheck + test + build (control-obra) y build
+  (construchub; su lint llega con F-B.7) — en cada PR y push a `main`.
+  pnpm 12.28.0 desde `packageManager`, Node 26 según `.nvmrc` con caché del
+  store, `--frozen-lockfile` y variables dummy (nunca secretos). Primera
+  ejecución verde 3/3 (run 48704679716). **Con esta sección la fase A queda
+  completa** (F-A.8 estaba cubierta desde F-A.1/A.2).
+
+### Corregido
+
+- CI (iteración n.º 1 → n.º 2): bun en la celda de construchub con
+  `oven-sh/setup-bun@v2` — su postbuild tolerante (`scripts/postbuild.ts`)
+  necesita bun y los runners de GitHub no lo traen preinstalado (exit 127 en
+  el run n.º 1; el sandbox de desarrollo y las imágenes de Vercel sí lo
+  tienen).
+- README raíz al día: había quedado en la era F-A.4; ahora registra F-A.5,
+  F-A.6, F-0.3 y F-A.7 con la fase A completa.
+
 ## [0.6.0] — 2026-12-10
 
 ### Añadido

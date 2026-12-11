@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `apps/construchub` | Gestión integral de la inversión (obras, cronogramas CPM, almacén, facturación, expediente) | repo `ConstrucHub` | **F-A.3 ✓** (importada con historial, v1.44.0) |
 | `apps/preconsnav` | Navegador del PRECONS III (Res. 173/2025 MICONS), 16 847 renglones, offline-first | repo `preconsnav` | **F-A.4 ✓** (importada con historial, v0.11.0) |
-| `apps/control-obra` | Control de obra y certificaciones del inversionista, offline-first | repo `control-obra-cuba` | F-A.5 |
+| `apps/control-obra` | Control de obra y certificaciones del inversionista, offline-first | repo `control-obra-cuba` | **F-A.5 ✓** (importada con historial, v1.4.1) |
 | `apps/calcmat` | Cálculo de materiales | repo `calcmat-cuba` | F-F.1 |
 | `apps/fichacosto` | Fichas de costos y gastos (Res. 148/2023 MFP) — *en valoración* | repo `Ficha-de-Costo-Cuba` | F-G.1 (propuesta) |
 | `apps/plataforma` | Shell unificado: sesión común y conmutador de módulos | nuevo | F-D.3 |
@@ -34,7 +34,7 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - `AGENTS.md` — directrices de trabajo y convenciones
 - `CHANGELOG.md` — historial de versiones del monorepo
 
-## Estado (2026-12-10)
+## Estado (2026-12-11)
 
 - **F-0.1 cerrada:** PR n.º 1 de control-obra-cuba fusionado (`ab22d30`), variables de
   sync configuradas en Vercel y endpoints verificados desde internet (401 sin
@@ -52,10 +52,23 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - **F-A.4 cerrada:** PreconsNav v0.11.0 importado con todo su historial (32 commits)
   a `apps/preconsnav` (`f699935`); `turbo run build` del workspace completo 2/2
   exitosos, con caché en la reejecución.
+- **F-A.5 cerrada:** Control de Obra v1.4.1 importado con todo su historial (21
+  commits) a `apps/control-obra` (`e22e4ed` + `6c79b5a`); doble lockfile resuelto y
+  suite del módulo 86/86 en verde.
+- **F-A.6 cerrada:** los tres proyectos Vercel (`construc-hub`, `preconsnav`,
+  `control-obra-cuba`) repunteros a este monorepo (Root Directory `apps/<app>`);
+  producción sirve desde `main` (READY + HTTP 200; `/api/sync/pull` fail-closed
+  401). Repos originales intactos como rollback.
+- **F-0.3 cerrada:** volcados con SHA-256 de las 4 bases del plan más la base de
+  ficha de costo, con restauración de prueba 5/5 (entregados al orquestador; no
+  viven en el repo).
+- **F-A.7 cerrada:** CI unificada (`ci.yml`) con matriz por app y filtros Turbo;
+  primera ejecución verde 3/3 (`844c0a3`, run 48704679716). **Fase A completa.**
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-A.5 (importación de control-obra-cuba con historial, mismo método).
+- **Siguiente:** F-B normalización de la pila (M2), empezando por F-B.1 (pnpm único)
+  y F-B.2 (Node 26 en todo, incluido el proyecto Vercel de construchub).
 
 ---
 
