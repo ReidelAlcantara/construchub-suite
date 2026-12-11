@@ -44,7 +44,9 @@ jobs:
     strategy:
       fail-fast: false
       # F-B.8: bloqueo completo — lint + typecheck + test + build en
-      # las tres apps (construchub estrena su suite de tests).
+      # las tres apps (construchub estrena su suite de tests). F-C.1
+      # añade el primer paquete compartido (precons-datos): mismo
+      # bloqueo — el paquete se valida con la base PRECONS real v39.
       matrix:
         include:
           - app: construchub
@@ -52,6 +54,8 @@ jobs:
           - app: preconsnav
             tasks: lint typecheck test build
           - app: control-obra-cuba
+            tasks: lint typecheck test build
+          - app: "@suite/precons-datos"
             tasks: lint typecheck test build
     env:
       # Valores de prueba, nunca secretos reales. turbo.json declara las

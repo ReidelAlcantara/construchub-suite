@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Configuración compartida de calidad de la suite — F-B.7 del plan de fusión: ESLint 9 (flat), TypeScript estricto y Prettier. Las apps la extienden; la CI bloquea por lint/typecheck.",
+  "description": "Configuración compartida de calidad de la suite — F-B.7 del plan de fusión: ESLint 9 (flat), TypeScript estricto y Prettier. Las apps la extienden; la CI bloquea por lint/typecheck. F-C.1 añade la variante eslint/ts para paquetes TS sin framework.",
   "exports": {
     "./eslint/base": "./eslint/base.mjs",
     "./eslint/next": "./eslint/next.mjs",
     "./eslint/react": "./eslint/react.mjs",
+    "./eslint/ts": "./eslint/ts.mjs",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./prettier": "./prettier/index.mjs"
   },

@@ -1,0 +1,32 @@
+{
+  "name": "@suite/precons-datos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tipos y acceso de lectura a la jerarquía PRECONS III — F-C.1 del plan de fusión. Jerarquía oficial (Sobre Grupo 2 díg. → Grupo 3 → Sub Grupo 4 → Renglón 5-7, 16 847 renglones) con semántica de versionBase y tombstones. Base de FD-3, FD-4 y FD-11. Sin dependencias de runtime.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@suite/config": "workspace:*",
+    "@types/node": "^24",
+    "eslint": "^9.39.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
