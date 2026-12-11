@@ -5,6 +5,24 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.10.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.4:** Prisma 7 (7.10.1) en ConstrucHub — generador `prisma-client`
+  con output `src/generated/prisma`, `prisma.config.ts`, cliente con el
+  driver HTTP de Neon (`@prisma/adapter-neon`) y codemod de imports; los
+  38 modelos y 19 enums sin cambios. Baseline de migraciones `0_init`
+  (38 CREATE TABLE + 19 CREATE TYPE) y `migration_lock.toml` como base de
+  F-B.5. Ajuste mínimo del `buildCommand` de Vercel (`db execute` sin
+  `--schema`, rechazado por el CLI v7). Verificado: validate + build local
+  con env de CI, CI verde 3/3 y build de producción en Vercel bajo
+  Prisma 7 + Node 26 con `db push` exitoso contra la BD real.
+- **F-B.2 (cierre total):** flip del proyecto Vercel `construc-hub` a
+  Node 26.x con el token nuevo del orquestador, verificado end-to-end con
+  un redeploy de `main` bajo 26 (READY y promovido). Los tres proyectos
+  de la suite quedan en 26.x.
+
 ## [0.9.0] — 2026-12-11
 
 ### Añadido

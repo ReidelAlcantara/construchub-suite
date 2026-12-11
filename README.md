@@ -68,11 +68,11 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   un solo `pnpm-lock.yaml` (importers: raíz + 3 apps), `packageManager
   pnpm@12.28.0` pineado en raíz y apps; el lockfile de `desktop/` es del
   subproyecto Tauri, fuera del workspace.
-- **F-B.2 (repo) ejecutada:** `engines.node >=26.0.0` en la raíz y las tres
-  apps (`e550b99`); CI verde 3/3 y los tres despliegues verificados tras el
-  push (BD de ConstrucHub despertada antes para evitar la P1001). **Pendiente
-  del orquestador:** subir el proyecto Vercel `construc-hub` de Node 24.x a
-  26.x (dashboard o token nuevo; el actual fue rotado).
+- **F-B.2 cerrada del todo:** flip del proyecto Vercel `construc-hub` a
+  Node 26.x con el token nuevo del orquestador y verificación end-to-end
+  (redeploy de `main` bajo 26 READY y promovido). Los tres proyectos en
+  26.x. Nota: la URL de producción es `construc-hub-nine.vercel.app`
+  (la corta nunca fue de este proyecto).
 - **F-B.3 cerrada:** Control de Obra en Tailwind 4.3.5 (`1688bf2`) con
   paridad visual v3 verificada — A/B de las 10 vistas con la misma data en
   navegador headless: geometría del DOM idéntica y diff de píxeles < 1% en
@@ -81,11 +81,16 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   pendientes automatizadas en la sesión: badge de sync en producción y
   cliente de ficha de costo vivo (la homepage del repo App da 404, anotado
   para F-G).
+- **F-B.4 cerrada:** Prisma 7.10.1 en ConstrucHub (`4447b02`) — generador
+  `prisma-client`, `prisma.config.ts`, cliente con `@prisma/adapter-neon`
+  (referencia PreconsNav), 38 modelos y 19 enums sin cambios, baseline
+  `0_init` de migraciones y build de producción verificado bajo Prisma 7 +
+  Node 26 (CI verde 3/3; `db push` exitoso contra la BD real).
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-B.4 (normalización de la pila); el flip de Vercel
-  (construc-hub 24.x→26.x) puede hacerse en paralelo.
+- **Siguiente:** F-B.5 (fin del `prisma db push` en el build de Vercel →
+  `migrate deploy`, con el backfill versionado; el baseline ya está listo).
 
 ---
 
