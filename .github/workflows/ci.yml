@@ -69,5 +69,14 @@ jobs:
       - name: Instalar dependencias (lockfile congelado)
         run: pnpm install --frozen-lockfile
 
+      # El postbuild de construchub (`bun run scripts/postbuild.ts`,
+      # registro de versión en BD con try/catch tolerante) necesita bun:
+      # presente en el sandbox y en las imágenes de Vercel, ausente en
+      # los runners de GitHub. Con las variables dummy no conecta a BD y
+      # termina en verde (mismo comportamiento que en local).
+      - name: bun (postbuild de construchub)
+        if: matrix.app == 'construchub'
+        uses: oven-sh/setup-bun@v2
+
       - name: Turbo · ${{ matrix.tasks }} (--filter=${{ matrix.app }})
         run: pnpm exec turbo run ${{ matrix.tasks }} --filter=${{ matrix.app }} --continue
