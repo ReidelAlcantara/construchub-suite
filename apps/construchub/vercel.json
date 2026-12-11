@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npx prisma db push && npx prisma db execute --file prisma/sql/backfill-ultima-edicion.sql && next build",
+  "buildCommand": "npx prisma migrate resolve --applied 0_init ; npx prisma migrate deploy && next build",
   "crons": [
     {
       "path": "/api/cron/alertas",
