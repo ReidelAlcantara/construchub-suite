@@ -122,9 +122,20 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   `any` heredados como warnings visibles. La CI **bloquea por
   lint/typecheck en las tres apps** (run 48851510768, verde; los tres
   despliegues READY y producciones en HTTP 200).
-- **Siguiente:** F-B.8 (arnés de pruebas: Vitest por app + Playwright para
-  E2E de los flujos críticos — sesión de ConstrucHub, sync de PreconsNav,
-  importación de Control de Obra — integrado a la CI).
+- **F-B.8 cerrada — FASE B COMPLETA:** arnés de pruebas de la suite
+  (`29e9e16` + `30ca61e`). Vitest en las tres apps — construchub estrena
+  su PRIMERA suite: 49 tests del núcleo de autenticación (JWT/PIN, sesión
+  SEC-05 con BD simulada, autorización de API routes). Playwright E2E de
+  los tres flujos críticos contra builds de producción reales: sesión de
+  ConstrucHub (4 specs), sync de PreconsNav (2) e importación de Control
+  de Obra (1), con postgres efímero por job en CI para las apps con BD.
+  Adapter Prisma condicional (Neon HTTPS en producción / TCP en local).
+  CI verde 6/6: matriz de calidad completa (lint+typecheck+test+build
+  3/3) + job e2e; 201 tests unitarios y 7 E2E en total.
+- **Siguiente:** **Fase C** — F-C.1 `packages/precons-datos` (tipos y
+  acceso de lectura a la jerarquía PRECONS III — 2→3→4→5-7 dígitos,
+  16 847 renglones — con semántica de `versionBase` y tombstones; base
+  de FD-3, FD-4 y FD-11).
 
 ---
 

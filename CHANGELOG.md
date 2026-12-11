@@ -5,6 +5,38 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.14.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.8 — Vitest de construchub (primera suite de tests de la app):**
+  49 tests del núcleo de autenticación — PIN/bcrypt, JWT (roundtrip,
+  alterado, decodificar), guardián de JWT_SECRET al importar, sesión
+  server-side con el endurecimiento SEC-05 (jti, revocación, rol vigente,
+  usuario desactivado), secret-compare en tiempo constante, URLs de anexo
+  y helpers de autorización de API routes (401/403/400 + pertenencia al
+  ejercicio, con el caso especial expedienteObra).
+- **F-B.8 — Playwright E2E de los tres flujos críticos**, contra builds de
+  producción reales: sesión de ConstrucHub (4 specs: proxy fail-closed,
+  PIN incorrecto uniforme, ciclo login/logout por API, login completo por
+  UI), sync de PreconsNav (2: diff bien formado + delta hasta IndexedDB y
+  el navegador) e importación de Control de Obra (1: obra real por UI +
+  fixture XLSX hasta la pantalla de éxito). Seeds idempotentes por app.
+- **CI: job `e2e`** (matriz de las tres apps) con postgres de servicio
+  efímero para las dos con BD; la matriz de calidad añade `test` a
+  construchub — bloqueo completo lint+typecheck+test+build 3/3. Con esto
+  la FASE B del plan queda completa.
+
+### Cambiado
+
+- Adapter Prisma condicional en construchub y preconsnav: Neon HTTPS en
+  producción y `@prisma/adapter-pg` por TCP con URLs no-Neon — desbloquea
+  dev local y los E2E con BD; producción sin cambios de comportamiento.
+- `apps/construchub/.gitignore` fuera la regla heredada `tests/` (y el
+  tsconfig deja de excluir `tests/`: los tests ahora se typechequean).
+- `@playwright/test` 1.57 → 1.66 en las tres apps (ubuntu-latest ya es
+  26.04 y 1.57 no soporta chromium allí).
+
 ## [0.13.0] — 2026-12-11
 
 ### Añadido
