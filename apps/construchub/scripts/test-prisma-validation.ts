@@ -6,9 +6,10 @@
 // modelo que NO tiene esa columna.
 // ===================================================================
 
-import { PrismaClient } from '@prisma/client'
+import { PrismaNeonHttp } from '@prisma/adapter-neon'
+import { PrismaClient } from '@/generated/prisma/client'
 
-const db = new PrismaClient()
+const db = new PrismaClient({ adapter: new PrismaNeonHttp(process.env.DATABASE_URL ?? '', { arrayMode: false, fullResults: false }) })
 
 async function main() {
   // 1) Consulta ROTA (la que hacía validarPertenenciaEjercicio antes
@@ -16,8 +17,8 @@ async function main() {
   try {
     await db.expedienteObra.findUnique({
       where: { id: 'no-existe' },
-      // @ts-expect-error — así es como el código original silenciaba el
-      // error de tipos: el field no existe y Prisma lo rechaza en runtime
+      // @ts-expect-error — select inválido a propósito: el campo no
+      // existe y Prisma lo rechaza en runtime (lo que valida este test).
       select: { ejercicioId: true },
     })
     console.log('❌ INESPERADO: la consulta rota NO lanzó error')

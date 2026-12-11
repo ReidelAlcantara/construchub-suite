@@ -13,7 +13,7 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import type { Decimal } from '@prisma/client/runtime/library'
+import type { Decimal } from '@prisma/client/runtime/client'
 import type {
   ValeSalida,
   ValeSalidaConRelaciones,

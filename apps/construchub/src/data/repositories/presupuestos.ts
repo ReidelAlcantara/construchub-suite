@@ -3,8 +3,8 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import type { Prisma } from '@prisma/client'
-import type { Decimal } from '@prisma/client/runtime/library'
+import type { Prisma } from '@/generated/prisma/client'
+import type { Decimal } from '@prisma/client/runtime/client'
 import type {
   PresupuestoObra,
   PresupuestoObraConRelaciones,

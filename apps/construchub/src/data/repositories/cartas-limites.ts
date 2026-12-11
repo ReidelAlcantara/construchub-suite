@@ -15,7 +15,7 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import type { Decimal } from '@prisma/client/runtime/library'
+import type { Decimal } from '@prisma/client/runtime/client'
 
 export type EspecialidadCartaLimite =
   | 'ARQUITECTURA'

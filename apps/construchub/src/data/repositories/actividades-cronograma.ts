@@ -21,7 +21,7 @@ import {
   type EntradaLineaBase,
   type TipoRelacion,
 } from '@/domain/cronograma-actividades'
-import type { TipoRelacionActividad as RelacionPrisma } from '@prisma/client'
+import type { TipoRelacionActividad as RelacionPrisma } from '@/generated/prisma/client'
 
 // -------------------------------------------------------------------
 // DTOs (fechas → ISO string, Decimal → number)

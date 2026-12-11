@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { validarPertenenciaEjercicio, requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
-import type { Decimal } from '@prisma/client/runtime/library'
+import type { Decimal } from '@prisma/client/runtime/client'
 
 type TipoModelo = 'CONTRATO_INICIAL' | 'SUPLEMENTO_1' | 'SUPLEMENTO_2' | 'SUPLEMENTO_3' | 'SUPLEMENTO_4'
 

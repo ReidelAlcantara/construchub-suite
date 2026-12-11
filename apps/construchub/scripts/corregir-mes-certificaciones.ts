@@ -7,9 +7,10 @@
 // Uso: bun run scripts/corregir-mes-certificaciones.ts
 // ===================================================================
 
-import { PrismaClient } from '@prisma/client'
+import { PrismaNeonHttp } from '@prisma/adapter-neon'
+import { PrismaClient } from '@/generated/prisma/client'
 
-const db = new PrismaClient()
+const db = new PrismaClient({ adapter: new PrismaNeonHttp(process.env.DATABASE_URL ?? '', { arrayMode: false, fullResults: false }) })
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',

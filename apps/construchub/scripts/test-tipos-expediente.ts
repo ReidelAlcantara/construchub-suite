@@ -8,9 +8,10 @@
 // compila SIN conexión a base de datos.
 // ===================================================================
 
-import { PrismaClient } from '@prisma/client'
+import { PrismaNeonHttp } from '@prisma/adapter-neon'
+import { PrismaClient } from '@/generated/prisma/client'
 
-const db = new PrismaClient()
+const db = new PrismaClient({ adapter: new PrismaNeonHttp(process.env.DATABASE_URL ?? '', { arrayMode: false, fullResults: false }) })
 
 async function main() {
   // 1) SELECT ROTO (el original): `ejercicioId` NO existe en el
@@ -19,7 +20,8 @@ async function main() {
   //    este archivo ES la demostración del bug original.
   const roto = await db.expedienteObra.findUnique({
     where: { id: 'x' },
-    // @ts-expect-error — campo inexistente en ExpedienteObra (TS2353)
+    // @ts-expect-error — campo inexistente en ExpedienteObra (TS2353):
+    // select roto deliberado para demostrar el bug original.
     select: { ejercicioId: true },
   })
   console.log('consulta rota (nunca llega):', roto)

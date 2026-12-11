@@ -17,7 +17,7 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import type { TipoNotificacion } from '@prisma/client'
+import type { TipoNotificacion } from '@/generated/prisma/client'
 import {
   consolidarCronogramas,
   RELACION_DESDE_PRISMA,

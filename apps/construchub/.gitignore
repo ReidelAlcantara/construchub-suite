@@ -30,6 +30,7 @@ next-env.d.ts
 # Prisma
 node_modules/.prisma
 prisma/migrations/dev.db*
+src/generated/
 
 # Debug
 npm-debug.log*
