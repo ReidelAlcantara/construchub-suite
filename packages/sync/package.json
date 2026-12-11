@@ -1,0 +1,35 @@
+{
+  "name": "@suite/sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Motor de sincronización unificado con dos modos — F-C.2 del plan de fusión. Modo catálogo (diff-pull versionado, patrón maduro de PreconsNav) y modo transaccional (cola LWW con push idempotente y merge por rev, patrón maduro de Control de Obra). Ambos agnósticos del almacenamiento y del transporte: las apps inyectan puertos.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@suite/precons-datos": "workspace:*"
+  },
+  "devDependencies": {
+    "@suite/config": "workspace:*",
+    "@types/node": "^24",
+    "eslint": "^9.39.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
