@@ -64,11 +64,20 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   viven en el repo).
 - **F-A.7 cerrada:** CI unificada (`ci.yml`) con matriz por app y filtros Turbo;
   primera ejecución verde 3/3 (`844c0a3`, run 48704679716). **Fase A completa.**
+- **F-B.1 cerrada:** pnpm único y lockfile raíz — cierre sin cambios de código:
+  un solo `pnpm-lock.yaml` (importers: raíz + 3 apps), `packageManager
+  pnpm@12.28.0` pineado en raíz y apps; el lockfile de `desktop/` es del
+  subproyecto Tauri, fuera del workspace.
+- **F-B.2 (repo) ejecutada:** `engines.node >=26.0.0` en la raíz y las tres
+  apps (`e550b99`); CI verde 3/3 y los tres despliegues verificados tras el
+  push (BD de ConstrucHub despertada antes para evitar la P1001). **Pendiente
+  del orquestador:** subir el proyecto Vercel `construc-hub` de Node 24.x a
+  26.x (dashboard o token nuevo; el actual fue rotado).
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-B normalización de la pila (M2), empezando por F-B.1 (pnpm único)
-  y F-B.2 (Node 26 en todo, incluido el proyecto Vercel de construchub).
+- **Siguiente:** F-B.3 (Tailwind 4 en Control de Obra); el flip de Vercel puede
+  hacerse en paralelo.
 
 ---
 

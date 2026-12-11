@@ -5,6 +5,33 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.8.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.2:** `engines.node >=26.0.0` en `package.json` (raíz) y en las
+  tres apps. El `.nvmrc` de la raíz ya fijaba 26; pnpm 12 trata el campo
+  como declarativo (`engine-strict` false por defecto). CI verde 3/3 (run
+  48707403044) y los tres despliegues de producción reconstruidos y
+  verificados tras el push (cambio de `x-vercel-id` 3/3 + HTTP 200;
+  `/api/sync/pull` fail-closed 401). La BD de ConstrucHub se despertó
+  antes del push para evitar la P1001 de la sesión 6.
+
+### Cambios sin código
+
+- **F-B.1:** cierre por construcción de las importaciones — un solo
+  `pnpm-lock.yaml` (importers: raíz + 3 apps), `packageManager
+  pnpm@12.28.0` pineado en raíz y apps; el `package-lock.json` restante
+  es el del subproyecto Tauri `desktop/`, fuera del workspace y excluido
+  de Vercel por `.vercelignore`.
+
+### Pendiente
+
+- Flip del proyecto Vercel `construc-hub` de Node 24.x a 26.x: el token
+  de Vercel fue rotado por el orquestador (403 en la API); ajuste de un
+  minuto en el dashboard (Settings → General → Node.js Version) o vía
+  API con un token nuevo.
+
 ## [0.7.0] — 2026-12-11
 
 ### Añadido
