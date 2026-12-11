@@ -86,11 +86,19 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   (referencia PreconsNav), 38 modelos y 19 enums sin cambios, baseline
   `0_init` de migraciones y build de producción verificado bajo Prisma 7 +
   Node 26 (CI verde 3/3; `db push` exitoso contra la BD real).
+- **F-B.5 cerrada:** el build de ConstrucHub ya no ejecuta `prisma db
+  push` contra producción (`dbfc2d6` + `2e78dd2`) — el buildCommand es
+  `npx prisma generate && npx prisma migrate deploy && next build`, el
+  backfill «Última edición» es migración versionada y `_prisma_migrations`
+  quedó bootstrapeada (logs verificados: baseline marcado + primer
+  `migrate deploy` real + `No pending migrations` en el build final).
+  Los cambios de esquema van ahora por migraciones versionadas.
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-B.5 (fin del `prisma db push` en el build de Vercel →
-  `migrate deploy`, con el backfill versionado; el baseline ya está listo).
+- **Siguiente:** F-B.6 (Control de Obra: de SQL crudo a Prisma 7 — las 8
+  tablas con `rev`/`deleted` para LWW, índices únicos parciales sobre
+  filas vivas e idempotencia por `op_id`).
 
 ---
 

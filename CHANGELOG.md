@@ -5,6 +5,25 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.11.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.5:** fin del `prisma db push` en el build de Vercel de ConstrucHub
+  — el buildCommand pasa a `npx prisma generate && npx prisma migrate
+  deploy && next build`. El backfill «Última edición» (v1.39.0–v1.41.0)
+  se convierte en migración versionada
+  (`20261211000000_backfill_ultima_edicion`) y el postbuild pierde su
+  backfill inline. Bootstrap de `_prisma_migrations` verificado en logs
+  (baseline `0_init` marcado con `migrate resolve` + primer `migrate
+  deploy` real aplicando el backfill); el build final muestra
+  `No pending migrations to apply.`. Se eliminan las 11 migraciones
+  datadas huérfanas heredadas del repo original (quedan en el historial
+  de git) y `prisma/sql/`. El `prisma generate` explícito corrige la
+  dependencia oculta del `db push` (que regeneraba el cliente cuando el
+  postinstall se saltaba por caché de instalación). Cierra el riesgo de
+  producción detectado en la Fase 1.
+
 ## [0.10.0] — 2026-12-11
 
 ### Añadido
