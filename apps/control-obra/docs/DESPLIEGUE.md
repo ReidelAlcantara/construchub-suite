@@ -27,18 +27,29 @@
 | `VERCEL_ORG_ID` | `team_reidelalcantara` |
 | `VERCEL_PROJECT_ID` | Id del proyecto en Vercel |
 
-## Migración del esquema Neon
+## Migración del esquema Neon (F-B.6)
 
-El esquema vive versionado en `api/schema.sql`. Aplicarlo (una vez, o ante
-cambios):
+El esquema vive versionado en `prisma/schema.prisma` con el historial de
+migraciones en `prisma/migrations/` (baseline `0_init` = el esquema que la BD
+de producción ya tiene, incluidos los índices únicos parciales sobre filas
+vivas y el índice de expresión de `partidas`, que solo existen en el SQL del
+baseline). Cambios de esquema:
 
 ```bash
-# Opción A: consola Neon → SQL editor → pegar api/schema.sql
-# Opción B: psql local
-psql "$DATABASE_URL" -f api/schema.sql
+# local: crear migración versionada (edita prisma/schema.prisma primero)
+pnpm db:migrate          # prisma migrate dev (genera SQL + aplica en tu BD local)
+git add prisma/migrations/<nueva>  # la migración viaja en el commit
+
+# producción: el baseline 0_init ya está aplicado (la BD nació de ese SQL);
+# el primer `prisma migrate deploy` real necesita marcarlo una sola vez:
+#   npx prisma migrate resolve --applied 0_init   # con DATABASE_URL de prod
+# (mismo bootstrap que hizo ConstrucHub en F-B.5; pendiente hasta F-D.6,
+#  la consolidación de la base, porque este build NO toca la BD)
 ```
 
-Las funciones de Vercel (`api/sync/*`) suponen las tablas ya creadas.
+`prisma db push` queda SOLO para desarrollo local experimental. Las funciones
+de Vercel (`api/sync/*`) conectan por Prisma 7 (`@prisma/adapter-neon`) y
+suponen las tablas ya creadas.
 
 ## Deploy manual (si no se usa CD)
 

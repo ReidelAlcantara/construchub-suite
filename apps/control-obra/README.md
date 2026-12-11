@@ -28,17 +28,19 @@ N actividades, que representan X CUP”*.
 
 ## Stack
 
-React 19 · TypeScript · Vite 6 · Tailwind CSS 3 · Dexie 4 (IndexedDB) ·
-SheetJS · Vercel (serverless) · Neon Postgres · Vitest · GitHub Actions.
+React 19 · TypeScript · Vite 6 · Tailwind CSS 4 · Dexie 4 (IndexedDB) ·
+SheetJS · Vercel (serverless) · Neon Postgres · **Prisma 7** con
+`@prisma/adapter-neon` (F-B.6) · Vitest · GitHub Actions.
 
 ## Desarrollo
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # 24 tests (incluye los Excel PRECONS III reales)
-npm run typecheck
-npm run build
+pnpm install        # instala y genera el cliente Prisma (postinstall)
+pnpm dev            # http://localhost:5173
+pnpm test           # 130 tests (dominio + Excel PRECONS III reales + paridad del sync)
+pnpm typecheck      # prisma generate + tsc
+pnpm build          # prisma generate + tsc -b && vite build
+pnpm db:migrate     # prisma migrate dev (migraciones versionadas; el build NO toca la BD)
 ```
 
 ## Variables de entorno

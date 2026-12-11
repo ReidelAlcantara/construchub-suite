@@ -68,9 +68,14 @@ src/
                          #   resumen para PDF/papel), TopBar, NovedadesDialog
   App.tsx / main.tsx / index.css
 api/
-  schema.sql             # Esquema PostgreSQL (Neon)
-  sync/push.ts           # POST /api/sync/push (idempotente, LWW por rev)
-  sync/pull.ts           # GET /api/sync/pull?since=...
+  sync/push.ts           # POST /api/sync/push (idempotente, LWW por rev) — Prisma 7 (F-B.6)
+  sync/pull.ts           # GET /api/sync/pull?since=... — mismo contrato de red
+  sync/logica.ts         # Núcleo LWW puro (reglas del push + serialización del pull)
+  sync/repo-prisma.ts    # RepoSync sobre el cliente Prisma generado
+  sync/db.ts             # Cliente Prisma singleton (PrismaNeonHttp)
+prisma/
+  schema.prisma          # Las 8 tablas como esquema Prisma 7 (rev/deleted LWW)
+  migrations/0_init/     # Baseline verbatim del esquema de producción (+ índices parciales)
 tests/
   parser.test.ts         # Tests contra los Excel REALES del usuario (+ detección tipo)
   motor.test.ts          # Saldos/excesos/resúmenes + verificación retroactiva
@@ -116,9 +121,14 @@ npm run preview     # servir dist/ localmente
 4. **Excel del usuario**: los archivos reales viven en `tests/fixtures/` como
    fixtures de test. No subir presupuestos nuevos sin pedir permiso; si el
    propietario rota datos, actualizar fixtures y tests.
-5. **Cambios de esquema**: si se toca `src/shared/types.ts` o `api/schema.sql`,
-   bump de `this.version(n)` en `src/db.ts` (migración Dexie) + aplicar
-   `schema.sql` en Neon + documentar en `docs/BIBLIA-DE-DESARROLLO.md`.
+5. **Cambios de esquema** (F-B.6): si se toca `src/shared/types.ts` o
+   `prisma/schema.prisma`, bump de `this.version(n)` en `src/db.ts` (migración
+   Dexie) + migración Prisma versionada (`pnpm db:migrate` en local → commit →
+   el historial de `prisma/migrations/` es la fuente de verdad; la BD de
+   producción arrancó con el baseline `0_init`) + documentar en
+   `docs/BIBLIA-DE-DESARROLLO.md`. La BD real NO se toca con `db push` desde
+   el build; los índices parciales y de expresión viven SOLO en SQL crudo del
+   baseline (drift conocido de `migrate diff`).
 6. **UI**: seguir el design system glass de `src/index.css` (clases `.glass`,
    `.btn-primary`, `.input-glass`, `.table-glass`, `.badge-*`). Todo texto en
    español de Cuba. Formato monetario siempre `money()` de `src/format.ts`

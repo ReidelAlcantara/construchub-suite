@@ -34,8 +34,10 @@
 ┌────────────────────────────────────────────────────────────┐
 │  NEON POSTGRES (free, region us-west-2)                    │
 │  obras · partidas · suplementos · certificaciones ·        │
-│  lineas_cert · sync_log (auditoría)                        │
-│  Esquema: api/schema.sql                                   │
+│  lineas_cert · conceptos_normativa · config_items ·        │
+│  sync_log (auditoría/idempotencia)                          │
+│  Esquema: prisma/schema.prisma (8 modelos, F-B.6) ·        │
+│  baseline SQL: prisma/migrations/0_init                    │
 └────────────────────────────────────────────────────────────┘
 ```
 

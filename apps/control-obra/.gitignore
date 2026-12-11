@@ -15,3 +15,6 @@ coverage/
 /tmp
 tsconfig.tsbuildinfo
 tool-results/
+
+# Prisma: cliente generado (prisma generate) — nunca al control de versiones
+src/generated/

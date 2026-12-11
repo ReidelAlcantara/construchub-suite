@@ -1,0 +1,237 @@
+// ============================================================================
+// CONTROL DE OBRA CUBA — Esquema Prisma (F-B.6 del plan de fusión)
+// ============================================================================
+// Réplica servidor del modelo local (Dexie): las 8 tablas de Neon expresadas
+// como esquema Prisma 7. Fiel al esquema que la BD de producción ya tiene
+// (api/schema.sql histórico, hoy prisma/migrations/0_init): mismas tablas,
+// mismas columnas, mismos tipos (SMALLINT, NUMERIC, TIMESTAMPTZ, JSONB,
+// BIGINT), mismos índices.
+//
+// Sincronización LWW (last-write-wins) por (id, rev):
+//   - rev: contador de versión por fila (BIGINT); el push solo aplica si la
+//     rev entrante es mayor.
+//   - deleted: soft-delete (SMALLINT 0/1) para propagar borrados por pull.
+//   - lineas_cert y sync_log NO llevan rev/deleted (apéndice de una
+//     certificación / ledger de idempotencia).
+//   - sync_log.op_id: clave de idempotencia del push (PK).
+//
+// ÍNDICES QUE PRISMA NO EXPRESA EN EL DSL (viven en 0_init, SQL puro —
+// drift conocido y aceptado en `migrate diff`, nunca se tocan):
+//   - uq_supl_obra_numero_vivo  UNIQUE (obra_id, numero) WHERE deleted = 0
+//   - uq_cert_obra_numero_vivo  UNIQUE (obra_id, numero) WHERE deleted = 0
+//   - idx_partidas_origen        (obra_id, (origen->>'tipo'))
+// Los únicos parciales garantizan que borrar una obra y re-crear otra con el
+// mismo nº de suplemento/certificación no choque con filas ya muertas (v1.2.1).
+// ============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // La URL de conexión ya NO vive en el schema (Prisma 7): se configura en
+  // prisma.config.ts (datasource.url, variable DATABASE_URL) para el CLI y en
+  // api/sync/db.ts (adapter PrismaNeonHttp) para el runtime de las funciones.
+}
+
+// ============================================================================
+// Obras — contrato del inversionista con la constructora
+// ============================================================================
+model Obra {
+  id                  String    @id @db.Uuid
+  nombre              String
+  // «constructor» es la constructora contratada. El campo Prisma se llama
+  // «constructora» y mapea a la columna histórica "constructor": un miembro
+  // llamado `constructor` colisiona con Object.prototype.constructor y rompe
+  // los tipos generados (ObraSelect). El cable (wire) y la columna NO cambian.
+  constructora        String    @map("constructor")
+  codigoObra          String?   @map("codigo_obra")
+  numeroContrato      String    @map("numero_contrato")
+  objetoObra          String?   @map("objeto_obra")
+  ubicacion           String?
+  inversionista       String?
+  fechaContrato       DateTime? @map("fecha_contrato") @db.Timestamptz(6)
+  montoContratoCup    Decimal   @default(0) @map("monto_contrato_cup") @db.Decimal(16, 2)
+  montoSuplementosCup Decimal   @default(0) @map("monto_suplementos_cup") @db.Decimal(16, 2)
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @map("updated_at") @db.Timestamptz(6)
+  rev                 BigInt    @default(1)
+  deleted             Int       @default(0) @db.SmallInt
+
+  suplementos        Suplemento[]
+  partidas           Partida[]
+  certificaciones    Certificacion[]
+  conceptosNormativa ConceptoNormativo[]
+
+  @@index([constructora], map: "idx_obras_constructor")
+  @@index([deleted], map: "idx_obras_deleted")
+  @@map("obras")
+}
+
+// ============================================================================
+// Suplementos — contratos adicionales a la obra (0..N)
+// ============================================================================
+model Suplemento {
+  id                String    @id @db.Uuid
+  obraId            String    @map("obra_id") @db.Uuid
+  numero            Int
+  descripcion       String
+  fecha             DateTime? @db.Timestamptz(6)
+  montoCup          Decimal   @default(0) @map("monto_cup") @db.Decimal(16, 2)
+  montoRenglonesCup Decimal   @default(0) @map("monto_renglones_cup") @db.Decimal(16, 2)
+  nListados         Int       @default(1) @map("n_listados")
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @map("updated_at") @db.Timestamptz(6)
+  rev               BigInt    @default(1)
+  deleted           Int       @default(0) @db.SmallInt
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@index([obraId], map: "idx_supl_obra")
+  // UNIQUE parcial (obra_id, numero) WHERE deleted = 0 → uq_supl_obra_numero_vivo
+  // vive en 0_init (Prisma no expresa índices parciales en el DSL).
+  @@map("suplementos")
+}
+
+// ============================================================================
+// Partidas presupuestadas — renglones RC/UO del PRECONS III
+// ============================================================================
+model Partida {
+  id               String   @id @db.Uuid
+  obraId           String   @map("obra_id") @db.Uuid
+  codigo           String
+  codigoSuministro String?  @map("codigo_suministro")
+  descripcion      String
+  um               String
+  cantidad         Decimal  @db.Decimal(18, 4)
+  precioUnitario   Decimal  @map("precio_unitario") @db.Decimal(16, 4)
+  importe          Decimal  @db.Decimal(16, 2)
+  etapa            String?
+  brigada          String?
+  listado          String?
+  origen           Json     @db.JsonB
+  createdAt        DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @map("updated_at") @db.Timestamptz(6)
+  rev              BigInt   @default(1)
+  deleted          Int      @default(0) @db.SmallInt
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@index([obraId, codigo], map: "idx_partidas_obra_codigo")
+  // Índice de expresión (obra_id, (origen->>'tipo')) → idx_partidas_origen
+  // vive en 0_init (Prisma no expresa índices de expresión en el DSL).
+  @@index([updatedAt], map: "idx_partidas_updated")
+  @@map("partidas")
+}
+
+// ============================================================================
+// Certificaciones — descuentos de saldo presentados por el constructor
+// ============================================================================
+model Certificacion {
+  id                String    @id @db.Uuid
+  obraId            String    @map("obra_id") @db.Uuid
+  numero            Int
+  periodo           String
+  fecha             DateTime? @db.Timestamptz(6)
+  fechaRegistro     DateTime  @map("fecha_registro") @db.Timestamptz(6)
+  montoCup          Decimal   @map("monto_cup") @db.Decimal(16, 2)
+  montoRenglonesCup Decimal   @default(0) @map("monto_renglones_cup") @db.Decimal(16, 2)
+  analisis          Json      @db.JsonB
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @map("updated_at") @db.Timestamptz(6)
+  rev               BigInt    @default(1)
+  deleted           Int       @default(0) @db.SmallInt
+
+  obra   Obra                @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  lineas LineaCertificacion[]
+
+  @@index([obraId, fechaRegistro], map: "idx_cert_obra")
+  // UNIQUE parcial (obra_id, numero) WHERE deleted = 0 → uq_cert_obra_numero_vivo
+  // vive en 0_init (Prisma no expresa índices parciales en el DSL).
+  @@map("certificaciones")
+}
+
+// ============================================================================
+// Líneas de certificación — apéndice de una certificación (SIN rev: LWW no
+// aplica; se purgan físicamente al borrar la certificación/obra)
+// ============================================================================
+model LineaCertificacion {
+  id               String   @id @db.Uuid
+  certificacionId  String   @map("certificacion_id") @db.Uuid
+  obraId           String   @map("obra_id") @db.Uuid
+  partidaId        String?  @map("partida_id") @db.Uuid
+  codigo           String
+  codigoSuministro String?  @map("codigo_suministro")
+  descripcion      String
+  um               String?
+  cantidad         Decimal  @db.Decimal(18, 4)
+  precioUnitario   Decimal  @default(0) @map("precio_unitario") @db.Decimal(16, 4)
+  importe          Decimal  @default(0) @db.Decimal(16, 2)
+  etapa            String?
+  createdAt        DateTime @map("created_at") @db.Timestamptz(6)
+
+  certificacion Certificacion @relation(fields: [certificacionId], references: [id], onDelete: Cascade)
+
+  @@index([certificacionId], map: "idx_lineas_cert_cert")
+  @@index([obraId, codigo], map: "idx_lineas_obra_codigo")
+  @@index([partidaId], map: "idx_lineas_partida")
+  @@map("lineas_cert")
+}
+
+// ============================================================================
+// Conceptos normativos — hoja resumen del constructor (conceptos 1-23)
+// ============================================================================
+model ConceptoNormativo {
+  id              String   @id @db.Uuid
+  obraId          String   @map("obra_id") @db.Uuid
+  origenDocumento String   @map("origen_documento")
+  numero          String
+  descripcion     String
+  importeCup      Decimal  @default(0) @map("importe_cup") @db.Decimal(16, 2)
+  createdAt       DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @map("updated_at") @db.Timestamptz(6)
+  rev             BigInt   @default(1)
+  deleted         Int      @default(0) @db.SmallInt
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@index([obraId, numero], map: "idx_normativa_obra")
+  @@map("conceptos_normativa")
+}
+
+// ============================================================================
+// Catálogo de configuración global — listas desplegables (FD-8 futuro).
+// Sin FK (entidad global) y sin UNIQUE: el sync LWW nunca debe fallar por
+// duplicados entre dispositivos (la lectura deduplica).
+// ============================================================================
+model ConfigItem {
+  id          String   @id @db.Uuid
+  tipo        String
+  valor       String
+  descripcion String?
+  createdAt   DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
+  rev         BigInt   @default(1)
+  deleted     Int      @default(0) @db.SmallInt
+
+  @@index([tipo, valor], map: "idx_config_tipo")
+  @@map("config_items")
+}
+
+// ============================================================================
+// Ledger de sincronización — auditoría de quién empujó qué y cuándo.
+// op_id (PK) es la clave de idempotencia del push: una op ya registrada no
+// se re-evalúa nunca.
+// ============================================================================
+model SyncLog {
+  opId     String   @id @map("op_id")
+  entity   String
+  entityId String   @map("entity_id") @db.Uuid
+  action   String
+  deviceId String?  @map("device_id")
+  pushedAt DateTime @default(now()) @map("pushed_at") @db.Timestamptz(6)
+
+  @@map("sync_log")
+}

@@ -7,11 +7,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "prisma generate && tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "prisma generate && tsc -b --noEmit",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:push": "prisma db push",
+    "db:reset": "prisma migrate reset"
   },
   "repository": {
     "type": "git",
@@ -24,7 +30,9 @@
     "dexie": "^4.4.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "@prisma/adapter-neon": "7.10.1",
+    "@prisma/client": "7.10.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -36,7 +44,9 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~5.7",
     "vite": "^6.4.6",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "dotenv": "^17.4.2",
+    "prisma": "7.10.1"
   },
   "engines": {
     "node": ">=26.0.0"
