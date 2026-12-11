@@ -1,0 +1,73 @@
+# ═══════════════════════════════════════════════════════════════════
+# CI unificada de la suite — F-A.7 del plan de fusión
+#
+# Matriz por app con filtros Turbo: cada pull request a main y cada push
+# a main ejecutan lint + typecheck + tests + build según los scripts que
+# cada app define. Los workflows propios que viajaron con cada
+# importación (apps/<app>/.github/) son inertes aquí: GitHub solo
+# ejecuta los workflows de la raíz del repositorio.
+# ═══════════════════════════════════════════════════════════════════
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # Solo lo que cada app define y corre en verde hoy: control-obra no
+      # define lint, y el lint de construchub arrastra 8 errores
+      # react-hooks/set-state-in-effect heredados de su repo original
+      # (allí nunca corrió lint en CI); su typecheck y test aún no existen.
+      # El bloqueo completo llega con F-B.7/F-B.8.
+      matrix:
+        include:
+          - app: construchub
+            tasks: build
+          - app: preconsnav
+            tasks: lint typecheck test build
+          - app: control-obra-cuba
+            tasks: typecheck test build
+    env:
+      # Valores de prueba, nunca secretos reales. turbo.json declara las
+      # variables que el task build consume; las pruebas no tocan la red.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      JWT_SECRET: valor-de-prueba-para-la-ci-0123456789ABCDEF
+      CLOUDINARY_CLOUD_NAME: ci
+      CLOUDINARY_API_KEY: ci
+      CLOUDINARY_API_SECRET: ci
+      NEXT_TELEMETRY_DISABLED: 1
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pnpm (versión de packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Node (versión de .nvmrc) + caché del store
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias (lockfile congelado)
+        run: pnpm install --frozen-lockfile
+
+      - name: Turbo · ${{ matrix.tasks }} (--filter=${{ matrix.app }})
+        run: pnpm exec turbo run ${{ matrix.tasks }} --filter=${{ matrix.app }} --continue
