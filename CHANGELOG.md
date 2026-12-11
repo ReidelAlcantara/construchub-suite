@@ -5,6 +5,40 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.13.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.7:** `packages/config` (@suite/config) — configuración compartida
+  de calidad: ESLint 9 flat en tres variantes (`base`, `next`, `react` —
+  los plugins viven en el paquete), `tsconfig/base.json` con TS estricto
+  completo y Prettier compartido (mínimo, sin re-formato histórico). Las
+  tres apps extienden el paquete (`workspace:*`). ConstrucHub estrena
+  `typecheck` (`tsc --noEmit`) con TS estricto completo
+  (`noImplicitAny` false→true, verificado en 0 errores); control-obra
+  estrena lint con 16 arreglos mecánicos pagados (código muerto,
+  `prefer-const`, `Object.hasOwn`) y los 129 `any` heredados como
+  warnings visibles (`no-explicit-any: warn`).
+
+### Cambiado
+
+- **CI (F-B.7):** la matriz bloquea por `lint typecheck` en las tres apps
+  (antes construchub corría solo `build` y control-obra no tenía lint);
+  los tasks de cada job se serializan con `--concurrency=1` (turbo
+  paralelo pisó memoria en pruebas locales: tsc SIGKILL 137).
+- Los tsconfigs de las tres apps extienden `@suite/config/tsconfig/base.json`
+  (construchub sube de target ES2017 a ES2022); los eslint.config.mjs
+  extienden las variantes del paquete; fuera `@eslint/eslintrc` de
+  preconsnav (huérfano).
+
+### Corregido
+
+- ConstrucHub: comentario `eslint-disable-next-line` malformado en
+  `logo-marca-chip.tsx` (la descripción pegada al nombre de regla con un
+  guion largo era en sí un error de lint; queda como comentario normal).
+  `react-hooks/set-state-in-effect` pasa a las excepciones heredadas
+  documentadas (7 usos legados, 2 en shadcn/ui vendido).
+
 ## [0.12.0] — 2026-12-11
 
 ### Añadido

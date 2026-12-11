@@ -19,7 +19,7 @@
 - `packages/sync` — motor de sincronización: diff-pull (catálogos) y cola LWW (transaccionales)
 - `packages/ui` — tokens de diseño glass/neón y componentes base
 - `packages/auth` — envoltorio de Better Auth sobre Prisma + Neon
-- `packages/config` — ESLint 9, TypeScript estricto, Tailwind 4, Prettier
+- `packages/config` — ESLint 9, TypeScript estricto, Tailwind 4, Prettier (**disponible desde F-B.7**, con ESLint + TS estricto + Prettier; el preset de Tailwind llega en F-C)
 
 ## Arquitectura objetivo
 
@@ -113,8 +113,18 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   sirviendo con 401 fail-closed verificado desde internet. Pendiente la
   confirmación visual del badge de sync (madrugada en Cuba: sin tráfico
   de dispositivos aún).
-- **Siguiente:** F-B.7 (`packages/config`: ESLint 9 + Prettier + TS
-  estricto compartido; la CI pasa a bloquear por lint/typecheck).
+- **F-B.7 cerrada:** configuración compartida de calidad en
+  `packages/config` (@suite/config, `ae39c9f`) — ESLint 9 flat (variantes
+  base/next/react), tsconfig base con TS estricto completo y Prettier
+  compartido; las tres apps extienden el paquete. ConstrucHub estrena
+  `typecheck` y sube a TS estricto completo (verificado en 0 errores);
+  control-obra estrena lint con 16 arreglos mecánicos pagados y los 129
+  `any` heredados como warnings visibles. La CI **bloquea por
+  lint/typecheck en las tres apps** (run 48851510768, verde; los tres
+  despliegues READY y producciones en HTTP 200).
+- **Siguiente:** F-B.8 (arnés de pruebas: Vitest por app + Playwright para
+  E2E de los flujos críticos — sesión de ConstrucHub, sync de PreconsNav,
+  importación de Control de Obra — integrado a la CI).
 
 ---
 
