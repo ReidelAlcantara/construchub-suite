@@ -127,7 +127,7 @@ export async function procesarPush(
   const borradas = new Set<string>()
 
   for (const op of ops) {
-    if (!PADRE.hasOwnProperty(op.entity) || !UUID_RE.test(op.entityId || '')) {
+    if (!Object.hasOwn(PADRE, op.entity) || !UUID_RE.test(op.entityId || '')) {
       results.push({ opId: op.opId, status: 'error', detail: `entidad/id inválido: ${op.entity}` })
       continue
     }
@@ -242,8 +242,6 @@ export interface CambiosFila {
   configItems: any[]
 }
 
-const aNumero = (v: EscalarNum | null | undefined): number | null =>
-  v == null ? null : Number(v)
 const aFechaISO = (v: EscalarFecha): string | null =>
   v == null ? null : v instanceof Date ? v.toISOString() : new Date(v).toISOString()
 const aNumeroNoNulo = (v: EscalarNum): number => Number(v)

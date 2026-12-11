@@ -33,7 +33,7 @@ const aRev = (v: any) => BigInt(v as number | string)
 
 /** datos de upsert: create completo, update sin tocar la PK */
 function datos(data: Payload): { create: Payload; update: Payload } {
-  const { id, ...resto } = data
+  const { id: _id, ...resto } = data
   return { create: data, update: resto }
 }
 

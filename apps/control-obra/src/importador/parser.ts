@@ -297,7 +297,6 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
   /** Dialecto de certificación: el total global se llama "Total de los Listados de Cantidades :" */
   let dialectoCertificacion = false
   // "Total General" aparece una vez POR LISTADO; el general de obra es la suma
-  let totalGeneralListados = 0
 
   const ensureBloque = (nombre: string): BloqueListado => {
     let b = bloques.find((x) => x.nombre === nombre)
@@ -365,7 +364,7 @@ export function parsePresupuesto(data: ArrayBuffer | Uint8Array): PresupuestoPar
         if (/de los listados/i.test(joined)) dialectoCertificacion = true
         totales.totalGeneralObra = val
       } else if (/total general/i.test(joined)) {
-        if (val != null) { totales.totalGeneral = (totales.totalGeneral || 0) + val; totalGeneralListados++ }
+        if (val != null) { totales.totalGeneral = (totales.totalGeneral || 0) + val }
       } else if (/total del listado/i.test(joined)) {
         if (val != null) { totales.totalListado = (totales.totalListado || 0) + val }
       } else if (/total brigada/i.test(joined)) {

@@ -11,8 +11,8 @@
  */
 import { db, uuid, nowISO } from '@/db'
 import type {
-  AnalisisCertificacion, Certificacion, ComparacionNormativa, ConceptoNormativo,
-  ImportPreview, LineaCertificacion, Obra, Partida, Suplemento, TipoDocumento, UUID,
+  AnalisisCertificacion, Certificacion, ConceptoNormativo,
+  LineaCertificacion, Obra, Partida, Suplemento, UUID,
 } from '@/shared/types'
 import { analizarCertificacion, compararNormativa, keyPartida } from '@/domain/motor'
 import type { NormativaParseada, PresupuestoParseado } from '@/importador/parser'

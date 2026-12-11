@@ -1,7 +1,7 @@
 /** Pantalla de bienvenida — logo animado glass + progreso de arranque */
 import { useEffect, useState } from 'react'
 
-export default function Splash({ onDone }: { onDone: () => void }) {
+export default function Splash(_props: { onDone: () => void }) {
   const [progress, setProgress] = useState(0)
 
   useEffect(() => {

@@ -3,7 +3,7 @@
  * Escenario simulado basado en la estructura real del contrato Hotel Colony.
  */
 import { describe, it, expect } from 'vitest'
-import { calcularSaldos, analizarCertificacion, resumirObra, keyPartida, agruparPartidas, compararNormativa } from '@/domain/motor'
+import { calcularSaldos, analizarCertificacion, resumirObra, agruparPartidas, compararNormativa } from '@/domain/motor'
 import type { Partida, LineaCertificacion, Obra, Suplemento, Certificacion, ConceptoNormativo } from '@/shared/types'
 
 const mkPartida = (over: Partial<Partida> & Pick<Partida, 'codigo' | 'cantidad' | 'precioUnitario'>): Partida => ({

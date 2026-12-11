@@ -22,7 +22,7 @@ export default function Configuracion({ navigate }: { navigate: (to: string) => 
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [busy, setBusy] = useState(false)
-  const [tick, setTick] = useState(0)
+  const [tick] = useState(0)
 
   const meta = TIPOS_CATALOGO.find((t) => t.tipo === tipo)!
 

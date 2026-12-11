@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   calcularSaldos, detectarCercaDeTecho, estadoActividad, resumirAlertas,
-  UMBRAL_AL_LIMITE_PCT, analizarCertificacion, resumirObra,
+  UMBRAL_AL_LIMITE_PCT, resumirObra,
 } from '@/domain/motor'
 import {
   aoaResumen, aoaSaldos, aoaAlertas, aoaCertificaciones, aoaNormativa,
@@ -13,7 +13,7 @@ import {
 } from '@/domain/exportar'
 import * as XLSX from 'xlsx'
 import type {
-  Certificacion, LineaCertificacion, Obra, Partida, SaldoPartida, Suplemento,
+  Certificacion, LineaCertificacion, Obra, Partida, Suplemento,
 } from '@/shared/types'
 
 const mkPartida = (over: Partial<Partida> & Pick<Partida, 'codigo' | 'cantidad' | 'precioUnitario'>): Partida => ({

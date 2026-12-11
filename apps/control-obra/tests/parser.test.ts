@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parsePresupuesto, detectarColumnas, esCodigoRC, esCodigoSuministro, similarity, parseNormativa, esTablaNormativa } from '@/importador/parser'
+import { parsePresupuesto, esCodigoRC, esCodigoSuministro, similarity, parseNormativa, esTablaNormativa } from '@/importador/parser'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const fixture = (name: string) => readFileSync(resolve(__dirname, 'fixtures', name))

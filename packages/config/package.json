@@ -1,0 +1,31 @@
+{
+  "name": "@suite/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Configuración compartida de calidad de la suite — F-B.7 del plan de fusión: ESLint 9 (flat), TypeScript estricto y Prettier. Las apps la extienden; la CI bloquea por lint/typecheck.",
+  "exports": {
+    "./eslint/base": "./eslint/base.mjs",
+    "./eslint/next": "./eslint/next.mjs",
+    "./eslint/react": "./eslint/react.mjs",
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./prettier": "./prettier/index.mjs"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-react-hooks": "^6.1.0",
+    "globals": "^16.0.0",
+    "typescript-eslint": "^8.46.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9",
+    "eslint-config-next": "^16.0.0",
+    "typescript": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "eslint-config-next": {
+      "optional": true
+    }
+  }
+}

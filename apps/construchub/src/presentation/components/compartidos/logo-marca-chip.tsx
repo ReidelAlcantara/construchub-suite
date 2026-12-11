@@ -19,7 +19,8 @@ export function LogoMarcaChip({ className }: { className?: string }) {
         className,
       )}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element — data URI base64 embebida */}
+      {/* <img> directo: data URI base64 embebida, next/image no la procesa
+          (la regla @next/next/no-img-element está desactivada en el config) */}
       <img
         src={LOGO_OFICINA_ISLA}
         alt="Logo Oficina Isla"

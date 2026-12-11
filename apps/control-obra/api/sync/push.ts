@@ -63,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!process.env.DATABASE_URL) {
     return res.status(500).json({ error: 'DATABASE_URL no configurada' })
   }
-  let ops: SyncOpIn[] = Array.isArray((req.body as any)?.ops) ? (req.body as any).ops : []
+  const ops: SyncOpIn[] = Array.isArray((req.body as any)?.ops) ? (req.body as any).ops : []
   if (!ops.length) return res.status(200).json({ applied: 0, results: [] })
 
   try {

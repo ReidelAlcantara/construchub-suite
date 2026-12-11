@@ -32,7 +32,7 @@ export interface SyncStatus {
   error: string | null
 }
 
-let status: SyncStatus = {
+const status: SyncStatus = {
   online: typeof navigator !== 'undefined' ? navigator.onLine : true,
   pending: 0,
   syncing: false,

@@ -2,10 +2,17 @@
 # CI unificada de la suite — F-A.7 del plan de fusión
 #
 # Matriz por app con filtros Turbo: cada pull request a main y cada push
-# a main ejecutan lint + typecheck + tests + build según los scripts que
+# a main ejecuta lint + typecheck + tests + build según los scripts que
 # cada app define. Los workflows propios que viajaron con cada
 # importación (apps/<app>/.github/) son inertes aquí: GitHub solo
 # ejecuta los workflows de la raíz del repositorio.
+#
+# F-B.7 (config compartida de calidad): desde esta sesión la CI BLOQUEA
+# por lint y typecheck en las tres apps. Las configs provienen de
+# packages/config (@suite/config): ESLint 9 flat + TS estricto +
+# Prettier; construchub conserva sus excepciones heredadas documentadas,
+# control-obra estrena lint (los 129 `any` heredados quedan como
+# warnings visibles) y los tests de construchub llegan con F-B.8.
 # ═══════════════════════════════════════════════════════════════════
 name: CI
 
@@ -30,19 +37,16 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # Solo lo que cada app define y corre en verde hoy: control-obra no
-      # define lint, y el lint de construchub arrastra 8 errores
-      # react-hooks/set-state-in-effect heredados de su repo original
-      # (allí nunca corrió lint en CI); su typecheck y test aún no existen.
-      # El bloqueo completo llega con F-B.7/F-B.8.
+      # F-B.7: bloqueo completo por calidad. construchub aún no define
+      # `test` (llega con F-B.8); las demás, todo.
       matrix:
         include:
           - app: construchub
-            tasks: build
+            tasks: lint typecheck build
           - app: preconsnav
             tasks: lint typecheck test build
           - app: control-obra-cuba
-            tasks: typecheck test build
+            tasks: lint typecheck test build
     env:
       # Valores de prueba, nunca secretos reales. turbo.json declara las
       # variables que el task build consume; las pruebas no tocan la red.
@@ -78,5 +82,9 @@ jobs:
         if: matrix.app == 'construchub'
         uses: oven-sh/setup-bun@v2
 
+      # --concurrency=1: turbo puede arrancar lint + typecheck + build del
+      # mismo job en paralelo, y la suma (eslint + tsc + next build) pisó
+      # la memoria disponible en pruebas locales. Serializado el job anda
+      # holgado dentro del timeout de 20 min.
       - name: Turbo · ${{ matrix.tasks }} (--filter=${{ matrix.app }})
-        run: pnpm exec turbo run ${{ matrix.tasks }} --filter=${{ matrix.app }} --continue
+        run: pnpm exec turbo run ${{ matrix.tasks }} --filter=${{ matrix.app }} --continue --concurrency=1
