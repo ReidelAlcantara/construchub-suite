@@ -68,7 +68,6 @@ db/*.db-journal
 # ============================================================
 .zscripts/
 skills/
-tests/
 Caddyfile
 examples/
 mini-services/

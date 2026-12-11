@@ -51,7 +51,7 @@
     "prisma": "7.10.1",
     "@suite/config": "workspace:*",
     "eslint": "^9.39.0",
-    "@playwright/test": "1.57.0"
+    "@playwright/test": "^1.66.0"
   },
   "engines": {
     "node": ">=26.0.0"

@@ -21,6 +21,11 @@ allowBuilds:
 
 # Permisos puntuales: dotenv lee archivos .env (su función por diseño);
 # esbuild (vía vitest, F-A.4) ejecuta su build para el binario nativo.
+minimumReleaseAgeExclude:
+  - "@playwright/test@1.66.0"
+  - playwright-core@1.66.0
+  - playwright@1.66.0
+
 permissions:
   dotenv:
     skills: true
