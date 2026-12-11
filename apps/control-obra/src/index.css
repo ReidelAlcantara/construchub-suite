@@ -1,6 +1,82 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* Design system propio (antes en tailwind.config.js) — Tailwind v4 es CSS-first */
+@theme {
+  /* Paleta oficial Control de Obra Cuba — azul constructivo + acentos cálido/frío */
+  --color-primary: #0ea5e9;
+  --color-primary-50: #f0f9ff;
+  --color-primary-100: #e0f2fe;
+  --color-primary-200: #bae6fd;
+  --color-primary-300: #7dd3fc;
+  --color-primary-400: #38bdf8;
+  --color-primary-500: #0ea5e9;
+  --color-primary-600: #0284c7;
+  --color-primary-700: #0369a1;
+  --color-primary-800: #075985;
+  --color-primary-900: #0c4a6e;
+  --color-accent: #f59e0b;
+  --color-accent-warm: #f97316;
+  --color-ink: #0b1220;
+  --color-ink-soft: #152036;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --shadow-glass: 0 8px 32px rgba(2, 6, 23, 0.45);
+  --shadow-glow: 0 0 24px rgba(14, 165, 233, 0.35);
+}
+
+/* Paleta por defecto usada por las vistas, pineada a los valores exactos
+   de v3 (extraídos del CSS compilado 3.4.19): v4 regeneró los colores
+   por defecto en oklch y desplaza el azul de marca (p. ej. sky-400
+   #38bdf8 → #00bcfe). */
+@theme {
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-sky-100: #e0f2fe;
+  --color-sky-200: #bae6fd;
+  --color-sky-300: #7dd3fc;
+  --color-sky-400: #38bdf8;
+  --color-sky-500: #0ea5e9;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+}
+
+/* Alturas de línea absolutas de v3 para la escala text-*: v4 las define
+   como razón unitless (calc(1.25rem / 0.875)) y cualquier descendiente
+   con otro tamaño de fuente hereda una altura distinta (text-[10px]
+   pasaba de 20px a 14.29px y encogía las vistas). */
+@theme {
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl--line-height: 1;
+}
+
+/* El preflight de v4 quitó cursor:pointer en los botones; se conserva
+   el comportamiento que tenía la app en v3. */
+@layer base {
+  button, [role="button"] { cursor: pointer; }
+
+  /* v4 también resetea el padding de TODOS los elementos (* { padding: 0 })
+     y elimina el 1px que el navegador aplica por defecto a las celdas de
+     tabla; se restaura para mantener la geometría de v3 (tfoot 22→20px). */
+  td, th { padding: 1px; }
+}
 
 /* ============================================================
    DESIGN SYSTEM GLASS — Control de Obra Cuba
@@ -104,6 +180,15 @@ body {
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
 }
 select.input-glass option { background: #0b1220; color: var(--text); }
+
+/* El preflight de v4 anula el padding interno de los inputs de fecha
+   (::-webkit-datetime-edit y amigos) y el type=date encoge 2px (44→42),
+   desplazando el contenido inferior del formulario. Se restaura la hoja
+   de estilos del navegador con revert para mantener la geometría de v3. */
+input[type="date"].input-glass::-webkit-datetime-edit,
+input[type="date"].input-glass::-webkit-datetime-edit-fields-wrapper {
+  padding: revert;
+}
 
 .label-glass {
   @apply block text-xs font-semibold uppercase tracking-wider mb-1.5;

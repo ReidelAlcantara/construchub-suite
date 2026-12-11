@@ -21,7 +21,7 @@ export function SyncBadge() {
     <button
       onClick={() => st.online && void sincronizar()}
       title={`Último push: ${fechaHora(st.lastPushAt)} · Último pull: ${fechaHora(st.lastPullAt)}${st.error ? `\nError: ${st.error}` : ''}`}
-      className="glass px-3 py-1.5 hover:border-sky-400/40 transition-colors"
+      className="glass px-3 py-1.5 hover:border-sky-400/40! transition-colors"
     >
       <span className={`inline-block w-2 h-2 rounded-full ${cfg.dot}`} />
       <span className="ml-2 text-xs font-semibold text-slate-200">{cfg.label}</span>
@@ -35,7 +35,7 @@ export function VersionChip({ onClick }: { onClick: () => void }) {
     <button
       onClick={onClick}
       title="Novedades de esta versión"
-      className="glass px-2.5 py-1.5 hover:border-sky-400/40 transition-colors font-mono text-[11px] font-bold text-slate-400 hover:text-sky-300"
+      className="glass px-2.5 py-1.5 hover:border-sky-400/40! transition-colors font-mono text-[11px] font-bold text-slate-400 hover:text-sky-300"
     >
       v{APP_VERSION}
     </button>

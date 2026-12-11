@@ -394,7 +394,7 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
     <div className="fade-up space-y-4">
       <div className="glass flex flex-col md:flex-row gap-3 p-4">
         <input className="input-glass flex-1" placeholder="Buscar código o descripción…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="input-glass md:w-64" value={etapa} onChange={(e) => setEtapa(e.target.value)}>
+        <select className="input-glass md:w-64!" value={etapa} onChange={(e) => setEtapa(e.target.value)}>
           <option value="">Todas las etapas</option>
           {etapas.map((e2) => <option key={e2} value={e2}>{e2}</option>)}
         </select>

@@ -38,7 +38,7 @@ export default function Splash({ onDone }: { onDone: () => void }) {
           </svg>
         </div>
 
-        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-center bg-gradient-to-r from-sky-300 via-white to-sky-300 bg-clip-text text-transparent">
+        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-center bg-linear-to-r/srgb from-sky-300 via-white to-sky-300 bg-clip-text text-transparent">
           Control de Obra
         </h1>
         <p className="mt-3 text-sky-200/70 font-medium tracking-wide text-sm md:text-base">

@@ -204,7 +204,7 @@ export default function Importar({
                   activo ? 'bg-sky-500 text-white shadow-glow' : pasado ? 'bg-emerald-500/80 text-white' : 'bg-white/8 text-slate-500'
                 }`}>{pasado ? '✓' : n}</div>
                 <span className={`text-xs font-semibold hidden md:inline ${activo ? 'text-sky-300' : 'text-slate-500'}`}>{label}</span>
-                {i < 2 && <div className={`w-8 md:w-16 h-0.5 rounded ${pasado ? 'bg-emerald-500/60' : 'bg-white/10'}`} />}
+                {i < 2 && <div className={`w-8 md:w-16 h-0.5 rounded-sm ${pasado ? 'bg-emerald-500/60' : 'bg-white/10'}`} />}
               </div>
             )
           })}
