@@ -73,11 +73,19 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   push (BD de ConstrucHub despertada antes para evitar la P1001). **Pendiente
   del orquestador:** subir el proyecto Vercel `construc-hub` de Node 24.x a
   26.x (dashboard o token nuevo; el actual fue rotado).
+- **F-B.3 cerrada:** Control de Obra en Tailwind 4.3.5 (`1688bf2`) con
+  paridad visual v3 verificada — A/B de las 10 vistas con la misma data en
+  navegador headless: geometría del DOM idéntica y diff de píxeles < 1% en
+  todas (peor 0.888%); typecheck + 86/86 tests + CI verde 3/3 y producción
+  sirviendo el CSS v4 con los pines de paridad. Confirmaciones visuales
+  pendientes automatizadas en la sesión: badge de sync en producción y
+  cliente de ficha de costo vivo (la homepage del repo App da 404, anotado
+  para F-G).
 - **Ficha de Costo Cuba:** valoración de incorporación en
   `docs/planificacion/Adenda-1-Ficha-de-Costo-Cuba.md` (fase F-G pendiente de
   aprobación del orquestador).
-- **Siguiente:** F-B.3 (Tailwind 4 en Control de Obra); el flip de Vercel puede
-  hacerse en paralelo.
+- **Siguiente:** F-B.4 (normalización de la pila); el flip de Vercel
+  (construc-hub 24.x→26.x) puede hacerse en paralelo.
 
 ---
 

@@ -5,6 +5,29 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.9.0] — 2026-12-11
+
+### Añadido
+
+- **F-B.3:** Control de Obra en Tailwind 4.3.5 (`@tailwindcss/vite`,
+  CSS-first con `@theme`) con paridad visual verificada contra v3: A/B
+  de las 10 vistas en navegador headless con la misma data — geometría
+  del DOM y árbol de accesibilidad idénticos, diff de píxeles < 1% en
+  todas (peor 0.888%, splash 0.003%). Paridades fijadas: paleta v3 (v4
+  la regenera en oklch y desplaza el azul de marca), gradientes en
+  srgb, line-heights absolutos, padding de inputs de fecha y de celdas,
+  cursor de botones y cascada (CSS custom sin capa + `!` en las 3
+  variantes que ganaban en v3). Typecheck ✓, suite 86/86 ✓, CI verde
+  3/3 y despliegue verificado en producción.
+
+### Pendiente del orquestador
+
+- Flip del proyecto Vercel `construc-hub` (Node 24.x → 26.x): token
+  rotado; dashboard o token nuevo.
+- Confirmaciones visuales automatizadas en esta sesión: badge de sync en
+  producción y cliente de ficha de costo vivo (la homepage del repo App
+  da 404 — corregirla queda para F-G).
+
 ## [0.8.0] — 2026-12-11
 
 ### Añadido
