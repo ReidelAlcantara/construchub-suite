@@ -5,6 +5,36 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.16.0] — 2026-12-11
+
+### Añadido
+
+- **F-C.2 — `@suite/sync`**: motor de sincronización unificado con dos
+  modos, generalizados de los patrones ya probados en producción y
+  agnósticos del almacenamiento y del transporte (las apps inyectan
+  puertos). Modo catálogo (diff-pull, PreconsNav): `verificarYAplicar`
+  con la semántica exacta del original — cinco estados, nunca lanza,
+  validación con `esDifValido` de `@suite/precons-datos`. Modo
+  transaccional (cola LWW, Control de Obra): `pushCola` conserva todas
+  las reglas de producción (recuperación de trabadas, purga de muertas,
+  lote de 200, orden por jerarquía FK, resultados por opId, red caída →
+  pending) y `fusionarCambios` decide el LWW puro por rev con tombstones.
+  Compartido: estado observable (`crearEstadoSync`) y disparadores
+  automáticos (`iniciarAutoSync`, con guards de plataforma). 44 tests
+  con dobles en memoria de las consultas Dexie y del contrato alambre.
+- **turbo.json**: `test` y `typecheck` dependen de `^build` — los
+  paquetes que dependen de otro paquete del workspace resuelven su
+  `dist` antes de probar.
+- **CI**: quinta entrada en la matriz de calidad (@suite/sync).
+
+### Cambios
+
+- **El repositorio pasó a PÚBLICO** (a petición del dueño, tras escaneo
+  de secretos del árbol rastreado: limpio): GitHub Actions vuelve a
+  correr gratis. El run de F-C.1 que la facturación bloqueó se
+  re-ejecutó y completó SUCCESS — la deuda de la sesión 15 queda
+  saldada.
+
 ## [0.15.0] — 2026-12-11
 
 ### Añadido

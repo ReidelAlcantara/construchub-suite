@@ -142,14 +142,27 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   semántica de /api/sync en puro. 50 tests con los invariantes corriendo
   sobre la base real v39. `@suite/config` estrena la variante `eslint/ts`
   (paquetes TS sin framework). CI: cuarta entrada en la matriz de
-  calidad. ⚠ Minutos de GitHub Actions agotados: el run no arrancó
-  (facturación de la cuenta, no del código); verificado local turbo
-  16/16 en los 4 miembros del workspace y Vercel desplegó normal —
-  pendiente resolver facturación y re-ejecutar el workflow.
-- **Siguiente:** **F-C.2 `packages/sync`** (motor unificado con dos
-  modos: diff-pull para catálogos — el patrón maduro de PreconsNav — y
-  cola LWW para transaccionales — el patrón maduro de Control de Obra;
-  ambos ya probados en producción, el paquete los generaliza).
+  calidad. El run quedó bloqueado por minutos agotados de Actions —
+  resuelto en la sesión 16: repo público → Actions gratis → re-run
+  SUCCESS.
+- **F-C.2 cerrada:** `@suite/sync` (`227195a7`). Motor de sincronización
+  unificado con dos modos, agnóstico del almacenamiento y del transporte
+  (puertos inyectables). Modo catálogo (diff-pull, patrón de PreconsNav):
+  `verificarYAplicar` con la semántica exacta — cinco estados, nunca
+  lanza, validación con esDifValido de precons-datos. Modo transaccional
+  (cola LWW, patrón de Control de Obra): `pushCola` conserva todas las
+  reglas de producción (trabadas, purga de muertas, lote 200, orden por
+  jerarquía FK, resultados por opId, red caída → pending) y
+  `fusionarCambios` decide el LWW puro por rev con tombstones. Más
+  estado observable y disparadores automáticos con guards. 44 tests;
+  turbo.json: test/typecheck dependen de ^build; CI con quinta entrada
+  — 20/20 en los 5 miembros del workspace.
+- En esta sesión el repo pasó a **PÚBLICO** (a petición del dueño, tras
+  escaneo de secretos — limpio): GitHub Actions gratis de nuevo; la
+  deuda de CI de F-C.1 saldada con re-run SUCCESS.
+- **Siguiente:** **F-C.3 `packages/ui`** — tokens de diseño glass/neón
+  (claro/oscuro) y componentes base compartidos; cada app conserva sus
+  componentes y solo adopta tokens.
 
 ---
 
