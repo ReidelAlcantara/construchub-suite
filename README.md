@@ -132,10 +132,24 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   Adapter Prisma condicional (Neon HTTPS en producción / TCP en local).
   CI verde 6/6: matriz de calidad completa (lint+typecheck+test+build
   3/3) + job e2e; 201 tests unitarios y 7 E2E en total.
-- **Siguiente:** **Fase C** — F-C.1 `packages/precons-datos` (tipos y
-  acceso de lectura a la jerarquía PRECONS III — 2→3→4→5-7 dígitos,
-  16 847 renglones — con semántica de `versionBase` y tombstones; base
-  de FD-3, FD-4 y FD-11).
+- **F-C.1 cerrada — apertura de la FASE C:** `@suite/precons-datos`
+  (`c9ae0a57`). Tipos y acceso de lectura a la jerarquía PRECONS III
+  (2→3→4→5-7 dígitos, 16 847 renglones) con semántica de `versionBase` y
+  tombstones; base de FD-3, FD-4 y FD-11. Tipos canónicos con los mismos
+  nombres de campo de las tres representaciones existentes, reglas de
+  códigos, `cargarBase` con validación estructural, consultas puras
+  (porCodigo, hijosDe, buscarRenglones) y `difDesde`/`esDifValido` — la
+  semántica de /api/sync en puro. 50 tests con los invariantes corriendo
+  sobre la base real v39. `@suite/config` estrena la variante `eslint/ts`
+  (paquetes TS sin framework). CI: cuarta entrada en la matriz de
+  calidad. ⚠ Minutos de GitHub Actions agotados: el run no arrancó
+  (facturación de la cuenta, no del código); verificado local turbo
+  16/16 en los 4 miembros del workspace y Vercel desplegó normal —
+  pendiente resolver facturación y re-ejecutar el workflow.
+- **Siguiente:** **F-C.2 `packages/sync`** (motor unificado con dos
+  modos: diff-pull para catálogos — el patrón maduro de PreconsNav — y
+  cola LWW para transaccionales — el patrón maduro de Control de Obra;
+  ambos ya probados en producción, el paquete los generaliza).
 
 ---
 

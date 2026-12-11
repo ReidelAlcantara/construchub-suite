@@ -5,6 +5,36 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.15.0] — 2026-12-11
+
+### Añadido
+
+- **F-C.1 — `@suite/precons-datos`** (apertura de la fase C): tipos y
+  acceso de lectura a la jerarquía PRECONS III (Sobre Grupo 2 dígitos →
+  Grupo 3 → Sub Grupo 4 → Renglón 5-7; 16 847 renglones en la v39) con
+  semántica de `versionBase` y tombstones. Base de FD-3, FD-4 y FD-11.
+  Tipos canónicos con los mismos nombres de campo de las tres
+  representaciones existentes (JSON empaquetado, IndexedDB, /api/sync),
+  reglas de códigos (nivel por longitud, padre por prefijo), `cargarBase`
+  con validación estructural completa, consultas puras (porCodigo,
+  hijosDe, rutaDeRenglon, buscarRenglones con la semántica de PreconsNav,
+  contarBase) y `difDesde`/`esDifValido`/`snapshotVigente` — la semántica
+  exacta de /api/sync en puro. 50 tests, con los invariantes estructurales
+  corriendo contra la base real v39. Sin dependencias de runtime.
+- **`@suite/config`: variante `eslint/ts`** para paquetes TypeScript sin
+  framework (typescript-eslint recomendado, sin reglas de React) — la
+  usarán sync/ui/auth en F-C.2–F-C.4.
+- **CI**: cuarta entrada en la matriz de calidad (@suite/precons-datos)
+  con el mismo bloqueo lint+typecheck+test+build.
+
+### Notas
+
+- ⚠ Los minutos de GitHub Actions de la cuenta se agotaron al final de la
+  sesión (repo privado): el run del commit (`c9ae0a57`) no arrancó. La
+  verificación local completa pasó (turbo 16/16 en los 4 miembros del
+  workspace) y Vercel desplegó con normalidad. Pendiente: resolver la
+  facturación y re-ejecutar el workflow.
+
 ## [0.14.0] — 2026-12-11
 
 ### Añadido
