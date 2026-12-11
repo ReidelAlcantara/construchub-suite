@@ -67,12 +67,12 @@ src/
                          #   Configuracion (catálogos), ReporteImprimible (hoja de
                          #   resumen para PDF/papel), TopBar, NovedadesDialog
   App.tsx / main.tsx / index.css
+  servidor/sync/logica.ts     # Núcleo LWW puro (reglas del push + serialización del pull)
+  servidor/sync/repo-prisma.ts # RepoSync sobre el cliente Prisma generado
+  servidor/sync/db.ts         # Cliente Prisma singleton (PrismaNeonHttp)
 api/
   sync/push.ts           # POST /api/sync/push (idempotente, LWW por rev) — Prisma 7 (F-B.6)
   sync/pull.ts           # GET /api/sync/pull?since=... — mismo contrato de red
-  sync/logica.ts         # Núcleo LWW puro (reglas del push + serialización del pull)
-  sync/repo-prisma.ts    # RepoSync sobre el cliente Prisma generado
-  sync/db.ts             # Cliente Prisma singleton (PrismaNeonHttp)
 prisma/
   schema.prisma          # Las 8 tablas como esquema Prisma 7 (rev/deleted LWW)
   migrations/0_init/     # Baseline verbatim del esquema de producción (+ índices parciales)

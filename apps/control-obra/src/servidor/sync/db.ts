@@ -13,7 +13,9 @@
  * endpoint pueden cargar el handler sin base de datos).
  */
 import { PrismaNeonHttp } from '@prisma/adapter-neon'
-import { PrismaClient } from '../../src/generated/prisma/client'
+// «.js» explícito: ESM en runtime (el bundle de Vercel emite los archivos
+// relativos sin reescribir el especificador).
+import { PrismaClient } from '../../generated/prisma/client.js'
 
 const globalConPrisma = globalThis as unknown as { prismaControlObra?: PrismaClient }
 

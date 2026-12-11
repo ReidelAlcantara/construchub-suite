@@ -27,13 +27,22 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // El cliente se consume DIRECTO desde las funciones de Vercel (@vercel/node
+  // transpila archivo por archivo y NO reescribe los especificadores de
+  // importación: con la salida .ts por defecto, el «./internal/class.ts»
+  // generado no resuelve en ESM en runtime). moduleFormat esm +
+  // importFileExtension js emite las FUENTES .ts con especificadores .js:
+  // tsc resuelve .js→.ts en tipo, y el bundle de Vercel emite class.js que
+  // Node 26 resuelve en runtime — sin bundler intermedio.
+  moduleFormat       = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
   provider = "postgresql"
   // La URL de conexión ya NO vive en el schema (Prisma 7): se configura en
   // prisma.config.ts (datasource.url, variable DATABASE_URL) para el CLI y en
-  // api/sync/db.ts (adapter PrismaNeonHttp) para el runtime de las funciones.
+  // src/servidor/sync/db.ts (adapter PrismaNeonHttp) para el runtime de las funciones.
 }
 
 // ============================================================================

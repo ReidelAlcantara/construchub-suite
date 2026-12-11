@@ -3,7 +3,7 @@
  * Idempotente por opId; LWW por rev; soft-delete para propagar borrados.
  * Corre en Vercel (Node) con Neon vía Prisma 7 (F-B.6: fin del SQL crudo).
  *
- * Reglas (contrato intacto desde la v1.2.1, fijado en api/sync/logica.ts):
+ * Reglas (contrato intacto desde la v1.2.1, fijado en src/servidor/sync/logica.ts):
  *   1. Las ops se procesan ordenadas por jerarquía FK: deletes hijos→padres,
  *      upserts padres→hijos. Así un borrado nunca deja huérfanos y ningún
  *      insert llega sin su padre.
@@ -25,7 +25,10 @@
  */
 import { timingSafeEqual } from 'crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { procesarPush, type SyncOpIn } from './logica'
+// Soporte en src/servidor/sync (fuera de api/: solo los endpoints son
+// funciones de Vercel). «.js» explícito: la app es ESM y el bundle emite los
+// archivos relativos sin reescribir el especificador.
+import { procesarPush, type SyncOpIn } from '../../src/servidor/sync/logica.js'
 
 export const config = { runtime: "nodejs" }
 
@@ -66,8 +69,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     // Import perezoso: el repositorio Prisma solo se carga con credencial y BD
     // presentes (la superficie de autorización del endpoint es probable sin BD).
-    const { obtenerPrisma } = await import('./db')
-    const { crearRepoPrisma } = await import('./repo-prisma')
+    const { obtenerPrisma } = await import('../../src/servidor/sync/db.js')
+    const { crearRepoPrisma } = await import('../../src/servidor/sync/repo-prisma.js')
     const repo = crearRepoPrisma(obtenerPrisma())
 
     const { applied, results } = await procesarPush(ops, repo)

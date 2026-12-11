@@ -1,13 +1,13 @@
 /**
  * Repositorio Prisma de sincronización (F-B.6) — implementa RepoSync sobre
- * el cliente generado por Prisma 7 (api/sync/db.ts). Sustituye el SQL crudo
+ * el cliente generado por Prisma 7 (src/servidor/sync/db.ts). Sustituye el SQL crudo
  * dinámico del push/pull anterior consultando por modelo tipado; el
  * comportamiento observable (orden FK, idempotencia por op_id, LWW por rev,
  * soft-delete, purga física de líneas, límites del pull) es EXACTAMENTE el
- * que fijan las reglas de api/sync/logica.ts y sus pruebas de paridad.
+ * que fijan las reglas de src/servidor/sync/logica.ts y sus pruebas de paridad.
  */
-import type { PrismaClient } from '../../src/generated/prisma/client'
-import type { CambiosModelo, RepoSync } from './logica'
+import type { PrismaClient } from '../../generated/prisma/client.js'
+import type { CambiosModelo, RepoSync } from './logica.js'
 
 /* ------------------------------------------------------------------ */
 /* Conversión de payloads camelCase (cliente) → datos Prisma          */

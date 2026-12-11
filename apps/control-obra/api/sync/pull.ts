@@ -52,12 +52,12 @@ export default async function handler(req: any, res: any) {
   if (isNaN(sinceDate.getTime())) return res.status(400).json({ error: 'parámetro since inválido' })
 
   try {
-    // Import perezoso: el repositorio Prisma solo se carga con credencial y BD
-    // presentes (la superficie de autorización del endpoint es probable sin BD).
-    const { obtenerPrisma } = await import('./db')
-    const { crearRepoPrisma } = await import('./repo-prisma')
+    // Soporte en src/servidor/sync (fuera de api/) con «.js» explícito: la
+    // app es ESM y el bundle emite los archivos relativos tal cual.
+    const { obtenerPrisma } = await import('../../src/servidor/sync/db.js')
+    const { crearRepoPrisma } = await import('../../src/servidor/sync/repo-prisma.js')
     const repo = crearRepoPrisma(obtenerPrisma())
-    const { consultarPull } = await import('./logica')
+    const { consultarPull } = await import('../../src/servidor/sync/logica.js')
     const changes = await consultarPull(repo, sinceDate)
     return res.status(200).json({
       since: sinceDate.toISOString(),

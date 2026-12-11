@@ -10,7 +10,7 @@
  * rev, deleted, sync_log) con la semántica exacta de las tablas de Neon.
  */
 import { describe, it, expect } from 'vitest'
-import { procesarPush, type RepoSync, type SyncOpIn, type CambiosModelo } from '../api/sync/logica'
+import { procesarPush, type RepoSync, type SyncOpIn, type CambiosModelo } from '../src/servidor/sync/logica'
 
 /* ------------------------------------------------------------------ */
 /* Repositorio en memoria con la semántica de las tablas de Neon       */

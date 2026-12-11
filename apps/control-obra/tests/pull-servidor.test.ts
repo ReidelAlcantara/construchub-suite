@@ -10,7 +10,7 @@
  * modificadas) y los límites de protección (partidas 5000 / líneas 20000).
  */
 import { describe, it, expect } from 'vitest'
-import { consultarPull, filaObra, type RepoSync, type CambiosModelo } from '../api/sync/logica'
+import { consultarPull, filaObra, type RepoSync, type CambiosModelo } from '../src/servidor/sync/logica'
 
 const uuid = (n: string) => '00000000-0000-4000-8000-' + n.padStart(12, '0')
 
