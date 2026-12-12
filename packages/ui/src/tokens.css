@@ -1,0 +1,165 @@
+/* ============================================================================
+   @suite/ui — TOKENS DE DISEÑO GLASS/NEÓN — F-C.3 del plan de fusión
+   ============================================================================
+   El lenguaje compartido de la suite, unificado de los tres sistemas en
+   producción:
+
+     · construchub  — shadcn OKLCH claro/oscuro (perla + azul medianoche),
+       violeta/cian eléctricos, elevación 1-5 con glow, .glass 60/75%
+     · control-obra — glass azul profundo (solo oscuro), hover con lift,
+       orbes luminosos de fondo
+     · preconsnav  — jerarquía de superficies 1/2/3, brillo del vidrio
+       (línea de luz superior), aurora ambiental, retícula blueprint
+
+   REGLAS DEL SISTEMA
+   1. Namespace --ui-*: ninguna app lo usa, no hay colisión con sus
+      tokens propios (--pn-*, shadcn sin prefijo, --glass de CO).
+   2. Los tokens de COLOR que dependen del tema existen SIEMPRE en
+      :root (claro) y en .dark (oscuro). Los estructurales (blur, radio,
+      tipografía) se declaran una sola vez.
+   3. La marca es REDEFINIBLE: el default es el violeta/cian de
+      construchub; control-obra pisa --ui-marca/--ui-acento con su azul
+      constructivo y preconsnav con su verde — solo eso. El resto del
+      sistema (glass, elevación, superficies, ambiente) ya no cambia.
+   4. Contraste verificado por test (tests/tokens.test.ts calcula
+      oklch→luminancia WCAG): texto ≥7:1, texto-suave/marca/exito/
+      peligro como texto ≥4.5:1 en ambos temas, y los pares de relleno
+      (texto sobre marca/acento/exito/peligro/alerta) ≥4.5:1. Excepción
+      documentada: alerta como texto en claro es AA-grande (3:1) — el
+      ámbar no llega a 4.5:1 sobre blanco sin volverse marrón.
+   ============================================================================ */
+
+/* ============================================================
+   TEMA CLARO — blanco perla con neón violeta/cian (construchub).
+   El neón funciona sobre fondos claros con sombras de color.
+   ============================================================ */
+:root {
+  /* ── Marca (redefinible por app) ── */
+  --ui-marca: oklch(0.55 0.28 295);        /* violeta eléctrico · 5.18:1 sobre fondo */
+  --ui-marca-texto: oklch(0.98 0.005 280); /* texto sobre marca rellena · 5.34:1 */
+  --ui-marca-suave: oklch(0.93 0.04 295); /* fondo de chips/insignias de marca */
+  --ui-acento: oklch(0.65 0.2 200);        /* cian eléctrico — en claro es DECORATIVO
+                                              (2.4:1 sobre fondo: gradientes, glows,
+                                              bordes nunca-texto); como texto usar
+                                              solo en oscuro */
+  --ui-acento-texto: oklch(0.1 0.01 280);  /* texto sobre acento relleno · 7.7:1 */
+  --ui-acento-suave: oklch(0.92 0.04 200);
+  --ui-exito: oklch(0.52 0.16 152);        /* verde · 4.58:1 como texto */
+  --ui-exito-texto: oklch(0.99 0 0);       /* sobre éxito relleno · 4.86:1 */
+  --ui-exito-suave: oklch(0.92 0.05 152);
+  --ui-alerta: oklch(0.62 0.14 75);        /* ámbar · 3.4:1 como texto (AA-grande,
+                                              ver regla 4); con alerta-texto encima
+                                              del relleno: 5.29:1 */
+  --ui-alerta-texto: oklch(0.15 0.01 280);
+  --ui-alerta-suave: oklch(0.94 0.05 85);
+  --ui-peligro: oklch(0.55 0.24 15);      /* rojo coral · 4.75:1 como texto */
+  --ui-peligro-texto: oklch(0.99 0 0);    /* sobre peligro relleno · 5.04:1 */
+  --ui-peligro-suave: oklch(0.94 0.03 15);
+
+  /* ── Superficies semánticas (jerarquía de preconsnav sobre la paleta
+        shadcn de construchub) ── */
+  --ui-fondo: oklch(0.97 0.005 280);       /* blanco perla con tinte cálido · texto 18:1 */
+  --ui-fondo-2: oklch(0.945 0.008 280);   /* matiz sutil para zonas alternas */
+  --ui-texto: oklch(0.15 0.01 280);        /* 18.0:1 sobre fondo */
+  --ui-texto-suave: oklch(0.5 0.015 280); /* secundario · 5.51:1 */
+  --ui-superficie: oklch(1 0 0 / 70%);    /* tarjeta opaca-translúcida */
+  --ui-superficie-2: oklch(0.94 0.01 280);/* hover, chips */
+  --ui-superficie-3: oklch(0.9 0.012 280);/* kbd, código */
+  --ui-borde: oklch(0.8 0.01 280);        /* perceptible sin romper el vidrio */
+  --ui-borde-suave: oklch(0.88 0.008 280);
+  --ui-entrada: oklch(0.83 0.01 280);     /* borde de campos de formulario */
+  --ui-foco: oklch(0.55 0.28 295);        /* anillo de foco visible (marca) */
+
+  /* ── Glass — el vidrio real: superficie translúcida + blur + borde
+        de luz (unifica el glass 60/75% de construchub, el brillo del
+        filo superior de preconsnav y el blur 16/24·saturación 180 de
+        construchub; control-obra trabaja en 18/24·140-160 sobre azul) ── */
+  --ui-glass: oklch(1 0 0 / 60%);
+  --ui-glass-fuerte: oklch(1 0 0 / 75%);
+  --ui-glass-borde: oklch(1 0 0 / 50%);
+  --ui-glass-borde-fuerte: oklch(1 0 0 / 60%);
+  --ui-glass-brillo: oklch(1 0 0 / 14%);   /* línea de luz superior del vidrio */
+  --ui-glass-blur: 16px;
+  --ui-glass-blur-fuerte: 24px;
+  --ui-glass-saturacion: 180%;
+
+  /* ── Elevación 1-5 (sistema de construchub, Capa 0): los niveles
+        altos llevan glow de marca — el neón SOMBRAS de color ── */
+  --ui-elevacion-1: 0 1px 2px oklch(0.15 0.01 280 / 0.06);
+  --ui-elevacion-2: 0 2px 6px -1px oklch(0.15 0.01 280 / 0.08), 0 1px 2px oklch(0.15 0.01 280 / 0.05);
+  --ui-elevacion-3: 0 8px 24px -6px oklch(0.15 0.01 280 / 0.12), 0 2px 6px -2px oklch(0.15 0.01 280 / 0.06);
+  --ui-elevacion-4: 0 16px 40px -12px oklch(0.15 0.01 280 / 0.16), 0 0 24px -8px oklch(0.55 0.28 295 / 0.18);
+  --ui-elevacion-5: 0 24px 64px -16px oklch(0.15 0.01 280 / 0.2), 0 0 48px -12px oklch(0.55 0.28 295 / 0.28);
+
+  /* ── Ambiente: los orbes/aurora que el vidrio desenfoca (sin algo
+        detrás, el glassmorphism es invisible — preconsnav/control-obra) ── */
+  --ui-orbe-marca: oklch(0.55 0.28 295 / 0.08);
+  --ui-orbe-acento: oklch(0.65 0.2 200 / 0.06);
+  --ui-orbe-exito: oklch(0.6 0.22 160 / 0.03);
+  --ui-rejilla: oklch(0.55 0.28 295 / 0.055); /* retícula blueprint (preconsnav) */
+
+  /* ── Tipografía y forma (estructurales: sin variante oscura) ── */
+  --ui-fuente: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-fuente-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --ui-radio: 0.875rem;      /* tarjetas, botones */
+  --ui-radio-suave: 0.5rem;  /* chips, kbd */
+  --ui-radio-pill: 999px;    /* insignias */
+  --ui-transicion: 0.2s ease;
+}
+
+/* ============================================================
+   TEMA OSCURO — azul medianoche con neón brillante (construchub),
+   NO negro: azul profundo. El vidrio baja a alfas 5-12% (control-obra).
+   El neón GANA: marcas a L 0.72-0.78 con 7-10:1 como texto.
+   ============================================================ */
+.dark {
+  /* ── Marca ── */
+  --ui-marca: oklch(0.72 0.28 295);        /* violeta neón · 7.15:1 */
+  --ui-marca-texto: oklch(0.12 0.015 265);/* sobre marca rellena · 7.29:1 */
+  --ui-marca-suave: oklch(0.24 0.05 295);
+  --ui-acento: oklch(0.78 0.18 200);       /* cian neón — aquí SÍ como texto */
+  --ui-acento-texto: oklch(0.12 0.015 265);
+  --ui-acento-suave: oklch(0.24 0.04 200);
+  --ui-exito: oklch(0.72 0.19 152);        /* 8.67:1 como texto */
+  --ui-exito-texto: oklch(0.12 0.015 265);/* sobre relleno · 8.84:1 */
+  --ui-exito-suave: oklch(0.26 0.05 152);
+  --ui-alerta: oklch(0.78 0.15 75);        /* ámbar neón · 9.74:1 */
+  --ui-alerta-texto: oklch(0.12 0.015 265);
+  --ui-alerta-suave: oklch(0.28 0.05 75);
+  --ui-peligro: oklch(0.68 0.24 15);       /* 6.15:1 como texto */
+  --ui-peligro-texto: oklch(0.12 0.015 265);/* sobre relleno · 6.27:1 */
+  --ui-peligro-suave: oklch(0.28 0.06 15);
+
+  /* ── Superficies ── */
+  --ui-fondo: oklch(0.14 0.015 265);
+  --ui-fondo-2: oklch(0.18 0.018 265);
+  --ui-texto: oklch(0.93 0.008 265);       /* 16.2:1 */
+  --ui-texto-suave: oklch(0.62 0.015 265);/* 5.47:1 */
+  --ui-superficie: oklch(0.18 0.018 265 / 70%);
+  --ui-superficie-2: oklch(0.22 0.015 265);
+  --ui-superficie-3: oklch(0.26 0.018 265);
+  --ui-borde: oklch(1 0 0 / 16%);         /* reforzados (Sprint 4 construchub) */
+  --ui-borde-suave: oklch(1 0 0 / 10%);
+  --ui-entrada: oklch(1 0 0 / 20%);
+  --ui-foco: oklch(0.72 0.28 295);
+
+  /* ── Glass: alfas bajos (5-12%) — el azul de fondo ya es profundo ── */
+  --ui-glass: oklch(1 0 0 / 5%);
+  --ui-glass-fuerte: oklch(1 0 0 / 8%);
+  --ui-glass-borde: oklch(1 0 0 / 8%);
+  --ui-glass-borde-fuerte: oklch(1 0 0 / 12%);
+  --ui-glass-brillo: oklch(1 0 0 / 9%);    /* el filo de luz se atenúa en oscuro */
+
+  /* ── Elevación: sombras profundas + glow neón ── */
+  --ui-elevacion-1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --ui-elevacion-2: 0 2px 6px -1px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.3);
+  --ui-elevacion-3: 0 8px 24px -6px oklch(0 0 0 / 0.55), 0 2px 6px -2px oklch(0 0 0 / 0.35);
+  --ui-elevacion-4: 0 16px 40px -12px oklch(0 0 0 / 0.6), 0 0 24px -8px oklch(0.72 0.28 295 / 0.3);
+  --ui-elevacion-5: 0 24px 64px -16px oklch(0 0 0 / 0.65), 0 0 48px -12px oklch(0.72 0.28 295 / 0.45);
+
+  /* ── Ambiente: orbes más presentes sobre lo oscuro ── */
+  --ui-orbe-marca: oklch(0.72 0.28 295 / 0.12);
+  --ui-orbe-acento: oklch(0.78 0.18 200 / 0.08);
+  --ui-orbe-exito: oklch(0.72 0.22 160 / 0.05);
+  --ui-rejilla: oklch(0.72 0.28 295 / 0.07);
+}

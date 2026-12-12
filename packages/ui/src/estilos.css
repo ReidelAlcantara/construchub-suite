@@ -1,0 +1,4 @@
+/* Import único para las apps: tokens + clases de componentes.
+   Los tres archivos viajan juntos en dist/. */
+@import "./tokens.css";
+@import "./componentes.css";

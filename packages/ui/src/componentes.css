@@ -1,0 +1,263 @@
+/* ============================================================================
+   @suite/ui — COMPONENTES BASE — F-C.3
+   ============================================================================
+   Clases que consumen SOLO tokens --ui-* de tokens.css: ninguna app
+   tiene que importar otra cosa, y redefinir 4 variables (marca/acento)
+   re-marca todo el sistema. Los componentes React del paquete (Tarjeta,
+   Boton, Insignia) son envoltorios finos de estas clases — también se
+   pueden usar sin React, como en las hojas de estilo actuales.
+   ============================================================================ */
+
+/* ============================================================
+   UTILIDADES GLASS — el vidrio directo, sin componente
+   ============================================================ */
+
+/* Superficie de vidrio (tarjetas, barras, docks) */
+.ui-glass {
+  background: var(--ui-glass);
+  backdrop-filter: blur(var(--ui-glass-blur)) saturate(var(--ui-glass-saturacion));
+  -webkit-backdrop-filter: blur(var(--ui-glass-blur)) saturate(var(--ui-glass-saturacion));
+  border: 1px solid var(--ui-glass-borde);
+}
+
+/* Vidrio denso para overlays y popovers (más opacidad, más blur) */
+.ui-glass-fuerte {
+  background: var(--ui-glass-fuerte);
+  backdrop-filter: blur(var(--ui-glass-blur-fuerte)) saturate(var(--ui-glass-saturacion));
+  -webkit-backdrop-filter: blur(var(--ui-glass-blur-fuerte)) saturate(var(--ui-glass-saturacion));
+  border: 1px solid var(--ui-glass-borde-fuerte);
+}
+
+/* Línea de luz superior del vidrio (el «brillo» de preconsnav /
+   .card-brillo de construchub): va EN un elemento glass */
+.ui-brillo {
+  position: relative;
+}
+.ui-brillo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--ui-glass-brillo), transparent 22%);
+}
+
+/* Fondo ambiental: los orbes que el vidrio desenfoca (body o un
+   contenedor raíz). Sin algo detrás, el glassmorphism es invisible. */
+.ui-fondo-ambiente {
+  background-image:
+    radial-gradient(ellipse 60% 40% at 20% 0%, var(--ui-orbe-marca), transparent),
+    radial-gradient(ellipse 50% 35% at 80% 100%, var(--ui-orbe-acento), transparent),
+    radial-gradient(ellipse 40% 30% at 50% 50%, var(--ui-orbe-exito), transparent);
+  background-attachment: fixed;
+}
+
+/* Retícula blueprint de obra (preconsnav) para fondos técnicos */
+.ui-fondo-rejilla {
+  background-image:
+    linear-gradient(to right, var(--ui-rejilla) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ui-rejilla) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Texto con gradiente de marca → acento (el neón tipográfico) */
+.ui-texto-gradiente {
+  background: linear-gradient(135deg, var(--ui-marca) 0%, var(--ui-acento) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* ============================================================
+   TARJETA — la superficie base de todo
+   ============================================================ */
+.ui-tarjeta {
+  background: var(--ui-glass);
+  backdrop-filter: blur(var(--ui-glass-blur)) saturate(var(--ui-glass-saturacion));
+  -webkit-backdrop-filter: blur(var(--ui-glass-blur)) saturate(var(--ui-glass-saturacion));
+  border: 1px solid var(--ui-glass-borde);
+  border-radius: var(--ui-radio);
+  box-shadow: var(--ui-elevacion-2);
+}
+
+/* Variante densa: overlays, popovers, paneles que deben leerse encima */
+.ui-tarjeta--fuerte {
+  background: var(--ui-glass-fuerte);
+  backdrop-filter: blur(var(--ui-glass-blur-fuerte)) saturate(var(--ui-glass-saturacion));
+  -webkit-backdrop-filter: blur(var(--ui-glass-blur-fuerte)) saturate(var(--ui-glass-saturacion));
+  border-color: var(--ui-glass-borde-fuerte);
+  box-shadow: var(--ui-elevacion-3);
+}
+
+/* Variante opaca: formularios y tablas, donde el desenfoque molesta */
+.ui-tarjeta--solida {
+  background: var(--ui-superficie);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--ui-borde);
+  box-shadow: var(--ui-elevacion-1);
+}
+
+/* Interactiva: lift al hover con borde encendido (el glass-hover de
+   control-obra — sin esto no se nota que una tarjeta se puede abrir) */
+.ui-tarjeta--interactiva {
+  cursor: pointer;
+  transition:
+    transform var(--ui-transicion),
+    border-color var(--ui-transicion),
+    box-shadow var(--ui-transicion);
+}
+.ui-tarjeta--interactiva:hover {
+  transform: translateY(-2px);
+  border-color: var(--ui-marca);
+  box-shadow: var(--ui-elevacion-3);
+}
+.ui-tarjeta--interactiva:focus-visible {
+  outline: 2px solid var(--ui-foco);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   BOTON — acción primaria con gradiente neón + glow
+   ============================================================ */
+.ui-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radio);
+  transition:
+    transform var(--ui-transicion),
+    box-shadow var(--ui-transicion),
+    background-color var(--ui-transicion),
+    border-color var(--ui-transicion);
+  /* Nunca submit por defecto: los formularios deciden (regla aprendida
+     de los botones de filtro dentro de <form> en las apps) */
+  text-decoration: none;
+}
+.ui-boton:focus-visible {
+  outline: 2px solid var(--ui-foco);
+  outline-offset: 2px;
+}
+.ui-boton:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Tamaños */
+.ui-boton--sm {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+}
+.ui-boton--md {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+.ui-boton--lg {
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+}
+
+/* Primaria: gradiente de marca con acento + glow neón (Capa 1 de
+   construchub). color-mix con fallback sólido para navegadores viejos */
+.ui-boton--primaria {
+  background: var(--ui-marca);
+  background: linear-gradient(
+    135deg,
+    var(--ui-marca),
+    color-mix(in oklab, var(--ui-marca) 70%, var(--ui-acento))
+  );
+  color: var(--ui-marca-texto);
+  box-shadow: var(--ui-elevacion-2);
+}
+.ui-boton--primaria:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ui-elevacion-4);
+}
+
+/* Superficie: la acción normal, sin competir con la primaria */
+.ui-boton--superficie {
+  background: var(--ui-superficie-2);
+  color: var(--ui-texto);
+  border-color: var(--ui-borde);
+}
+.ui-boton--superficie:hover {
+  background: var(--ui-superficie-3);
+}
+
+/* Fantasma: apenas un hover */
+.ui-boton--fantasma {
+  background: transparent;
+  color: var(--ui-texto);
+}
+.ui-boton--fantasma:hover {
+  background: var(--ui-superficie-2);
+}
+
+/* Peligro: destructiva con su propio relleno AA */
+.ui-boton--peligro {
+  background: var(--ui-peligro);
+  color: var(--ui-peligro-texto);
+  box-shadow: var(--ui-elevacion-1);
+}
+.ui-boton--peligro:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ui-elevacion-3);
+}
+
+/* ============================================================
+   INSIGNIA — chips de estado / etiquetas cortas
+   ============================================================ */
+.ui-insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  border-radius: var(--ui-radio-pill);
+}
+
+/* Tonos: fondo suave + texto del tono. En claro, alerta usa texto
+   neutro (el ámbar como texto no llega a AA — regla 4 de tokens.css);
+   en oscuro los cinco tonos brillan con 7-10:1 */
+.ui-insignia--marca {
+  background: var(--ui-marca-suave);
+  color: var(--ui-marca);
+}
+.ui-insignia--exito {
+  background: var(--ui-exito-suave);
+  color: var(--ui-exito);
+}
+.ui-insignia--alerta {
+  background: var(--ui-alerta-suave);
+  color: var(--ui-texto);
+}
+.dark .ui-insignia--alerta {
+  color: var(--ui-alerta);
+}
+.ui-insignia--peligro {
+  background: var(--ui-peligro-suave);
+  color: var(--ui-peligro);
+}
+.ui-insignia--neutro {
+  background: var(--ui-superficie-2);
+  color: var(--ui-texto-suave);
+}
+
+/* Kbd — la pieza de código dentro de texto (preconsnav superficie-3) */
+.ui-kbd {
+  font-family: var(--ui-fuente-mono);
+  font-size: 0.75em;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--ui-radio-suave);
+  background: var(--ui-superficie-3);
+  border: 1px solid var(--ui-borde-suave);
+  color: var(--ui-texto);
+}
