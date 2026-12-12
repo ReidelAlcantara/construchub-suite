@@ -192,12 +192,11 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   BUILD — postinstall raíz vía turbo (CI/clones) + buildCommand de
   Vercel vía turbo (su cache salta los hooks de install). @suite/auth
   espera a F-D.1 por diseño.
-- **Siguiente:** **F-D.1 Better Auth con adaptador Prisma sobre Neon (L)**
-  — instancia de plataforma: tablas usuario/sesión/cuenta en la base
-  consolidada; usuarios de ConstrucHub migran de PIN+JWT a
-  correo/contraseña (PIN de transición vía camposAdicionales); 2FA
-  opcional (plugins); el esqueleto de F-C.4 fue diseñado para esta
-  sesión.
+- **F-D.1 cerrada:** identidad de plataforma (Better Auth + adaptador Prisma sobre la base de ConstrucHub, migración versionada) con PILA DUAL de sesión — PIN+JWT sigue vivo y el puente impone SEC-05 en la pila nueva; `/api/auth-plataforma` fail-closed; alta administrativa desde `/api/usuarios/[id]`; 2FA cableado.
+- **F-D.2 cerrada:** Control de Obra corre en **Next.js 16** (App Router): 9 vistas intactas, router propio → rutas de archivo, `/api/sync` como route handlers con el contrato de red intacto.
+- **F-D.3 cerrada:** `@suite/modulo-preconsnav` (módulo montable) + **apps/plataforma**, el shell de la suite, DESPLEGADO en producción (`construchub-plataforma.vercel.app`): PreconsNav montado bajo `/precons` con su base real, `/ingresar` + `/panel` con el conmutador de los tres módulos (login se enciende con 2 secretos — ver bitácora sesión 20).
+- **F-D.4–F-D.7 en transición:** conmutador activo con los tres módulos (CO y CH abren sus despliegues hasta sus montajes reales), consolidación Neon estructurada (runbook con checksums) y proyecto Vercel único ya creado; cutover de dominios tras M4. **Siguiente:** secretos del shell + montaje real de Control de Obra (F-D.4).
+
 
 ---
 

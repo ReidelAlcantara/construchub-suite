@@ -5,6 +5,19 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.20.0] — 2026-12-12 · Fase D (apertura): identidad de plataforma, Control de Obra en Next y el shell en producción
+
+### F-D.1 — Better Auth con adaptador Prisma sobre Neon (ConstrucHub)
+- **Añadido:** tablas canónicas de Better Auth (`plataforma_user/account/session/verification/two_factor`, migración `20261212000000`) conviviendo con las legacy en la base de ConstrucHub hasta F-D.6; pila DUAL de sesión (PIN+JWT intacto + puente al legado con SEC-05 íntegro: activo en ambos lados, rol VIGENTE, revocación real); handler `/api/auth-plataforma/*` fail-closed 503 sin `BETTER_AUTH_SECRET`; alta administrativa con `credencialesPlataforma` en `PATCH /api/usuarios/[id]`; 2FA cableado; @suite/auth gana `rutaBase`.
+- **Seguridad:** `pinHash`/`usuarioLegadoId` con `returned:false` (hallazgo: salían en las respuestas); regresión e2e que lo congela.
+### F-D.2 — Control de Obra portado de Vite a Next.js 16
+- **Cambiado:** las 9 vistas montadas en App Router sin cambios; router propio mapeado a rutas de archivo; `/api/sync` como route handlers con el contrato de red intacto; Prisma a la forma Next (patrón PreconsNav); `VITE_*` horneada por `next.config` env (cero cambios en Vercel). **Fuera:** vite, @vercel/node, index.html, App.tsx, router.ts.
+### F-D.3 — Shell de plataforma + PreconsNav montado
+- **Añadido:** `@suite/modulo-preconsnav` (módulo montable con `rutaInterna`); `apps/plataforma` (shell: `/ingresar`, `/panel` con conmutador, `/precons/*`, `/api/auth/*` fail-closed; esquema de identidad con baseline del DDL de F-D.1); proyecto Vercel **`construchub-plataforma`** en producción verificada desde internet (módulo público sirviendo su base real; login pendiente de 2 secretos).
+- **Corregido:** lockfile regenerado (el alias `prettier@@suite/config` rompía installs frescos — ERR_PNPM_LOCAL_SUBDEP_NOT_ALLOWED).
+### Verificación de la sesión
+- CI verde en los tres pushes (48955843829 y siguientes); 72+124+22+14 unitarios de las apps/paquetes tocados; e2e: 8/8 construchub (incl. puente Better Auth→legado), 1/1 control-obra (port Next), 2/2 preconsnav (paquete), 3/3 shell (módulo montado + sesión + conmutador); producciones: 3× legacy vivas + shell nuevo en HTTP 200.
+
 ## [0.19.0] — 2026-12-12
 
 ### Añadido — F-C.5: consumo real desde las tres apps (cierre del hito M3)

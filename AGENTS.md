@@ -16,7 +16,8 @@ apps/
   control-obra/     # módulo del inversionista (F-A.5)
   calcmat/          # cuarto módulo (F-F.1)
   fichacosto/       # quinto módulo, en valoración (F-G.1 propuesto)
-  plataforma/       # shell con sesión y conmutador (F-D.3)
+  plataforma/       # shell con sesión y conmutador (F-D.3 ✓)
+  (módulo-preconsnav/ — paquete montable)
 packages/
   precons-datos/    # tipos y lectura del PRECONS III (F-C.1)
   sync/             # diff-pull y cola LWW (F-C.2)
