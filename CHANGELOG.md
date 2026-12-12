@@ -5,6 +5,17 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.21.0] — 2026-12-12 · Fase D (continuación): F-D.6 ejecutada — la base consolidada viva y el login del shell encendido
+
+### F-D.6 — Consolidación de la base Neon (EJECUTADA y verificada en producción)
+- **Añadido:** la suite vive en UN proyecto Neon, «construchub suite db» (`delicate-recipe-99057877`, us-east-2, PG 18.7), con un esquema por módulo — `construchub`, `precons`, `controlobra` y `auth` (las tablas `plataforma_*` movidas a `auth` con `SET SCHEMA`; FKs por OID intactas). El puente hacia los clientes es un set de **56 vistas actualizables en `public`** con los nombres sin calificar que Prisma espera: pgbouncer y el proxy HTTP las atraviesan de forma determinista y **ninguna app cambió una línea**. El ledger `_prisma_migrations` vuelve a `public` como TABLA REAL (una vista colisiona con el `CREATE TABLE` de migrate deploy — lección del ensayo).
+- **Procesado:** volcados FRESCOS de las 3 bases de producción (SHA-256 en `download/F-D-6-dumps-neon-2026-12-12/` + conteos exactos antes/después: **56/56 tablas coinciden**); `neon_auth` (Neon Auth de la consola, ajeno a la suite) excluido del restore y respetado; `ANALYZE`; ventana de corte con **cero** escrituras en las bases originales (verificado tabla a tabla tras el repoint).
+- **Cambiado:** `DATABASE_URL` de los 4 despliegues apunta a la consolidada (endpoint pooled, `sslmode=require`; rollback registrado fuera del repo y reconstruible vía API de Neon). **Go-live del login del shell:** `construchub-plataforma` recibe `DATABASE_URL` + `BETTER_AUTH_SECRET` → `/ingresar` vivo con Better Auth leyendo la identidad compartida del esquema `auth`.
+- **Corregido:** preconsnav genera su cliente Prisma en el build (`prisma generate && next build` — el postinstall de pnpm no corre de forma fiable en los builders de Vercel por la caché del store: el mismo commit desplegó OK y horas después falló); el proyecto Vercel de control-obra-cuba pasaba `vite` → `nextjs` — **sus despliegues fallaban desde el port de F-D.2 buscando el `dist` de Vite; el port quedó en producción por primera vez**.
+- **Descartado con evidencia:** `search_path` por rol (`ALTER ROLE … IN DATABASE SET`) — intermitente a través del pooler (0/10 en el test de repetibilidad tras pasar esporádicamente: pgbouncer en modo transacción no da afinidad de sesión entre sentencias en autocommit); `options=-csearch_path` — rechazado por pgbouncer y no aplicado por el proxy HTTP.
+### Verificación de la sesión
+- CI verde en `72d2ade` (run 49041661674). Ensayo local previo en clúster PG 18 propio (restaurar → renombrar esquemas → vistas → 56/56 conteos → DDL de `auth.*` idéntico al baseline del shell → `prisma migrate deploy` no-op). Verificación final **10/10 desde internet**: construchub 3 usuarios por las vistas y login PIN vivo; preconsnav `versionBase=39`; control-obra `pull` 401 JSON sin secreto y cambios reales con secreto; plataforma `get-session` null y `sign-in` 401 de Better Auth.
+
 ## [0.20.0] — 2026-12-12 · Fase D (apertura): identidad de plataforma, Control de Obra en Next y el shell en producción
 
 ### F-D.1 — Better Auth con adaptador Prisma sobre Neon (ConstrucHub)
