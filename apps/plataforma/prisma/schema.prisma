@@ -1,0 +1,108 @@
+// ===================================================================
+// ESQUEMA DE IDENTIDAD — apps/plataforma (F-D.3)
+// ===================================================================
+// Solo las tablas de plataforma_* de F-D.1 (Better Auth). Apuntan a la
+// MISMA base que ConstrucHub (DATABASE_URL) hasta la consolidación de
+// F-D.6: UNA identidad para toda la suite. Modelos con nombres
+// canónicos de Better Auth (el adaptador 1.7.30 los exige) y tablas
+// físicas plataforma_* — idénticas a las de apps/construchub.
+// ===================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // La URL vive en prisma.config.ts (Prisma 7) — la base de ConstrucHub
+  // durante la transición (F-D.1 creó las tablas allí).
+}
+
+model user {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  rol              String  @default("USUARIO")
+  activo           Boolean @default(true)
+  usuarioLegadoId  String? @unique @map("usuario_legado_id")
+  pinHash          String?
+  twoFactorEnabled Boolean @default(false) @map("two_factor_enabled")
+
+  accounts   account[]
+  sessions   session[]
+  twoFactors twoFactor[]
+
+  @@map("plataforma_user")
+}
+
+model account {
+  id                    String    @id
+  userId                String    @map("user_id")
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("plataforma_account")
+}
+
+model session {
+  id        String   @id
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("plataforma_session")
+}
+
+model verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("plataforma_verification")
+}
+
+model twoFactor {
+  id                     String    @id
+  userId                 String    @map("user_id")
+  secret                 String
+  backupCodes            String    @map("backup_codes")
+  verified               Boolean   @default(true)
+  createdAt              DateTime  @default(now()) @map("created_at")
+  failedVerificationCount Int      @default(0) @map("failed_verification_count")
+  lockedUntil            DateTime? @map("locked_until")
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("plataforma_two_factor")
+}

@@ -1,0 +1,33 @@
+/* ===================================================================
+   ESTILOS DEL SHELL — apps/plataforma (F-D.3)
+   ===================================================================
+   El shell viste los tokens de @suite/ui (el ADN unificado de la
+   suite) SIN marca propia: el violeta/cian por defecto ES la paleta
+   de plataforma; cada módulo conserva su marca al montarse.
+   =================================================================== */
+@import "tailwindcss";
+
+:root {
+  --pf-radio: 16px;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, var(--ui-marca-suave, oklch(0.55 0.2 285)) 0%, transparent 60%),
+    radial-gradient(900px 500px at 110% 15%, var(--ui-exito-suave) 0%, transparent 55%),
+    var(--ui-superficie-1);
+  color: var(--ui-texto);
+  min-height: 100dvh;
+}
+
+.tarjeta-modulo {
+  background: var(--ui-superficie-2);
+  border: 1px solid var(--ui-borde);
+  border-radius: var(--pf-radio);
+  padding: 1.25rem;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.tarjeta-modulo:hover {
+  transform: translateY(-2px);
+  border-color: var(--ui-marca);
+}

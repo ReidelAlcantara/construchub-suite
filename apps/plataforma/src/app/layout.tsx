@@ -1,0 +1,27 @@
+// ===================================================================
+// LAYOUT RAÍZ — el shell de la suite (F-D.3)
+// ===================================================================
+import type { Metadata, Viewport } from 'next'
+import '@suite/ui/tokens.css'
+import './globals.css'
+
+export const metadata: Metadata = {
+  title: { default: 'ConstruHub Suite', template: '%s · ConstruHub Suite' },
+  description:
+    'La suite unificada para el sector de la construcción en Cuba: PreconsNav, Control de Obra y ConstrucHub bajo una sola sesión de plataforma.',
+  applicationName: 'ConstruHub Suite',
+}
+
+export const viewport: Viewport = {
+  themeColor: '#0b0f1a',
+  width: 'device-width',
+  initialScale: 1,
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es" suppressHydrationWarning>
+      <body className="min-h-dvh antialiased">{children}</body>
+    </html>
+  )
+}

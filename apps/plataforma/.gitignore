@@ -1,0 +1,14 @@
+# Prisma
+src/generated/
+
+# Next
+.next/
+out/
+
+# Entorno
+.env*
+!.env.example
+
+# Pruebas
+test-results/
+playwright-report/

@@ -1,0 +1,46 @@
+{
+  "name": "plataforma-construchub",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "description": "Shell unificado de la suite (F-D.3): sesión de plataforma (Better Auth, la identidad de F-D.1) y conmutador de módulos. Primer módulo montado: PreconsNav (público) bajo /precons.",
+  "scripts": {
+    "dev": "next dev -p 3400",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "postinstall": "prisma generate",
+    "test": "vitest run",
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "db:push": "prisma db push",
+    "e2e": "playwright test",
+    "e2e:setup": "prisma migrate deploy && bun run e2e/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-neon": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@suite/auth": "workspace:*",
+    "@suite/modulo-preconsnav": "workspace:*",
+    "@suite/ui": "workspace:*",
+    "better-auth": "^1.7.30",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@suite/config": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "@suite/config/prettier",
+    "prisma": "7.10.1",
+    "typescript": "~5.7",
+    "vitest": "^3.2.7"
+  }
+}

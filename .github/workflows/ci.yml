@@ -58,6 +58,10 @@ jobs:
             tasks: lint typecheck test build
           - app: control-obra-cuba
             tasks: lint typecheck test build
+          - app: plataforma-construchub
+            tasks: lint typecheck test build
+          - app: "@suite/modulo-preconsnav"
+            tasks: lint typecheck build
           - app: "@suite/precons-datos"
             tasks: lint typecheck test build
           - app: "@suite/sync"
@@ -131,7 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [construchub, preconsnav, control-obra-cuba]
+        app: [construchub, preconsnav, control-obra-cuba, plataforma-construchub]
     services:
       postgres:
         image: postgres:16-alpine
