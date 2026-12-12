@@ -5,6 +5,24 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.18.0] — 2026-12-12
+
+### Añadido
+
+- **F-C.4 — `@suite/auth`**: esqueleto de autenticación compartida.
+  Envoltorio de Better Auth (cliente servidor + tipos) listo para F-D.1,
+  sin cablear a ninguna app. La fábrica `crearServidorAuth` fija las
+  decisiones de plataforma: correo+contraseña, sesión de 7 días (paridad
+  con el JWT actual de ConstrucHub), campos `rol`/`activo`, secreto
+  obligatorio ≥32 sin fallback, cookie prefijo `plataforma.`; extensible
+  por opciones (`camposAdicionales` para el PIN de transición, `plugins`
+  para el 2FA opcional, `origenesDeConfianza`). Cliente agnóstico
+  (`better-auth/client`) y tipos inferidos del envoltorio
+  (`UsuarioPlataforma`/`SesionPlataforma` vía `$Infer`). 14 tests sin
+  mocks con el adaptador de memoria de Better Auth (flujos completos:
+  alta/login/sesión por HTTP con cookie real/revocación, y contrato del
+  envoltorio). CI: séptima entrada en la matriz de calidad (10/10 jobs).
+
 ## [0.17.0] — 2026-12-12
 
 ### Añadido

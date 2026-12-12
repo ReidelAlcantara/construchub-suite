@@ -169,9 +169,19 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   con contraste WCAG CALCULADO (oklch→luminancia: ≥7:1 texto, ≥4.5:1
   tonos y rellenos; alerta claro AA-grande documentado). CI: sexta
   entrada — 9/9 SUCCESS. Ninguna app consume aún el paquete (F-C.5).
-- **Siguiente:** **F-C.4 `packages/auth` (esqueleto)** — envoltorio de
-  Better Auth (cliente servidor + tipos) listo para F-D.1; aún no
-  cableado a ninguna app.
+- **F-C.4 cerrada:** `@suite/auth` (`c9effae`). Esqueleto de
+  autenticación compartida: envoltorio de Better Auth (cliente
+  servidor + tipos) listo para F-D.1, sin cablear a ninguna app. La
+  fábrica fija las decisiones de plataforma (correo+contraseña,
+  sesión de 7 días — paridad con el JWT actual de ConstrucHub —,
+  campos `rol`/`activo`, secreto ≥32 sin fallback, cookie
+  `plataforma.`) y F-D.1 la extiende por opciones (PIN de transición,
+  2FA, orígenes de confianza). 14 tests SIN MOCKS con el adaptador de
+  memoria (flujos completos + contrato) e invariante de compilación
+  ($Infer propaga `rol`). CI: séptima entrada — 10/10 SUCCESS.
+- **Siguiente:** **F-C.5 Consumo real desde las tres apps (L)** —
+  refactor de imports para consumir los cuatro paquetes; paridad
+  visual y funcional verificada con las pruebas de F-B.8.
 
 ---
 
