@@ -9,7 +9,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "postinstall": "turbo run build --filter=@suite/precons-datos --filter=@suite/sync --filter=@suite/ui --filter=@suite/auth"
+    "postinstall": "turbo run build --filter=@suite/precons-datos --filter=@suite/sync --filter=@suite/ui --filter=@suite/auth --filter=@suite/modulo-preconsnav"
   },
   "devDependencies": {
     "turbo": "^2.11.14"
