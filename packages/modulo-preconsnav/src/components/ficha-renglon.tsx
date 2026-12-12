@@ -7,11 +7,11 @@ import { rutaInterna } from "../rutas"
  * el desglose de costos (Total, MAT, MO, EQ, Sin MAT) y su ruta jerárquica navegable.
  * Incluye el acceso a los PRELIMINARES de la sección (texto normativo del PRECONS III).
  */
-import { use, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../lib/db";
-import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "../lib/tipos";
+import type { Grupo, SobreGrupo, SubGrupo } from "../lib/tipos";
 import { HojaPreliminares } from "./preliminares";
 
 export function FichaRenglon({ codigo }: { codigo: string }) {

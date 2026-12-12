@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { useBase } from "./proveedor-base";
-import { contarBase, db } from "../lib/db";
+import { contarBase } from "../lib/db";
 import { LS_ULTIMA } from "../lib/sync";
 import { VERSION_APP } from "../lib/version";
 

@@ -9,6 +9,7 @@
 // ===================================================================
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { sesionActual } from '@/infraestructura/auth'
 import BotonSalir from '@/app/panel/salir'
 
@@ -40,14 +41,14 @@ export default async function PaginaPanel() {
 
       <h2 className="mt-8 text-sm font-semibold opacity-80">Módulos</h2>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <a href="/precons" className="tarjeta-modulo block">
+        <Link href="/precons" className="tarjeta-modulo block">
           <h3 className="font-semibold">PreconsNav</h3>
           <p className="mt-1 text-xs opacity-70">
             Navegador del PRECONS III (Res. 173/2025) — 16 847 renglones,
             offline-first. Público.
           </p>
           <p className="mt-2 text-xs font-medium text-[var(--ui-marca)]">Abrir →</p>
-        </a>
+        </Link>
 
         <a href={DESPLIEGUES.controlObra} className="tarjeta-modulo block" target="_blank" rel="noreferrer">
           <h3 className="font-semibold">Control de Obra</h3>
