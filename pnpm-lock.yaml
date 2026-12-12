@@ -299,6 +299,9 @@ importers:
       '@reactuses/core':
         specifier: ^6.0.5
         version: 6.7.0(react@19.3.1)
+      '@suite/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: ^5.82.0
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
@@ -474,6 +477,12 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.7.3))(typescript@5.7.3)
+      '@suite/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@suite/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       dexie:
         specifier: ^4.4.7
         version: 4.4.7
@@ -547,6 +556,15 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
+      '@suite/precons-datos':
+        specifier: workspace:*
+        version: link:../../packages/precons-datos
+      '@suite/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@suite/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0

@@ -1,11 +1,16 @@
 /**
- * Tests del validador de diffs de sincronización (src/lib/sync.ts).
+ * Tests del validador de diffs de sincronización.
  * EsValidoDif es la defensa del cliente: si la respuesta de /api/sync no pasa
  * la validación, la base local no se toca. Debe aceptar un diff bien formado y
  * rechazar cualquiera que venga mal.
+ *
+ * F-C.5: el validador vive ahora en @suite/precons-datos (esDifValido,
+ * F-C.1) y el ciclo de preconsnav lo consume por defecto a través del
+ * puerto de catálogo de @suite/sync. Estos casos siguen siendo la
+ * regresión de dominio de LA APP: el diff que defiende su base local.
  */
 import { describe, expect, it } from "vitest";
-import { esValidoDif } from "../src/lib/sync";
+import { esDifValido as esValidoDif } from "@suite/precons-datos";
 
 const difValido = {
   versionBase: 40,

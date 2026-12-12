@@ -6,6 +6,11 @@
 
 import type { Metadata, Viewport } from "next"
 import { Inter, Outfit, JetBrains_Mono } from "next/font/google"
+// F-C.5: tokens de diseño de la suite (@suite/ui, F-C.3). ANTES de
+// globals.css. ConstrucHub NO pisa la marca: el violeta/cian por
+// defecto del sistema de tokens ES su paleta (los tokens nacieron de
+// su shadcn OKLCH) — solo añade el comentario espejo en globals.css.
+import "@suite/ui/tokens.css"
 import "./globals.css"
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"

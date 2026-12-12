@@ -8,6 +8,20 @@
  *   3. Luego pull trae cambios de otros dispositivos (merge LWW por rev).
  *   4. El estado (online/offline, pendientes) se expone a la UI vía suscripción.
  *
+ * F-C.5: los CICLOS viven ahora en @suite/sync (F-C.2, modo transaccional)
+ * — la generalización exacta de este motor, maduro en producción:
+ *   · pushCola: lote acotado, orden FK (deletes hijos→padres, upserts
+ *     padres→hijos), resultados por opId, red caída → todo a pending;
+ *   · decisionLWW: la fusión por rev del pull;
+ *   · crearEstadoSync: el estado observable de la UI;
+ *   · iniciarAutoSync: intervalo + visibilidad + arranque.
+ * Lo que queda aquí es lo específico de la app: los PUERTOS Dexie (la
+ * cola en IndexedDB) y fetch (con la cabecera de servicio), los mapeos
+ * snake_case→camelCase del pull y la cascada de líneas al borrar una
+ * certificación. La superficie pública (SyncStatus, encolar, push,
+ * pull, sincronizar, iniciarAutoSync) no cambia: las 9 vistas siguen
+ * importando lo mismo.
+ *
  * Seguridad (F-0.1 del plan de fusión construchub-suite): las peticiones a
  * /api/sync/* viajan con la cabecera 'x-sync-secret' (VITE_SYNC_SECRET,
  * horneada por Vite en tiempo de build; el servidor la valida contra
@@ -16,11 +30,24 @@
  */
 import { db, uuid } from '@/db'
 import type { SyncOp } from '@/shared/types'
-import { ordenarOps } from '@/sync/orden'
+import {
+  pushCola,
+  contarPendientes,
+  decisionLWW,
+  crearEstadoSync,
+  MAX_INTENTOS,
+  iniciarAutoSync as autoSyncPaquete,
+  type PuertoCola,
+  type PuertoPush,
+  type ResultadoOp,
+} from '@suite/sync'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 /** Secreto de servicio para /api/sync/* (F-0.1): horneado por Vite en build. */
 const SYNC_SECRET = import.meta.env.VITE_SYNC_SECRET ?? ''
+
+/** Máximo de intentos por op; agotados, se purgan de la cola (no cuentan como pendientes). */
+export { MAX_INTENTOS }
 
 type Listener = (s: SyncStatus) => void
 export interface SyncStatus {
@@ -32,38 +59,64 @@ export interface SyncStatus {
   error: string | null
 }
 
-const status: SyncStatus = {
-  online: typeof navigator !== 'undefined' ? navigator.onLine : true,
-  pending: 0,
-  syncing: false,
-  lastPushAt: null,
-  lastPullAt: null,
-  error: null,
-}
-const listeners = new Set<Listener>()
-let timer: ReturnType<typeof setInterval> | null = null
+// ─── Estado observable (@suite/sync; la UI consume la forma de la app) ───
+const estado = crearEstadoSync()
 
-export function getSyncStatus(): SyncStatus { return { ...status } }
+/** Traduce el estado del paquete (español) a la forma histórica de la app. */
+function aSyncStatus(e: ReturnType<typeof estado.obtener>): SyncStatus {
+  return {
+    online: e.online,
+    pending: e.pendientes,
+    syncing: e.sincronizando,
+    lastPushAt: e.ultimoPush,
+    lastPullAt: e.ultimoPull,
+    error: e.error,
+  }
+}
+
+export function getSyncStatus(): SyncStatus { return aSyncStatus(estado.obtener()) }
 export function subscribeSync(fn: Listener): () => void {
-  listeners.add(fn)
-  fn({ ...status })
-  return () => listeners.delete(fn)
+  return estado.suscribir((e) => fn(aSyncStatus(e)))
 }
-function emit() { for (const l of listeners) l({ ...status }) }
 
-/** Máximo de intentos por op; agotados, se purgan de la cola (no cuentan como pendientes) */
-export const MAX_INTENTOS = 5
+/** La cola de ops en Dexie — puerto PuertoCola para pushCola. */
+const colaDexie: PuertoCola<SyncOp> = {
+  async trabadas() {
+    // Ops quedadas en 'syncing' (app cerrada a mitad de push): sin esto
+    // quedan invisibles para siempre.
+    return db.syncOps.where('status').equals('syncing').toArray()
+  },
+  async reencolar(ops) {
+    await db.syncOps.bulkPut(ops.map((o) => ({ ...o, status: 'pending' as const })))
+  },
+  async pendientes(limite) {
+    return db.syncOps.where('status').anyOf('pending', 'failed')
+      .and((o) => o.attempts < MAX_INTENTOS)
+      .limit(Number.isFinite(limite) ? limite : Number.MAX_SAFE_INTEGER)
+      .toArray()
+  },
+  async marcarSincronizando(ops) {
+    await db.syncOps.bulkPut(ops.map((o) => ({ ...o, status: 'syncing' as const })))
+  },
+  async borrar(opIds) {
+    await db.syncOps.bulkDelete(opIds)
+  },
+  async marcarFallidas(ops) {
+    await db.syncOps.bulkPut(ops)
+  },
+  async purgarMuertas(maxIntentos) {
+    // Ops muertas (failed con intentos agotados): nunca se reenvían ni
+    // deben inflar el badge (bug: «N pendientes» eterno tras borrar obra).
+    const fallidas = await db.syncOps.where('status').equals('failed').toArray()
+    const muertas = fallidas.filter((o) => o.attempts >= maxIntentos)
+    if (muertas.length) await db.syncOps.bulkDelete(muertas.map((o) => o.opId))
+    return muertas.length
+  },
+}
 
 async function refreshPending() {
-  // Purgar ops muertas (status failed con intentos agotados): nunca se reenvían
-  // y no deben inflar el badge de pendientes (bug: "N pendientes" eterno tras
-  // borrar una obra). Se cuentan solo las reintentables.
-  const fallidas = await db.syncOps.where('status').equals('failed').toArray()
-  const muertas = fallidas.filter((o) => o.attempts >= MAX_INTENTOS)
-  if (muertas.length) await db.syncOps.bulkDelete(muertas.map((o) => o.opId))
-  status.pending = await db.syncOps.where('status').anyOf('pending', 'failed')
-    .and((o) => o.attempts < MAX_INTENTOS).count()
-  emit()
+  await colaDexie.purgarMuertas(MAX_INTENTOS)
+  estado.actualizar({ pendientes: await contarPendientes(colaDexie, MAX_INTENTOS) })
 }
 
 /** Encola una operación tras escribir localmente */
@@ -101,70 +154,51 @@ async function ensureDevice(): Promise<{ deviceId: string; deviceName: string }>
   return { deviceId: st.deviceId, deviceName: st.deviceName }
 }
 
-/** PUSH: envía la cola pendiente al servidor */
-export async function push(): Promise<{ applied: number; failed: number }> {
-  // Recuperar ops trabadas en 'syncing' (app cerrada a mitad de push):
-  // sin esto quedan invisibles para siempre — ni se envían ni cuentan como pendientes.
-  const trabadas = await db.syncOps.where('status').equals('syncing').toArray()
-  if (trabadas.length) {
-    await db.syncOps.bulkPut(trabadas.map((o) => ({ ...o, status: 'pending' as const })))
-  }
-  const ops = await db.syncOps.where('status').anyOf('pending', 'failed')
-    .and((o) => o.attempts < MAX_INTENTOS)
-    .limit(200)
-    .toArray()
-  if (!ops.length) return { applied: 0, failed: 0 }
-  status.syncing = true; status.error = null; emit()
-
-  // Orden por jerarquía FK: deletes hijos→padres, upserts padres→hijos.
-  // Sin esto, el DELETE de una obra puede llegar antes que los upserts de sus
-  // partidas y estos fallan por FK para siempre (cola interminable).
-  const ordenadas = ordenarOps(ops)
-
-  // marcar syncing
-  await db.syncOps.bulkPut(ordenadas.map((o) => ({ ...o, status: 'syncing' as const })))
-
-  try {
+/** Transporte del push — fetch con la cabecera de servicio (F-0.1). */
+const pushFetch: PuertoPush<SyncOp> = {
+  async enviar(ops) {
     const { deviceId } = await ensureDevice()
     const res = await fetch(`${API_BASE}/api/sync/push`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-sync-secret': SYNC_SECRET },
       body: JSON.stringify({
-        ops: ordenadas.map((o) => ({ opId: o.opId, entity: o.entity, entityId: o.entityId, action: o.action, data: o.data, deviceId })),
+        ops: ops.map((o) => ({ opId: o.opId, entity: o.entity, entityId: o.entityId, action: o.action, data: o.data, deviceId })),
       }),
     })
     if (!res.ok) throw new Error(`push HTTP ${res.status}`)
-    const json = await res.json() as { results: Array<{ opId: string; status: string; detail?: string }> }
+    // El contrato alambre del servidor es el ResultadoOp del paquete, tal cual.
+    const json = await res.json() as { results: ResultadoOp[] }
+    return { resultados: json.results }
+  },
+}
 
-    await db.transaction('rw', db.syncOps, async () => {
-      for (const r of json.results) {
-        const op = ordenadas.find((o) => o.opId === r.opId)
-        if (!op) continue
-        if (r.status === 'applied' || r.status === 'skipped') {
-          await db.syncOps.delete(op.opId)
-        } else {
-          await db.syncOps.put({ ...op, status: 'failed', attempts: op.attempts + 1, lastError: r.detail })
-        }
-      }
-    })
-    status.lastPushAt = Date.now()
-    const st = await db.syncState.get('global')
-    if (st) { st.lastPushAt = status.lastPushAt; await db.syncState.put(st) }
-    return { applied: json.results.filter((r) => r.status === 'applied').length, failed: json.results.filter((r) => r.status === 'error').length }
-  } catch (e: any) {
-    // red caída: devolver a pending
-    await db.syncOps.bulkPut(ordenadas.map((o) => ({ ...o, status: 'pending' as const })))
-    status.error = String(e?.message || e)
-    return { applied: 0, failed: ordenadas.length }
+/** PUSH: envía la cola pendiente al servidor */
+export async function push(): Promise<{ applied: number; failed: number }> {
+  // El estado solo se toca si hay algo que enviar: con la cola vacía el
+  // badge de sincronizando no parpadea cada 60 s (paridad histórica).
+  if ((await contarPendientes(colaDexie, MAX_INTENTOS)) === 0) return { applied: 0, failed: 0 }
+
+  estado.actualizar({ sincronizando: true, error: null })
+  try {
+    const balance = await pushCola(colaDexie, pushFetch)
+    if (!balance.error) {
+      const ahora = Date.now()
+      estado.actualizar({ ultimoPush: ahora })
+      const st = await db.syncState.get('global')
+      if (st) { st.lastPushAt = ahora; await db.syncState.put(st) }
+    } else {
+      estado.actualizar({ error: balance.error })
+    }
+    return { applied: balance.aplicadas, failed: balance.fallidas }
   } finally {
-    status.syncing = false
+    estado.actualizar({ sincronizando: false })
     await refreshPending()
   }
 }
 
 /** PULL: trae cambios del servidor (otros dispositivos) y fusiona LWW */
 export async function pull(): Promise<number> {
-  status.syncing = true; status.error = null; emit()
+  estado.actualizar({ sincronizando: true, error: null })
   try {
     const st = await db.syncState.get('global')
     const since = st?.lastPullAt ? new Date(st.lastPullAt).toISOString() : '1970-01-01T00:00:00Z'
@@ -195,10 +229,14 @@ export async function pull(): Promise<number> {
     const normativaMap = { id: 'id', obraId: 'obra_id', origenDocumento: 'origen_documento', numero: 'numero', descripcion: 'descripcion', importeCUP: 'importe_cup', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
     const configItemMap = { id: 'id', tipo: 'tipo', valor: 'valor', descripcion: 'descripcion', createdAt: 'created_at', updatedAt: 'updated_at', rev: 'rev', deleted: 'deleted' }
 
+    // La DECISIÓN LWW (borrar/poner/ignorar por rev) es del paquete; la
+    // aplicación (tablas Dexie + cascada de líneas) es de la app.
     const mergeLWW = async (table: any, rows: any[], map: Record<string, string>, keyName = 'id') => {
       for (const raw of rows) {
         const incoming = mapRow(raw, map)
-        if (incoming.deleted === 1) {
+        const local = await table.get(incoming[keyName])
+        const accion = decisionLWW(local, incoming)
+        if (accion === 'borrar') {
           await table.delete(incoming[keyName])
           // si es una certificación eliminada, sus líneas sobran también
           // (el servidor las borra en cascada; local las limpiamos aquí)
@@ -207,10 +245,9 @@ export async function pull(): Promise<number> {
             await db.lineasCert.bulkDelete(lineas.map((l) => l.id))
           }
           merged++
-          continue
+        } else if (accion === 'poner') {
+          await table.put(incoming); merged++
         }
-        const local = await table.get(incoming[keyName])
-        if (!local || Number(incoming.rev) > Number(local.rev)) { await table.put(incoming); merged++ }
       }
     }
 
@@ -233,36 +270,42 @@ export async function pull(): Promise<number> {
 
     const st2 = await db.syncState.get('global')
     if (st2) { st2.lastPullAt = Date.now(); await db.syncState.put(st2) }
-    status.lastPullAt = st2?.lastPullAt ?? null
+    estado.actualizar({ ultimoPull: st2?.lastPullAt ?? null })
     return merged
   } catch (e: any) {
-    status.error = String(e?.message || e)
+    estado.actualizar({ error: String(e?.message || e) })
     return 0
   } finally {
-    status.syncing = false
-    emit()
+    estado.actualizar({ sincronizando: false })
   }
 }
 
 /** Sincronización completa: push → pull */
 export async function sincronizar(): Promise<void> {
-  if (!status.online || status.syncing) return
+  const s = estado.obtener()
+  if (!s.online || s.sincronizando) return
   await push()
   await pull()
 }
 
 /** Arranque: listeners de red + auto-sync cada 60s y al volver la conexión */
+let pararAuto: (() => void) | null = null
+
 export function iniciarAutoSync(): void {
-  if (timer) return
-  const setOnline = (v: boolean) => { status.online = v; emit(); if (v) void sincronizar() }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('online', () => setOnline(true))
-    window.addEventListener('offline', () => setOnline(false))
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void sincronizar()
-    })
+  if (pararAuto) return
+  // El ESTADO online/offline lo mantiene la app (la UI lo muestra en la
+  // TopBar); los DISPARADORES (intervalo, visibilidad, conexión, primer
+  // ciclo) corren por el paquete.
+  const alConectar = () => { estado.actualizar({ online: true }) }
+  const alDesconectar = () => { estado.actualizar({ online: false }) }
+  window.addEventListener('online', alConectar)
+  window.addEventListener('offline', alDesconectar)
+  const pararPaquete = autoSyncPaquete({ sincronizar, intervaloMs: 60_000 })
+  pararAuto = () => {
+    window.removeEventListener('online', alConectar)
+    window.removeEventListener('offline', alDesconectar)
+    pararPaquete()
+    pararAuto = null
   }
-  timer = setInterval(() => { if (status.online) void sincronizar() }, 60_000)
   void refreshPending()
-  void sincronizar()
 }

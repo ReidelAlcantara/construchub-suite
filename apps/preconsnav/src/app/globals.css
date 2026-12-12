@@ -316,3 +316,28 @@ html[data-tg="1"] body {
   padding-top: env(safe-area-inset-top, 0);
   overscroll-behavior-y: none;
 }
+
+/* ══ @suite/ui — marca de PreconsNav sobre los tokens de la suite (F-C.5) ══
+   PreconsNav adopta el sistema de tokens de F-C.3 y pisa SOLO su marca:
+   el VERDE constructivo de su paleta (--pn-verde-*) y el DORADO de su
+   acento (#ca8a04 → tono texto de cada tema). El resto del sistema
+   (glass, superficies, elevación) queda del paquete. Contraste
+   verificado con el método del paquete (oklch → luminancia WCAG):
+   marca como texto ≥4.5:1 y texto sobre relleno ≥4.5:1, en claro y
+   oscuro — mismo criterio que tests/tokens.test.ts de @suite/ui. */
+:root {
+  --ui-marca: oklch(0.527 0.137 150);       /* verde PreconsNav · 4.6:1 sobre fondo claro */
+  --ui-marca-texto: oklch(0.98 0.01 150);   /* texto sobre verde relleno · 5.0:1 */
+  --ui-marca-suave: oklch(0.93 0.05 150);   /* chips/insignias de marca */
+  --ui-acento: oklch(0.554 0.121 66);       /* dorado como texto · 4.5:1 */
+  --ui-acento-texto: oklch(0.98 0.01 66);   /* texto sobre dorado relleno · 4.9:1 */
+  --ui-acento-suave: oklch(0.93 0.05 66);
+}
+.dark {
+  --ui-marca: oklch(0.723 0.192 150);       /* verde neón · 8.4:1 sobre fondo oscuro */
+  --ui-marca-texto: oklch(0.12 0.015 150);  /* tinta sobre verde relleno · 8.4:1 */
+  --ui-marca-suave: oklch(0.24 0.05 150);
+  --ui-acento: oklch(0.795 0.162 86);       /* dorado neón · 9.9:1 */
+  --ui-acento-texto: oklch(0.12 0.015 86);
+  --ui-acento-suave: oklch(0.24 0.04 86);
+}

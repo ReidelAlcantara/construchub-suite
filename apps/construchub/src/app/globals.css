@@ -485,3 +485,12 @@
 .campo-invalido :where(input, textarea, [role="combobox"]):focus-visible {
   outline-color: var(--destructive);
 }
+
+/* ══ @suite/ui — adopción de los tokens de la suite (F-C.5) ══
+   ConstrucHub importa el sistema de tokens de F-C.3 SIN pisar la
+   marca: el violeta/cian eléctrico por defecto ES la paleta de esta
+   app (los --ui-* nacieron de su shadcn OKLCH). PreconsNav pisa con
+   su verde y Control de Obra con su azul constructivo; aquí el
+   default ya es la identidad correcta. Los componentes siguen usando
+   sus variables shadcn sin prefijo — la adopción carga el lenguaje
+   compartido para los componentes de plataforma (F-D.3 y siguientes). */

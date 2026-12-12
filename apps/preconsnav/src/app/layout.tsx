@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+// F-C.5: tokens de diseño de la suite (@suite/ui, F-C.3). ANTES de
+// globals.css para que la marca de PreconsNav pise el violeta/cian
+// por defecto (ver el bloque de marca al final de globals.css).
+import "@suite/ui/tokens.css";
 import "./globals.css";
 import { ProveedorBase } from "@/components/proveedor-base";
 import BarraSuperior from "@/components/barra-superior";

@@ -268,3 +268,28 @@ input[type="date"].input-glass::-webkit-datetime-edit-fields-wrapper {
   .reporte-hoja .rep-card { break-inside: avoid; }
   @page { margin: 14mm 12mm; }
 }
+
+/* ══ @suite/ui — marca de Control de Obra sobre los tokens de la suite (F-C.5) ══
+   La app adopta el sistema de tokens de F-C.3 y pisa SOLO su marca: el
+   AZUL constructivo de su paleta (--color-primary #0ea5e9) y el ÁMBAR
+   de su acento cálido (#f59e0b). El resto del sistema (glass, superficies,
+   elevación) queda del paquete. Contraste verificado con el método del
+   paquete (oklch → luminancia WCAG): marca como texto ≥4.5:1 y texto
+   sobre relleno ≥4.5:1, en claro y oscuro — mismo criterio que
+   tests/tokens.test.ts de @suite/ui. */
+:root {
+  --ui-marca: oklch(0.5 0.119 243);        /* azul constructivo · 5.5:1 sobre fondo claro */
+  --ui-marca-texto: oklch(0.98 0.01 243);  /* texto sobre azul relleno · 5.9:1 */
+  --ui-marca-suave: oklch(0.93 0.04 243); /* chips/insignias de marca */
+  --ui-acento: oklch(0.555 0.146 49);      /* ámbar como texto · 4.6:1 */
+  --ui-acento-texto: oklch(0.98 0.01 49); /* texto sobre ámbar relleno · 5.0:1 */
+  --ui-acento-suave: oklch(0.93 0.05 49);
+}
+.dark {
+  --ui-marca: oklch(0.685 0.148 237);      /* azul neón · 6.9:1 sobre fondo oscuro */
+  --ui-marca-texto: oklch(0.12 0.015 237); /* tinta sobre azul relleno · 6.9:1 */
+  --ui-marca-suave: oklch(0.24 0.05 237);
+  --ui-acento: oklch(0.769 0.165 70);      /* ámbar neón · 8.9:1 */
+  --ui-acento-texto: oklch(0.12 0.015 70);
+  --ui-acento-suave: oklch(0.24 0.05 70);
+}

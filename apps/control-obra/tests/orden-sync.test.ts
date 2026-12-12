@@ -3,7 +3,7 @@
  * (fix v1.2.1: cola interminable al eliminar una obra).
  */
 import { describe, it, expect } from 'vitest'
-import { ordenarOps, FK_RANK } from '@/sync/orden'
+import { ordenarOps, FK_RANK } from '@suite/sync'
 
 const mk = (entity: string, action: 'upsert' | 'delete', queuedAt = 0) => ({ entity, action, queuedAt })
 
