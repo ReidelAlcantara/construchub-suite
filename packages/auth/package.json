@@ -1,0 +1,35 @@
+{
+  "name": "@suite/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Esqueleto de autenticación compartida — F-C.4 del plan de fusión. Envoltorio de Better Auth (cliente servidor + tipos) listo para F-D.1: la fábrica fija las decisiones de plataforma (correo+contraseña, sesión de 7 días como el JWT actual de ConstrucHub, rol de usuario, secreto obligatorio sin fallback) y queda abierta a la extensión de F-D.1 (campos adicionales para el PIN de transición, plugins como 2FA). Aún no cableado a ninguna app.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.30"
+  },
+  "devDependencies": {
+    "@suite/config": "workspace:*",
+    "@types/node": "^24",
+    "eslint": "^9.39.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

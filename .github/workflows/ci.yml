@@ -49,6 +49,7 @@ jobs:
       # bloqueo — el paquete se valida con la base PRECONS real v39.
       # F-C.2 añade el motor de sincronización (@suite/sync): igual.
       # F-C.3 añade los tokens de diseño (@suite/ui): igual.
+      # F-C.4 añade el esqueleto de auth (@suite/auth): igual.
       matrix:
         include:
           - app: construchub
@@ -62,6 +63,8 @@ jobs:
           - app: "@suite/sync"
             tasks: lint typecheck test build
           - app: "@suite/ui"
+            tasks: lint typecheck test build
+          - app: "@suite/auth"
             tasks: lint typecheck test build
     env:
       # Valores de prueba, nunca secretos reales. turbo.json declara las
