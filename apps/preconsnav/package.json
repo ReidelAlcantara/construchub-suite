@@ -6,7 +6,7 @@
   "description": "PreconsNav — Navegador del PRECONS III para presupuestistas de la construcción en Cuba. Web PWA + Mini App Telegram + Escritorio Windows (Tauri 2). Offline-first.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "build:desktop": "node herramientas/ingesta/build-desktop.mjs",
     "start": "next start",
     "lint": "eslint",
