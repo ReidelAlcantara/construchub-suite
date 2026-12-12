@@ -5,6 +5,25 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.17.0] — 2026-12-12
+
+### Añadido
+
+- **F-C.3 — `@suite/ui`**: tokens de diseño glass/neón (claro/oscuro) y
+  componentes base compartidos, unificando el ADN de los tres sistemas
+  en producción (shadcn OKLCH de construchub, glass azul con lift y
+  orbes de control-obra, superficies 1/2/3 con brillo de vidrio y
+  aurora de preconsnav). Tokens `--ui-*` con marca redefinible (la app
+  pisa 4-6 variables y todo el sistema sigue su tono); clases
+  `.ui-tarjeta` / `.ui-boton` / `.ui-insignia` / `.ui-kbd` + utilidades
+  glass/ambiente/rejilla; componentes React (peer ^19) envoltorios
+  finos (Boton con type=button por defecto). 33 tests, incluido el
+  CONTRASTE WCAG calculado sobre el CSS parseado (oklch→luminancia:
+  texto ≥7:1, tonos como texto ≥4.5:1, pares de relleno ≥4.5:1; alerta
+  en claro documentado AA-grande). CSS puro: con o sin Tailwind, con o
+  sin React. CI: sexta entrada en la matriz de calidad (9/9 jobs).
+  Ninguna app consume aún el paquete (F-C.5 hará la adopción).
+
 ## [0.16.0] — 2026-12-11
 
 ### Añadido

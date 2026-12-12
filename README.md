@@ -160,9 +160,18 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - En esta sesión el repo pasó a **PÚBLICO** (a petición del dueño, tras
   escaneo de secretos — limpio): GitHub Actions gratis de nuevo; la
   deuda de CI de F-C.1 saldada con re-run SUCCESS.
-- **Siguiente:** **F-C.3 `packages/ui`** — tokens de diseño glass/neón
-  (claro/oscuro) y componentes base compartidos; cada app conserva sus
-  componentes y solo adopta tokens.
+- **F-C.3 cerrada:** `@suite/ui` (`14b2b1e`). Tokens de diseño
+  glass/neón (claro/oscuro) y componentes base compartidos — el ADN
+  unificado de las tres apps: shadcn OKLCH de construchub, glass con
+  lift de control-obra, superficies y brillo de vidrio de preconsnav.
+  Tokens `--ui-*` con marca redefinible, clases `.ui-tarjeta/boton/
+  insignia` + utilidades, React (peer ^19) envoltorio fino. 33 tests
+  con contraste WCAG CALCULADO (oklch→luminancia: ≥7:1 texto, ≥4.5:1
+  tonos y rellenos; alerta claro AA-grande documentado). CI: sexta
+  entrada — 9/9 SUCCESS. Ninguna app consume aún el paquete (F-C.5).
+- **Siguiente:** **F-C.4 `packages/auth` (esqueleto)** — envoltorio de
+  Better Auth (cliente servidor + tipos) listo para F-D.1; aún no
+  cableado a ninguna app.
 
 ---
 
