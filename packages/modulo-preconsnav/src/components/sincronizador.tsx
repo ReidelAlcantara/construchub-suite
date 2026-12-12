@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useBase } from "./proveedor-base";
-import { verificarYAplicar, LS_ULTIMA } from "@/lib/sync";
+import { verificarYAplicar, LS_ULTIMA } from "../lib/sync";
 
 const UNA_HORA = 60 * 60 * 1000;
 const UN_DIA = 24 * UNA_HORA;

@@ -1,4 +1,5 @@
 "use client";
+import { rutaInterna } from "../rutas"
 
 /**
  * Ficha detallada de un renglón constructivo.
@@ -9,8 +10,8 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "@/lib/db";
-import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "@/lib/tipos";
+import { db } from "../lib/db";
+import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "../lib/tipos";
 import { HojaPreliminares } from "./preliminares";
 
 export function FichaRenglon({ codigo }: { codigo: string }) {
@@ -55,10 +56,10 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
           Puede pertenecer a una sección aún no incorporada o haber cambiado en la edición vigente.
         </p>
         <div className="mt-6 flex justify-center gap-3">
-          <Link href="/buscar" className="rounded-xl bg-gradient-to-b from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] px-4 py-2 text-sm font-semibold text-white shadow-sm">
+          <Link href={rutaInterna("/buscar")} className="rounded-xl bg-gradient-to-b from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] px-4 py-2 text-sm font-semibold text-white shadow-sm">
             Buscar otro
           </Link>
-          <Link href="/navegar" className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm hover:bg-[var(--pn-superficie-2)]">
+          <Link href={rutaInterna("/navegar")} className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm hover:bg-[var(--pn-superficie-2)]">
             Navegar jerarquía
           </Link>
         </div>
@@ -75,7 +76,7 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
         <nav aria-label="Ruta jerárquica" className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
         {sobreGrupo && (
           <>
-            <Link href="/navegar" className="rounded-lg bg-[var(--pn-verde-100)] px-2 py-1 font-semibold text-[var(--pn-verde-900)] transition hover:underline dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
+            <Link href={rutaInterna("/navegar")} className="rounded-lg bg-[var(--pn-verde-100)] px-2 py-1 font-semibold text-[var(--pn-verde-900)] transition hover:underline dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
               {sobreGrupo.codigo} · {sobreGrupo.descripcion}
             </Link>
             <span className="text-[var(--pn-texto-suave)]">›</span>
@@ -83,14 +84,14 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
         )}
         {grupo && (
           <>
-            <Link href="/navegar" className="rounded-lg bg-[var(--pn-verde-100)] px-2 py-1 font-semibold text-[var(--pn-verde-900)] transition hover:underline dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
+            <Link href={rutaInterna("/navegar")} className="rounded-lg bg-[var(--pn-verde-100)] px-2 py-1 font-semibold text-[var(--pn-verde-900)] transition hover:underline dark:bg-[var(--pn-codigo-fondo)] dark:text-[var(--pn-codigo-texto)]">
               {grupo.codigo} · {grupo.descripcion}
             </Link>
             <span className="text-[var(--pn-texto-suave)]">›</span>
           </>
         )}
         {subGrupo && (
-          <Link href="/navegar" className="rounded-lg bg-[var(--pn-ambar-100)] px-2 py-1 font-semibold text-[#92400e] transition hover:underline dark:bg-[#3a2c10] dark:text-[#fbbf24]">
+          <Link href={rutaInterna("/navegar")} className="rounded-lg bg-[var(--pn-ambar-100)] px-2 py-1 font-semibold text-[#92400e] transition hover:underline dark:bg-[#3a2c10] dark:text-[#fbbf24]">
             {subGrupo.codigo} · {subGrupo.descripcion}
           </Link>
         )}
@@ -159,10 +160,10 @@ export function FichaRenglon({ codigo }: { codigo: string }) {
       </div>
 
       <div className="mt-5 flex flex-wrap gap-3">
-        <Link href="/navegar" className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm transition hover:bg-[var(--pn-superficie-2)]">
+        <Link href={rutaInterna("/navegar")} className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm transition hover:bg-[var(--pn-superficie-2)]">
           ← Seguir navegando
         </Link>
-        <Link href="/buscar" className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm transition hover:bg-[var(--pn-superficie-2)]">
+        <Link href={rutaInterna("/buscar")} className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-4 py-2 text-sm font-semibold shadow-sm transition hover:bg-[var(--pn-superficie-2)]">
           🔍 Nueva búsqueda
         </Link>
       </div>

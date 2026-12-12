@@ -1,6 +1,8 @@
+// F-D.3: la página es una CAPA FINA — el módulo vive en
+// @suite/modulo-preconsnav (montable en la raíz de esta app o bajo
+// /precons en apps/plataforma).
 import type { Metadata } from "next";
-import { Ajustes } from "@/components/ajustes";
-import { PortadaCarga } from "@/components/portada-carga";
+import { Ajustes, PortadaCarga } from "@suite/modulo-preconsnav";
 
 export const metadata: Metadata = { title: "Ajustes" };
 

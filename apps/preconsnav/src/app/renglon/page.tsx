@@ -1,8 +1,7 @@
-import type { Metadata } from "next";
+// F-D.3: capa fina — el módulo vive en @suite/modulo-preconsnav.
 import { Suspense } from "react";
-import { FichaRenglon } from "@/components/ficha-renglon";
-import { FichaPorQuery } from "@/components/ficha-por-query";
-import { PortadaCarga } from "@/components/portada-carga";
+import type { Metadata } from "next";
+import { FichaPorQuery, PortadaCarga } from "@suite/modulo-preconsnav";
 
 export const metadata: Metadata = { title: "Renglón" };
 

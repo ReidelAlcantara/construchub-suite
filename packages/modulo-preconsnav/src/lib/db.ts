@@ -3,6 +3,7 @@
  * La base PRECONS III se carga UNA vez desde el seed empaquetado (/public/data/precons.json)
  * y a partir de ahí toda la app funciona sin conexión.
  */
+import { rutaInterna } from "../rutas"
 import Dexie, { type Table } from "dexie";
 import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "./tipos";
 
@@ -47,7 +48,7 @@ export async function versionInstalada(): Promise<number | null> {
  * Se llama al iniciar la app; con la base ya vigente no hace nada (arranque instantáneo).
  */
 export async function cargarBaseSiHaceFalta(): Promise<{ cargada: boolean; versionBase: number }> {
-  const respuesta = await fetch("/data/precons.json");
+  const respuesta = await fetch(rutaInterna("/data/precons.json"));
   if (!respuesta.ok) throw new Error(`No se pudo leer el seed: HTTP ${respuesta.status}`);
   const base = (await respuesta.json()) as import("./tipos").BasePrecons;
   const meta = base.meta ?? { versionBase: 1 };

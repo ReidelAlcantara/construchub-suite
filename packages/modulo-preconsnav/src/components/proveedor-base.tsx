@@ -5,8 +5,8 @@
  * Implementa el ciclo completo de la pantalla de bienvenida: cargar seed → IndexedDB → contenido.
  */
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { cargarBaseSiHaceFalta } from "@/lib/db";
-import type { EstadoBase } from "@/lib/tipos";
+import { cargarBaseSiHaceFalta } from "../lib/db";
+import type { EstadoBase } from "../lib/tipos";
 
 interface CtxBase {
   estado: EstadoBase;

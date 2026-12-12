@@ -18,13 +18,13 @@
  * hasta la siguiente).
  */
 import { useCallback, useEffect, useState } from "react";
-import { VERSION_APP } from "@/lib/version";
+import { VERSION_APP } from "../lib/version";
 import {
   comprobarActualizacionApp,
   enEscritorio,
   instalarActualizacionApp,
   type ActualizacionApp,
-} from "@/lib/actualizacion";
+} from "../lib/actualizacion";
 
 /** localStorage: versión pospuesta por el usuario ("no volver a avisar"). */
 const LS_POSPUESTA = "pn-act-pospuesta";

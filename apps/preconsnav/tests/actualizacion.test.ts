@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compararVersiones } from "@/lib/actualizacion";
+import { compararVersiones } from "@suite/modulo-preconsnav";
 
 const raiz = process.cwd();
 const pkg = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8"));

@@ -1,4 +1,5 @@
 "use client";
+import { rutaInterna } from "../rutas"
 
 /**
  * Barra superior de la app: marca, navegación principal e interruptor de modo oscuro.
@@ -63,7 +64,7 @@ export default function BarraSuperior() {
     <header className="sticky top-0 z-40 pn-glass">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
         {/* Marca */}
-        <Link href="/" className="flex min-w-0 shrink items-center gap-2 font-extrabold tracking-tight">
+        <Link href={rutaInterna("/")} className="flex min-w-0 shrink items-center gap-2 font-extrabold tracking-tight">
           <span className="pn-anillo flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--pn-verde-600)] to-[var(--pn-verde-800)] text-base text-white">
             🏗️
           </span>
@@ -77,19 +78,19 @@ export default function BarraSuperior() {
 
         {/* Navegación principal (escritorio) */}
         <nav className="hidden items-center gap-1 text-sm font-medium sm:flex" aria-label="Principal">
-          <Enlace href="/navegar" ruta={ruta}>Navegar</Enlace>
-          <Enlace href="/buscar" ruta={ruta}>Buscar</Enlace>
-          <Enlace href="/novedades" ruta={ruta}>Novedades</Enlace>
-          <Enlace href="/ajustes" ruta={ruta}>Ajustes</Enlace>
+          <Enlace href={rutaInterna("/navegar")} ruta={ruta}>Navegar</Enlace>
+          <Enlace href={rutaInterna("/buscar")} ruta={ruta}>Buscar</Enlace>
+          <Enlace href={rutaInterna("/novedades")} ruta={ruta}>Novedades</Enlace>
+          <Enlace href={rutaInterna("/ajustes")} ruta={ruta}>Ajustes</Enlace>
         </nav>
 
         {/* Navegación móvil (iconos compactos) + interruptor de tema */}
         <div className="flex min-w-0 shrink items-center gap-0.5">
           <nav className="flex shrink items-center gap-0.5 sm:hidden" aria-label="Principal móvil">
-            <Enlace href="/navegar" ruta={ruta} icono>📂</Enlace>
-            <Enlace href="/buscar" ruta={ruta} icono>🔍</Enlace>
-            <Enlace href="/novedades" ruta={ruta} icono>📰</Enlace>
-            <Enlace href="/ajustes" ruta={ruta} icono>⚙️</Enlace>
+            <Enlace href={rutaInterna("/navegar")} ruta={ruta} icono>📂</Enlace>
+            <Enlace href={rutaInterna("/buscar")} ruta={ruta} icono>🔍</Enlace>
+            <Enlace href={rutaInterna("/novedades")} ruta={ruta} icono>📰</Enlace>
+            <Enlace href={rutaInterna("/ajustes")} ruta={ruta} icono>⚙️</Enlace>
           </nav>
           <button
             onClick={alternarTema}

@@ -1,4 +1,5 @@
 "use client";
+import { rutaInterna } from "../rutas"
 
 /**
  * Búsqueda global de renglones: código exacto/prefijo o texto de la descripción.
@@ -6,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { buscar, type ResultadoBusqueda } from "@/lib/busqueda";
+import { buscar, type ResultadoBusqueda } from "../lib/busqueda";
 
 export function Buscador() {
   const [consulta, setConsulta] = useState("");
@@ -56,7 +57,7 @@ export function Buscador() {
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-extrabold tracking-tight">Buscar renglones</h1>
         <Link
-          href="/navegar"
+          href={rutaInterna("/navegar")}
           className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 text-sm font-medium shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
         >
           📂 Navegar

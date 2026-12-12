@@ -31,7 +31,8 @@
     "@prisma/adapter-pg": "7.10.1",
     "@suite/precons-datos": "workspace:*",
     "@suite/sync": "workspace:*",
-    "@suite/ui": "workspace:*"
+    "@suite/ui": "workspace:*",
+    "@suite/modulo-preconsnav": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.14",

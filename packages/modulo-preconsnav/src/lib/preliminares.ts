@@ -6,6 +6,7 @@
  * por edición del PRECONS —no por tanda de datos—, así que viajan con el
  * build de la app (paquete estático) y NO por la sincronización por diffs.
  */
+import { rutaInterna } from "../rutas"
 
 /** Definición de un concepto del capítulo ("Chapea. - Comprende…"). */
 export interface ConceptoPreliminar {
@@ -47,7 +48,7 @@ let cachePromesa: Promise<PaquetePreliminares> | null = null;
 
 /** Descarga (y memoriza) el paquete de preliminares. */
 export function cargarPreliminares(): Promise<PaquetePreliminares> {
-  cachePromesa ??= fetch("/data/preliminares.json").then((r) => {
+  cachePromesa ??= fetch(rutaInterna("/data/preliminares.json")).then((r) => {
     if (!r.ok) throw new Error(`No se pudo leer los preliminares: HTTP ${r.status}`);
     return r.json() as Promise<PaquetePreliminares>;
   });

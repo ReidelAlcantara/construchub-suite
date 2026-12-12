@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { BasePrecons } from "../src/lib/tipos";
+import type { BasePrecons } from "@suite/modulo-preconsnav";
 
 const base: BasePrecons = JSON.parse(
   readFileSync(join(process.cwd(), "public/data/precons.json"), "utf-8"),

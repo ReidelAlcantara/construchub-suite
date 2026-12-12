@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-// F-C.5: tokens de diseño de la suite (@suite/ui, F-C.3). ANTES de
-// globals.css para que la marca de PreconsNav pise el violeta/cian
-// por defecto (ver el bloque de marca al final de globals.css).
+// F-C.5: tokens de diseño de la suite (@suite/ui, F-C.3) ANTES de los
+// estilos del módulo para que la marca de PreconsNav pise el violeta/
+// cian por defecto (ver el bloque de marca al final del css). F-D.3:
+// globals.css viajó con el módulo a @suite/modulo-preconsnav/estilos.css.
 import "@suite/ui/tokens.css";
-import "./globals.css";
-import { ProveedorBase } from "@/components/proveedor-base";
-import BarraSuperior from "@/components/barra-superior";
-import RegistroSW from "@/components/registro-sw";
-import Sincronizador from "@/components/sincronizador";
-import PuenteTelegram from "@/components/puente-telegram";
-import { VigiaActualizacion } from "@/components/dialogo-actualizacion";
+import "@suite/modulo-preconsnav/estilos.css";
+// F-D.3: el módulo vive en @suite/modulo-preconsnav.
+import { ProveedorBase } from "@suite/modulo-preconsnav";
+import { BarraSuperior } from "@suite/modulo-preconsnav";
+import { RegistroSW } from "@suite/modulo-preconsnav";
+import { Sincronizador } from "@suite/modulo-preconsnav";
+import { PuenteTelegram } from "@suite/modulo-preconsnav";
+import { VigiaActualizacion } from "@suite/modulo-preconsnav";
 
 /** Metadatos de la PWA (nombre, colores, manifest). */
 export const metadata: Metadata = {

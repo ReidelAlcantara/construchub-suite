@@ -5,7 +5,7 @@
  * (cumple el lineamiento de mantener el changelog enlazado desde la aplicación).
  * El contenido llega por props: lo lee el page.tsx en el servidor.
  */
-import { parsearMarkdown, type Segmento } from "@/lib/markdown";
+import { parsearMarkdown, type Segmento } from "../lib/markdown";
 
 export function Novedades({ changelog }: { changelog: string }) {
   const bloques = parsearMarkdown(changelog);

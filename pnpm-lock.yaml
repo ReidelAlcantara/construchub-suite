@@ -556,6 +556,9 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
+      '@suite/modulo-preconsnav':
+        specifier: workspace:*
+        version: link:../../packages/modulo-preconsnav
       '@suite/precons-datos':
         specifier: workspace:*
         version: link:../../packages/precons-datos
@@ -672,6 +675,55 @@ importers:
       typescript-eslint:
         specifier: ^8.46.0
         version: 8.75.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+
+  packages/modulo-preconsnav:
+    dependencies:
+      '@suite/precons-datos':
+        specifier: workspace:*
+        version: link:../precons-datos
+      '@suite/sync':
+        specifier: workspace:*
+        version: link:../sync
+      '@suite/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@tauri-apps/api':
+        specifier: ^2.13.0
+        version: 2.13.0
+      dexie:
+        specifier: ^4.4.7
+        version: 4.4.7
+      dexie-react-hooks:
+        specifier: ^1.1.7
+        version: 1.1.7(@types/react@19.3.3)(dexie@4.4.7)(react@19.3.1)
+      next:
+        specifier: ^16.5.1
+        version: 16.5.1(@babel/core@7.29.17(supports-color@7.2.0))(@playwright/test@1.66.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@suite/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      eslint:
+        specifier: ^9.39.0
+        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+      typescript:
+        specifier: ~5.7
+        version: 5.7.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.6.11)(jiti@2.7.0)(jsdom@26.1.0(supports-color@7.2.0))(lightningcss@1.33.0)(supports-color@7.2.0)
 
   packages/precons-datos:
     devDependencies:

@@ -1,4 +1,5 @@
 "use client";
+import { rutaInterna } from "../rutas"
 
 /**
  * Pantalla de bienvenida con efectos de carga.
@@ -7,7 +8,7 @@
  */
 import Link from "next/link";
 import { useBase } from "./proveedor-base";
-import { contarBase } from "@/lib/db";
+import { contarBase } from "../lib/db";
 import { useEffect, useState } from "react";
 
 interface Conteos {
@@ -94,16 +95,16 @@ export function Bienvenida() {
 
           {/* Acceso principal */}
           <Link
-            href="/navegar"
+            href={rutaInterna("/navegar")}
             className="pn-neon pn-animar pn-animar-4 pn-sombra-alta group mt-8 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[var(--pn-verde-700)] to-[var(--pn-verde-900)] px-10 py-4 text-lg font-bold text-white ring-1 ring-white/20 transition hover:scale-[1.02] hover:shadow-xl active:scale-[0.99]"
           >
             Comenzar a navegar
             <span className="transition-transform group-hover:translate-x-1">→</span>
           </Link>
           <div className="pn-animar pn-animar-4 mt-4 flex gap-4 text-sm text-[var(--pn-texto-suave)]">
-            <Link href="/buscar" className="font-medium underline-offset-4 hover:text-[var(--pn-texto)] hover:underline">Buscar</Link>
-            <Link href="/novedades" className="font-medium underline-offset-4 hover:text-[var(--pn-texto)] hover:underline">Novedades</Link>
-            <Link href="/ajustes" className="font-medium underline-offset-4 hover:text-[var(--pn-texto)] hover:underline">Ajustes</Link>
+            <Link href={rutaInterna("/buscar")} className="font-medium underline-offset-4 hover:text-[var(--pn-texto)] hover:underline">Buscar</Link>
+            <Link href={rutaInterna("/novedades")} className="font-medium underline-offset-4 hover:text-[var(--pn-texto)] hover:underline">Novedades</Link>
+            <Link href={rutaInterna("/ajustes")} className="font-medium underline-offset-4 hover:text-[var(--pn-texto)] hover:underline">Ajustes</Link>
           </div>
         </>
       )}

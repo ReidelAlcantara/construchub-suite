@@ -10,7 +10,7 @@
  * sesión, solo al abrir la hoja por primera vez (nada pesa en el arranque).
  */
 import { useEffect, useState } from "react";
-import { cargarPreliminares, type PaquetePreliminares } from "@/lib/preliminares";
+import { cargarPreliminares, type PaquetePreliminares } from "../lib/preliminares";
 
 export function HojaPreliminares({ codigo, onCerrar }: { codigo: string; onCerrar: () => void }) {
   const [paquete, setPaquete] = useState<PaquetePreliminares | null>(null);

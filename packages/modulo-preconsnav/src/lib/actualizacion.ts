@@ -6,6 +6,7 @@
  * verificada contra la clave pública de tauri.conf.json) con progreso por
  * eventos. La UI es la MISMA en ambos (ADR-001: una sola base de código).
  */
+import { rutaInterna } from "../rutas"
 import { VERSION_APP } from "./version";
 
 /** Una versión nueva disponible, lista para mostrar. */
@@ -73,7 +74,7 @@ export async function comprobarActualizacionApp(): Promise<ActualizacionApp | nu
   }
 
   try {
-    const resp = await fetch("/version.json", { cache: "no-store" });
+    const resp = await fetch(rutaInterna("/version.json"), { cache: "no-store" });
     if (!resp.ok) return null;
     const paquete = (await resp.json()) as { version: string; notas?: string[]; fecha?: string };
     if (compararVersiones(paquete.version, VERSION_APP) > 0) {

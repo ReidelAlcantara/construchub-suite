@@ -16,6 +16,7 @@
  * Disparadores (los registra el componente <Sincronizador/>): apertura de
  * la app con red, evento `online` y chequeo periódico conservador (24 h).
  */
+import { BASE_RUTAS } from "../rutas"
 import {
   verificarYAplicar as cicloCatalogo,
   type PuertoCatalogo,
@@ -44,7 +45,7 @@ declare global {
 const baseApi = (): string =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
     ? "https://preconsnav.vercel.app"
-    : "";
+    : BASE_RUTAS;
 
 /** El puerto Dexie de PreconsNav para el motor de catálogos de @suite/sync. */
 const puertoPreconsnav: PuertoCatalogo = {

@@ -1,4 +1,5 @@
 "use client";
+import { rutaInterna } from "../rutas"
 
 /**
  * Navegador jerárquico de PRECONS III (concepto PRECODI modernizado).
@@ -8,8 +9,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "@/lib/db";
-import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "@/lib/tipos";
+import { db } from "../lib/db";
+import type { Grupo, Renglon, SobreGrupo, SubGrupo } from "../lib/tipos";
 import { HojaPreliminares } from "./preliminares";
 
 export function Navegador() {
@@ -239,7 +240,7 @@ function EncabezadoSeccion({ titulo }: { titulo: string }) {
     <div className="mb-4 flex items-center justify-between">
       <h1 className="text-xl font-extrabold tracking-tight">{titulo}</h1>
       <Link
-        href="/buscar"
+        href={rutaInterna("/buscar")}
         className="rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)] px-3 py-1.5 text-sm font-medium shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
       >
         🔍 Buscar
