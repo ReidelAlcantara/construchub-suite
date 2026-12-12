@@ -42,9 +42,12 @@ import {
   type ResultadoOp,
 } from '@suite/sync'
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? ''
-/** Secreto de servicio para /api/sync/* (F-0.1): horneado por Vite en build. */
-const SYNC_SECRET = import.meta.env.VITE_SYNC_SECRET ?? ''
+// F-D.2 (port a Next): los env VITE_* los inlinea next.config.ts desde
+// las variables del proyecto en el build (mismo nombre en Vercel, mismo
+// valor horneado en el cliente que con Vite — cero cambios de entorno).
+const API_BASE = process.env.VITE_API_BASE ?? ''
+/** Secreto de servicio para /api/sync/* (F-0.1): horneado en build. */
+const SYNC_SECRET = process.env.VITE_SYNC_SECRET ?? ''
 
 /** Máximo de intentos por op; agotados, se purgan de la cola (no cuentan como pendientes). */
 export { MAX_INTENTOS }

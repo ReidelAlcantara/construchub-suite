@@ -28,7 +28,7 @@ N actividades, que representan X CUP”*.
 
 ## Stack
 
-React 19 · TypeScript · Vite 6 · Tailwind CSS 4 · Dexie 4 (IndexedDB) ·
+React 19 · TypeScript · Next.js 16 (App Router, port F-D.2) · Tailwind CSS 4 · Dexie 4 (IndexedDB) ·
 SheetJS · Vercel (serverless) · Neon Postgres · **Prisma 7** con
 `@prisma/adapter-neon` (F-B.6) · Vitest · GitHub Actions.
 
@@ -39,7 +39,7 @@ pnpm install        # instala y genera el cliente Prisma (postinstall)
 pnpm dev            # http://localhost:5173
 pnpm test           # 130 tests (dominio + Excel PRECONS III reales + paridad del sync)
 pnpm typecheck      # prisma generate + tsc
-pnpm build          # prisma generate + tsc -b && vite build
+pnpm build          # prisma generate && next build
 pnpm db:migrate     # prisma migrate dev (migraciones versionadas; el build NO toca la BD)
 ```
 
@@ -50,7 +50,7 @@ pnpm db:migrate     # prisma migrate dev (migraciones versionadas; el build NO t
 | `DATABASE_URL` | Neon PostgreSQL (servidor) | `postgresql://…neon.tech/neondb` |
 | `VITE_API_BASE` | Base de la API para el cliente (vacía = mismo origen) | — |
 | `SYNC_SERVICE_SECRET` | Secreto del servicio `/api/sync/*` (servidor, **F-0.1**) | `openssl rand -hex 32` |
-| `VITE_SYNC_SECRET` | Misma clave, horneada en el cliente en build (Vite) | ídem |
+| `VITE_SYNC_SECRET` | Misma clave, horneada en el cliente en build (next.config env) | ídem |
 
 > **Seguridad (F-0.1):** los endpoints de sincronización rechazan sin la
 > cabecera `x-sync-secret` correcta (401) y quedan inhabilitados (503) si

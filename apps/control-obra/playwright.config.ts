@@ -3,10 +3,10 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * E2E de Control de Obra — F-B.8 (flujo crítico: la importación).
  *
- * App 100 % cliente (Dexie + Vite): no necesita BD externa — el build de
- * producción (`vite build`) se sirve con `vite preview`. El spec crea una
- * obra real por la UI y le importa el fixture de presupuesto de contrato
- * que ya usan los tests unitarios del parser. Puerto 3300 para no chocar.
+ * App 100 % cliente (Dexie + Next.js desde F-D.2): no necesita BD externa
+ * — el build de producción (`next build`) se sirve con `next start`. El
+ * spec crea una obra real por la UI y le importa el fixture de presupuesto
+ * de contrato que ya usan los tests unitarios del parser. Puerto 3300.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -20,7 +20,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "pnpm run build && pnpm exec vite preview --port 3300 --strictPort",
+    command: "pnpm run build && pnpm exec next start -p 3300",
     url: "http://localhost:3300",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

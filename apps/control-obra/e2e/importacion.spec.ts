@@ -7,6 +7,8 @@
  * formulario → importar el presupuesto de contrato (fixture XLSX real,
  * el mismo de los tests del parser) → confirmar → pantalla de éxito.
  * Todo queda en Dexie (IndexedDB) del navegador: la app es offline-first.
+ *
+ * F-D.2: rutas de archivo de Next (antes hash #/obras/…).
  */
 import { test, expect } from '@playwright/test'
 
@@ -19,19 +21,19 @@ test.describe('importación — el flujo crítico de Control de Obra', () => {
     page,
   }) => {
     // --- 1) Registrar la obra (mínimo válido del formulario). ---
-    await page.goto('/#/obras/nueva')
+    await page.goto('/obras/nueva')
     await page.getByPlaceholder('Ej. Hotel Colony').fill('Obra E2E de importación')
     await page.getByPlaceholder('Ej. Mipyme Los Velazquez').fill('Constructor E2E')
     await page.getByPlaceholder('Ej. CT-2026-014').fill('CT-E2E-001')
     await page.getByRole('button', { name: 'Registrar obra' }).click()
 
     // Aterriza en el detalle de la obra recién creada: su id vive en la URL.
-    await page.waitForURL(/#\/obras\/[0-9a-f-]{36}$/)
-    const obraId = page.url().split('/obras/')[1]
+    await page.waitForURL(/\/obras\/[0-9a-f-]{36}$/)
+    const obraId = page.url().split('/obras/')[1].replace(/[?#].*$/, '')
     expect(obraId).toBeTruthy()
 
     // --- 2) Importar el presupuesto de contrato (tipo preseleccionado). ---
-    await page.goto(`/#/obras/${obraId}/importar/contrato`)
+    await page.goto(`/obras/${obraId}/importar/contrato`)
     await page.getByRole('button', { name: 'Continuar →' }).click()
 
     // Zona de arrastre → el input file oculto recibe el fixture.

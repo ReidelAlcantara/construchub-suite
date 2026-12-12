@@ -27,15 +27,10 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
-  // El cliente se consume DIRECTO desde las funciones de Vercel (@vercel/node
-  // transpila archivo por archivo y NO reescribe los especificadores de
-  // importación: con la salida .ts por defecto, el «./internal/class.ts»
-  // generado no resuelve en ESM en runtime). moduleFormat esm +
-  // importFileExtension js emite las FUENTES .ts con especificadores .js:
-  // tsc resuelve .js→.ts en tipo, y el bundle de Vercel emite class.js que
-  // Node 26 resuelve en runtime — sin bundler intermedio.
-  moduleFormat       = "esm"
-  importFileExtension = "js"
+  // F-D.2: con Vite+@vercel/node el cliente exigía moduleFormat esm +
+  // importFileExtension js (ese bundle transpila archivo por archivo y NO
+  // reescribe especificadores). En Next (bundler, patrón PreconsNav) la
+  // salida por defecto resuelve nativo — la referencia probada.
 }
 
 datasource db {

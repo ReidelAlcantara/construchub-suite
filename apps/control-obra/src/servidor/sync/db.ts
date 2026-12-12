@@ -15,7 +15,7 @@
 import { PrismaNeonHttp } from '@prisma/adapter-neon'
 // «.js» explícito: ESM en runtime (el bundle de Vercel emite los archivos
 // relativos sin reescribir el especificador).
-import { PrismaClient } from '../../generated/prisma/client.js'
+import { PrismaClient } from '../../generated/prisma/client'
 
 const globalConPrisma = globalThis as unknown as { prismaControlObra?: PrismaClient }
 

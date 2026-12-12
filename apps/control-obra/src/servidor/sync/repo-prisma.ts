@@ -6,8 +6,8 @@
  * soft-delete, purga física de líneas, límites del pull) es EXACTAMENTE el
  * que fijan las reglas de src/servidor/sync/logica.ts y sus pruebas de paridad.
  */
-import type { PrismaClient } from '../../generated/prisma/client.js'
-import type { CambiosModelo, RepoSync } from './logica.js'
+import type { PrismaClient } from '../../generated/prisma/client'
+import type { CambiosModelo, RepoSync } from './logica'
 
 /* ------------------------------------------------------------------ */
 /* Conversión de payloads camelCase (cliente) → datos Prisma          */
