@@ -9,6 +9,8 @@
 // Rutas públicas permitidas sin cookie:
 //   - /api/auth/login    (obviamente)
 //   - /api/auth/usuarios (listado para la pantalla de acceso)
+//   - /api/auth-plataforma (Better Auth de F-D.1: gestiona SU cookie
+//     propia; sin ella responde 401 propio de Better Auth)
 //   - /api/version       (ping de conectividad + GET público)
 //   - /api/health        (healthcheck)
 //   - /api/cron/*        (se autentican con CRON_SECRET propio)
@@ -22,12 +24,18 @@ import { NextRequest, NextResponse } from 'next/server'
 const RUTAS_PUBLICAS = [
   '/api/auth/login',
   '/api/auth/usuarios',
+  '/api/auth-plataforma',
   '/api/version',
   '/api/health',
   '/api/cron/',
 ]
 
 const COOKIE_SESION = 'construchub_session'
+// F-D.1: la sesión de plataforma (Better Auth) es la otra cookie
+// válida del perímetro — el gate de presencia acepta cualquiera de
+// las dos pilas (producción añade `__Secure-` a la cookie segura);
+// la validez la verifica cada handler.
+const COOKIES_PLATAFORMA = ['__Secure-plataforma.session_token', 'plataforma.session_token']
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -35,7 +43,9 @@ export function middleware(request: NextRequest) {
   const esPublica = RUTAS_PUBLICAS.some((ruta) => pathname.startsWith(ruta))
   if (esPublica) return NextResponse.next()
 
-  const tieneCookie = request.cookies.has(COOKIE_SESION)
+  const tieneCookie =
+    request.cookies.has(COOKIE_SESION) ||
+    COOKIES_PLATAFORMA.some((c) => request.cookies.has(c))
   if (tieneCookie) return NextResponse.next()
 
   return NextResponse.json(

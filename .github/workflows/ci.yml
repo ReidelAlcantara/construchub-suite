@@ -149,6 +149,9 @@ jobs:
       # BD efímera del contenedor de servicio — jamás un secreto real.
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
       JWT_SECRET: valor-de-prueba-para-la-ci-0123456789ABCDEF
+      # F-D.1: pila de plataforma encendida en E2E (dummy ≥32; el spec
+      # del puente Better Auth→legado la ejercita).
+      BETTER_AUTH_SECRET: secreto-plataforma-de-prueba-para-e2e-0123456789
       CLOUDINARY_CLOUD_NAME: ci
       CLOUDINARY_API_KEY: ci
       CLOUDINARY_API_SECRET: ci

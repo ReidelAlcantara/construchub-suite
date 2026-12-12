@@ -31,6 +31,8 @@ export const DURACION_SESION_SEGUNDOS = 60 * 60 * 24 * 7;
 export const REFRESCO_SESION_SEGUNDOS = 60 * 60 * 24;
 /** Contraseña mínima de plataforma (Better Auth exige 8 por defecto). */
 export const PASSWORD_MINIMA = 8;
+/** Ruta base por defecto del handler de Better Auth. */
+export const RUTA_BASE_DEFECTO = "/api/auth";
 
 export interface OpcionesServidorAuth {
   /** Adaptador de datos de Better Auth ya resuelto:
@@ -55,6 +57,11 @@ export interface OpcionesServidorAuth {
   >;
   /** Plugins de Better Auth (F-D.1: twoFactor opcional…). */
   plugins?: BetterAuthOptions["plugins"];
+  /** Ruta base donde vive el handler (`basePath` de Better Auth). Por
+   * defecto `/api/auth`; F-D.1 la publica en `/api/auth-plataforma` para
+   * no colisionar con el login legacy por PIN (`/api/auth/*`) durante
+   * la transición de F-D.3. */
+  rutaBase?: string;
 }
 
 /** Mensaje de la regla de secreto (regla heredada de JWT_SECRET). */
@@ -79,6 +86,9 @@ export function crearServidorAuth(opciones: OpcionesServidorAuth) {
     baseURL: opciones.urlBase,
     trustedOrigins: opciones.origenesDeConfianza,
     plugins: opciones.plugins,
+    // F-D.1: el namespace del handler bajo el que la app lo publica
+    // (la cookie viaja igual; solo cambia el prefijo de los endpoints).
+    basePath: opciones.rutaBase ?? RUTA_BASE_DEFECTO,
     // La credencial de plataforma: correo + contraseña (F-D.1).
     emailAndPassword: {
       enabled: true,

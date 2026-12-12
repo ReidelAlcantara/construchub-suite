@@ -19,10 +19,17 @@
 // nuevo una única vez tras el deploy.
 // ===================================================================
 
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { verificarToken, decodificarToken } from './index'
 import type { SesionUsuario, RolUsuario } from '@/domain/types'
 import { db } from '@/lib/db'
+import {
+  plataformaConfigurada,
+  obtenerPlataforma,
+  resolverPuentePlataforma,
+  revocarSesionesPlataforma,
+  leerCookiePlataforma,
+} from './plataforma'
 
 /** Nombre de la cookie que almacena el JWT. */
 export const SESSION_COOKIE = 'construchub_session'
@@ -101,6 +108,8 @@ async function crearSesionDb(sesion: SesionUsuario, expiresAt: Date): Promise<st
 
 /**
  * Elimina la cookie de sesión y revoca la sesión persistente.
+ * F-D.1: también cierra la sesión de PLATAFORMA (Better Auth) si
+ * existe — el logout es único para ambas pilas.
  */
 export async function cerrarSesion(): Promise<void> {
   const cookieStore = await cookies()
@@ -114,6 +123,21 @@ export async function cerrarSesion(): Promise<void> {
   }
   cookieStore.delete(SESSION_COOKIE)
 
+  // Pila de plataforma (F-D.1): la fila legacy puenteada muere y la
+  // sesión de Better Auth se revoca server-side.
+  if (plataformaConfigurada() && leerCookiePlataforma(cookieStore)) {
+    try {
+      const cabeceras = await headers()
+      const actual = await obtenerPlataforma().api.getSession({ headers: cabeceras })
+      if (actual?.session) {
+        await db.sesion.delete({ where: { id: actual.session.id } }).catch(() => {})
+        await obtenerPlataforma().api.signOut({ headers: cabeceras }).catch(() => {})
+      }
+    } catch {
+      /* sin sesión de plataforma activa no hay nada que cerrar */
+    }
+  }
+
   // Purga oportunista de sesiones caducadas (mantenimiento cero-coste).
   await db.sesion.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {})
 }
@@ -123,8 +147,20 @@ export async function cerrarSesion(): Promise<void> {
  * Devuelve null si no hay sesión, el token es inválido, la sesión
  * fue revocada/expiró, el usuario está desactivado o su rol cambió
  * (en ese caso se devuelve el rol VIGENTE de la BD).
+ *
+ * F-D.1 — PILA DUAL: primero el JWT legacy (PIN+JWT, credencial de
+ * transición); si no hay, la sesión de plataforma (Better Auth,
+ * correo/contraseña) puenteada al legado vía usuarioLegadoId. Ambos
+ * caminos imponen SEC-05 (activo, rol vigente, revocación real).
  */
 export async function obtenerSesionActual(): Promise<SesionUsuario | null> {
+  const sesionJwt = await intentarSesionJwt()
+  if (sesionJwt) return sesionJwt
+  return intentarSesionPlataforma()
+}
+
+/** Rama legacy: el JWT firmado + fila en Sesion (SEC-05 original). */
+async function intentarSesionJwt(): Promise<SesionUsuario | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(SESSION_COOKIE)?.value
   if (!token) return null
@@ -172,6 +208,109 @@ export async function obtenerSesionActual(): Promise<SesionUsuario | null> {
 }
 
 /**
+ * Rama de plataforma (F-D.1): cookie de Better Auth → sesión de
+ * plataforma → puente al Usuario legacy (usuarioLegadoId) con TODAS
+ * las reglas de resolverPuentePlataforma (SEC-05: activo de ambos
+ * lados, rol VIGENTE del legado, expiración).
+ *
+ * El ejercicio contable de la sesión se persiste en la MISMA fila
+ * legacy `Sesion` puenteada: su id es el id de la sesión de
+ * plataforma (así /api/auth/ejercicio renueva la misma fila vía
+ * jtiSesionActual y el cambio de ejercicio funciona igual que en
+ * el camino JWT). La fila se crea perezosamente en la primera
+ * petición con el ejercicio activo, y muere sola con la revocación.
+ */
+async function intentarSesionPlataforma(): Promise<SesionUsuario | null> {
+  if (!plataformaConfigurada()) return null
+
+  const cookieStore = await cookies()
+  if (!leerCookiePlataforma(cookieStore)) return null
+
+  try {
+    const cabeceras = await headers()
+    const actual = await obtenerPlataforma().api.getSession({ headers: cabeceras })
+    if (!actual?.user || !actual.session) return null
+
+    // El vínculo legacy NO viaja en la sesión devuelta (returned:false
+    // — pinHash jamás sale del servidor): el puente lo lee de la BD
+    // por el userId de plataforma. Siempre actual, siempre del servidor.
+    const [usuarioPlataforma, legado, filaEjercicio, ejercicioActivo] = await Promise.all([
+      db.user.findUnique({
+        where: { id: actual.session.userId },
+        select: { activo: true, usuarioLegadoId: true },
+      }),
+      (async () => {
+        const plataforma = await db.user.findUnique({
+          where: { id: actual.session.userId },
+          select: { usuarioLegadoId: true },
+        })
+        if (!plataforma?.usuarioLegadoId) return null
+        return db.usuario.findUnique({
+          where: { id: plataforma.usuarioLegadoId },
+          select: { activo: true, rol: true, nombre: true },
+        })
+      })(),
+      db.sesion.findUnique({
+        where: { id: actual.session.id },
+        select: { ejercicioId: true, expiresAt: true },
+      }),
+      db.ejercicioContable.findFirst({
+        where: { activo: true },
+        orderBy: { anio: 'desc' },
+        select: { id: true, anio: true },
+      }),
+    ])
+
+    // Resolución ÚNICA del puente con TODOS los actores reales (SEC-05:
+    // activo de ambos lados, rol VIGENTE del legado, expiración).
+    const resuelto = resolverPuentePlataforma(
+      {
+        user: {
+          activo: usuarioPlataforma?.activo ?? false,
+          usuarioLegadoId: usuarioPlataforma?.usuarioLegadoId ?? null,
+        },
+        // La expiración que manda es la de la SESIÓN DE PLATAFORMA
+        // (Better Auth la refresa a diario); la fila legacy solo
+        // persiste el ejercicio, no la vigencia.
+        session: { id: actual.session.id, expiresAt: new Date(actual.session.expiresAt) },
+      },
+      legado,
+      filaEjercicio,
+      ejercicioActivo,
+    )
+    if (!resuelto) return null
+
+    // Fila legacy perezosa (id = sesión de plataforma): persiste el
+    // ejercicio a través de las peticiones y muere con la revocación.
+    if (!filaEjercicio) {
+      await db.sesion
+        .create({
+          data: {
+            id: resuelto.jti,
+            token: `plataforma-${actual.session.id}`,
+            usuarioId: resuelto.usuarioId,
+            ejercicioId: resuelto.ejercicioId,
+            expiresAt: new Date(actual.session.expiresAt),
+          },
+        })
+        .catch(() => {
+          /* creada concurrentemente: la fila ya existe, no es error */
+        })
+    }
+
+    return {
+      usuarioId: resuelto.usuarioId,
+      nombre: resuelto.nombre,
+      rol: resuelto.rol as RolUsuario,
+      ejercicioId: resuelto.ejercicioId,
+      ejercicioAnio: resuelto.ejercicioAnio,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
  * Obtiene la sesión actual o lanza un error si no está autenticado.
  * Útil para proteger API routes.
  */
@@ -193,19 +332,41 @@ export function tienePermiso(sesion: SesionUsuario, rolesPermitidos: RolUsuario[
 /**
  * Obtiene el jti de la sesión desde la cookie (para renovarla al
  * cambiar de ejercicio sin crear una segunda sesión válida).
+ * F-D.1: en la rama de plataforma el jti puenteado es el id de la
+ * sesión de plataforma (la fila legacy se crea perezosa en
+ * obtenerSesionActual, que SIEMPRE corre antes en los handlers).
  */
 export async function jtiSesionActual(): Promise<string | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(SESSION_COOKIE)?.value
-  if (!token) return null
-  const payload = decodificarToken<{ jti?: string }>(token)
-  return payload?.jti ?? null
+  if (token) {
+    const payload = decodificarToken<{ jti?: string }>(token)
+    if (payload?.jti) return payload.jti
+  }
+
+  // Sin JWT: si hay sesión de plataforma, el puente ya estableció la
+  // fila legacy con id = sesión de plataforma. Se pide la sesión a
+  // Better Auth (sin cookies legacy la fila aún no existiría, pero
+  // obtenerSesionActual corre antes en todos los flujos reales).
+  if (!plataformaConfigurada()) return null
+  if (!leerCookiePlataforma(cookieStore)) return null
+  try {
+    const cabeceras = await headers()
+    const actual = await obtenerPlataforma().api.getSession({ headers: cabeceras })
+    return actual?.session?.id ?? null
+  } catch {
+    return null
+  }
 }
 
 /**
  * Revoca TODAS las sesiones de un usuario (cambio de rol, baja o
  * reseteo de PIN). Llamado desde /api/usuarios/[id].
+ * F-D.1: también revoca las sesiones de PLATAFORMA del legado — el
+ * mismo SEC-05 en la pila nueva (la cookie muere en la siguiente
+ * petición porque la fila plataforma_session desapareció).
  */
 export async function revocarSesionesUsuario(usuarioId: string): Promise<void> {
   await db.sesion.deleteMany({ where: { usuarioId } }).catch(() => {})
+  await revocarSesionesPlataforma(usuarioId).catch(() => {})
 }

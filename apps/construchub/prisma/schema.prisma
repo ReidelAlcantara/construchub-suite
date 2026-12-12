@@ -1989,3 +1989,122 @@ model NotificacionLeida {
   @@unique([notificacionId, usuarioId])
   @@index([usuarioId])
 }
+
+// ===================================================================
+// FASE D — IDENTIDAD DE PLATAFORMA (F-D.1)
+// ===================================================================
+// Tablas de Better Auth (@suite/auth) para la sesión compartida de la
+// suite. Conviven con las legacy Usuario/Sesion durante la transición
+// PIN+JWT → correo/contraseña (el PIN sigue válido como credencial de
+// transición; el legado se retira cuando el orquestador lo indique).
+//
+// Nombres de campo CANÓNICOS de Better Auth (name/email/emailVerified…)
+// para que el adaptador de Prisma mapee sin configuración de campos;
+// solo se mapea el MODELO (PlataformaUser → user, etc.). Tablas con
+// prefijo plataforma_ para convivir con las legacy en el mismo
+// esquema público hasta la consolidación de F-D.6 (esquema `auth`).
+// ===================================================================
+
+/// Usuario de plataforma: la identidad única de la suite.
+model user {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Campos de plataforma (fijados por @suite/auth y F-D.1).
+  rol              String  @default("USUARIO")
+  activo           Boolean @default(true)
+  /// Vínculo con el Usuario legacy de ConstrucHub (cero si aún no
+  /// migrado). Único: un legado no puede tener dos identidades.
+  usuarioLegadoId String? @unique @map("usuario_legado_id")
+  /// PIN de transición (bcrypt, copiado del legado al migrar): permite
+  /// entrar por la credencial antigua mientras dura la migración.
+  /// Solo servidor — nunca entra por la API (input: false).
+  pinHash         String?
+  /// 2FA (plugin twoFactor de Better Auth — F-D.1 opcional).
+  twoFactorEnabled Boolean @default(false) @map("two_factor_enabled")
+
+  accounts   account[]
+  sessions   session[]
+  twoFactors twoFactor[]
+
+  @@map("plataforma_user")
+}
+
+/// Cuenta de Better Auth (credencial correo+contraseña: providerId
+/// "credential"; la contraseña vive hasheada en `password`).
+model account {
+  id                   String    @id
+  userId               String    @map("user_id")
+  accountId            String    @map("account_id")
+  providerId           String    @map("provider_id")
+  accessToken          String?   @map("access_token")
+  refreshToken         String?   @map("refresh_token")
+  idToken              String?   @map("id_token")
+  accessTokenExpiresAt DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                String?
+  password             String?
+  createdAt            DateTime  @default(now()) @map("created_at")
+  /// Exigida por el validador de better-auth 1.7.30 en runtime.
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("plataforma_account")
+}
+
+/// Sesión de plataforma (7 días, refresco diario — paridad con el JWT).
+model session {
+  id        String   @id
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("plataforma_session")
+}
+
+/// Verificaciones de Better Auth (tokens de correo, etc.).
+model verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("plataforma_verification")
+}
+
+/// Secretos 2FA (TOTP) del plugin twoFactor — F-D.1 opcional.
+model twoFactor {
+  id          String   @id
+  userId      String   @map("user_id")
+  secret      String
+  backupCodes String   @map("backup_codes")
+  verified    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  /// Exigidas por el validador de better-auth 1.7.30 en runtime
+  /// (anti-fuerza-bruta del TOTP).
+  failedVerificationCount Int      @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until")
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("plataforma_two_factor")
+}

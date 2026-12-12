@@ -32,8 +32,12 @@ export default defineConfig({
       DATABASE_URL:
         process.env.DATABASE_URL ??
         "postgresql://postgres@127.0.0.1:5433/construchub_e2e",
-      JWT_SECRET:
-        process.env.JWT_SECRET ?? "secreto-de-prueba-de-la-suite-0123456789ABCDEF",
+      JWT_SECRET: process.env.JWT_SECRET ?? "secreto-de-prueba-de-la-suite-0123456789ABCDEF",
+      // F-D.1: la pila de plataforma encendida también en E2E (el spec
+      // del puente la ejercita); dummy ≥32, jamás un secreto real.
+      BETTER_AUTH_SECRET:
+        process.env.BETTER_AUTH_SECRET ??
+        "secreto-plataforma-de-prueba-para-e2e-0123456789",
       CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME ?? "ci",
       CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY ?? "ci",
       CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET ?? "ci",
