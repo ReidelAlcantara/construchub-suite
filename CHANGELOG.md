@@ -5,6 +5,45 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.19.0] — 2026-12-12
+
+### Añadido — F-C.5: consumo real desde las tres apps (cierre del hito M3)
+
+- **preconsnav consume `@suite/precons-datos` + `@suite/sync`**: tipos
+  re-exportados del paquete; el ciclo diff-pull corre por
+  `verificarYAplicar`/`PuertoCatalogo` (puerto Dexie de la app); la
+  búsqueda es `buscarRenglones` del paquete sobre el índice local (sin
+  validación estricta: lenitud histórica con huérfanos). El validador
+  del paquete queda como regresión de dominio en tests de la app.
+- **control-obra consume `@suite/sync`**: `src/sync/orden.ts` borrado
+  (idéntico del paquete); `engine.ts` reescrito sobre `pushCola`
+  (puerto cola Dexie + transporte con cabecera de servicio F-0.1),
+  `decisionLWW`, `crearEstadoSync` y `iniciarAutoSync` — superficie
+  pública intacta (las 9 vistas no cambiaron imports).
+- **Tokens `@suite/ui` en las tres apps** (solo tokens; componentes
+  quedan): import antes del CSS propio + marca con contraste WCAG
+  ≥4.5:1 calculado en ambos temas — preconsnav verde/dorado,
+  control-obra azul/ámbar, construchub default (el default ES su
+  paleta). Verificado dentro de los bundles compilados.
+- `@suite/auth` no se consume aún: F-D.1 lo cablea (por diseño).
+
+### Corregido — los dist/ de los paquetes son dependencias de BUILD
+
+- El primer push rompió CI-e2e y dos builds de Vercel (`Module not
+  found: '@suite/*'`): nada compilaba los paquetes en un checkout
+  limpio. Postinstall raíz vía **turbo** (installs frescos: CI y
+  clones locales) + **buildCommand de Vercel vía turbo** (su build
+  cache completa installs en ~80 ms sin correr hooks). construchub
+  compila solo los paquetes y conserva su cadena prisma+next build
+  (el postbuild de bun nunca corrió en Vercel y sigue sin correr:
+  `.vercelignore` excluye `scripts/` a propósito).
+- Paridad F-B.8 verificada: e2e de las tres apps en verde con base
+  postgres sembrada (10/10 jobs en CI, tres corridas consecutivas);
+  unitarios 22+130+49; turbo local 28/28; producciones 3× HTTP 200.
+- Documentado: los deployments «CANCELED» de preconsnav en commits
+  que no la afectan son el skip de proyectos no afectados de Vercel
+  (monorepos con Turbo), no fallos.
+
 ## [0.18.0] — 2026-12-12
 
 ### Añadido

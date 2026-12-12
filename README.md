@@ -179,9 +179,25 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
   2FA, orígenes de confianza). 14 tests SIN MOCKS con el adaptador de
   memoria (flujos completos + contrato) e invariante de compilación
   ($Infer propaga `rol`). CI: séptima entrada — 10/10 SUCCESS.
-- **Siguiente:** **F-C.5 Consumo real desde las tres apps (L)** —
-  refactor de imports para consumir los cuatro paquetes; paridad
-  visual y funcional verificada con las pruebas de F-B.8.
+- **F-C.5 cerrada — M3 CERRADO** (`ba57c15` + fixes `eef8854`…`c3f6a2b`).
+  El código duplicado que nació los paquetes se borró de las apps:
+  preconsnav consume @suite/precons-datos (tipos + búsqueda) y
+  @suite/sync (ciclo diff-pull por puerto Dexie); control-obra consume
+  @suite/sync (orden borrado, engine sobre pushCola/decisionLWW/
+  estado/auto con superficie pública intacta); las tres apps adoptan
+  los tokens de @suite/ui con marcas de contraste ≥4.5:1 calculado
+  (verificado dentro de los bundles). Paridad F-B.8: e2e 3/3 en CI con
+  base sembrada (10/10 ×3 corridas), unitarios 22+130+49, turbo 28/28.
+  Lección de despliegue: los dist/ de los paquetes son dependencias de
+  BUILD — postinstall raíz vía turbo (CI/clones) + buildCommand de
+  Vercel vía turbo (su cache salta los hooks de install). @suite/auth
+  espera a F-D.1 por diseño.
+- **Siguiente:** **F-D.1 Better Auth con adaptador Prisma sobre Neon (L)**
+  — instancia de plataforma: tablas usuario/sesión/cuenta en la base
+  consolidada; usuarios de ConstrucHub migran de PIN+JWT a
+  correo/contraseña (PIN de transición vía camposAdicionales); 2FA
+  opcional (plugins); el esqueleto de F-C.4 fue diseñado para esta
+  sesión.
 
 ---
 
