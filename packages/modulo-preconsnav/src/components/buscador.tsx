@@ -107,7 +107,7 @@ export function Buscador() {
             {resultados.map((r) => (
               <li key={r.codigo}>
                 <Link
-                  href={`/renglon?codigo=${r.codigo}`}
+                  href={rutaInterna(`/renglon?codigo=${r.codigo}`)}
                   className="pn-glass pn-entrar group block rounded-2xl p-4 transition hover:-translate-y-0.5 hover:shadow-lg"
                 >
                   <div className="flex items-baseline justify-between gap-3">

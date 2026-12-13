@@ -61,3 +61,26 @@ test('login de plataforma → /panel con el conmutador de la suite', async ({ pa
   await page.getByRole('button', { name: 'Salir' }).click()
   await page.waitForURL('**/ingresar', { timeout: 10_000 })
 })
+
+// ===================================================================
+// Regresiones de producción F-D.5(a) — reportadas por el orquestador
+// ===================================================================
+
+test('la raíz / lleva al acceso, no vuelca en un módulo (regresión)', async ({ page }) => {
+  // Antes: la portada redirigía directo a /precons. Ahora la portada es
+  // el panel y su guard manda sin sesión a /ingresar.
+  await page.goto('/')
+  await page.waitForURL('**/ingresar', { timeout: 10_000 })
+})
+
+test('renglones: «Ver» navega dentro del módulo, no a un 404 (regresión)', async ({ page }) => {
+  // Antes: el enlace era absoluto (/renglon?codigo=…) y en el shell caía
+  // fuera del módulo → 404. Ahora viaja prefijado por la base de montaje.
+  await page.goto('/precons/buscar')
+  await page.getByLabel('Buscar por código o descripción').fill('011111')
+  await page.getByRole('link', { name: /011111/ }).first().click()
+  await page.waitForURL('**/precons/renglon?codigo=011111', { timeout: 10_000 })
+  await expect(page.getByRole('heading', { name: '011111' })).toBeVisible({
+    timeout: 15_000,
+  })
+})
