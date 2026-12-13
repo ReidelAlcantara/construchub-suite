@@ -57,11 +57,20 @@ export function obtenerPlataforma(): InstanciaServidorAuth {
 
 /** Sesión del shell o null (fail-closed sin secreto o sin cookie). */
 export async function sesionActual() {
+  // headers() SIEMPRE, antes de cualquier return temprano: el acceso a
+  // la petición es lo que marca la ruta como DINÁMICA en `next build`.
+  // Si el entorno del build no trae BETTER_AUTH_SECRET (turbo lo retira
+  // del task si no está declarado en turbo.json), el return temprano
+  // dejaba la ruta sin ningún acceso dinámico y el build horneaba el
+  // redirect del guard como página ESTÁTICA — producción servía
+  // /ingresar para siempre aunque la sesión fuera válida (destapado al
+  // sembrar al dueño: /panel 307 con x-nextjs-prerender: 1 mientras
+  // get-session devolvía la sesión en 200).
+  const cabeceras = await headers()
   if (!plataformaConfigurada()) return null
   try {
     // Import ESTÁTICO de next/headers (el dinámico falla en el runtime
     // del App Router — lección de este primer e2e del shell).
-    const cabeceras = await headers()
     const actual = await obtenerPlataforma().api.getSession({ headers: cabeceras })
     if (!actual?.user || !actual.session) return null
     const usuario = actual.user as { activo?: boolean; rol?: string }
