@@ -6,15 +6,15 @@ import { describe, it, expect } from 'vitest'
 import {
   calcularSaldos, detectarCercaDeTecho, estadoActividad, resumirAlertas,
   UMBRAL_AL_LIMITE_PCT, resumirObra,
-} from '@/domain/motor'
+} from '@suite/modulo-controlobra'
 import {
   aoaResumen, aoaSaldos, aoaAlertas, aoaCertificaciones, aoaNormativa,
   nombreArchivo, sanearArchivo, construirWorkbook,
-} from '@/domain/exportar'
+} from '@suite/modulo-controlobra'
 import * as XLSX from 'xlsx'
 import type {
   Certificacion, LineaCertificacion, Obra, Partida, Suplemento,
-} from '@/shared/types'
+} from '@suite/modulo-controlobra'
 
 const mkPartida = (over: Partial<Partida> & Pick<Partida, 'codigo' | 'cantidad' | 'precioUnitario'>): Partida => ({
   id: over.id ?? `p-${over.codigo}-${Math.random().toString(36).slice(2, 8)}`,

@@ -3,7 +3,7 @@
  * novedades pendientes por ver y consistencia del propio CHANGELOG.
  */
 import { describe, it, expect } from 'vitest'
-import { APP_VERSION, CHANGELOG, parseVersion, esVersionMayor, novedadesDesde } from '@/changelog'
+import { APP_VERSION, CHANGELOG, parseVersion, esVersionMayor, novedadesDesde } from '@suite/modulo-controlobra'
 
 describe('comparación semántica de versiones', () => {
   it('parsea "1.2.0" → [1,2,0] y rellena partes faltantes', () => {

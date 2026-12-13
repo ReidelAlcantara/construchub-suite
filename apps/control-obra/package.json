@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.28.0",
   "version": "1.0.0",
-  "description": "Control de obra y certificaciones PRECONS III para el inversionista (Cuba) — offline-first, Next.js 16 (port F-D.2)",
+  "description": "Control de obra y certificaciones PRECONS III para el inversionista (Cuba) — offline-first, Next.js 16. F-D.4: capas finas sobre @suite/modulo-controlobra",
   "type": "module",
   "scripts": {
     "dev": "next dev -p 5173",
@@ -31,6 +31,7 @@
     "@neondatabase/serverless": "^1.2.2",
     "@prisma/adapter-neon": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@suite/modulo-controlobra": "workspace:*",
     "@suite/sync": "workspace:*",
     "@suite/ui": "workspace:*",
     "dexie": "^4.4.7",

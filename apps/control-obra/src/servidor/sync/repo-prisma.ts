@@ -7,7 +7,7 @@
  * que fijan las reglas de src/servidor/sync/logica.ts y sus pruebas de paridad.
  */
 import type { PrismaClient } from '../../generated/prisma/client'
-import type { CambiosModelo, RepoSync } from './logica'
+import type { CambiosModelo, RepoSync } from '@suite/modulo-controlobra/servidor'
 
 /* ------------------------------------------------------------------ */
 /* Conversión de payloads camelCase (cliente) → datos Prisma          */

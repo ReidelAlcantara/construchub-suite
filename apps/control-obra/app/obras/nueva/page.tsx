@@ -3,8 +3,7 @@
 // ===================================================================
 'use client'
 
-import ObraNueva from '@/views/ObraNueva'
-import { useNavegacion } from '@/navegacion'
+import { ObraNueva, useNavegacion } from '@suite/modulo-controlobra'
 
 export default function PaginaObraNueva() {
   const navigate = useNavegacion()

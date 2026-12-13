@@ -1,18 +1,17 @@
 // ===================================================================
-// LAYOUT RAÍZ — Control de Obra en Next.js 16 (F-D.2)
+// LAYOUT RAÍZ — Control de Obra en Next.js 16 (F-D.4: capa fina)
 // ===================================================================
-// Port de index.html + src/main.tsx (Vite): fuentes, PWA (manifest +
-// service worker) y el arranque del auto-sync. Las vistas no cambian;
-// el andamiaje sí. Orden de CSS idéntico al de F-C.5: los tokens de
-// @suite/ui ANTES de index.css para que la marca azul constructiva/ámbar
-// pise el violeta/cian por defecto (cascada).
+// F-D.2 portó index.html+main.tsx a este layout; F-D.4 deja la app en
+// CAPAS FINAS: las vistas y el andamiaje viven en @suite/modulo-
+// controlobra (el mismo código, ahora montable); la app aporta rutas,
+// API, Prisma y los assets PWA. El módulo compila SU pasada de Tailwind
+// (estilos.css es entrada autónoma); la app compila la de sus archivos.
 // ===================================================================
 import type { Metadata, Viewport } from 'next'
 import '@suite/ui/tokens.css'
 import '@/index.css'
-import RegistroSW from '@/andamiaje/RegistroSW'
-import { VigiaAutoSync } from '@/andamiaje/VigiaAutoSync'
-import { NovedadesGlobal } from '@/andamiaje/NovedadesGlobal'
+import '@suite/modulo-controlobra/estilos.css'
+import { NovedadesGlobal, RegistroSW, VigiaAutoSync } from '@suite/modulo-controlobra'
 
 export const metadata: Metadata = {
   title: 'Control de Obra · Inversionista',
