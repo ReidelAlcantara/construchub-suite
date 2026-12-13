@@ -34,7 +34,7 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - `AGENTS.md` — directrices de trabajo y convenciones
 - `CHANGELOG.md` — historial de versiones del monorepo
 
-## Estado (2026-12-11)
+## Estado (2026-12-13)
 
 - **F-0.1 cerrada:** PR n.º 1 de control-obra-cuba fusionado (`ab22d30`), variables de
   sync configuradas en Vercel y endpoints verificados desde internet (401 sin
@@ -196,7 +196,8 @@ Una plataforma Next.js 16 con conmutador de módulos, sesión Better Auth, una s
 - **F-D.2 cerrada:** Control de Obra corre en **Next.js 16** (App Router): 9 vistas intactas, router propio → rutas de archivo, `/api/sync` como route handlers con el contrato de red intacto.
 - **F-D.3 cerrada:** `@suite/modulo-preconsnav` (módulo montable) + **apps/plataforma**, el shell de la suite, DESPLEGADO en producción (`construchub-plataforma.vercel.app`): PreconsNav montado bajo `/precons` con su base real, `/ingresar` + `/panel` con el conmutador de los tres módulos.
 - **F-D.6 cerrada:** la suite vive en **un solo proyecto Neon** («construchub suite db», un esquema por módulo: `construchub`/`precons`/`controlobra`/`auth`) con un puente de 56 vistas actualizables en `public` — las 4 apps sirven desde ella sin cambios de código, volcados frescos con conteos 56/56 y ventana de corte sin pérdida; **el login del shell está encendido** (Better Auth lee la identidad compartida) y el port Next de Control de Obra quedó en producción por primera vez (fix del framework del proyecto Vercel). Restricción hasta F-D.5: ninguna migración nueva de construchub por `migrate deploy` contra la consolidada (el DDL sin calificar chocaría con las vistas de `public`).
-- **F-D.4/F-D.5/F-D.7 en transición:** conmutador activo con los tres módulos (CO y CH abren sus despliegues hasta sus montajes reales), base ya consolidada; cutover de dominios (redirects) tras M4. **Siguiente:** montaje real de Control de Obra en el shell (F-D.4).
+- **F-D.4 CERRADA (sesión 22, PR #2):** Control de Obra **montado en el shell bajo sesión de plataforma** — `@suite/modulo-controlobra` (paquete montable con el núcleo LWW del servidor en `./servidor`), la app raíz en capas finas con sus URLs históricas, `/obra` con guard de sesión y su API de sync con autorización pila dual (sesión o secreto). Dos **fixes de producción** en la misma sesión: el **404 de `/precons`** reportado por el orquestador (catch-all requerido → opcional + e2e del índice) y la **regresión de estilos de F-D.3** (las utilidades Tailwind de los módulos no se generaban en ningún huésped desde la extracción; fix `@source` verificado contra el CSS desplegado de ambos dominios).
+- **F-D.5/F-D.7 preparadas:** ConstrucHub relevado (1 SPA + 103 rutas API + 152 componentes MVVM) con diseño de montaje en 3 sesiones (@@schema → paquete montable → `/gestion` + cron); redirects de F-D.7 listos para activar tras M4. **Siguiente:** F-D.5 (a) adopción de `@@schema` con ensayo local.
 
 
 ---
