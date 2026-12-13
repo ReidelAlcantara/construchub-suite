@@ -1,15 +1,26 @@
 // ===================================================================
 // Configuración de Prisma para ConstrucHub
 // Proveedor: PostgreSQL (Neon) — despliegue objetivo: Vercel + Neon
+//
+// F-D.5(a) — ESQUEMAS CONSOLIDADOS (F-D.6): el dominio vive en el
+// esquema "construchub" y la identidad de plataforma (Better Auth,
+// tablas plataforma_*) en "auth". El cliente consulta las TABLAS
+// FÍSICAS de su esquema (ya no las vistas puente de public); las
+// migraciones nuevas vuelven a poder viajar por `migrate deploy`
+// contra la base consolidada. La migración 20261213120000 reubica lo
+// creado por el histórico en bases nuevas (E2E/desarrollo) y es un
+// no-op contra la consolidada (ensayo local, patrón F-D.6).
 // ===================================================================
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["multiSchema"]
 }
 
 datasource db {
   provider = "postgresql"
+  schemas  = ["construchub", "auth"]
   // La URL de conexión ya NO vive en el schema (Prisma 7): se configura en
   // prisma.config.ts (datasource.url, variable DATABASE_URL) para el CLI y en
   // src/lib/db.ts (adapter) para el runtime de las API routes.
@@ -26,6 +37,7 @@ enum RolUsuario {
   DUEÑO
   ADMINISTRADOR
   USUARIO
+  @@schema("construchub")
 }
 
 model Usuario {
@@ -79,6 +91,7 @@ model Usuario {
 
   @@index([rol])
   @@index([activo])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -122,6 +135,7 @@ model EjercicioContable {
   anotacionesLibroObra    AnotacionLibroObra[]
 
   @@index([activo])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -189,6 +203,7 @@ model Obra {
   @@index([ejercicioId])
   @@index([cadenaHotelera])
   @@index([instalacionHotelera])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -211,6 +226,7 @@ enum PeriodoFoto {
   SEMANAL
   MENSUAL
   DETALLADO
+  @@schema("construchub")
 }
 
 model FotoObra {
@@ -248,6 +264,7 @@ model FotoObra {
   @@index([periodo, ejercicioId])
   @@index([fecha])
   @@index([ultimaEdicionUsuarioId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -278,6 +295,7 @@ model FotoObra {
 enum ResponsabilidadHabitacion {
   CADENA_HOTELERA
   ENTIDAD_INVERSIONISTA
+  @@schema("construchub")
 }
 
 model HabitacionFueraOrden {
@@ -302,6 +320,7 @@ model HabitacionFueraOrden {
   @@index([obraId])
   @@index([obraId, recuperadaEn])
   @@index([responsable, recuperadaEn])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -434,6 +453,7 @@ model ObjetoObra {
   importacionesCronograma ImportacionCronograma[]
   // v1.31.0: líneas base congeladas (historial; la vigente es la última)
   lineasBase              LineaBaseCronograma[]
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -464,6 +484,7 @@ enum TipoRelacionActividad {
   INICIO_INICIO // SS: la sucesora empieza N días tras el INICIO de la predecesora
   FIN_FIN // FF: la sucesora termina N días tras el FIN de la predecesora
   COMIENZO_FIN // SF: la sucesora termina N días tras el INICIO de la predecesora
+  @@schema("construchub")
 }
 
 /** De dónde vino una importación masiva de actividades. */
@@ -471,6 +492,7 @@ enum OrigenImportacionCronograma {
   EXCEL
   IMAGEN
   MANUAL
+  @@schema("construchub")
 }
 
 model ActividadCronograma {
@@ -535,6 +557,7 @@ model ActividadCronograma {
   @@index([fechaFin])
   @@index([ejercicioId, deletedAt])
   @@index([ultimaEdicionUsuarioId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -562,6 +585,7 @@ model DependenciaActividad {
   @@unique([predecesoraId, sucesoraId])
   @@index([predecesoraId])
   @@index([sucesoraId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -592,6 +616,7 @@ model ImportacionCronograma {
   @@index([objetoObraId])
   @@index([ejercicioId])
   @@index([createdAt])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -637,6 +662,7 @@ model LineaBaseCronograma {
 
   @@index([objetoObraId])
   @@index([objetoObraId, createdAt])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -667,6 +693,7 @@ enum EspecialidadCartaLimite {
   GAS
   URBANISMO
   ESPECIAL             // Cualquier otra especialidad no listada
+  @@schema("construchub")
 }
 
 model CartaLimite {
@@ -698,6 +725,7 @@ model CartaLimite {
   @@index([objetoObraId])
   @@index([ejercicioId])
   @@index([especialidad])
+  @@schema("construchub")
 }
 
 model CartaLimiteItem {
@@ -718,6 +746,7 @@ model CartaLimiteItem {
 
   @@index([cartaLimiteId])
   @@index([codigo])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -767,6 +796,7 @@ model AreaEjecucion {
   @@index([objetoObraId])
   @@index([padreId])
   @@index([ejercicioId])
+  @@schema("construchub")
 }
 
 model AreaCantidad {
@@ -797,6 +827,7 @@ model AreaCantidad {
   @@index([areaId])
   @@index([tipoTrabajo])
   @@index([especialidad])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -874,6 +905,7 @@ model InformeEjecucionInversion {
   @@index([usuarioId])
   @@index([objetoObraId, fecha])
   @@index([ejercicioId, usuarioId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -886,6 +918,7 @@ enum TipoMovimiento {
   GASTO
   ASIGNACION
   AJUSTE
+  @@schema("construchub")
 }
 
 model Movimiento {
@@ -912,6 +945,7 @@ model Movimiento {
   @@index([objetoObraId])
   @@index([usuarioId, ejercicioId])
   @@index([ejercicioId, tipo])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -935,6 +969,7 @@ model IntentoLogin {
 
   @@index([usuarioId, createdAt])
   @@index([ip, createdAt])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -957,6 +992,7 @@ model Sesion {
 
   @@index([usuarioId])
   @@index([expiresAt])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -987,6 +1023,7 @@ enum TipoConfiguracion {
   SERVICIO
   FACTOR_CERTIFICACION
   ACTIVIDAD_EJECUCION
+  @@schema("construchub")
 }
 
 model ConfiguracionItem {
@@ -1036,6 +1073,7 @@ model ConfiguracionItem {
   @@index([tipo])
   @@index([ejercicioId])
   @@index([activo])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1057,12 +1095,14 @@ enum EstadoDocumento {
   EMITIDO
   APROBADO
   ANULADO
+  @@schema("construchub")
 }
 
 // Enum: tipo de archivo adjunto.
 enum TipoAdjunto {
   PDF
   IMAGEN
+  @@schema("construchub")
 }
 
 // Enum: a qué tipo de documento pertenece un adjunto.
@@ -1073,6 +1113,7 @@ enum RefAdjunto {
   PRESUPUESTO_OBRA
   CERTIFICACION_OBRA
   FACTURA_SERVICIO
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1099,6 +1140,7 @@ model AdjuntoDocumento {
   @@index([refTipo, refId])
   @@index([usuarioId])
   @@index([createdAt])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1167,6 +1209,7 @@ model ValeSalida {
   @@index([estado, ejercicioId])
   @@index([asociadoAOferta, ejercicioId])
   @@index([ultimaEdicionUsuarioId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1189,6 +1232,7 @@ model MaterialVale {
 
   @@index([valeId])
   @@index([codigo])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1241,6 +1285,7 @@ model OfertaComercial {
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
   @@index([asociadoAFactura, ejercicioId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1288,6 +1333,7 @@ model FacturaComercial {
   @@index([obraId])
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1320,6 +1366,7 @@ model InventarioItem {
   @@index([ejercicioId])
   @@index([referencia])
   @@index([descripcion])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1383,6 +1430,7 @@ model PresupuestoObra {
   @@index([obraId])
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1405,6 +1453,7 @@ enum TipoModeloPrecons3 {
   SUPLEMENTO_2
   SUPLEMENTO_3
   SUPLEMENTO_4
+  @@schema("construchub")
 }
 
 model ModeloPrecons3 {
@@ -1454,6 +1503,7 @@ model ModeloPrecons3 {
   @@unique([objetoObraId, tipo])
   @@index([ejercicioId])
   @@index([objetoObraId])
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1542,6 +1592,7 @@ model CertificacionObra {
   @@index([fecha, ejercicioId])
   @@index([pagada, ejercicioId])
   @@index([fechaPago, ejercicioId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1559,6 +1610,7 @@ enum CategoriaFacturaServicio {
   EPROB
   MATERIALES_CONSTRUCCION
   ESCAMBRAY
+  @@schema("construchub")
 }
 
 // -------------------------------------------------------------------
@@ -1592,6 +1644,7 @@ model FacturaServicio {
   @@index([ejercicioId])
   @@index([fecha])
   @@index([estado, ejercicioId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1609,6 +1662,7 @@ enum EstadoExpediente {
   ABIERTO
   EN_REVISION
   CERRADO
+  @@schema("construchub")
 }
 
 /** Resultado de un documento evaluativo (dictámenes, actas de revisión). */
@@ -1616,6 +1670,7 @@ enum ResultadoDocumento {
   N_A
   APROBATORIO
   NEGATIVO
+  @@schema("construchub")
 }
 
 enum TipoDocumentoExpediente {
@@ -1645,6 +1700,7 @@ enum TipoDocumentoExpediente {
   ACTA_REVISION_CERTIFICACION    // Acta de revisión de certificación (aprobatoria/negativa)
   ACTA_TERMINACION_OBRA          // Acta de terminación emitida por el constructor
   ACTA_ENTREGA_EXPLOTADOR        // Acta de terminación y entrega del inversionista al explotador
+  @@schema("construchub")
 }
 
 /** Estado de una solicitud de oferta a un constructor (licitación). */
@@ -1652,12 +1708,14 @@ enum EstadoOferta {
   EN_EVALUACION // Presentada, pendiente de decisión del inversionista
   ACEPTADA      // La seleccionada (solo puede haber UNA por expediente)
   NEGATIVA      // No seleccionada por el inversionista
+  @@schema("construchub")
 }
 
 /** Rol de la entidad que designa un representante para la obra. */
 enum RolRepresentante {
   INVERSIONISTA // Representante del inversionista (atención y control)
   CONSTRUCTOR   // Representante del constructor (atención y control)
+  @@schema("construchub")
 }
 
 model ExpedienteObra {
@@ -1715,6 +1773,7 @@ model ExpedienteObra {
   anotacionesLibroObra    AnotacionLibroObra[]
 
   @@index([estado])
+  @@schema("construchub")
 }
 
 model DocumentoExpediente {
@@ -1753,6 +1812,7 @@ model DocumentoExpediente {
   @@index([tipo, expedienteId])
   @@index([ejercicioId])
   @@index([refCertificacionId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1800,6 +1860,7 @@ model SolicitudOferta {
   @@index([expedienteId])
   @@index([ejercicioId])
   @@index([estado, expedienteId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1842,6 +1903,7 @@ model RepresentanteDesignado {
   @@index([expedienteId])
   @@index([ejercicioId])
   @@index([rol, expedienteId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1880,6 +1942,7 @@ model AnotacionLibroObra {
   @@unique([expedienteId, folio])
   @@index([expedienteId])
   @@index([ejercicioId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1905,6 +1968,7 @@ model BloqueoObra {
   @@unique([obraId]) // Solo un bloqueo por obra
   @@index([obraId])
   @@index([fechaExpiracion])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1919,6 +1983,7 @@ model AppVersion {
   version   String   @unique
   deployAt  DateTime @default(now())
   commit    String?
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1944,6 +2009,7 @@ enum TipoNotificacion {
   CRONOGRAMA_ATRASO // Cronograma de actividades: ruta crítica atrasada o pronóstico fuera del plazo (v1.34.0)
   SISTEMA           // Notificación del sistema (actualización, etc.)
   INFO              // Información general
+  @@schema("construchub")
 }
 
 model Notificacion {
@@ -1967,6 +2033,7 @@ model Notificacion {
   @@index([ejercicioId])
   @@index([tipo])
   @@index([createdAt])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -1988,6 +2055,7 @@ model NotificacionLeida {
 
   @@unique([notificacionId, usuarioId])
   @@index([usuarioId])
+  @@schema("construchub")
 }
 
 // ===================================================================
@@ -2033,6 +2101,7 @@ model user {
   twoFactors twoFactor[]
 
   @@map("plataforma_user")
+  @@schema("auth")
 }
 
 /// Cuenta de Better Auth (credencial correo+contraseña: providerId
@@ -2058,6 +2127,7 @@ model account {
   @@unique([providerId, accountId])
   @@index([userId])
   @@map("plataforma_account")
+  @@schema("auth")
 }
 
 /// Sesión de plataforma (7 días, refresco diario — paridad con el JWT).
@@ -2075,6 +2145,7 @@ model session {
 
   @@index([userId])
   @@map("plataforma_session")
+  @@schema("auth")
 }
 
 /// Verificaciones de Better Auth (tokens de correo, etc.).
@@ -2088,6 +2159,7 @@ model verification {
 
   @@index([identifier])
   @@map("plataforma_verification")
+  @@schema("auth")
 }
 
 /// Secretos 2FA (TOTP) del plugin twoFactor — F-D.1 opcional.
@@ -2107,4 +2179,5 @@ model twoFactor {
 
   @@index([userId])
   @@map("plataforma_two_factor")
+  @@schema("auth")
 }

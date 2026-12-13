@@ -5,8 +5,17 @@
  * esta build. Escritorio: comandos Rust del plugin updater (firma minisign
  * verificada contra la clave pública de tauri.conf.json) con progreso por
  * eventos. La UI es la MISMA en ambos (ADR-001: una sola base de código).
+ *
+ * F-D.5(a) — bugs de producción: el canal de versiones (version.json +
+ * service worker) pertenece SOLO al despliegue que posee la app (base
+ * vacía, apps/preconsnav en su dominio). Cuando el módulo va montado
+ * en un huésped (BASE_RUTAS, p. ej. /precons del shell) NO hay canal
+ * propio: las "actualizaciones del módulo" llegan con cada deploy del
+ * huésped. Antes el vigía consultaba el version.json del standalone
+ * (0.11.0) contra la versión del PAQUETE (0.1.0) y el diálogo reaparecía
+ * tras cada recarga: bucle infinito reportado en producción.
  */
-import { rutaInterna } from "../rutas"
+import { BASE_RUTAS, rutaInterna } from "../rutas"
 import { VERSION_APP } from "./version";
 
 /** Una versión nueva disponible, lista para mostrar. */
@@ -50,6 +59,10 @@ const DEMO: ActualizacionApp = {
  * comprobar: sin red se devuelve null y la app sigue igual).
  */
 export async function comprobarActualizacionApp(): Promise<ActualizacionApp | null> {
+  // Montado en un huésped (BASE_RUTAS): sin canal propio de versiones —
+  // el huésped se despliega entero y su recarga ya sirve el build nuevo.
+  if (BASE_RUTAS) return null;
+
   // Demo del diseño del diálogo (documentada en la biblia Sección 12)
   if (new URLSearchParams(window.location.search).has("probar-actualizacion")) return DEMO;
 

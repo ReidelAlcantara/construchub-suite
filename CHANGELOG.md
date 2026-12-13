@@ -5,6 +5,18 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.23.0] — 2026-12-13 · Fase D (continuación): F-D.5(a) @@schema con ensayo local + tres fixes de producción
+
+### F-D.5(a) — Adopción de @@schema (EJECUTADA con ensayo local, producción intacta)
+- **Añadido:** `@@schema("construchub")` en los 38 modelos de negocio y los 19 enums de apps/construchub y `@@schema("auth")` en los 5 de identidad (`plataforma_*`) — el cliente pasa de las vistas puente de `public` a las **tablas físicas** de los esquemas que dejó la consolidación de F-D.6 (`previewFeatures=["multiSchema"]`, cero cambios en el código de la app). Migración puente `20261213120000_esquemas_consolidados`: reubica el replay histórico (sin calificar) a su esquema definitivo en bases NUEVAS (E2E/CI) y es un **no-op verificado** contra la consolidada (guards por existencia: en `public` solo hay vistas, que no viven en `pg_tables`); retira además un índice no único redundante sobre `usuario_legado_id` — deriva preexistente de F-D.1 destapada por el chequeo de deriva.
+- **Añadido:** `apps/construchub/scripts/verificar-prisma.ts` — humo del cliente real contra cualquier `DATABASE_URL` (lecturas con enum, crear→leer→borrar en negocio e identidad); lo usa el ensayo y queda para las sesiones F-D.5(b)/(c).
+- **Ensayo local (patrón F-D.6, clúster PG 18 propio):** (A) forma consolidada — deploy aplica la nueva como no-op, conteos de 43 tablas idénticos, cliente leyendo/escribiendo tablas físicas; (B) base nueva — colocación exacta 38/5/19 y seed+humo; (C) una migración efímera calificada viaja por `migrate deploy` a `construchub.AppVersion`; (D) `migrate diff` schema↔migraciones: **No difference detected**. E2E reales en sandbox: construchub 8/8, plataforma 9/9, preconsnav 2/2.
+
+### Corregido (producción, reportado por el orquestador)
+- **Bucle del diálogo de actualización en `/precons`:** el shell servía el `version.json` del despliegue standalone (0.11.0) contra la versión del PAQUETE horneada (0.1.0) — el «Actualizar ahora» solo recarga y el diálogo reaparecía a los 2,5 s, una y otra vez. Fix: el canal de versiones (version.json + SW) vive SOLO en el despliegue dueño (base vacía); montado en un huésped (`BASE_RUTAS`) el vigía calla y el SW no se registra. `VERSION_APP` pasa a `NEXT_PUBLIC_APP_VERSION` inyectado por cada huésped desde su package.json (el standalone también tenía el desajuste latente). Fuera el `version.json` copiado al `public/precons/` del shell.
+- **404 en la ficha de renglón (`/renglon?codigo=…`):** los enlaces «Ver» del buscador y del navegador eran absolutos (herencia de la época en que la app era todo el sitio) y en el shell caían fuera del módulo. Fix: `rutaInterna()` en ambos + regresión e2e (buscar 011111 → ficha en `/precons/renglon`).
+- **La raíz `/` vuelca en `/precons`:** diseño de F-D.3 cuando el login no existía. Ahora la portada es el panel (`/` → `/panel`, y su guard manda sin sesión a `/ingresar`) + regresión e2e.
+
 ## [0.22.0] — 2026-12-13 · Fase D (continuación): F-D.4 — Control de Obra bajo sesión de plataforma + dos fixes de producción
 
 ### F-D.4 — Montaje de Control de Obra en el shell (CERRADA y verificada en producción)
