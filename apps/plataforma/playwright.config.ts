@@ -24,6 +24,10 @@ export default defineConfig({
         process.env.DATABASE_URL ?? "postgresql://postgres@127.0.0.1:5433/plataforma_e2e",
       BETTER_AUTH_SECRET:
         process.env.BETTER_AUTH_SECRET ?? "secreto-plataforma-de-prueba-para-e2e-0123456789",
+      // F-D.4: la corrida hace varios sign-in y colisiona con el 429
+      // del limitador de Better Auth (hallazgo del e2e del módulo /obra);
+      // solo el servidor de E2E — producción conserva el límite.
+      E2E_AUTH_RATE_LIMIT_OFF: "1",
     },
   },
 });

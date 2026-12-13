@@ -1,11 +1,12 @@
 // ===================================================================
-// RUTA: /panel — el conmutador de módulos (F-D.3)
+// RUTA: /panel — el conmutador de módulos (F-D.3 · F-D.4)
 // ===================================================================
 // Bajo la sesión de plataforma: las tarjetas de los módulos de la
 // suite. PreconsNav montado en ESTE despliegue (/precons, público);
-// Control de Obra y ConstrucHub se abren en sus despliegues durante
-// la transición (F-D.4/F-D.5 los montan aquí) — la identidad ya es
-// la misma (F-D.1).
+// Control de Obra MONTADO bajo sesión en /obra (F-D.4, con su API de
+// sync autorizada por la misma sesión); ConstrucHub abre su despliegue
+// durante la transición (F-D.5 lo monta) — la identidad ya es la misma
+// (F-D.1).
 // ===================================================================
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
@@ -17,7 +18,6 @@ export const metadata: Metadata = { title: 'Panel' }
 
 /** Despliegues actuales de los módulos durante la transición. */
 const DESPLIEGUES = {
-  controlObra: process.env.NEXT_PUBLIC_URL_CONTROL_OBRA ?? 'https://control-obra-cuba.vercel.app',
   construchub: process.env.NEXT_PUBLIC_URL_CONSTRUCHUB ?? 'https://construc-hub-nine.vercel.app',
 }
 
@@ -50,14 +50,14 @@ export default async function PaginaPanel() {
           <p className="mt-2 text-xs font-medium text-[var(--ui-marca)]">Abrir →</p>
         </Link>
 
-        <a href={DESPLIEGUES.controlObra} className="tarjeta-modulo block" target="_blank" rel="noreferrer">
+        <Link href="/obra" className="tarjeta-modulo block">
           <h3 className="font-semibold">Control de Obra</h3>
           <p className="mt-1 text-xs opacity-70">
-            Control de obra y certificaciones del inversionista. Su montaje
-            en el shell llega con F-D.4; hoy abre su despliegue actual.
+            Control de obra y certificaciones del inversionista — montado
+            en el shell bajo sesión de plataforma (F-D.4).
           </p>
           <p className="mt-2 text-xs font-medium text-[var(--ui-marca)]">Abrir →</p>
-        </a>
+        </Link>
 
         <a href={DESPLIEGUES.construchub} className="tarjeta-modulo block" target="_blank" rel="noreferrer">
           <h3 className="font-semibold">ConstrucHub</h3>
