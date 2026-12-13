@@ -62,6 +62,12 @@ jobs:
             tasks: lint typecheck test build
           - app: "@suite/modulo-preconsnav"
             tasks: lint typecheck build
+          # F-D.4: el módulo de Control de Obra (vistas+andamiaje+dominio
+          # y el núcleo puro del servidor vía subpath ./servidor). Sus
+          # pruebas viven en la app que lo hospeda (el mismo criterio
+          # que F-C.5 aplicó a los tests de dominio).
+          - app: "@suite/modulo-controlobra"
+            tasks: lint typecheck build
           - app: "@suite/precons-datos"
             tasks: lint typecheck test build
           - app: "@suite/sync"
