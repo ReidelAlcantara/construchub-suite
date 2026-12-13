@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
-  "description": "Shell unificado de la suite (F-D.3): sesión de plataforma (Better Auth, la identidad de F-D.1) y conmutador de módulos. Primer módulo montado: PreconsNav (público) bajo /precons.",
+  "description": "Shell unificado de la suite (F-D.3): sesión de plataforma (Better Auth, la identidad de F-D.1) y conmutador de módulos. PreconsNav montado bajo /precons (público); Control de Obra montado bajo /obra con sesión de plataforma (F-D.4).",
   "scripts": {
     "dev": "next dev -p 3400",
     "build": "prisma generate && next build",
@@ -24,6 +24,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@suite/auth": "workspace:*",
+    "@suite/modulo-controlobra": "workspace:*",
     "@suite/modulo-preconsnav": "workspace:*",
     "@suite/ui": "workspace:*",
     "better-auth": "^1.7.30",

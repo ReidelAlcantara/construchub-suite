@@ -1,0 +1,49 @@
+{
+  "name": "@suite/modulo-controlobra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Módulo Control de Obra (F-D.4): las 9 vistas del inversionista, su andamiaje y las librerías de dominio como paquete montable — servible en la raíz (apps/control-obra) o bajo /obra en el shell (apps/plataforma, sesión de plataforma). La API de sync, el esquema Prisma y los assets PWA viven en la app que hospeda cada despliegue; el núcleo puro del servidor viaja en el subpath './servidor'.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./servidor": {
+      "types": "./dist/servidor/index.d.ts",
+      "import": "./dist/servidor/index.js"
+    },
+    "./estilos.css": "./src/estilos.css"
+  },
+  "files": [
+    "dist",
+    "src/estilos.css"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json && cp src/estilos.css dist/estilos.css"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "next": "^16.5.1"
+  },
+  "dependencies": {
+    "@suite/sync": "workspace:*",
+    "@suite/ui": "workspace:*",
+    "dexie": "^4.4.7",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@suite/config": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.0",
+    "typescript": "~5.7"
+  },
+  "prettier": "@suite/config/prettier"
+}

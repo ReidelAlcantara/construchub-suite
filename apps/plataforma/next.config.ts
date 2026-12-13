@@ -10,9 +10,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   env: {
-    // Base de montaje del módulo PreconsNav (rutaInterna del paquete):
-    // todos los enlaces internos y los fetch de datos bajo /precons.
+    // Bases de montaje de los módulos (rutaInterna de cada paquete):
+    // todos los enlaces internos y los fetch se prefijan por aquí.
     NEXT_PUBLIC_PRECONS_BASE: '/precons',
+    NEXT_PUBLIC_OBRA_BASE: '/obra',
   },
   async rewrites() {
     const apiPrecons = process.env.PRECONS_API_URL ?? "https://preconsnav.vercel.app"

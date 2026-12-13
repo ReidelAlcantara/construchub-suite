@@ -62,6 +62,14 @@ export interface OpcionesServidorAuth {
    * no colisionar con el login legacy por PIN (`/api/auth/*`) durante
    * la transición de F-D.3. */
   rutaBase?: string;
+  /** Límitador de peticiones de Better Auth (protección de fuerza
+   * bruta). Por defecto SE DEJA EL DE LA LIBRERÍA (global + el más
+   * estrecho de sign-in/email: ~3 intentos por ventana por IP).
+   * `false` lo APAGA — solo para servidores de prueba (E2E de
+   * Playwright, que hace varios sign-in por corrida y colisiona con
+   * el 429; hallazgo de F-D.4 en el primer e2e del módulo montado).
+   * Producción NUNCA lo apaga. */
+  limitador?: false | { window?: number; max?: number };
 }
 
 /** Mensaje de la regla de secreto (regla heredada de JWT_SECRET). */
@@ -89,6 +97,18 @@ export function crearServidorAuth(opciones: OpcionesServidorAuth) {
     // F-D.1: el namespace del handler bajo el que la app lo publica
     // (la cookie viaja igual; solo cambia el prefijo de los endpoints).
     basePath: opciones.rutaBase ?? RUTA_BASE_DEFECTO,
+    // F-D.4: el límitador de la librería por defecto (producción);
+    // `false` solo para servidores de E2E (ver OpcionesServidorAuth).
+    rateLimit:
+      opciones.limitador === false
+        ? { enabled: false }
+        : opciones.limitador
+          ? {
+              enabled: true,
+              ...(opciones.limitador.window ? { window: opciones.limitador.window } : {}),
+              ...(opciones.limitador.max ? { max: opciones.limitador.max } : {}),
+            }
+          : undefined,
     // La credencial de plataforma: correo + contraseña (F-D.1).
     emailAndPassword: {
       enabled: true,

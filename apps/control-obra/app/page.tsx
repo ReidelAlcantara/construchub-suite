@@ -1,15 +1,15 @@
 // ===================================================================
 // RUTA: / — arranque con splash (2 s) → lista de obras
 // ===================================================================
-// Port del comportamiento del App de Vite: primera carga muestra el
-// splash ~2 s y pasa a #/obras; los enlaces profundos directos no
-// pasaban por splash y aquí tampoco (van a su ruta de archivo).
+// Port del comportamiento del App de Vite (F-D.2); F-D.4 consume la
+// vista desde el paquete montable. Los enlaces profundos directos no
+// pasan por el splash — van a su ruta de archivo.
 // ===================================================================
 'use client'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Splash from '@/views/Splash'
+import { Splash, rutaInterna } from '@suite/modulo-controlobra'
 
 export default function Arranque() {
   const router = useRouter()
@@ -21,7 +21,7 @@ export default function Arranque() {
   }, [])
 
   useEffect(() => {
-    if (listo) router.push('/obras')
+    if (listo) router.push(rutaInterna('/obras'))
   }, [listo, router])
 
   return <Splash onDone={() => {}} />

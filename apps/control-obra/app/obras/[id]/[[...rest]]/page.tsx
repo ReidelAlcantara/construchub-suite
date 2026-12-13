@@ -1,8 +1,9 @@
 // ===================================================================
 // RUTA: /obras/[id]/[[...rest]] — detalle, importar y reporte
 // ===================================================================
-// El corazón del port del router propio (F-D.2): parseHash vivía en
-// src/router.ts (hash) y aquí es el mapa de rutas de archivo:
+// El corazón del port del router propio (F-D.2): el mapa de rutas de
+// archivo. F-D.4 consume las vistas desde el paquete montable — las
+// URLs históricas quedaron intactas.
 //
 //   /obras/{id}                      → ObraDetalle (pestaña resumen)
 //   /obras/{id}/partidas|suplementos|certificaciones|estadisticas|
@@ -10,17 +11,18 @@
 //   /obras/{id}/importar/{tipo}      → Importar (contrato|suplemento|
 //                                      certificacion|normativa)
 //   /obras/{id}/importar             → Importar (sin tipo: la vista
-//                                      preselecciona contrato, igual
-//                                      que en el router propio)
-//   /obras/{id}/reporte               → Hoja de resumen imprimible
+//                                      preselecciona contrato)
+//   /obras/{id}/reporte               → Hoja resumen imprimible
 // ===================================================================
 'use client'
 
 import { useParams } from 'next/navigation'
-import ObraDetalle from '@/views/ObraDetalle'
-import Importar from '@/views/Importar'
-import ReporteImprimible from '@/views/ReporteImprimible'
-import { useNavegacion } from '@/navegacion'
+import {
+  Importar,
+  ObraDetalle,
+  ReporteImprimible,
+  useNavegacion,
+} from '@suite/modulo-controlobra'
 
 type Pestaña = 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'estadisticas' | 'normativa'
 

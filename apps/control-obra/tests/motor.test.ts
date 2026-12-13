@@ -3,8 +3,8 @@
  * Escenario simulado basado en la estructura real del contrato Hotel Colony.
  */
 import { describe, it, expect } from 'vitest'
-import { calcularSaldos, analizarCertificacion, resumirObra, agruparPartidas, compararNormativa } from '@/domain/motor'
-import type { Partida, LineaCertificacion, Obra, Suplemento, Certificacion, ConceptoNormativo } from '@/shared/types'
+import { calcularSaldos, analizarCertificacion, resumirObra, agruparPartidas, compararNormativa } from '@suite/modulo-controlobra'
+import type { Partida, LineaCertificacion, Obra, Suplemento, Certificacion, ConceptoNormativo } from '@suite/modulo-controlobra'
 
 const mkPartida = (over: Partial<Partida> & Pick<Partida, 'codigo' | 'cantidad' | 'precioUnitario'>): Partida => ({
   id: over.id ?? `p-${over.codigo}-${Math.random().toString(36).slice(2, 8)}`,

@@ -3,8 +3,7 @@
 // ===================================================================
 'use client'
 
-import Configuracion from '@/views/Configuracion'
-import { useNavegacion } from '@/navegacion'
+import { Configuracion, useNavegacion } from '@suite/modulo-controlobra'
 
 export default function PaginaConfiguracion() {
   const navigate = useNavegacion()

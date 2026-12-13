@@ -20,7 +20,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --pass-with-no-tests",
     "build": "tsc -p tsconfig.build.json && cp src/estilos.css dist/estilos.css"
   },
   "peerDependencies": {

@@ -47,6 +47,10 @@ export function obtenerPlataforma(): InstanciaServidorAuth {
     },
     plugins: [twoFactor()],
     rutaBase: '/api/auth',
+    // F-D.4: el servidor de E2E (Playwright) hace varios sign-in por
+    // corrida y colisiona con el 429 del límitador de Better Auth —
+    // apagado SOLO bajo esa marca; producción conserva el límite.
+    limitador: process.env.E2E_AUTH_RATE_LIMIT_OFF === '1' ? false : undefined,
   })
   return instancia
 }
