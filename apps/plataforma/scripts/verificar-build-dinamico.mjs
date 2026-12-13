@@ -10,9 +10,10 @@
 // 1, x-vercel-cache: HIT), aunque la sesión fuera válida.
 //
 // El fix: headers() SIEMPRE antes del return temprano. Esta verificación
-// clava el contrato: un build SIN secreto no puede dejar prerenderizada
-// ninguna ruta con guard. Se corre tras `next build` con
-// BETTER_AUTH_SECRET vacío (ver package.json → verificar:build-dinamico).
+// clava el contrato EN CADA BUILD (script build → next build → esto,
+// ver package.json): con o sin secreto, ninguna ruta con guard puede
+// quedar prerenderizada. Si vuelve a pasar, el build falla — en local,
+// en CI y en Vercel, sin depender de un paso suelto del workflow.
 // ===================================================================
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -36,14 +37,6 @@ function htmlEstaticos(dir) {
   return hallados
 }
 
-if (process.env.BETTER_AUTH_SECRET && process.env.BETTER_AUTH_SECRET.length > 0) {
-  console.error(
-    'Esta verificación debe correr con BETTER_AUTH_SECRET VACÍO ' +
-      '(es exactamente el escenario que horneaba el redirect).',
-  )
-  process.exit(1)
-}
-
 const base = join(process.cwd(), '.next', 'server', 'app')
 let fallo = false
 for (const ruta of RUTAS_GUARD) {
@@ -65,4 +58,4 @@ if (fallo) {
   )
   process.exit(1)
 }
-console.log('\nOK: ninguna ruta con guard quedó estática en un build sin secreto.')
+console.log('\nOK: ninguna ruta con guard quedó prerenderizada.')
