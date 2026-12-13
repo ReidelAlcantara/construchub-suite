@@ -2,17 +2,29 @@
 // E2E del shell — F-D.3: sesión de plataforma + módulo montado
 // ===================================================================
 // Contra el build de producción y la BD efímera de E2E:
-//   1. El módulo PreconsNav montado en /precons carga su base local
+//   1. El índice /precons responde 200 con la bienvenida (no 404:
+//      el catch-all requerido dejaba el índice muerto — regresión).
+//   2. El módulo PreconsNav montado en /precons carga su base local
 //      (precons.json) y navega la jerarquía REAL.
-//   2. Contraseña incorrecta → mensaje humano, sin sesión.
-//   3. Login correcto (correo+contraseña, la identidad de F-D.1) →
+//   3. Contraseña incorrecta → mensaje humano, sin sesión.
+//   4. Login correcto (correo+contraseña, la identidad de F-D.1) →
 //      /panel con el conmutador y los TRES módulos de la suite.
-//   4. Sign-out → /ingresar de nuevo (la sesión murió).
+//   5. Sign-out → /ingresar de nuevo (la sesión murió).
 // ===================================================================
 import { test, expect } from '@playwright/test'
 
 const CORREO = 'panel@construchub.cu'
 const CONTRASENA = 'ClaveE2E-2026-panel'
+
+test('el índice /precons responde 200 con la bienvenida (no 404)', async ({ page }) => {
+  // Regresión real: el catch-all requerido [...paginas] no matcheaba
+  // la URL sin segmentos y el índice del módulo quedaba en 404 — la
+  // raíz (/) redirige aquí para visitantes sin sesión.
+  const respuesta = await page.goto('/precons')
+  expect(respuesta?.status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'PreconsNav', exact: true })).toBeVisible()
+  await expect(page.getByText('This page could not be found.')).toHaveCount(0)
+})
 
 test('el módulo PreconsNav montado (/precons) carga su base y navega', async ({ page }) => {
   await page.goto('/precons/navegar')
