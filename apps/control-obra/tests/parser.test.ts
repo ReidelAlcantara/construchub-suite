@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parsePresupuesto, esCodigoRC, esCodigoSuministro, similarity, parseNormativa, esTablaNormativa } from '@/importador/parser'
+import { parsePresupuesto, esCodigoRC, esCodigoSuministro, similarity, parseNormativa, esTablaNormativa } from '@suite/modulo-controlobra'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const fixture = (name: string) => readFileSync(resolve(__dirname, 'fixtures', name))
@@ -252,7 +252,7 @@ describe('parser — Tabla normativa (hoja resumen del constructor)', () => {
 /* v1.3.0: código de suministro de 10 dígitos + detección de tipo      */
 /* ------------------------------------------------------------------ */
 
-import { normalizarCodigoSuministro, detectarTipoDocumento } from '@/importador/parser'
+import { normalizarCodigoSuministro, detectarTipoDocumento } from '@suite/modulo-controlobra'
 
 describe('normalización del código de suministro (10 dígitos PRECONS)', () => {
   it('rellena con ceros a la izquierda los códigos numéricos cortos', () => {

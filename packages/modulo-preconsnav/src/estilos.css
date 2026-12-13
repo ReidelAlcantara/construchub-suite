@@ -6,6 +6,13 @@
    ═══════════════════════════════════════════════════════════════════ */
 @import "tailwindcss";
 
+/* F-D.4 (regresión de F-D.3 cazada en producción): la detección
+   automática de fuentes NO ve packages/* desde el huésped — sin
+   este @source, las utilidades de los componentes del módulo no
+   se generaban y las vistas salían sin disposición (preconsnav
+   standalone y /precons del shell, ambos en producción). */
+@source "../src";
+
 /* ── Tokens de diseño (variables CSS) ── */
 :root {
   /* Paleta base */
