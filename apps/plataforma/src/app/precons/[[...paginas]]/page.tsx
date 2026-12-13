@@ -1,10 +1,13 @@
 // ===================================================================
-// RUTA: /precons/[...paginas] — las páginas del módulo (F-D.3)
+// RUTA: /precons/[[...paginas]] — las páginas del módulo (F-D.3)
 // ===================================================================
 // El mapa de rutas del módulo montado: las MISMAS páginas que
 // apps/preconsnav sirve en su raíz, aquí bajo /precons (NEXT_PUBLIC_
 // PRECONS_BASE prefija los enlaces internos via rutaInterna).
-// El índice del módulo (/precons) también cae aquí (paginas vacías).
+// El índice del módulo (/precons) también cae aquí: por eso el
+// catch-all es OPCIONAL ([[...]]) — el requerido [...] no matchea
+// la URL sin segmentos y el índice quedaba en 404 (hallazgo real
+// en producción; el e2e del índice lo impide desde aquí).
 // ===================================================================
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
