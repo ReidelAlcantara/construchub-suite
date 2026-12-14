@@ -5,8 +5,8 @@
 // (por defecto usa tool-results/cronograma-prueba.png si existe).
 // ===================================================================
 import { createWorker } from 'tesseract.js'
-import { mejorarTextoOCR } from '../src/domain/importacion-inteligente'
-import { parsearFilasTexto } from '../src/domain/cronograma-actividades'
+import { mejorarTextoOCR } from '@suite/modulo-construchub/domain/importacion-inteligente'
+import { parsearFilasTexto } from '@suite/modulo-construchub/domain/cronograma-actividades'
 
 const RUTA = process.argv[2] ?? '/home/z/my-project/ConstrucHub/tool-results/cronograma-prueba.png'
 

@@ -9,7 +9,7 @@ import type {
   FacturaServicioConRelaciones,
   CategoriaFacturaServicio,
   EstadoDocumento,
-} from '@/domain/types'
+} from '@suite/modulo-construchub/domain/types'
 
 function mapFactura(p: {
   id: string

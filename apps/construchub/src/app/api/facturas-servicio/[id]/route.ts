@@ -11,7 +11,7 @@ import {
   validarPertenenciaAdjunto,
   requerirEjercicioAbierto,
 } from '@/infrastructure/auth/authorization'
-import type { CategoriaFacturaServicio, EstadoDocumento } from '@/domain/types'
+import type { CategoriaFacturaServicio, EstadoDocumento } from '@suite/modulo-construchub/domain/types'
 
 export async function PATCH(
   request: NextRequest,

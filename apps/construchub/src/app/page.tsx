@@ -21,14 +21,14 @@
 export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
-import { useAuthViewModel } from '@/presentation/viewmodels/auth.viewmodel'
-import { Hero } from '@/presentation/components/landing/hero'
-import { ModulosSection } from '@/presentation/components/landing/modulos'
-import { DiferencialesSection } from '@/presentation/components/landing/diferenciales'
-import { Footer } from '@/presentation/components/landing/footer'
-import { LoginDialog } from '@/presentation/components/auth/login-dialog'
-import { DashboardShell } from '@/presentation/components/dashboard/dashboard-shell'
-import { SplashScreen } from '@/presentation/components/splash/splash-screen'
+import { useAuthViewModel } from '@suite/modulo-construchub/presentation/viewmodels/auth.viewmodel'
+import { Hero } from '@suite/modulo-construchub/presentation/components/landing/hero'
+import { ModulosSection } from '@suite/modulo-construchub/presentation/components/landing/modulos'
+import { DiferencialesSection } from '@suite/modulo-construchub/presentation/components/landing/diferenciales'
+import { Footer } from '@suite/modulo-construchub/presentation/components/landing/footer'
+import { LoginDialog } from '@suite/modulo-construchub/presentation/components/auth/login-dialog'
+import { DashboardShell } from '@suite/modulo-construchub/presentation/components/dashboard/dashboard-shell'
+import { SplashScreen } from '@suite/modulo-construchub/presentation/components/splash/splash-screen'
 
 export default function Home() {
   const { sesion, cargando, cargarSesion } = useAuthViewModel()

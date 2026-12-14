@@ -35,7 +35,7 @@ import {
   validarPertenenciaHijo,
   validarPertenenciaAdjunto,
 } from '@/infrastructure/auth/authorization'
-import type { SesionUsuario, RolUsuario } from '@/domain/types'
+import type { SesionUsuario, RolUsuario } from '@suite/modulo-construchub/domain/types'
 
 const sesion = (over: Partial<SesionUsuario> = {}): SesionUsuario => ({
   usuarioId: 'u-1',

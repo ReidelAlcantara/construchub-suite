@@ -21,7 +21,7 @@ import { db } from '@/lib/db'
 import {
   calcularValoresFinancieros,
   sumarSuplementos,
-} from '@/domain/finanzas'
+} from '@suite/modulo-construchub/domain/finanzas'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 
 export async function GET(request: NextRequest) {

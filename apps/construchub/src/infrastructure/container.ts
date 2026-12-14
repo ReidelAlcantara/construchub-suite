@@ -31,7 +31,7 @@ import {
   CrearConfiguracionUseCase,
   ActualizarConfiguracionUseCase,
   EliminarConfiguracionUseCase,
-} from '@/domain/usecases'
+} from '@suite/modulo-construchub/domain/usecases'
 import {
   usuarioRepository,
   ejercicioRepository,

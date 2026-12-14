@@ -16,7 +16,7 @@ import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   calcularValoresFinancieros,
   sumarSuplementos,
-} from '@/domain/finanzas'
+} from '@suite/modulo-construchub/domain/finanzas'
 
 export async function GET(_request: NextRequest) {
   try {

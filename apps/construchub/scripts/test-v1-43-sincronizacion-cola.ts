@@ -12,7 +12,7 @@
 //      transitorios (se reintentan). No toca BD ni React.
 // ===================================================================
 import { crearObraSchema, actualizarObraSchema } from '../src/lib/validation-schemas'
-import { clasificarFalloSync } from '../src/lib/offline-store'
+import { clasificarFalloSync } from '@suite/modulo-construchub/lib/offline-store'
 
 let fallos = 0
 let casos = 0

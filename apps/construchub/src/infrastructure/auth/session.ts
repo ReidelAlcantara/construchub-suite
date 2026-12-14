@@ -21,7 +21,7 @@
 
 import { cookies, headers } from 'next/headers'
 import { verificarToken, decodificarToken } from './index'
-import type { SesionUsuario, RolUsuario } from '@/domain/types'
+import type { SesionUsuario, RolUsuario } from '@suite/modulo-construchub/domain/types'
 import { db } from '@/lib/db'
 import {
   plataformaConfigurada,

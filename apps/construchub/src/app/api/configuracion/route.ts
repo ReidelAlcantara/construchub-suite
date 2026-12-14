@@ -15,7 +15,7 @@ import {
 } from '@/infrastructure/container'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
-import type { TipoConfiguracion } from '@/domain/types'
+import type { TipoConfiguracion } from '@suite/modulo-construchub/domain/types'
 
 const TIPOS_VALIDOS: TipoConfiguracion[] = [
   'CONSTRUCTOR',

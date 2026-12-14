@@ -13,7 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actividadCronogramaRepository, parsearFechaISO } from '@/data/repositories/actividades-cronograma'
-import { calcularExtensionPlazo, validarActividadEnPlazo } from '@/domain/cronograma-actividades'
+import { calcularExtensionPlazo, validarActividadEnPlazo } from '@suite/modulo-construchub/domain/cronograma-actividades'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,

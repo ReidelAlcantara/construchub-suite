@@ -21,7 +21,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticarUsuarioUseCase, listarEjerciciosUseCase } from '@/infrastructure/container'
 import { establecerSesion } from '@/infrastructure/auth/session'
 import { db } from '@/lib/db'
-import type { SesionUsuario } from '@/domain/types'
+import type { SesionUsuario } from '@suite/modulo-construchub/domain/types'
 
 // --- Parámetros del rate-limiting ---
 const VENTANA_MS = 15 * 60 * 1000 // ventana de 15 minutos

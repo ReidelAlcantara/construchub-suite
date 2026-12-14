@@ -28,7 +28,7 @@
 
 import { db } from '@/lib/db'
 import { objetoObraRepository } from '@/data/repositories'
-import type { ObjetoObra } from '@/domain/types'
+import type { ObjetoObra } from '@suite/modulo-construchub/domain/types'
 
 export interface ResultadoContinuidad {
   /** Objeto original ya marcado (continuidad, pasoAEjercicioAnio, pasadoEn). */

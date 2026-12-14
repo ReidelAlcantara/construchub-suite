@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { facturaServicioRepository } from '@/data/repositories/facturas-servicio'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
-import type { CategoriaFacturaServicio } from '@/domain/types'
+import type { CategoriaFacturaServicio } from '@suite/modulo-construchub/domain/types'
 
 const CATEGORIAS_VALIDAS: CategoriaFacturaServicio[] = [
   'ALIMENTACION',

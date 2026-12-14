@@ -13,7 +13,7 @@ import {
 } from '@/infrastructure/container'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { usuarioRepository } from '@/data/repositories'
-import type { RolUsuario } from '@/domain/types'
+import type { RolUsuario } from '@suite/modulo-construchub/domain/types'
 
 export async function GET() {
   try {

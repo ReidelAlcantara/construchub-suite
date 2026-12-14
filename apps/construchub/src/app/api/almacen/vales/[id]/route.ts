@@ -11,7 +11,7 @@ import {
   requerirEjercicioAbierto,
   validarPertenenciaEjercicio,
 } from '@/infrastructure/auth/authorization'
-import type { EstadoDocumento } from '@/domain/types'
+import type { EstadoDocumento } from '@suite/modulo-construchub/domain/types'
 
 export async function GET(
   _request: NextRequest,

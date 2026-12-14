@@ -14,13 +14,13 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import { hoyNegocio, normalizarParosTecnicos, type ParoTecnico } from '@/domain/cronograma'
+import { hoyNegocio, normalizarParosTecnicos, type ParoTecnico } from '@suite/modulo-construchub/domain/cronograma'
 import {
   RELACION_DESDE_PRISMA,
   RELACION_HACIA_PRISMA,
   type EntradaLineaBase,
   type TipoRelacion,
-} from '@/domain/cronograma-actividades'
+} from '@suite/modulo-construchub/domain/cronograma-actividades'
 import type { TipoRelacionActividad as RelacionPrisma } from '@/generated/prisma/client'
 
 // -------------------------------------------------------------------

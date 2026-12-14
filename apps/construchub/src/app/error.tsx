@@ -17,7 +17,7 @@
 
 import { useEffect } from 'react'
 import { AlertTriangle, RotateCcw, RefreshCw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@suite/modulo-construchub/components/ui/button'
 
 export default function PantallaError({
   error,

@@ -29,8 +29,8 @@ import {
   consolidarCronogramas,
   type ConsolidadoCronograma,
   type ResumenCronogramaObjeto,
-} from '@/domain/cronograma-actividades'
-import { expandirParos, normalizarModalidad } from '@/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma-actividades'
+import { expandirParos, normalizarModalidad } from '@suite/modulo-construchub/domain/cronograma'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
 

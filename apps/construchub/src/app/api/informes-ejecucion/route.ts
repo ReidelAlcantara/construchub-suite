@@ -35,7 +35,7 @@ import {
   normalizarModalidad,
   pluralDiasHabiles,
   type ModalidadDiasPlazo,
-} from '@/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma'
 import { logger } from '@/lib/logger'
 
 /** Situación del cronograma en una línea, según el estado calculado. */

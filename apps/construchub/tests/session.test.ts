@@ -25,7 +25,7 @@ vi.mock('@/lib/db', () => ({ db: dbMock }))
 
 import { obtenerSesionActual, tienePermiso, SESSION_COOKIE } from '@/infrastructure/auth/session'
 import { generarToken } from '@/infrastructure/auth'
-import type { SesionUsuario, RolUsuario } from '@/domain/types'
+import type { SesionUsuario, RolUsuario } from '@suite/modulo-construchub/domain/types'
 
 const payload = {
   usuarioId: 'u-1',

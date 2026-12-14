@@ -15,7 +15,7 @@
 //   4. Secuencia de estampado: apertura → mutación (el sello siempre
 //      es "el último que tocó").
 // ===================================================================
-import { formatTiempoRelativo, formatFechaHoraLocal } from '../src/lib/format'
+import { formatTiempoRelativo, formatFechaHoraLocal } from '@suite/modulo-construchub/lib/format'
 
 let fallos = 0
 function verificar(esperado: unknown, obtenido: unknown, caso: string) {

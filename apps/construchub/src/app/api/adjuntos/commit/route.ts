@@ -18,7 +18,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adjuntoDocumentoRepository, type AdjuntoDocumentoItem } from '@/data/repositories/adjuntos'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
-import type { RefAdjunto, TipoAdjunto } from '@/domain/types'
+import type { RefAdjunto, TipoAdjunto } from '@suite/modulo-construchub/domain/types'
 
 const REF_VALIDOS: RefAdjunto[] = [
   'VALE_SALIDA',

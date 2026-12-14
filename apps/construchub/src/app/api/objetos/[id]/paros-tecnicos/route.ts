@@ -18,7 +18,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { actividadCronogramaRepository } from '@/data/repositories/actividades-cronograma'
-import { normalizarParosTecnicos, type ParoTecnico } from '@/domain/cronograma'
+import { normalizarParosTecnicos, type ParoTecnico } from '@suite/modulo-construchub/domain/cronograma'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import {
   validarPertenenciaEjercicio,
