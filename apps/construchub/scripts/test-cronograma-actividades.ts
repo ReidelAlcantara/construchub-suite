@@ -35,7 +35,7 @@ import {
   type EntradaLineaBase,
   type InfoAtrasoActividad,
   type InfoLineaBase,
-} from '../src/domain/cronograma-actividades'
+} from '@suite/modulo-construchub/domain/cronograma-actividades'
 import {
   expandirParos,
   diasParoEnRango,
@@ -44,7 +44,7 @@ import {
   contarDiasHabiles,
   calcularFechaFinDesdeDuracion,
   calcularEstadoCronograma,
-} from '../src/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma'
 
 const MODALIDAD = 'calendario' as const // pruebas deterministas
 

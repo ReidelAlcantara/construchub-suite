@@ -22,7 +22,7 @@ import type {
   HabitacionFueraOrden,
   HabitacionFueraOrdenConUsuario,
   ResponsabilidadHabitacion,
-} from '@/domain/types'
+} from '@suite/modulo-construchub/domain/types'
 
 function mapHabitacion(p: {
   id: string

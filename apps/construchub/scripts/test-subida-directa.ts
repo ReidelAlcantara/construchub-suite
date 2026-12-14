@@ -11,7 +11,7 @@ import {
   TAMANIO_MAX_SUBIDA,
   MIME_PERMITIDOS_SUBIDA,
   validarArchivoParaSubida,
-} from '../src/lib/subida-directa'
+} from '@suite/modulo-construchub/lib/subida-directa'
 
 let fallos = 0
 function ok(cond: boolean, mensaje: string) {

@@ -4,7 +4,7 @@ import {
   diasDuracionPlazo,
   estadisticasCronograma,
   contarDiasHabiles,
-} from '../src/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma'
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 const d = (s: string) => new Date(`${s}T00:00:00Z`)

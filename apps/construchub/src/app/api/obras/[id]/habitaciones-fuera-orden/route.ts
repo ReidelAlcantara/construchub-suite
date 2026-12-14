@@ -21,7 +21,7 @@ import {
 import { obraRepository } from '@/data/repositories'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
-import type { ResponsabilidadHabitacion } from '@/domain/types'
+import type { ResponsabilidadHabitacion } from '@suite/modulo-construchub/domain/types'
 
 const RESPONSABLES_VALIDOS: ResponsabilidadHabitacion[] = [
   'CADENA_HOTELERA',

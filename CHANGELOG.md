@@ -5,6 +5,17 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.24.0] — 2026-12-14 · Fase D (continuación): F-D.5(b) — @suite/modulo-construchub + fix del /panel estático
+
+### F-D.5(b) — Extracción del paquete montable (CERRADA)
+- **Añadido:** `@suite/modulo-construchub` — la presentación completa de la app de gestión (145 archivos: componentes de negocio de los 14 módulos, 22 viewmodels react-query, contexts, proveedores), las 48 primitivas UI shadcn/Radix, el dominio puro, las 7 libs de cliente (api-fetch, formato, export-excel, offline-store, subida-directa, miniaturas, utils) y el contrato DTO (`./tipos/*`) como paquete montable con subpaths por capa. `apps/construchub` queda en capas finas (103 rutas API + Prisma `@@schema` + infraestructura + middleware), URLs históricas intactas.
+- **Cambiado:** 102 llamadas `fetch`/`apiFetch` a `/api/*` de la presentación prefijadas por `rutaInterna(NEXT_PUBLIC_GESTION_BASE)` (misma mecánica de F-D.3/F-D.4; en la app raíz la base es vacía — comportamiento idéntico); el interceptor de sesión compara sus endpoints excluidos contra la ruta CON base para seguir funcionando montado. Entrada Tailwind v4 autónoma `./estilos.css` con el sistema de diseño completo + `@source` (lección F-D.3/F-D.4); la app compila su propia pasada mínima.
+- **Cambiado:** los DTO de `areas-ejecucion` y `cartas-limites` migran del código de repos de servidor al paquete — la dependencia queda app→paquete, nunca al revés. `tesseract.js` pasa a dependencia del paquete (OCR de la presentación). La deuda de lint heredada viaja en warning documentado (mismo criterio que la app y que F-D.4).
+- **Verificación:** paquete lint 0 errores/typecheck/build ✓; app lint 0 errores/typecheck/tests **72/72**/build **48/48 páginas**; matriz turbo completa (los 4 fallos paralelos fueron OOM del sandbox, re-verificados en serie); humo `next start` con la portada renderizando componentes del paquete y el CSS servido con TODAS las utilidades y tokens del módulo.
+
+### Corregido (producción)
+- **`/panel` servido como página estática tras el login (destapado al sembrar al dueño, PR #4 `dce08bf`):** el login creaba sesión válida pero producción mandaba a `/ingresar` para siempre (`x-nextjs-prerender`). Causa doble: turbo retiraba `BETTER_AUTH_SECRET` del task build y sin secreto `sesionActual()` retornaba ANTES de tocar `headers()` — el guard se horneaba estático. Fix: envs declaradas en `turbo.json`, `headers()` siempre primero, regresión `verificar:build-dinamico` encadenada al build y corrida en CI sin secreto. La corrida inicial falló por un 403 transitorio del apt de Microsoft en el runner (infra); re-run 14/14 y mergeado.
+
 ## [0.23.0] — 2026-12-13 · Fase D (continuación): F-D.5(a) @@schema con ensayo local + tres fixes de producción
 
 ### F-D.5(a) — Adopción de @@schema (EJECUTADA con ensayo local, producción intacta)

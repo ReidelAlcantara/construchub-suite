@@ -24,7 +24,7 @@ import type {
   FacturaComercialConRelaciones,
   EstadoDocumento,
   InventarioItem,
-} from '@/domain/types'
+} from '@suite/modulo-construchub/domain/types'
 
 // -------------------------------------------------------------------
 // Mapeadores

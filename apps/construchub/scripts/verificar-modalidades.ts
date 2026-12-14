@@ -9,7 +9,7 @@ import {
   normalizarModalidad,
   progresoCronograma,
   siguienteDiaHabil,
-} from '../src/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma'
 
 const D = (s: string) => new Date(s) // interpreta como UTC medianoche con "2026-01-05T00:00:00Z"
 

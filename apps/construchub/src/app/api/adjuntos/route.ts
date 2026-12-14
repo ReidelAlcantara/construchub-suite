@@ -20,7 +20,7 @@ import { subirArchivoCloudinary } from '@/lib/cloudinary'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { db } from '@/lib/db'
-import type { RefAdjunto, TipoAdjunto } from '@/domain/types'
+import type { RefAdjunto, TipoAdjunto } from '@suite/modulo-construchub/domain/types'
 
 const REF_VALIDOS: RefAdjunto[] = [
   'VALE_SALIDA',

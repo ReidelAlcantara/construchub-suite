@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { obtenerSesionActual, establecerSesion, jtiSesionActual } from '@/infrastructure/auth/session'
 import { ejercicioRepository } from '@/data/repositories'
-import type { SesionUsuario } from '@/domain/types'
+import type { SesionUsuario } from '@suite/modulo-construchub/domain/types'
 
 export async function POST(request: NextRequest) {
   try {

@@ -15,8 +15,8 @@ import {
   mejorarTextoOCR,
   parsearMesCabecera,
   type CampoColumna,
-} from '../src/domain/importacion-inteligente'
-import { parsearFechaFlex, parsearFilasTexto } from '../src/domain/cronograma-actividades'
+} from '@suite/modulo-construchub/domain/importacion-inteligente'
+import { parsearFechaFlex, parsearFilasTexto } from '@suite/modulo-construchub/domain/cronograma-actividades'
 
 const MODALIDAD = 'calendario' as const // pruebas deterministas
 

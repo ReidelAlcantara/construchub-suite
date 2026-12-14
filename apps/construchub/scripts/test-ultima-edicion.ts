@@ -12,7 +12,7 @@ import {
   formatTiempoRelativo,
   formatFechaHoraLocal,
   formatDateShort,
-} from '../src/lib/format'
+} from '@suite/modulo-construchub/lib/format'
 
 let fallos = 0
 function verificar(esperado: string, obtenido: string, caso: string) {

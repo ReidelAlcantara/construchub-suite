@@ -23,13 +23,13 @@ import { informeEjecucionRepository } from '@/data/repositories/informes-ejecuci
 import {
   calcularValoresFinancieros,
   sumarSuplementos,
-} from '@/domain/finanzas'
+} from '@suite/modulo-construchub/domain/finanzas'
 import {
   calcularEstadoCronograma,
   progresoCronograma,
   normalizarModalidad,
   modalidadDiasInfo,
-} from '@/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma'
 
 export async function GET(
   request: NextRequest,

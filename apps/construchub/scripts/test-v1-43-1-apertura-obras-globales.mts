@@ -150,7 +150,7 @@ async function main() {
   const { act } = React
   const { createRoot } = await import('react-dom/client')
   // Provider de la MISMA instancia de react-query que usa la app
-  const { QueryProvider } = await import('@/presentation/providers')
+  const { QueryProvider } = await import('@suite/modulo-construchub/presentation/providers')
 
   const { useAuthViewModel } = await import(
     '@/presentation/viewmodels/auth.viewmodel'

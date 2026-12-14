@@ -22,7 +22,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
-import type { RolUsuario, SesionUsuario } from '@/domain/types'
+import type { RolUsuario, SesionUsuario } from '@suite/modulo-construchub/domain/types'
 import { db } from '@/lib/db'
 
 // --- Tipo de retorno del helper ---

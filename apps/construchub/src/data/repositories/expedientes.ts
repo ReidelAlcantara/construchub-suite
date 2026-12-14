@@ -12,7 +12,7 @@ import type {
   AnotacionLibroObraItem,
   RepresentanteDesignadoItem,
   SolicitudOfertaItem,
-} from '@/domain/types'
+} from '@suite/modulo-construchub/domain/types'
 
 export interface ExpedienteConDatos {
   id: string

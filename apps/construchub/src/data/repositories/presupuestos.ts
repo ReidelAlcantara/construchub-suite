@@ -11,8 +11,8 @@ import type {
   CertificacionObra,
   CertificacionObraConRelaciones,
   EstadoDocumento,
-} from '@/domain/types'
-import { calcularValoresFinancieros } from '@/domain/finanzas'
+} from '@suite/modulo-construchub/domain/types'
+import { calcularValoresFinancieros } from '@suite/modulo-construchub/domain/finanzas'
 
 // -------------------------------------------------------------------
 // Constantes

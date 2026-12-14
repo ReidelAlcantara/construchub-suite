@@ -24,7 +24,7 @@ import {
   calcularRedCPM,
   esTipoRelacion,
   type DatosActividad,
-} from '@/domain/cronograma-actividades'
+} from '@suite/modulo-construchub/domain/cronograma-actividades'
 
 export async function POST(
   request: NextRequest,

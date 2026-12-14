@@ -18,7 +18,7 @@ import { urlAnexoValida, ERROR_URL_ANEXO } from '@/lib/validar-url-anexo'
 import { obtenerSesionActual } from '@/infrastructure/auth/session'
 import { requerirEjercicioAbierto } from '@/infrastructure/auth/authorization'
 import { validarPertenenciaEjercicio } from '@/infrastructure/auth/authorization'
-import type { EstadoOferta } from '@/domain/types'
+import type { EstadoOferta } from '@suite/modulo-construchub/domain/types'
 
 const MIME_PERMITIDOS = [
   'application/pdf',

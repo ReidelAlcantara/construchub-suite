@@ -5,8 +5,8 @@
 // jsPDF puede embeber el JPEG base64 del logo. No toca BD.
 // ===================================================================
 import jsPDF from 'jspdf'
-import { cabeceraPDF, pieDePagina } from '@/presentation/components/compartidos/pdf-kit'
-import { LOGO_OFICINA_ISLA } from '@/presentation/components/compartidos/logo-marca'
+import { cabeceraPDF, pieDePagina } from '@suite/modulo-construchub/presentation/components/compartidos/pdf-kit'
+import { LOGO_OFICINA_ISLA } from '@suite/modulo-construchub/presentation/components/compartidos/logo-marca'
 import { writeFileSync } from 'fs'
 
 const doc = new jsPDF({ unit: 'mm', format: 'a4' })

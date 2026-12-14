@@ -23,8 +23,8 @@ import {
   RELACION_DESDE_PRISMA,
   type DatosActividad,
   type DatosDependencia,
-} from '@/domain/cronograma-actividades'
-import { expandirParos, normalizarParosTecnicos } from '@/domain/cronograma'
+} from '@suite/modulo-construchub/domain/cronograma-actividades'
+import { expandirParos, normalizarParosTecnicos } from '@suite/modulo-construchub/domain/cronograma'
 
 /**
  * Escanea anomalías del ejercicio y crea las notificaciones que falten

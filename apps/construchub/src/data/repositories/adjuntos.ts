@@ -9,7 +9,7 @@
 // ===================================================================
 
 import { db } from '@/lib/db'
-import type { RefAdjunto, TipoAdjunto } from '@/domain/types'
+import type { RefAdjunto, TipoAdjunto } from '@suite/modulo-construchub/domain/types'
 
 export interface AdjuntoDocumentoItem {
   id: string

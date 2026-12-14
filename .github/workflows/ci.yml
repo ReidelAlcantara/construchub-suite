@@ -68,6 +68,11 @@ jobs:
           # que F-C.5 aplicó a los tests de dominio).
           - app: "@suite/modulo-controlobra"
             tasks: lint typecheck build
+          # F-D.5(b): el módulo de gestión de ConstrucHub (presentación
+          # completa + dominio + libs de cliente). Sus pruebas viven en
+          # la app que lo hospeda (mismo criterio que F-D.4).
+          - app: "@suite/modulo-construchub"
+            tasks: lint typecheck build
           - app: "@suite/precons-datos"
             tasks: lint typecheck test build
           - app: "@suite/sync"

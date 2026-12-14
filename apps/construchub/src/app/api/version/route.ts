@@ -15,7 +15,7 @@
 import { NextResponse } from 'next/server'
 import { secretosIguales } from '@/lib/secret-compare'
 import { db } from '@/lib/db'
-import { VERSION_ACTUAL } from '@/domain/changelog/versions'
+import { VERSION_ACTUAL } from '@suite/modulo-construchub/domain/changelog/versions'
 
 const CRON_SECRET = process.env.CRON_SECRET
 

@@ -15,7 +15,7 @@ import type {
   IObraRepository,
   IObjetoObraRepository,
   IConfiguracionRepository,
-} from '@/domain/repositories'
+} from '@suite/modulo-construchub/domain/repositories'
 import type {
   Usuario,
   UsuarioPublico,
@@ -28,11 +28,11 @@ import type {
   ValoresFinancierosObjeto,
   ConfiguracionItem,
   TipoConfiguracion,
-} from '@/domain/types'
+} from '@suite/modulo-construchub/domain/types'
 import {
   calcularValoresFinancieros,
-} from '@/domain/finanzas'
-import { consolidarCronograma } from '@/domain/cronograma'
+} from '@suite/modulo-construchub/domain/finanzas'
+import { consolidarCronograma } from '@suite/modulo-construchub/domain/cronograma'
 
 // -------------------------------------------------------------------
 // Mapeadores: convierten registros de Prisma a entidades de dominio.

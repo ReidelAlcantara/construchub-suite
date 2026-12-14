@@ -18,7 +18,7 @@ import {
   validarCredencialesPlataforma,
 } from '@/infrastructure/auth/plataforma'
 import { usuarioRepository } from '@/data/repositories'
-import type { RolUsuario } from '@/domain/types'
+import type { RolUsuario } from '@suite/modulo-construchub/domain/types'
 
 export async function PATCH(
   request: NextRequest,

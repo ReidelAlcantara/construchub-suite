@@ -18,7 +18,7 @@
 // ===================================================================
 
 import { NextResponse } from 'next/server'
-import type { ApiSuccess, ApiError } from '@/lib/api-fetch'
+import type { ApiSuccess, ApiError } from '@suite/modulo-construchub/lib/api-fetch'
 
 export function apiSuccess<T>(
   data: T,

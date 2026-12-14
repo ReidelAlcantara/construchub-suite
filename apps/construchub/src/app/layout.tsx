@@ -12,14 +12,17 @@ import { Inter, Outfit, JetBrains_Mono } from "next/font/google"
 // su shadcn OKLCH) — solo añade el comentario espejo en globals.css.
 import "@suite/ui/tokens.css"
 import "./globals.css"
-import { Toaster } from "@/components/ui/toaster"
-import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import { QueryProvider, MotionProvider } from "@/presentation/providers"
-import { ThemeProvider } from "@/presentation/components/theme-provider"
-import { ServiceWorkerRegistration } from "@/presentation/components/sw-registration"
-import { UpdateNotifier } from "@/presentation/components/update-notify/update-notifier"
-import { ConexionProvider } from "@/presentation/contexts/conexion-context"
-import { InterceptorSesion401 } from "@/presentation/components/interceptor-sesion"
+// F-D.5(b): el sistema de diseño y las utilidades de componente del módulo
+// viajan en su propia entrada CSS (patrón F-D.4): pasada Tailwind propia.
+import "@suite/modulo-construchub/estilos.css"
+import { Toaster } from '@suite/modulo-construchub/components/ui/toaster'
+import { Toaster as SonnerToaster } from '@suite/modulo-construchub/components/ui/sonner'
+import { QueryProvider, MotionProvider } from '@suite/modulo-construchub/presentation/providers'
+import { ThemeProvider } from '@suite/modulo-construchub/presentation/components/theme-provider'
+import { ServiceWorkerRegistration } from '@suite/modulo-construchub/presentation/components/sw-registration'
+import { UpdateNotifier } from '@suite/modulo-construchub/presentation/components/update-notify/update-notifier'
+import { ConexionProvider } from '@suite/modulo-construchub/presentation/contexts/conexion-context'
+import { InterceptorSesion401 } from '@suite/modulo-construchub/presentation/components/interceptor-sesion'
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swap" })
 const outfit = Outfit({ variable: "--font-display", subsets: ["latin"], display: "swap" })

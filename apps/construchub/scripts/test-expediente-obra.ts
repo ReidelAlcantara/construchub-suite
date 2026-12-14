@@ -30,8 +30,8 @@ import {
   type EntradaConformacion,
   type OfertaComparable,
   type OfertaTabulable,
-} from '../src/domain/expediente-obra'
-import type { EstadoOferta, ResultadoDocumento, TipoDocumentoExpediente } from '../src/domain/types'
+} from '@suite/modulo-construchub/domain/expediente-obra'
+import type { EstadoOferta, ResultadoDocumento, TipoDocumentoExpediente } from '@suite/modulo-construchub/domain/types'
 
 let fallos = 0
 function ok(cond: boolean, mensaje: string) {
