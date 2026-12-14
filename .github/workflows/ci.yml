@@ -118,6 +118,15 @@ jobs:
       - name: Turbo · ${{ matrix.tasks }} (--filter=${{ matrix.app }})
         run: pnpm exec turbo run ${{ matrix.tasks }} --filter=${{ matrix.app }} --continue --concurrency=1
 
+      # Regresión del shell (sesión 23): un build SIN BETTER_AUTH_SECRET
+      # (este job no lo setea — el escenario exacto de Vercel) no puede
+      # dejar prerenderizada ninguna ruta con guard. El bug horneaba el
+      # redirect de /panel como página estática y producción servía
+      # /ingresar para siempre con sesiones válidas.
+      - name: Verificar rutas con guard dinámicas (build sin secreto)
+        if: matrix.app == 'plataforma-construchub'
+        run: pnpm --filter plataforma-construchub verificar:build-dinamico
+
   # ═════════════════════════════════════════════════════════════════
   # E2E de los flujos críticos — F-B.8 del plan de fusión
   #
