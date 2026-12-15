@@ -562,6 +562,9 @@ importers:
       '@suite/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@suite/modulo-construchub':
+        specifier: workspace:*
+        version: link:../../packages/modulo-construchub
       '@suite/modulo-controlobra':
         specifier: workspace:*
         version: link:../../packages/modulo-controlobra

@@ -5,6 +5,16 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.25.0] — 2026-12-14 · Fase D (cierre de F-D.5): F-D.5(c) — /gestion montada en el shell, cron migrado y cutover del conmutador
+
+### F-D.5(c) — Montaje real de /gestion en el shell (CERRADA)
+- **Añadido:** `apps/plataforma` monta el módulo de gestión desde `@suite/modulo-construchub` bajo `/gestion` con sesión de plataforma (guard del layout → `/ingresar`, patrón F-D.4): layout con fuentes, tema dual y proveedores del módulo + su página orquestadora (splash → sesión → dashboard). El service worker y el aviso de actualización NO se montan (lección F-D.5(a): el canal de versiones vive SOLO en el despliegue dueño); la pasada Tailwind autónoma `./estilos.css` con `@source` del paquete, sí (lección F-D.3/F-D.4).
+- **Añadido:** las 103 rutas API del módulo viajan proxoyadas del shell al despliegue que las hospeda — rewrite `/gestion/api/:path*` → `GESTION_API_URL` (por defecto `https://construc-hub-nine.vercel.app`; mismo origen, sin CORS). La cookie de plataforma viaja en cada fetch y el puente dual de F-D.1 la resuelve contra el usuario legacy: verificado contra producción antes del montaje (login del dueño 200, rol `DUEÑO`, `usuario_legado_id` intacto en la base consolidada).
+- **Cambiado (cron de alertas):** migra al despliegue de la plataforma, como manda el plan — `apps/plataforma/vercel.json` (nuevo) lo invoca en `/gestion/api/cron/alertas` (diario 06:00 UTC, la misma programación) y el de `apps/construchub` se retira (la ruta sigue viva: es el destino del proxy; `CRON_SECRET` debe existir en el proyecto `construchub-plataforma` con el valor que valida la ruta).
+- **Cambiado (cutover del conmutador):** la tarjeta ConstrucHub del `/panel` enlaza el módulo montado (`/gestion`) — fuera el `target="_blank"` al despliegue externo; los TRES módulos de la suite viven ya en este despliegue.
+- **Añadido (regresiones):** `gestion` entra en `RUTAS_GUARD` de `verificar:build-dinamico` (ningún guard queda prerenderizado) y e2e `gestion.spec.ts` (guard sin sesión; con sesión: cutover del conmutador + arranque del dashboard con las 103 rutas interceptadas por su contrato — nada sale a producción desde E2E).
+- **Verificación:** sandbox — `pnpm install` con la arista workspace nueva (diff del lockfile: 3 líneas, `link:../../packages/modulo-construchub`) y `turbo run lint typecheck build --filter=plataforma-construchub --concurrency=1` **10/10** (la primera pasada paralela tiró OOM, re-verificada en serie como manda la lección de F-D.5(b)); `/gestion` dinámica sin prerender (`verificar:build-dinamico` encadenado al build). CI: matriz completa + e2e de las 4 apps contra el PR.
+
 ## [0.24.0] — 2026-12-14 · Fase D (continuación): F-D.5(b) — @suite/modulo-construchub + fix del /panel estático
 
 ### F-D.5(b) — Extracción del paquete montable (CERRADA)

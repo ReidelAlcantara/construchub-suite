@@ -1,9 +1,3 @@
 {
-  "buildCommand": "turbo run build --filter=@suite/precons-datos --filter=@suite/sync --filter=@suite/ui --filter=@suite/auth && npx prisma generate && npx prisma migrate deploy && next build",
-  "crons": [
-    {
-      "path": "/api/cron/alertas",
-      "schedule": "0 6 * * *"
-    }
-  ]
+  "buildCommand": "turbo run build --filter=@suite/precons-datos --filter=@suite/sync --filter=@suite/ui --filter=@suite/auth && npx prisma generate && npx prisma migrate deploy && next build"
 }
