@@ -5,6 +5,13 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.26.0] — 2026-12-15 · Fase D (cierre de pendientes de F-D.5(c)): par CRON_SECRET, cron de alertas verificado y buildCommand determinista
+
+### Cierre de pendientes de F-D.5(c)
+- **Corregido (cron de alertas):** el par `CRON_SECRET` existe ahora en AMBOS proyectos Vercel — `construc-hub` (la ruta `/api/cron/alertas` valida el header `Authorization: Bearer`) y `construchub-plataforma` (Vercel lo inyecta al invocar `/gestion/api/cron/alertas` a las 06:00 UTC). El secreto no existía en ninguno de los dos y el scheduler llevaba recibiendo 401 desde el origen de la ruta (las alertas llegaban solo al abrirse la app por `/api/notificaciones`). Valor cifrado de 32 caracteres, solo en variables de entorno, jamás en el repositorio.
+- **Verificado de extremo a extremo:** invocación manual con el secreto, directa contra `construc-hub` y por el proxy del shell, ambas `{"ok":true,"alertasCreadas":0}`; control negativo con secreto inválido en 401 (fail-closed intacto). El header `Authorization` viaja intacto por el rewrite `/gestion/api/:path*`.
+- **Corregido (build determinista de `apps/construchub`):** el buildCommand añade `--filter=@suite/modulo-construchub` — un despliegue con la caché de build restaurada corre una instalación no-op (45 ms) que salta el postinstall raíz y `next build` fallaba con 38 «Module not found»; el dist del módulo queda garantizado por el propio build (patrón turbo `^build` que ya usan plataforma y control-obra). Cierra el destapo que la sesión 25 documentó para F-D.7, adelantado a fix de producción.
+
 ## [0.25.0] — 2026-12-14 · Fase D (cierre de F-D.5): F-D.5(c) — /gestion montada en el shell, cron migrado y cutover del conmutador
 
 ### F-D.5(c) — Montaje real de /gestion en el shell (CERRADA)
