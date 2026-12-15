@@ -1,12 +1,13 @@
 // ===================================================================
-// RUTA: /panel — el conmutador de módulos (F-D.3 · F-D.4)
+// RUTA: /panel — el conmutador de módulos (F-D.3 · F-D.4 · F-D.5(c))
 // ===================================================================
 // Bajo la sesión de plataforma: las tarjetas de los módulos de la
-// suite. PreconsNav montado en ESTE despliegue (/precons, público);
-// Control de Obra MONTADO bajo sesión en /obra (F-D.4, con su API de
-// sync autorizada por la misma sesión); ConstrucHub abre su despliegue
-// durante la transición (F-D.5 lo monta) — la identidad ya es la misma
-// (F-D.1).
+// suite. Los TRES montados en ESTE despliegue: PreconsNav público en
+// /precons (F-D.3), Control de Obra bajo sesión en /obra con su API
+// autorizada por la misma sesión (F-D.4) y ConstrucHub — la gestión
+// integral — bajo sesión en /gestion (F-D.5(c)), con sus 103 rutas
+// API proxoyadas al despliegue que las hospeda. El conmutador ya no
+// abre despliegues externos: el cutover está completo.
 // ===================================================================
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
@@ -15,11 +16,6 @@ import { sesionActual } from '@/infraestructura/auth'
 import BotonSalir from '@/app/panel/salir'
 
 export const metadata: Metadata = { title: 'Panel' }
-
-/** Despliegues actuales de los módulos durante la transición. */
-const DESPLIEGUES = {
-  construchub: process.env.NEXT_PUBLIC_URL_CONSTRUCHUB ?? 'https://construc-hub-nine.vercel.app',
-}
 
 export default async function PaginaPanel() {
   const sesion = await sesionActual()
@@ -44,7 +40,7 @@ export default async function PaginaPanel() {
         <Link href="/precons" className="tarjeta-modulo block">
           <h3 className="font-semibold">PreconsNav</h3>
           <p className="mt-1 text-xs opacity-70">
-            Navegador del PRECONS III (Res. 173/2025) — 16 847 renglones,
+            Navegación del PRECONS III (Res. 173/2025) — 16 847 renglones,
             offline-first. Público.
           </p>
           <p className="mt-2 text-xs font-medium text-[var(--ui-marca)]">Abrir →</p>
@@ -59,15 +55,15 @@ export default async function PaginaPanel() {
           <p className="mt-2 text-xs font-medium text-[var(--ui-marca)]">Abrir →</p>
         </Link>
 
-        <a href={DESPLIEGUES.construchub} className="tarjeta-modulo block" target="_blank" rel="noreferrer">
+        <Link href="/gestion" className="tarjeta-modulo block">
           <h3 className="font-semibold">ConstrucHub</h3>
           <p className="mt-1 text-xs opacity-70">
             Gestión integral de la inversión (obras, cronogramas, almacén,
-            facturación). Su montaje llega con F-D.5; hoy abre su
-            despliegue actual.
+            facturación) — montado en el shell bajo sesión de plataforma
+            (F-D.5(c)).
           </p>
           <p className="mt-2 text-xs font-medium text-[var(--ui-marca)]">Abrir →</p>
-        </a>
+        </Link>
       </div>
     </main>
   )
