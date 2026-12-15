@@ -18,9 +18,10 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Rutas del shell protegidas por sesionActual() (la de /obra cubre
- * todo el subárbol del módulo montado — el guard vive en su layout). */
-const RUTAS_GUARD = ['panel', 'ingresar', 'obra']
+/** Rutas del shell protegidas por sesionActual() (la de /obra y la de
+ * /gestion cubren todo el subárbol de su módulo montado — el guard
+ * vive en su layout). */
+const RUTAS_GUARD = ['panel', 'ingresar', 'obra', 'gestion']
 
 /** Busca ficheros .html prerenderizados bajo un directorio de ruta. */
 function htmlEstaticos(dir) {

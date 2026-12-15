@@ -25,6 +25,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@suite/auth": "workspace:*",
+    "@suite/modulo-construchub": "workspace:*",
     "@suite/modulo-controlobra": "workspace:*",
     "@suite/modulo-preconsnav": "workspace:*",
     "@suite/ui": "workspace:*",
