@@ -10,6 +10,7 @@ import { useRef, useState } from 'react'
 import { parsePresupuesto, construirPreview, esTablaNormativa, parseNormativa, detectarTipoDocumento } from '../importador/parser'
 import type { NormativaParseada } from '../importador/parser'
 import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion, importarNormativa, reanalizarCertificacionesObra } from '../importador/orquestador'
+import { normalizarPartidasFD7 } from '../domain/normalizacion-fd7'
 import { encolar } from '../sync/engine'
 import { db } from '../db'
 import { fdHabilitado } from '../flags'
@@ -181,15 +182,21 @@ export default function Importar({
         const r = await importarContrato(obraId, parse)
         const obra = await db.obras.get(obraId)!
         await encolar('obra', obraId, 'upsert', obra)
+        // FD-7: la taxonomía del cronograma CPM de gestión normaliza
+        // etapas/brigadas de las partidas recién importadas.
+        const nFD7 = await normalizarPartidasFD7(obraId)
         const parts = await db.partidas.where('obraId').equals(obraId).toArray()
         for (const p of parts) await encolar('partida', p.id, 'upsert', p)
         const nReverif = await reverificar(obraId)
-        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros)` + (nReverif > 0 ? `. Se reverificaron ${nReverif} certificaciones.` : '.') })
+        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros)` + (nFD7 > 0 ? `. ${nFD7} partidas normalizadas con la taxonomía del cronograma de gestión (FD-7).` : '') + (nReverif > 0 ? `. Se reverificaron ${nReverif} certificaciones.` : '.') })
       } else if (tipo === 'suplemento' && parse) {
         if (numeroSupl === '' || !descSupl.trim()) throw new Error('Indica el número y la descripción del suplemento.')
         const r = await importarSuplemento(obraId, parse, Number(numeroSupl), descSupl.trim())
         const supl = await db.suplementos.get(r.suplementoId)
         if (supl) await encolar('suplemento', supl.id, 'upsert', supl)
+        // FD-7: la taxonomía del cronograma CPM de gestión normaliza
+        // etapas/brigadas de las partidas recién importadas.
+        const nFD7 = await normalizarPartidasFD7(obraId)
         const parts = await db.partidas.where('obraId').equals(obraId).toArray()
         for (const p of parts.filter((x) => x.origen.tipo === 'suplemento' && x.origen.suplementoId === r.suplementoId)) {
           await encolar('partida', p.id, 'upsert', p)
@@ -201,6 +208,7 @@ export default function Importar({
         const nReverif = await reverificar(obraId)
         setDone({
           msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` +
+            (nFD7 > 0 ? ` ${nFD7} partidas normalizadas con la taxonomía del cronograma de gestión (FD-7).` : '') +
             (nReverif > 0
               ? ` Se reverificaron ${nReverif} certificaciones contra el presupuesto actualizado (incluye este suplemento).`
               : ' No hay certificaciones previas que reverificar.'),
