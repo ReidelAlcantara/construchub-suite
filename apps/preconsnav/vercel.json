@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "turbo run build --filter=preconsnav",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "destination": "https://construchub-plataforma.vercel.app/precons/$1",
+      "statusCode": 307
+    }
+  ]
+}

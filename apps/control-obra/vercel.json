@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "turbo run build --filter=control-obra-cuba",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "destination": "https://construchub-plataforma.vercel.app/obra/$1",
+      "statusCode": 307
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",
