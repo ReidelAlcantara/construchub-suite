@@ -41,6 +41,8 @@ import { FilasSkeleton } from '../skeletons'
 import { PresupuestoFormDialog } from './presupuesto-form-dialog'
 import { CertificacionFormDialog } from './certificacion-form-dialog'
 import { DialogoAdjuntos } from '../compartidos/dialogo-adjuntos'
+import { DialogoRenglones } from './dialogo-renglones'
+import { fdHabilitado } from '../../../flags'
 import { toast } from 'sonner'
 import { usePuedeEscribir } from '../conexion/conexion-indicator'
 import { ModeloPrecons3Panel } from '../precons3/modelo-precons3-panel'
@@ -133,6 +135,7 @@ function PresupuestosList() {
   const [modalCrear, setModalCrear] = useState(false)
   const [eliminarTarget, setEliminarTarget] = useState<PresupuestoItem | null>(null)
   const [adjuntosTarget, setAdjuntosTarget] = useState<PresupuestoItem | null>(null)
+  const [renglonesTarget, setRenglonesTarget] = useState<PresupuestoItem | null>(null)
 
   const filtrados = presupuestos.filter((p) => {
     const q = busqueda.toLowerCase()
@@ -234,6 +237,17 @@ function PresupuestosList() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {fdHabilitado('FD-4') && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          title="Renglones oficiales del PRECONS (FD-4)"
+                          onClick={() => setRenglonesTarget(p)}
+                        >
+                          <TableProperties className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -289,6 +303,12 @@ function PresupuestosList() {
           })}
         </div>
       )}
+
+      {/* Diálogo de renglones oficiales del PRECONS (F-E.2 · FD-4) */}
+      <DialogoRenglones
+        presupuesto={renglonesTarget}
+        onOpenChange={(open) => !open && setRenglonesTarget(null)}
+      />
 
       {/* Diálogo de adjuntos (escáner PDF/imagen + visor in-app) */}
       <DialogoAdjuntos

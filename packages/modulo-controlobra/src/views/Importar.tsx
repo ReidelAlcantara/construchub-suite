@@ -12,6 +12,8 @@ import type { NormativaParseada } from '../importador/parser'
 import { importarContrato, importarSuplemento, previsualizarCertificacion, importarCertificacion, importarNormativa, reanalizarCertificacionesObra } from '../importador/orquestador'
 import { encolar } from '../sync/engine'
 import { db } from '../db'
+import { fdHabilitado } from '../flags'
+import { cargarPreciosOficiales, esPrecioModificado } from '../domain/precios-oficiales'
 import type { TipoDocumento, ImportPreview, AnalisisCertificacion, ConceptoNormativo } from '../shared/types'
 import type { PresupuestoParseado } from '../importador/parser'
 import { money, qty } from '../format'
@@ -34,6 +36,10 @@ export default function Importar({
   const [dragOver, setDragOver] = useState(false)
   /** Detección automática del tipo del archivo parseado */
   const [deteccion, setDeteccion] = useState<{ tipo: TipoDocumento; confianza: number; motivo: string; ajustado: boolean } | null>(null)
+  // FD-3 · validación de precios contra el renglón oficial (F-E.2)
+  const [validacionPrecios, setValidacionPrecios] = useState<
+    { nModificados: number; detalle: { codigo: string; importado: number; oficial: number }[] } | null
+  >(null)
   // metadatos editables
   const [numeroSupl, setNumeroSupl] = useState<number | ''>('')
   const [descSupl, setDescSupl] = useState('')
@@ -91,6 +97,31 @@ export default function Importar({
       setNormativa(null)
       setPreview(pv)
       setFileName(file.name)
+      // FD-3: validar los precios del archivo contra el renglón oficial
+      // (marcando desviaciones como «precio modificado») — solo renglones RC
+      setValidacionPrecios(null)
+      if (fdHabilitado('FD-3') && tipoFinal !== 'normativa') {
+        const codigos = p.bloques.flatMap((b) =>
+          b.renglones.filter((r) => !r.codigoSuministro).map((r) => r.codigo),
+        )
+        const v = await cargarPreciosOficiales(codigos)
+        if (v) {
+          const detalle: { codigo: string; importado: number; oficial: number }[] = []
+          for (const b of p.bloques) {
+            for (const r of b.renglones) {
+              if (r.codigoSuministro) continue
+              if (esPrecioModificado(r.codigo, r.precioUnitario, v.precios)) {
+                detalle.push({
+                  codigo: r.codigo,
+                  importado: r.precioUnitario,
+                  oficial: v.precios.get(r.codigo)?.precio ?? 0,
+                })
+              }
+            }
+          }
+          setValidacionPrecios({ nModificados: detalle.length, detalle })
+        }
+      }
       // prellenar metadatos
       if (pv.suplemento) { setNumeroSupl(pv.suplemento.numero); setDescSupl(pv.suplemento.descripcion) }
       const maxCert = (await db.certificaciones.where('obraId').equals(obraId).filter((c) => !c.deleted).toArray()).reduce((a, c) => Math.max(a, c.numero), 0)
@@ -372,6 +403,41 @@ export default function Importar({
                     {preview.advertencias.map((w, i) => (
                       <p key={i} className="text-sm text-amber-300 glass !rounded-xl p-3" style={{ background: 'rgba(245,158,11,0.08)' }}>⚠ {w}</p>
                     ))}
+
+                    {validacionPrecios && (
+                      <div
+                        className={`glass !rounded-xl p-3 space-y-2 ${
+                          validacionPrecios.nModificados > 0 ? 'border-l-4 !border-amber-500' : 'border-l-4 !border-emerald-500'
+                        }`}
+                      >
+                        {validacionPrecios.nModificados > 0 ? (
+                          <>
+                            <p className="text-sm text-amber-300">
+                              ⚠ FD-3: <strong>{validacionPrecios.nModificados}</strong> renglón
+                              {validacionPrecios.nModificados !== 1 ? 'es' : ''} con <strong>precio modificado</strong> respecto al renglón
+                              oficial vigente.
+                            </p>
+                            <div className="max-h-40 overflow-y-auto text-xs">
+                              {validacionPrecios.detalle.slice(0, 10).map((d) => (
+                                <p key={d.codigo} className="flex items-center gap-2 text-slate-400">
+                                  <span className="font-mono text-sky-300">{d.codigo}</span>
+                                  <span>importado {money(d.importado)}</span>
+                                  <span className="text-slate-600">vs</span>
+                                  <span>oficial {money(d.oficial)}</span>
+                                </p>
+                              ))}
+                              {validacionPrecios.detalle.length > 10 && (
+                                <p className="text-slate-500">…y {validacionPrecios.detalle.length - 10} más</p>
+                              )}
+                            </div>
+                          </>
+                        ) : (
+                          <p className="text-sm text-emerald-300">
+                            ✓ FD-3: precios verificados contra el renglón oficial vigente — sin desviaciones.
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Metadatos por tipo */}
                     {tipo === 'suplemento' && (

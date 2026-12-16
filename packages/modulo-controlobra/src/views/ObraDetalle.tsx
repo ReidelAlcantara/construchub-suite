@@ -12,6 +12,8 @@ import type { ComparacionNormativa } from '../shared/types'
 
 type SaldoPartidaView = SaldoPartida
 import { money, moneyCompact, qty, pct, fecha } from '../format'
+import { fdHabilitado } from '../flags'
+import { cargarPreciosOficiales, esPrecioModificado, type ValidacionPrecios } from '../domain/precios-oficiales'
 import TopBar from './TopBar'
 
 type Tab = 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'estadisticas' | 'normativa'
@@ -361,6 +363,9 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
   /** fila expandida para ver los suministros anidados bajo su renglón RC */
   const [expandida, setExpandida] = useState<string | null>(null)
   const [verSuministros, setVerSuministros] = useState(true)
+  // FD-3 · validación de precios contra el renglón oficial (F-E.2)
+  const [validacion, setValidacion] = useState<ValidacionPrecios | null>(null)
+  const [cargandoPrecios, setCargandoPrecios] = useState(false)
   const etapas = [...new Set(saldos.map((s) => s.etapa).filter(Boolean))] as string[]
 
   const filtrados = saldos.filter((s) => {
@@ -383,6 +388,32 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
     }
     return m
   }, [partidas])
+
+  // Precio unitario importado por código RC (para la validación FD-3)
+  const precioPorCodigo = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const p of partidas) {
+      if (p.deleted || p.codigoSuministro) continue
+      if (!m.has(p.codigo)) m.set(p.codigo, p.precioUnitario)
+    }
+    return m
+  }, [partidas])
+
+  async function validarPrecios() {
+    setCargandoPrecios(true)
+    try {
+      const v = await cargarPreciosOficiales([...precioPorCodigo.keys()])
+      setValidacion(v)
+    } finally {
+      setCargandoPrecios(false)
+    }
+  }
+
+  const nModificados = validacion
+    ? [...precioPorCodigo.entries()].filter(([codigo, precio]) =>
+        esPrecioModificado(codigo, precio, validacion.precios),
+      ).length
+    : 0
 
   // Totales del subconjunto filtrado (información de control al pie)
   const totales = useMemo(() => filtrados.reduce((acc, s) => ({
@@ -412,7 +443,33 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
           <input type="checkbox" className="accent-sky-500" checked={verSuministros} onChange={(e) => setVerSuministros(e.target.checked)} />
           Ver suministros
         </label>
+        {fdHabilitado('FD-3') && (
+          <button
+            className="btn-ghost whitespace-nowrap"
+            disabled={cargandoPrecios || saldos.length === 0}
+            title="FD-3: compara el precio unitario importado contra el renglón oficial del PRECONS vigente y marca las desviaciones como «precio modificado»"
+            onClick={() => void validarPrecios()}
+          >
+            {cargandoPrecios ? 'Validando…' : validacion ? 'Revalidar precios' : 'Validar precios oficiales'}
+          </button>
+        )}
       </div>
+
+      {fdHabilitado('FD-3') && validacion && (
+        <div className={`glass p-3 text-sm ${nModificados > 0 ? 'border-l-4 !border-amber-500 text-amber-300' : 'text-emerald-300'}`}>
+          {nModificados > 0 ? (
+            <p>
+              ⚠ <strong>{nModificados}</strong> renglón{nModificados !== 1 ? 'es' : ''} con precio modificado respecto al renglón oficial
+              {validacion.versionBaseVigente ? ` (base PRECONS v${validacion.versionBaseVigente})` : ''}.
+            </p>
+          ) : (
+            <p>
+              ✓ Precios verificados contra el renglón oficial
+              {validacion.versionBaseVigente ? ` (base PRECONS v${validacion.versionBaseVigente})` : ''} — sin desviaciones.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="glass overflow-hidden">
         <div className="overflow-x-auto max-h-[70vh] overflow-y-auto">
@@ -442,6 +499,22 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
                             {s.codigo}
                           </button>
                         ) : s.codigo}
+                        {validacion
+                          && validacion.precios.has(s.codigo)
+                          && esPrecioModificado(
+                            s.codigo,
+                            precioPorCodigo.get(s.codigo) ?? 0,
+                            validacion.precios,
+                          ) && (
+                          <span
+                            className="badge badge-warn ml-1.5 !text-[9px] !px-1.5 !py-0"
+                            title={`Precio importado ${precioPorCodigo.get(s.codigo) ?? 0} vs oficial ${
+                              validacion.precios.get(s.codigo)?.precio ?? '—'
+                            } — «precio modificado» (FD-3)`}
+                          >
+                            precio modificado
+                          </span>
+                        )}
                       </td>
                       <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
                       <td className="text-slate-400">{s.um}</td>
