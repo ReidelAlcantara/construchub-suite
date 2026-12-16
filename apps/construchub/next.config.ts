@@ -14,6 +14,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  // F-E: los flujos FD del montaje vivo viven SOLO en el shell (sus
+  // rutas /api/fd/* y /obra/api/* no existen en este despliegue, que
+  // desde F-D.7(b) redirige al shell). La bandera en OFF retira la
+  // UI de los flujos de este huésped legacy (reversión por despliegue).
+  env: {
+    NEXT_PUBLIC_FLAGS_FD: "",
+  },
   // Las imágenes SVG se sirven como archivos estáticos (no se optimizan).
   // remotePatterns: permite usar next/image con URLs de Cloudinary
   // (las fotos de obras y adjuntos se sirven desde res.cloudinary.com).

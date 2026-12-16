@@ -27,6 +27,14 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_OBRA_BASE: "/obra",
     NEXT_PUBLIC_GESTION_BASE: "/gestion",
     NEXT_PUBLIC_APP_VERSION: versionPlataforma,
+    // F-E: banderas de funcionalidad por flujo FD-1..12. Por defecto
+    // TODOS los flujos de la fase E quedan encendidos; para revertir un
+    // flujo se retira de la variable de entorno del proyecto Vercel y
+    // se redespliega (la leen servidor y módulos — ver paquetes
+    // modulo-*/src/flags.ts y src/infraestructura/flags.ts).
+    NEXT_PUBLIC_FLAGS_FD:
+      process.env.NEXT_PUBLIC_FLAGS_FD ??
+      "FD-1,FD-2,FD-3,FD-4,FD-7,FD-8,FD-9,FD-10,FD-11,FD-12",
   },
 };
 

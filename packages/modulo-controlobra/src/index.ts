@@ -30,6 +30,9 @@ export { default as RegistroSW } from './andamiaje/RegistroSW'
 export { useNavegacion } from './navegacion'
 export { rutaInterna, BASE_RUTAS } from './rutas'
 
+// Flujos FD de la fase F-E: banderas de funcionalidad por flujo
+export * from './flags'
+
 // Librerías de dominio (las pruebas de la app y las vistas las usan)
 export * from './changelog'
 export * from './domain/catalogo'

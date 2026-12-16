@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
     // variable del proyecto; Next la hornea desde aquí.
     VITE_SYNC_SECRET: process.env.VITE_SYNC_SECRET ?? "",
     VITE_API_BASE: process.env.VITE_API_BASE ?? "",
+    // F-E: los flujos FD viven SOLO en el shell (rutas /obra/api/
+    // gestion/* y /obra/api/precons/* montadas allí); este despliegue
+    // legacy redirige al shell desde F-D.7(b) — la bandera en OFF
+    // retira la UI de los flujos de este huésped.
+    NEXT_PUBLIC_FLAGS_FD: "",
   },
   async headers() {
     return [
