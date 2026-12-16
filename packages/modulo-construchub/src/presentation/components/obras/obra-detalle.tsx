@@ -78,6 +78,7 @@ import { CronogramaObraSeccion } from './cronograma-seccion'
 import { CronogramaRadarSeccion } from './cronograma-radar-seccion'
 import { ControlObraSeccion } from './control-obra-seccion'
 import { LineaTiempoSeccion } from './linea-tiempo-seccion'
+import { EscenarioPreciosSeccion } from './escenario-precios-seccion'
 import { HabitacionesFueraOrdenSeccion } from './habitaciones-fuera-orden-seccion'
 import { DialogoContinuidad } from './dialogo-continuidad'
 import { GlowBadge } from '../ui-futurista'
@@ -302,6 +303,12 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
           expediente, en UNA cronología por obra. Se autodesmonta sin
           FD-10. */}
       <LineaTiempoSeccion obraId={obraId} />
+
+      {/* === Escenario de precios what-if (F-E.5 · FD-11) ===
+          Recálculo de las partidas contra los precios oficiales
+          vigentes para simular suplementos/reajustes. Efímero; se
+          autodesmonta sin FD-11. */}
+      <EscenarioPreciosSeccion obraId={obraId} />
 
       {/* === Resumen financiero consolidado (solo si hay objetos) === */}
       {objetos.length > 0 && (
