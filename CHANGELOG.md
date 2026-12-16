@@ -5,6 +5,21 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.28.0] — 2026-12-16 · Encargo del orquestador: dos bugs de producción del shell corregidos y el panel modernizado
+
+### Bugs corregidos (reportados desde producción por el orquestador)
+- **Corregido (/obra sin estilos):** el layout del montaje de Control de Obra en el shell nunca importó `@suite/modulo-controlobra/estilos.css` (patrón que `/precons` y `/gestion` sí siguen desde la regresión de estilos de F-D.3) — las 9 vistas del inversionista se renderizaban como HTML crudo desde el montaje de F-D.4: sin utilidades Tailwind, sin design system glass, sin KPIs con disposición. El fix añade la pasada del módulo, su fuente Inter (`next/font`) y el fondo azul-profundo con orbes de la app raíz, pisado al envoltorio del montaje (un módulo montado no pisa el cuerpo de su huésped).
+- **Corregido (tokens inexistentes):** `globals.css` y el formulario de acceso referenciaban `--ui-superficie-1`, un token que no existe en `@suite/ui` — la declaración completa del fondo del `body` quedaba inválida (fondo blanco plano desde F-D.3) y los inputs sin fondo. Pisos correctos: `--ui-fondo` en el body, `--ui-superficie` + `--ui-entrada` (+ anillo de foco `--ui-foco`) en los campos.
+- **Corregido (e2e destapado por el fix del CSS):** con los estilos del módulo montados, el diálogo de novedades (una vez por versión) tapa la toolbar con su velo fijo y el e2e de alta de obra hacía timeout — pasaba antes SOLO porque el CSS faltante impedía que el velo cubriera la pantalla. El spec ahora cierra el diálogo como haría el usuario (espera condicional del botón «Entendido»).
+
+### Añadido (panel modernizado)
+- **Añadido:** el `/panel` viste el ADN completo de `@suite/ui` — fondo ambiental con orbes + retícula blueprint, monograma «CH» con gradiente de marca, tarjetas de módulo en vidrio con brillo y elevación con glow, insignias «Público»/«Bajo sesión», chips de datos por módulo, y la marca de cada módulo pisada en su tarjeta con los valores verificados de sus paquetes (verde PreconsNav · azul constructivo Control de Obra · violeta ConstrucHub).
+- **Añadido (informativo):** fila de métricas reales (3 módulos · 1 sesión · 16 847 renglones · 38 modelos), avatar de sesión con iniciales y rol, badge de versión del shell (v0.4.0), y sección «Cómo trabajan juntas» que resume en la UI la integración real (una sesión · una base · un despliegue). El shell importa además `@suite/ui/componentes.css` (las clases base, además de los tokens).
+- **Cambiado:** el formulario de acceso y el botón Salir suben al mismo lenguaje de diseño; el panel muestra la versión del shell (v0.4.0, el bump de la sesión 27 de F-D.7).
+
+### Decisión del orquestador
+- **F-D.8 (dominio propio ante CUBANIC) queda pospuesta** hasta que el orquestador complete sus trámites. Con F-D.7 cerrada (0.27.0), la siguiente sección del plan es la fase F-E (flujos de datos entre módulos).
+
 ## [0.27.0] — 2026-12-16 · Fase D: F-D.7 — fusión de proyectos Vercel: APIs montadas en el shell, dominios legacy redirigiendo, límites Hobby verificados
 
 ### F-D.7(a) — Las APIs montadas como rutas físicas del shell (PR #7)
