@@ -77,6 +77,7 @@ import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CronogramaObraSeccion } from './cronograma-seccion'
 import { CronogramaRadarSeccion } from './cronograma-radar-seccion'
 import { ControlObraSeccion } from './control-obra-seccion'
+import { LineaTiempoSeccion } from './linea-tiempo-seccion'
 import { HabitacionesFueraOrdenSeccion } from './habitaciones-fuera-orden-seccion'
 import { DialogoContinuidad } from './dialogo-continuidad'
 import { GlowBadge } from '../ui-futurista'
@@ -294,6 +295,13 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
           al 90 % y tope del concepto 17 (match por número de
           contrato). La sección se autodesmonta sin FD-2. */}
       <ControlObraSeccion obraId={obraId} />
+
+      {/* === Línea de tiempo unificada (F-E.4 · FD-10) ===
+          El cronograma CPM (inicios/fines reales, hitos) junto a las
+          anotaciones del Libro de Obra (Res. 742/2000) de cada
+          expediente, en UNA cronología por obra. Se autodesmonta sin
+          FD-10. */}
+      <LineaTiempoSeccion obraId={obraId} />
 
       {/* === Resumen financiero consolidado (solo si hay objetos) === */}
       {objetos.length > 0 && (

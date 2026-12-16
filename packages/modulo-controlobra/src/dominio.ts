@@ -36,3 +36,11 @@ export type {
   Certificacion,
   Suplemento,
 } from './shared/types'
+export {
+  normalizarNombreTaxonomia,
+  construirIndiceTaxonomia,
+  etapaCanonica,
+  brigadaCanonica,
+  normalizarTaxonomiaPartida,
+} from './domain/taxonomia'
+export type { IndiceTaxonomia } from './domain/taxonomia'
