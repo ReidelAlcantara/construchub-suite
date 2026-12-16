@@ -19,6 +19,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { sesionActual } from '@/infraestructura/auth'
+import { fdHabilitado } from '@/infraestructura/flags'
+import { esAdminPlataforma } from '@/infraestructura/catalogo-global'
 import BotonSalir from '@/app/panel/salir'
 
 export const metadata: Metadata = { title: 'Panel' }
@@ -49,6 +51,9 @@ export default async function PaginaPanel() {
   if (!sesion) redirect('/ingresar')
 
   const usuario = sesion.user as { name: string; email: string; rol: string }
+  // F-E.1 (FD-8): la administración del catálogo global se ofrece solo a
+  // administradores y solo si el flujo está habilitado en el despliegue.
+  const catalogoDisponible = fdHabilitado('FD-8') && esAdminPlataforma(usuario.rol)
 
   return (
     <main className="pf-ambiente min-h-dvh px-4 py-8 sm:px-6 lg:px-8">
@@ -208,6 +213,36 @@ export default async function PaginaPanel() {
             </Link>
           </div>
         </section>
+
+        {/* ── Administración de la suite (F-E: flujos de datos) ── */}
+        {catalogoDisponible && (
+          <section aria-label="Administración" className="mt-6">
+            <h2 className="text-sm font-semibold text-[var(--ui-texto-suave)]">
+              Administración de la suite
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Link
+                href="/panel/catalogo"
+                className="ui-brillo flex items-center gap-3 rounded-[var(--ui-radio)] border border-[var(--ui-glass-borde)] bg-[var(--ui-glass)] p-4 backdrop-blur-[var(--ui-glass-blur)] transition hover:border-[var(--ui-marca)]/50"
+              >
+                <span
+                  className="grid h-10 w-10 place-items-center rounded-[var(--ui-radio)] text-sm"
+                  style={{ background: 'var(--ui-marca-suave)', color: 'var(--ui-marca)' }}
+                  aria-hidden="true"
+                >
+                  Cat
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">Catálogo global</span>
+                  <span className="block text-xs text-[var(--ui-texto-suave)]">
+                    Constructores, objetos de obra, ubicaciones e inversionistas
+                    compartidos por los dos módulos (FD-8).
+                  </span>
+                </span>
+              </Link>
+            </div>
+          </section>
+        )}
 
         {/* ── Cómo funciona la integración (informativo) ────────── */}
         <section

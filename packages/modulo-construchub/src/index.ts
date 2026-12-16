@@ -14,5 +14,8 @@
 // Navegación y base de montaje
 export { rutaInterna, BASE_RUTAS } from './rutas'
 
+// Flujos FD de la fase F-E: banderas de funcionalidad por flujo
+export * from './flags'
+
 // Proveedores globales del módulo (los monta el layout del huésped)
 export { QueryProvider, MotionProvider } from './presentation/providers'
