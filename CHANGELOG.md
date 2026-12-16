@@ -5,6 +5,18 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.27.0] — 2026-12-16 · Fase D: F-D.7 — fusión de proyectos Vercel: APIs montadas en el shell, dominios legacy redirigiendo, límites Hobby verificados
+
+### F-D.7(a) — Las APIs montadas como rutas físicas del shell (PR #7)
+- **Añadido:** las 103 rutas API de gestión (`src/app/gestion/api/**`) y las 2 de precons (`src/app/precons/api/{meta,sync}`) viven dentro del despliegue del shell — deja de depender de los despliegues legacy para sus APIs. La capa servidor de gestión viaja verbatim bajo `src/gestion/**` (alias `@gestion/*`: auth pila dual, contenedor, 12 repositorios, 8 libs de servidor) con **Prisma propio** (`prisma/gestion.prisma` → cliente `src/generated/prisma-gestion`): el modelo `Obra` de gestión y el `Obra` del módulo de obra chocan en nombre y dos clientes evitan bifurcar archivos. El schema del shell gana los 5 modelos de precons (vistas de `public`, como leía preconsnav). SEC-10 portado como middleware del perímetro `/gestion/api/*` (públicas: login legacy, usuarios, auth-plataforma, version, health, cron).
+- **Añadido (env en Vercel):** `JWT_SECRET` nuevo (los tokens legacy mueren con el redirect; la sesión de plataforma no se toca) y `SYNC_SERVICE_SECRET` (el valor que usan hoy los clientes PWA de obra — verificado 200 en vivo). Pendiente manual: `CLOUDINARY_*` (3) — `sensitive` en `construc-hub`, ilegibles por API; la subida de adjuntos falla cerrada por ruta hasta setearlos.
+- **Verificación:** build 8/8 con las 103+2 rutas en el manifiesto; lint 0 errores (deuda heredada viaja como warnings, criterio F-D.4); typecheck 8/8; humo `next start` con la ruta física respondiendo localmente (no la red); CI 16/16; despliegue READY y humo de producción: cron montado ejecutado en vivo → `{"ok":true,"alertasCreadas":7}`; `/precons/api/meta` 200 contra la base consolidada.
+
+### F-D.7(b) — Cutover de dominios (PR #8)
+- **Cambiado:** los dominios legacy redirigen TODO su tráfico (307, `/(.*)`) al shell con traducción de prefijo — `construc-hub-nine` → `/gestion/$1` · `preconsnav` → `/precons/$1` · `control-obra-cuba` → `/obra/$1` — vercel.json de cada app, build intacto debajo (reversión por `git revert`). **`preconsnav` gana su vercel.json con buildCommand determinista** (`turbo run build --filter=preconsnav`, el patrón turbo `^build` de control-obra): fin de la dependencia del postinstall raíz documentada por la sesión 26.
+- **Cambiado:** el shell retira las rewrites de F-D.5(c) del `next.config.ts` — las APIs ya son rutas físicas y los dominios legacy ya no pueden servir de respaldo. `PRECONS_API_URL`/`GESTION_API_URL` salen del `.env.example` con nota del cutover.
+- **Verificación:** los 4 despliegues READY sobre `0525434`; redirects verificados desde internet (UI y APIs, con el JSON final del shell al final de cada cadena); **el flujo PWA legacy sigue sincronizando a través del redirect** (`/api/sync/pull` con el secreto de servicio → 307 → shell → 200 con datos reales); humo final del shell autosuficiente completo (guards, APIs montadas, cron fail-closed). **Límites Hobby verificados:** 1 cron diario en el shell (límite actual: 100 por proyecto en todos los planes; restricción Hobby «una vez al día» — cumplida), funciones por despliegue «dependiente del framework» y el despliegue con las 103+ rutas salió READY (la prueba), invocaciones 1 M/mes muy por encima del consumo real.
+
 ## [0.26.0] — 2026-12-15 · Fase D (cierre de pendientes de F-D.5(c)): par CRON_SECRET, cron de alertas verificado y buildCommand determinista
 
 ### Cierre de pendientes de F-D.5(c)
