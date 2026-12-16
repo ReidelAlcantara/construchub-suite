@@ -34,6 +34,13 @@ model user {
   pinHash          String?
   twoFactorEnabled Boolean @default(false) @map("two_factor_enabled")
 
+  // FD-12 (F-E.6): roles por MÓDULO y plan de suscripción (prueba 30
+  // días, preparado para pasarela de pago). El registro estampa la
+  // prueba; la pasarela escribirá plan='ACTIVO' por webhook.
+  rolesPorModulo   Json?    @map("roles_por_modulo")
+  plan             String   @default("PRUEBA_30")
+  planPruebaDesde  DateTime @default(now()) @map("plan_prueba_desde")
+
   accounts   account[]
   sessions   session[]
   twoFactors twoFactor[]

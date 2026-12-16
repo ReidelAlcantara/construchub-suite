@@ -2129,6 +2129,12 @@ model user {
   /// 2FA (plugin twoFactor de Better Auth — F-D.1 opcional).
   twoFactorEnabled Boolean @default(false) @map("two_factor_enabled")
 
+  /// FD-12 (F-E.6): roles por MÓDULO y plan (prueba 30 días,
+  /// preparado para pasarela de pago).
+  rolesPorModulo  Json?    @map("roles_por_modulo")
+  plan            String   @default("PRUEBA_30")
+  planPruebaDesde DateTime @default(now()) @map("plan_prueba_desde")
+
   accounts   account[]
   sessions   session[]
   twoFactors twoFactor[]
