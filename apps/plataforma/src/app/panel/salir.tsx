@@ -22,8 +22,13 @@ export default function BotonSalir() {
   return (
     <button
       onClick={salir}
-      className="rounded-lg border border-[var(--ui-borde)] px-3 py-1.5 text-xs font-medium hover:border-[var(--ui-marca)]"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-borde)] bg-[var(--ui-superficie)] px-3 py-1.5 text-xs font-medium shadow-[var(--ui-elevacion-1)] transition hover:border-[var(--ui-marca)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)]"
     >
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <path d="m16 17 5-5-5-5" />
+        <path d="M21 12H9" />
+      </svg>
       Salir
     </button>
   )

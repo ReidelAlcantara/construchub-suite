@@ -1,9 +1,16 @@
 /* ===================================================================
-   ESTILOS DEL SHELL — apps/plataforma (F-D.3)
+   ESTILOS DEL SHELL — apps/plataforma (F-D.3 · sesión 27)
    ===================================================================
    El shell viste los tokens de @suite/ui (el ADN unificado de la
    suite) SIN marca propia: el violeta/cian por defecto ES la paleta
    de plataforma; cada módulo conserva su marca al montarse.
+   -------------------------------------------------------------------
+   FIX de la sesión 27: el fondo del body referenciaba --ui-superficie-1
+   — un token que NO existe en @suite/ui (los reales son --ui-fondo,
+   --ui-superficie, -2, -3). Una var() sin definir invalida la declaración
+   completa en computed-value time y el fondo quedaba EN BLANCO plano:
+   la aurora del shell nunca se vio. Pisa con --ui-fondo (blanco perla),
+   el token pensado para el fondo del documento.
    =================================================================== */
 @import "tailwindcss";
 
@@ -15,11 +22,101 @@ body {
   background:
     radial-gradient(1200px 600px at 15% -10%, var(--ui-marca-suave, oklch(0.55 0.2 285)) 0%, transparent 60%),
     radial-gradient(900px 500px at 110% 15%, var(--ui-exito-suave) 0%, transparent 55%),
-    var(--ui-superficie-1);
+    var(--ui-fondo);
   color: var(--ui-texto);
   min-height: 100dvh;
+  font-family: var(--ui-fuente);
 }
 
+/* ====== Panel (sesión 27) — composición sobre @suite/ui ====== */
+
+/* La retícula blueprint + orbes del panel: el ambiente que el vidrio
+   desenfoca (preconsnav heredado — sin fondo, el glass es invisible). */
+.pf-ambiente {
+  background-image:
+    radial-gradient(ellipse 60% 40% at 20% 0%, var(--ui-orbe-marca), transparent),
+    radial-gradient(ellipse 50% 35% at 80% 100%, var(--ui-orbe-acento), transparent),
+    radial-gradient(ellipse 40% 30% at 50% 50%, var(--ui-orbe-exito), transparent),
+    linear-gradient(to right, var(--ui-rejilla) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ui-rejilla) 1px, transparent 1px);
+  background-size: auto, auto, auto, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+/* Monograma del shell: la marca «CH» en vidrio con filo de luz. */
+.pf-monograma {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--ui-radio);
+  background: linear-gradient(135deg, var(--ui-marca) 0%, var(--ui-acento) 100%);
+  color: var(--ui-marca-texto);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: var(--ui-elevacion-4);
+}
+
+/* Tarjeta de módulo del panel: vidrio + brillo + acento del módulo
+   (--ui-marca pisada POR tarjeta con los valores verificados de cada
+   módulo — el mismo mecanismo de re-marca documentado en @suite/ui). */
+.pf-modulo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: var(--ui-radio);
+  background: var(--ui-glass-fuerte);
+  backdrop-filter: blur(var(--ui-glass-blur-fuerte)) saturate(var(--ui-glass-saturacion));
+  -webkit-backdrop-filter: blur(var(--ui-glass-blur-fuerte)) saturate(var(--ui-glass-saturacion));
+  border: 1px solid var(--ui-glass-borde-fuerte);
+  box-shadow: var(--ui-elevacion-2);
+  transition: transform var(--ui-transicion), border-color var(--ui-transicion),
+    box-shadow var(--ui-transicion);
+}
+.pf-modulo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--ui-glass-brillo), transparent 22%);
+}
+.pf-modulo:hover {
+  transform: translateY(-3px);
+  border-color: var(--ui-marca);
+  box-shadow: var(--ui-elevacion-4);
+}
+.pf-modulo:focus-visible {
+  outline: 2px solid var(--ui-foco);
+  outline-offset: 2px;
+}
+
+/* El icono del módulo: pastilla de vidrio con el acento de SU marca. */
+.pf-icono {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--ui-radio-suave);
+  background: var(--ui-marca-suave);
+  color: var(--ui-marca);
+}
+
+/* Métrica informativa del panel (fila «la suite en números»). */
+.pf-metrica {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--ui-radio);
+  background: var(--ui-glass);
+  border: 1px solid var(--ui-glass-borde);
+}
+
+/* Tarjeta-modulo del panel original (F-D.3): se conserva para no romper
+   posibles usos; el panel de la sesión 27 usa .pf-modulo. */
 .tarjeta-modulo {
   background: var(--ui-superficie-2);
   border: 1px solid var(--ui-borde);

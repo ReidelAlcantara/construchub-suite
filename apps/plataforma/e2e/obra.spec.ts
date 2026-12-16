@@ -63,6 +63,19 @@ test('con sesión: registrar una obra por el formulario del módulo', async ({ p
   await expect(page.getByText('Obras registradas').first()).toBeVisible({ timeout: 25_000 })
   await expect(page.getByText('Aún no hay obras registradas').first()).toBeVisible({ timeout: 10_000 })
 
+  // El diálogo de novedades del módulo (una vez por versión, 2,3 s tras
+  // el montaje) se cierra como haría el usuario: con los estilos del
+  // módulo ya montados en el shell (fix de la sesión 27) su velo fijo
+  // tapa la toolbar hasta que se acepta. Contexto fresco → SIEMPRE
+  // aparece en E2E; el try/catch lo deja robusto si algún día no.
+  const aceptar = page.getByRole('button', { name: /Entendido/ }).first()
+  try {
+    await aceptar.waitFor({ state: 'visible', timeout: 10_000 })
+    await aceptar.click()
+  } catch {
+    /* sin novedades pendientes — seguir */
+  }
+
   // Alta real por el formulario (Dexie local — el mismo flujo de la app).
   await page.getByRole('button', { name: 'Nueva obra' }).first().click()
   await page.waitForURL('**/obra/obras/nueva', { timeout: 10_000 })
