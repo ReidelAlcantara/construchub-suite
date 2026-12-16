@@ -5,6 +5,37 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.29.0] — 2026-12-16 · Fase E: F-E.1..F-E.6 — los flujos de datos entre módulos (FD-1..4, FD-7..12) completos y verificados en producción
+
+### F-E.1 FD-8 — Catálogo global único (#9)
+- **Añadido:** `ConfiguracionItem` (gestión) y `config_items` (obra) unificados en un catálogo compartido de constructores, objetos de obra, ubicaciones e inversionistas — lectura fusionada por nombre normalizado (origen gestion/obra/ambos) y escritura única que replica a los DOS almacenes (rev+1 y `updatedAt` en obra → llega al inversionista por su pull LWW; usuario de gestión por el puente `usuarioLegadoId`). Administración en el shell (`/panel/catalogo`, pestañas por tipo) + tarjeta en `/panel`.
+- **Añadido (transversal):** sistema de banderas por flujo `NEXT_PUBLIC_FLAGS_FD` — todos los flujos F-E activos por defecto en el shell, huéspedes legacy en OFF, reversión por flujo sin tocar código.
+
+### F-E.2 FD-4 + FD-3 — PRECONS oficial en presupuestos (#11)
+- **Añadido (FD-4):** buscador de renglones oficiales del PRECONS III (`/gestion/api/precons/renglones`, vistas del esquema precons de la base consolidada) y tabla `PresupuestoRenglon` (migración `20261216000000`) — el precio viaja CAPTURADO de la base vigente (`precioOficial`+`versionBase`), jamás digitado; diálogo de renglones por presupuesto (buscar, añadir con cantidad, editar, quitar, total).
+- **Añadido (FD-3):** precios oficiales por lote para el perímetro del inversionista (`/obra/api/precons/precios`, pila dual) con marcado «precio modificado» en la vista de importación y en la pestaña de partidas, siempre contra la base vigente.
+
+### F-E.3 FD-1 + FD-2 + FD-9 — Control de certificaciones (#12)
+- **Añadido (FD-1):** `/obra/api/gestion/obras` (pila dual sesión/secreto) sirve la estructura de obras de gestión al módulo del inversionista; el diálogo «Importar de ConstrucHub» crea el alta local LLENA (contrato, constructor, inversionista, monto) y aprende al catálogo global.
+- **Añadido (FD-2):** pestaña «Presupuesto y Certificaciones» en el detalle de obra de gestión (`/gestion/api/obras/[id]/control-obra`) — match por número de contrato contra las tablas de controlobra y agregación con el MISMO motor de dominio del paquete del inversionista (nuevo subpath `./dominio` en `@suite/modulo-controlobra`): contratado vs certificado, % de ejecución, saldos por código RC, alertas al 90 % y tope del concepto 17.
+- **Añadido (FD-9):** familia 6 del generador de alertas del cron diario — enum `EXCESO_OBRA` (migración `20261216000100`): partidas excedidas/al límite y concepto 17 sobregirado (refId compuesto `:c17` con ventana de dedup propia), icono TrendingUp; try/catch propio — jamás rompe las demás familias.
+
+### F-E.4 FD-7 + FD-10 — Cronograma y bitácora (#13)
+- **Añadido (FD-7):** la taxonomía de etapas/brigadas del cronograma CPM normaliza las partidas del inversionista tras importar (dominio puro `taxonomia.ts` + `normalizacion-fd7.ts`, best-effort, encola con rev+1 LWW).
+- **Añadido (FD-10):** línea de tiempo unificada de obra (`/gestion/api/obras/[id]/linea-tiempo`) — UNA cronología con los acontecimientos reales del CPM (inicios/fines, hitos, cierres) y las anotaciones del Libro de Obra (Res. 742/2000) folio a folio; `LineaTiempoSeccion` en el detalle con filtro para la bitácora.
+
+### F-E.5 FD-11 — Escenarios de precios (#14)
+- **Añadido:** recálculo what-if de las partidas del inversionista contra los precios oficiales VIGENTES (`/gestion/api/obras/[id]/escenario-precios`) para simular suplementos y reajustes: cálculo EFÍMERO (nada se persiste), sección con KPIs de Δ y tabla por partida ordenada por impacto; suministros/códigos fuera de la base quedan reportados.
+
+### F-E.6 FD-12 — Identidad, roles y plan (#15)
+- **Añadido:** roles por módulo (`roles_por_modulo` JSONB: ADMIN/EDITOR/LECTOR por gestion/obra/precons, heredan del rol global legacy) y plan de suscripción `PRUEBA_30` estampado al registrarse con expiración POR CÁLCULO en runtime (sin cron) y transición validada para la pasarela de pago futura (webhook → `plan='ACTIVO'`). Dominio puro `infraestructura/plan/roles-plan`, ruta `/panel/api/plan` (lectura), migración `20261216000200` (DO-block según esquema físico auth/public). Las rutas de módulo NO gatean aún: FD-12 PREPARA el terreno (la regla de producción siempre viva prohíbe apagar acceso existente).
+- **Corregido (CI del shell):** el cast `findUnique: Function` del `/panel/api/plan` (único error de lint) sustituido por la consulta tipada contra el cliente generado; migración espejo `20261216000200_fd12_roles_plan` en `apps/plataforma` para bases NUEVAS de E2E/local (el cliente del shell escribe columnas que `0_init_auth` no creaba — el e2e caía en el setup del seed); `TIMESTAMP(3)` de casa en ambas; 11 unitarios del dominio (14/14 en plataforma).
+
+### Verificación en producción (fa25322)
+- **Migraciones en Neon:** `20261216000000` y `20261216000100` viajan con los despliegues de main (`74a8fb5`/`8ac0ded` READY); `20261216000200` entró con la fusión de #15 — el despliegue de `construc-hub` sobre `fa25322` está READY y su buildCommand corre `prisma migrate deploy` contra Neon (una migración que fallara rompe el build). El `migrate status` directo no se re-ejecutó desde el sandbox (cadena de conexión reciclada): verificación por cadena de despliegue + humos en vivo.
+- **Rutas nuevas en vivo:** `/gestion/api/obras/[id]/{control-obra,linea-tiempo,escenario-precios}` 401 `{"error":"Debe iniciar sesión"}` (perímetro SEC-10, fail-closed); `/obra/api/gestion/obras` 401 `{"error":"No autorizado"}` DESDE SU HANDLER — existencia probada a nivel handler (negativos 404 bajo `/obra/api/*` e invocación de su función serverless en los logs del despliegue); `/panel/api/plan` 401. Sanidad: `/` 307→`/panel`, `/precons/api/meta` 200 (base v39), `/gestion/api/version` 200.
+- **CI:** 16/16 en el PR #15 (tras el fix) y 15/15 en el push a main; ensayos locales de `migrate deploy` + seed sobre bases frescas de ambos apps (usuario estampado `PRUEBA_30`; el DO-block altera la tabla física `auth.plataforma_user`).
+
 ## [0.28.0] — 2026-12-16 · Encargo del orquestador: dos bugs de producción del shell corregidos y el panel modernizado
 
 ### Bugs corregidos (reportados desde producción por el orquestador)
