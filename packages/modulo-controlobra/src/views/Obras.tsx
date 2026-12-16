@@ -7,6 +7,8 @@ import { resumirObra } from '../domain/motor'
 import { eliminarObra, editarObra } from '../importador/orquestador'
 import { aprenderDeObra, valoresSugeridos } from '../domain/catalogo'
 import { encolar, sincronizar } from '../sync/engine'
+import { fdHabilitado } from '../flags'
+import DialogoImportarGestion from './DialogoImportarGestion'
 import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion, TipoCatalogo } from '../shared/types'
 import { money, moneyCompact, fecha, pct } from '../format'
 import TopBar from './TopBar'
@@ -24,6 +26,8 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
   // edición / borrado de obra
   const [editando, setEditando] = useState<Obra | null>(null)
   const [borrando, setBorrando] = useState<Obra | null>(null)
+  // FD-1 · importar la estructura de obras de gestión (F-E.3)
+  const [importandoGestion, setImportandoGestion] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -127,6 +131,13 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
             Nueva obra
           </button>
+          {/* FD-1 · la estructura de obras de la gestión llega sin re-digitar */}
+          {fdHabilitado('FD-1') && (
+            <button className="btn-ghost shrink-0" onClick={() => setImportandoGestion(true)} title="Importar una obra de ConstrucHub: nace llena con su contrato, constructor e inversionista">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Importar de ConstrucHub
+            </button>
+          )}
         </div>
 
         {/* Grid de obras */}
@@ -164,6 +175,14 @@ export default function Obras({ navigate }: { navigate: (to: string) => void }) 
           obra={borrando}
           onClose={() => setBorrando(null)}
           onDeleted={() => { setBorrando(null); setTick((t) => t + 1) }}
+        />
+      )}
+
+      {/* FD-1 · importar la estructura de obras de ConstrucHub (F-E.3) */}
+      {importandoGestion && (
+        <DialogoImportarGestion
+          onCreada={(obraId) => navigate(`/obras/${obraId}`)}
+          onCerrar={() => { setImportandoGestion(false); setTick((t) => t + 1) }}
         />
       )}
     </div>

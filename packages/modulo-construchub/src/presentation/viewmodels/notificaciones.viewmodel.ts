@@ -13,6 +13,7 @@ export type TipoNotificacion =
   | 'SIN_ACTIVIDAD'
   | 'INVENTARIO_BAJO'
   | 'CRONOGRAMA_ATRASO'
+  | 'EXCESO_OBRA' // F-E.3 · FD-9: excesos del módulo del inversionista
   | 'SISTEMA'
   | 'INFO'
 

@@ -2049,6 +2049,7 @@ enum TipoNotificacion {
   SIN_ACTIVIDAD     // Obra/objeto sin actividad
   INVENTARIO_BAJO   // Item de inventario agotado o bajo
   CRONOGRAMA_ATRASO // Cronograma de actividades: ruta crítica atrasada o pronóstico fuera del plazo (v1.34.0)
+  EXCESO_OBRA       // Exceso del módulo del inversionista: partidas excedidas/al límite o concepto 17 sobregirado (F-E.3 · FD-9)
   SISTEMA           // Notificación del sistema (actualización, etc.)
   INFO              // Información general
   @@schema("construchub")

@@ -76,6 +76,7 @@ import {
 import { ObjetoFormDialog } from './objeto-form-dialog'
 import { CronogramaObraSeccion } from './cronograma-seccion'
 import { CronogramaRadarSeccion } from './cronograma-radar-seccion'
+import { ControlObraSeccion } from './control-obra-seccion'
 import { HabitacionesFueraOrdenSeccion } from './habitaciones-fuera-orden-seccion'
 import { DialogoContinuidad } from './dialogo-continuidad'
 import { GlowBadge } from '../ui-futurista'
@@ -285,6 +286,14 @@ export function ObraDetalle({ obraId, onVolver, onSeleccionarObjeto, onIntentarE
           físico global, fin pronosticado contra el plazo y alertas.
           Clic en un objeto → su detalle (donde vive el cronograma). */}
       <CronogramaRadarSeccion obraId={obraId} onAbrirObjeto={onSeleccionarObjeto} />
+
+      {/* === Presupuesto y Certificaciones (F-E.3 · FD-2) ===
+          El control presupuestario del módulo del inversionista,
+          visible DENTRO de la obra de gestión: contratado vs
+          certificado, % de ejecución, saldos por código RC, alertas
+          al 90 % y tope del concepto 17 (match por número de
+          contrato). La sección se autodesmonta sin FD-2. */}
+      <ControlObraSeccion obraId={obraId} />
 
       {/* === Resumen financiero consolidado (solo si hay objetos) === */}
       {objetos.length > 0 && (
