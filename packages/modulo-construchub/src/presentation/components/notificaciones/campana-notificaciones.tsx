@@ -21,7 +21,7 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bell, Check, CheckCheck, AlertTriangle, Clock, Building2,
-  Package, Info, X, ChevronRight, CalendarClock,
+  Package, Info, X, ChevronRight, CalendarClock, TrendingUp,
 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Badge } from '../../../components/ui/badge'
@@ -50,6 +50,7 @@ const ICONOS: Record<TipoNotificacion, typeof Bell> = {
   SIN_ACTIVIDAD: Building2,
   INVENTARIO_BAJO: Package,
   CRONOGRAMA_ATRASO: CalendarClock,
+  EXCESO_OBRA: TrendingUp,
   SISTEMA: Bell,
   INFO: Info,
 }
@@ -60,6 +61,7 @@ const COLORES: Record<TipoNotificacion, { bg: string; text: string; border: stri
   SIN_ACTIVIDAD: { bg: 'bg-blue-500/10', text: 'text-blue-500', border: 'border-blue-500/20' },
   INVENTARIO_BAJO: { bg: 'bg-orange-500/10', text: 'text-orange-500', border: 'border-orange-500/20' },
   CRONOGRAMA_ATRASO: { bg: 'bg-cyan-500/10', text: 'text-cyan-500', border: 'border-cyan-500/20' },
+  EXCESO_OBRA: { bg: 'bg-rose-500/10', text: 'text-rose-500', border: 'border-rose-500/20' },
   SISTEMA: { bg: 'bg-violet-500/10', text: 'text-violet-500', border: 'border-violet-500/20' },
   INFO: { bg: 'bg-muted/30', text: 'text-muted-foreground', border: 'border-border' },
 }

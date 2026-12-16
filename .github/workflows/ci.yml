@@ -158,7 +158,12 @@ jobs:
         app: [construchub, preconsnav, control-obra-cuba, plataforma-construchub]
     services:
       postgres:
-        image: postgres:16-alpine
+        # Espejo de Google de postgres:16-alpine: Docker Hub devuelve
+        # 429 (rate-limit de los runners de GitHub) de forma
+        # intermitente; mirror.gcr.io sirve la MISMA imagen oficial sin
+        # esa cuota. Si algún día cae, volver a docker.io es un revert
+        # de una línea.
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: e2e

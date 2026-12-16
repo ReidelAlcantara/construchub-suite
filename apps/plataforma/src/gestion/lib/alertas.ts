@@ -17,6 +17,13 @@
 // ===================================================================
 
 import { db } from '@gestion/lib/db'
+import { obtenerPrisma } from '@/lib/db'
+import { fdHabilitado } from '@/infraestructura/flags'
+import {
+  calcularSaldos,
+  estadoActividad,
+  UMBRAL_AL_LIMITE_PCT,
+} from '@suite/modulo-controlobra/dominio'
 import type { TipoNotificacion } from '@/generated/prisma-gestion/client'
 import {
   consolidarCronogramas,
@@ -323,6 +330,156 @@ export async function generarAlertasAutomaticas(
     // El cronograma JAMÁS rompe las demás alertas: se loguea y sigue.
     console.error(
       '[alertas] Error al consolidar los cronogramas:',
+      error instanceof Error ? error.message : error,
+    )
+  }
+
+  // === 6. Excesos del módulo del inversionista (F-E.3 · FD-9) ===
+  // «Las alertas de exceso alimentan el centro de notificaciones con
+  // el cron diario existente» (FD-9): el control de certificaciones
+  // del inversionista (tablas de controlobra, matcheadas por número
+  // de contrato) avisa cuando hay partidas excedidas / al límite
+  // (≥ 90 %) o el concepto 17 «Precio del Servicio» sobregirado. Tras
+  // la bandera FD-9 y con el MISMO try/catch: JAMÁS rompe las demás
+  // familias.
+  try {
+    if (fdHabilitado('FD-9')) {
+      const objetos = await db.objetoObra.findMany({
+        where: { ejercicioId, deletedAt: null },
+        select: {
+          id: true,
+          nombre: true,
+          numeroContrato: true,
+          constructorContratado: true,
+        },
+      })
+
+      // Obras del inversionista vivas con TODO lo que el motor necesita.
+      const shell = obtenerPrisma()
+      const obrasInversor = await shell.obra.findMany({
+        where: { deleted: 0 },
+        select: {
+          id: true,
+          numeroContrato: true,
+          certificaciones: { where: { deleted: 0 }, select: { id: true, montoCup: true } },
+          conceptosNormativa: { where: { deleted: 0, numero: '17' }, select: { importeCup: true } },
+        },
+      })
+      const porContrato = new Map(
+        obrasInversor.map((o) => [o.numeroContrato.trim().toLowerCase(), o]),
+      )
+
+      for (const obj of objetos) {
+        const vinculada = porContrato.get(obj.numeroContrato.trim().toLowerCase())
+        if (!vinculada) continue
+
+        // Motor del inversionista (subpath './dominio'): la MISMA regla
+        // de negocio que ve el inversionista en su módulo.
+        const partidas = await shell.partida.findMany({
+          where: { obraId: vinculada.id, deleted: 0 },
+        })
+        const lineas = await shell.lineaCertificacion.findMany({
+          where: { obraId: vinculada.id },
+        })
+        const saldos = calcularSaldos(
+          partidas.map((p) => ({
+            id: p.id,
+            obraId: p.obraId,
+            codigo: p.codigo,
+            codigoSuministro: p.codigoSuministro ?? undefined,
+            descripcion: p.descripcion,
+            um: p.um,
+            cantidad: Number(p.cantidad),
+            precioUnitario: Number(p.precioUnitario),
+            importe: Number(p.importe),
+            etapa: p.etapa ?? undefined,
+            brigada: p.brigada ?? undefined,
+            listado: undefined,
+            origen: { tipo: 'contrato' } as const,
+            createdAt: p.createdAt.toISOString(),
+            updatedAt: p.updatedAt.toISOString(),
+            rev: 1,
+            deleted: p.deleted === 0 ? (0 as const) : (1 as const),
+          })),
+          lineas.map((l) => ({
+            id: l.id,
+            certificacionId: l.certificacionId,
+            obraId: l.obraId,
+            partidaId: l.partidaId,
+            codigo: l.codigo,
+            codigoSuministro: l.codigoSuministro ?? undefined,
+            descripcion: l.descripcion,
+            um: l.um ?? '',
+            cantidad: Number(l.cantidad),
+            precioUnitario: Number(l.precioUnitario),
+            importe: Number(l.importe),
+            etapa: l.etapa ?? undefined,
+            createdAt: l.createdAt.toISOString(),
+          })),
+        )
+
+        // (a) Partidas excedidas o al límite (≥ 90 % del contratado).
+        const criticas = saldos.filter(
+          (s) => estadoActividad(s) === 'Excedida' || estadoActividad(s) === 'Al límite',
+        )
+        if (criticas.length > 0) {
+          const excedidas = criticas.filter((s) => estadoActividad(s) === 'Excedida').length
+          const alLimite = criticas.length - excedidas
+          const detalle = criticas
+            .slice(0, 3)
+            .map(
+              (s) =>
+                `${s.codigo} (${estadoActividad(s).toLowerCase()}, ${Math.round(s.pctEjecutado)} %)`,
+            )
+            .join(' · ')
+          const resto = criticas.length - Math.min(3, criticas.length)
+          const partes: string[] = []
+          if (excedidas > 0) partes.push(`${excedidas} ${excedidas === 1 ? 'actividad excedida' : 'actividades excedidas'}`)
+          if (alLimite > 0) partes.push(`${alLimite} al límite (≥ ${UMBRAL_AL_LIMITE_PCT} %)`)
+          let mensaje = `El control del inversionista reporta ${partes.join(' y ')}: ${detalle}${
+            resto > 0 ? ` (y ${resto} más)` : ''
+          }.`
+          mensaje += ' Abra la pestaña «Presupuesto y Certificaciones» del objeto para actuar.'
+          const creada = await crearSiNoExiste(
+            'EXCESO_OBRA',
+            `Exceso en el certificado: "${obj.nombre}"`,
+            mensaje,
+            obj.id,
+            'obras',
+          )
+          if (creada) creadas++
+        }
+
+        // (b) Concepto 17 «Precio del Servicio» sobregirado: lo
+        //     certificado supera el importe presupuestado del concepto.
+        const c17 = vinculada.conceptosNormativa.reduce((s, c) => s + c.importeCup.toNumber(), 0)
+        const certificado = vinculada.certificaciones.reduce((s, c) => s + c.montoCup.toNumber(), 0)
+        if (c17 > 0 && certificado > c17) {
+          const sobregiro = certificado - c17
+          const creada = await crearSiNoExiste(
+            'EXCESO_OBRA',
+            `Concepto 17 sobregirado: "${obj.nombre}"`,
+            `Lo certificado (${certificado.toLocaleString('es-CU', {
+              minimumFractionDigits: 2,
+            })} CUP) supera el tope del concepto 17 «Precio del Servicio» en ${sobregiro.toLocaleString(
+              'es-CU',
+              { minimumFractionDigits: 2 },
+            )} CUP.`,
+            // refId compuesto: el dedup diario es por (tipo, refId, día);
+            // sin el sufijo, la alerta del C17 conviviría con la de
+            // partidas SOLO si el objeto excede en el mismo día — con
+            // él, cada caso de exceso tiene su ventana diaria propia.
+            `${obj.id}:c17`,
+            'obras',
+          )
+          if (creada) creadas++
+        }
+      }
+    }
+  } catch (error) {
+    // Los excesos JAMÁS rompen las demás alertas: se loguea y sigue.
+    console.error(
+      '[alertas] Error al escanear los excesos del inversionista (FD-9):',
       error instanceof Error ? error.message : error,
     )
   }
