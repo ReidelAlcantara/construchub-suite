@@ -20,9 +20,7 @@ export async function GET() {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
   const prisma = obtenerPrisma()
-  const u = await (prisma as unknown as {
-    user: { findUnique: Function }
-  }).user.findUnique({
+  const u = await prisma.user.findUnique({
     where: { id: uid },
     select: { rol: true, rolesPorModulo: true, plan: true, planPruebaDesde: true },
   })
