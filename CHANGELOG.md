@@ -5,6 +5,11 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.29.1] — 2026-12-16 · Hotfix: recreada la vista puente public.plataforma_user con las columnas FD-12 — login del dueño restaurado
+
+### Corregido (incidente de producción, reportado por el orquestador)
+- **Corregido (login del shell roto):** tras el despliegue de F-E.6 (`fa25322`), `POST /api/auth/sign-in/email` respondía **500** para cualquier correo (donde el contrato pide 401) y las sesiones válidas morían en el guard — el dueño no podía entrar por `/ingresar`. Causa raíz: en producción la identidad se consulta por las **vistas puente de F-D.6** (`public.plataforma_user`, columnas congeladas el 12-12); FD-12 alteró la **tabla física** `auth.plataforma_user` pero la vista siguió sin `roles_por_modulo`/`plan`/`plan_prueba_desde` — el cliente Prisma del shell, regenerado con los campos nuevos, pedía las 3 columnas en cada SELECT (`P2022`). Fix: migración `20261216000300` (#16, `d02c38d`) que **recrea la vista** con la lista explícita de columnas (12 del baseline + 3 de FD-12; `plataforma_account` fijada por precaución) — DO-blocks guardados por `pg_views`: solo actúan donde la vista existe (producción); en bases nuevas (E2E de la CI) es un **no-op verificado** (el fallo era invisible para la CI porque sus bases son nuevas, sin vistas puente). Ensayado en ambas topologías antes de fusionar (repro del error exacto antes, vista actualizable después). Verificación en vivo post-deploy: sign-in 500→**401** (correo inexistente y correo real con contraseña falsa), `get-session` 200 null, rutas F-E con sus guards — **el login del dueño quedó restaurado**. Nota: el primer run de CI del PR cayó por un 403 transitorio de apt (red del runner en `playwright install`); rerun 16/16 verde.
+
 ## [0.29.0] — 2026-12-16 · Fase E: F-E.1..F-E.6 — los flujos de datos entre módulos (FD-1..4, FD-7..12) completos y verificados en producción
 
 ### F-E.1 FD-8 — Catálogo global único (#9)
