@@ -1435,11 +1435,43 @@ model PresupuestoObra {
   ejercicio           EjercicioContable  @relation(fields: [ejercicioId], references: [id], onDelete: Restrict)
   usuario             Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   certificaciones     CertificacionObra[]
+  renglones           PresupuestoRenglon[]
 
   @@index([ejercicioId])
   @@index([obraId])
   @@index([objetoObraId])
   @@index([estado, ejercicioId])
+  @@schema("construchub")
+}
+
+// -------------------------------------------------------------------
+// MODELO: PresupuestoRenglon (F-E.2 · FD-4)
+// -------------------------------------------------------------------
+// Renglón oficial del PRECONS III capturado en un PresupuestoObra:
+// «los renglones oficiales rellenan PresupuestoObra/ModeloPrecons3 sin
+// digitar precios» (FD-4) — el precio viaja capturado de la base
+// PRECONS vigente (precioOficial + versionBase), nunca digitado. La
+// cantidad sí la ajusta el usuario tras añadirlo.
+// -------------------------------------------------------------------
+model PresupuestoRenglon {
+  id            String   @id @default(cuid())
+  presupuestoId String
+  // Código RC del renglón oficial (5–7 dígitos, hereda el prefijo del sub grupo)
+  codigo        String
+  descripcion   String
+  unidad        String?
+  cantidad      Decimal  @db.Decimal(18, 4)
+  // Precio oficial capturado de la base PRECONS (FD-4: sin digitar)
+  precioOficial Decimal  @map("precio_oficial") @db.Decimal(16, 4)
+  // Base PRECONS con cuyo precio se capturó (para FD-11: escenarios)
+  versionBase   Int      @map("version_base")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  presupuesto PresupuestoObra @relation(fields: [presupuestoId], references: [id], onDelete: Cascade)
+
+  @@unique([presupuestoId, codigo])
+  @@index([presupuestoId])
   @@schema("construchub")
 }
 
