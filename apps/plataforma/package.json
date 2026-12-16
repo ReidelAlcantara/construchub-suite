@@ -4,13 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
-  "description": "Shell unificado de la suite (F-D.3): sesión de plataforma (Better Auth, la identidad de F-D.1) y conmutador de módulos. PreconsNav montado bajo /precons (público); Control de Obra montado bajo /obra con sesión de plataforma (F-D.4).",
+  "description": "Shell unificado de la suite: sesión de plataforma (Better Auth), conmutador y módulos montados — /precons (público), /obra (F-D.4) y /gestion (F-D.5) con sus APIs montadas en el shell (F-D.7).",
   "scripts": {
     "dev": "next dev -p 3400",
-    "build": "prisma generate && next build && node scripts/verificar-build-dinamico.mjs",
+    "build": "prisma generate && PRISMA_SCHEMA_FILE=prisma/gestion.prisma prisma generate && next build && node scripts/verificar-build-dinamico.mjs",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "prisma generate && tsc --noEmit",
+    "typecheck": "prisma generate && PRISMA_SCHEMA_FILE=prisma/gestion.prisma prisma generate && tsc --noEmit",
     "postinstall": "prisma generate",
     "test": "vitest run",
     "db:generate": "prisma generate",
@@ -32,7 +32,12 @@
     "better-auth": "^1.7.30",
     "next": "^16.5.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.0.2",
+    "jsonwebtoken": "^9.0.3",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.10.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -43,6 +48,8 @@
     "eslint": "^9.39.0",
     "prisma": "7.10.1",
     "typescript": "~5.7",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/bcryptjs": "^3.0.0"
   }
 }

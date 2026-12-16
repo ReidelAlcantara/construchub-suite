@@ -5,6 +5,9 @@
 // 129 heredados de F-B.7): aquí se re-bajan a warning para no bifurcar
 // el archivo del original que mantiene la app — la deuda se paga igual
 // que allí, gradualmente.
+// F-D.7: mismo criterio para el MONTAJE de la API de gestión (103 rutas
+// + capa servidor, verbatim de apps/construchub): en la app raíz ambas
+// reglas van apagadas; aquí quedan como warnings visibles y graduales.
 import { nextConfig } from "@suite/config/eslint/next"
 
 export default [
@@ -19,6 +22,13 @@ export default [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+  {
+    files: ["src/gestion/**/*.ts", "src/app/gestion/api/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-unused-vars": "warn",
     },
   },
 ]
