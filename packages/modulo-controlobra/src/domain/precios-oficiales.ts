@@ -18,6 +18,8 @@ export interface PrecioOficial {
   descripcion: string
   unidad: string | null
   precio: number
+  /** Componente de mano de obra del renglón oficial (FD-3b: comparativa MO) */
+  mo?: number | null
   versionBase: number
 }
 

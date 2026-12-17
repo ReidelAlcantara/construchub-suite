@@ -15,6 +15,10 @@ import { encolar } from '../sync/engine'
 import { db } from '../db'
 import { fdHabilitado } from '../flags'
 import { cargarPreciosOficiales, esPrecioModificado } from '../domain/precios-oficiales'
+import {
+  compararManoObra, cargarPreciosOficialesMO, mensajeResumenMO,
+  type ResumenComparativaMO,
+} from '../domain/comparativa-mo'
 import type { TipoDocumento, ImportPreview, AnalisisCertificacion, ConceptoNormativo } from '../shared/types'
 import type { PresupuestoParseado } from '../importador/parser'
 import { money, qty } from '../format'
@@ -41,6 +45,8 @@ export default function Importar({
   const [validacionPrecios, setValidacionPrecios] = useState<
     { nModificados: number; detalle: { codigo: string; importado: number; oficial: number }[] } | null
   >(null)
+  // FD-3b · comparativa de mano de obra contra PreconsNav (umbral 5×)
+  const [comparativaMO, setComparativaMO] = useState<ResumenComparativaMO | null>(null)
   // metadatos editables
   const [numeroSupl, setNumeroSupl] = useState<number | ''>('')
   const [descSupl, setDescSupl] = useState('')
@@ -101,6 +107,7 @@ export default function Importar({
       // FD-3: validar los precios del archivo contra el renglón oficial
       // (marcando desviaciones como «precio modificado») — solo renglones RC
       setValidacionPrecios(null)
+      setComparativaMO(null)
       if (fdHabilitado('FD-3') && tipoFinal !== 'normativa') {
         const codigos = p.bloques.flatMap((b) =>
           b.renglones.filter((r) => !r.codigoSuministro).map((r) => r.codigo),
@@ -121,6 +128,24 @@ export default function Importar({
             }
           }
           setValidacionPrecios({ nModificados: detalle.length, detalle })
+          // FD-3b: comparativa de MANO DE OBRA contra PreconsNav (umbral 5×)
+          // — reutiliza el mismo lote oficial, que trae el componente «mo».
+          const renglones = p.bloques.flatMap((b) =>
+            b.renglones
+              .filter((r) => !r.codigoSuministro)
+              .map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, precioUnitario: r.precioUnitario })),
+          )
+          setComparativaMO(compararManoObra(renglones, v.precios, v.versionBaseVigente))
+        } else {
+          // FD-3 sin lote oficial (bandera/base caída): la comparativa de MO
+          // lo intenta por su cuenta para no perder la advertencia del dueño.
+          const renglones = p.bloques.flatMap((b) =>
+            b.renglones
+              .filter((r) => !r.codigoSuministro)
+              .map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, precioUnitario: r.precioUnitario })),
+          )
+          const loteMO = await cargarPreciosOficialesMO(renglones.map((r) => r.codigo))
+          if (loteMO) setComparativaMO(compararManoObra(renglones, loteMO.precios, loteMO.versionBaseVigente))
         }
       }
       // prellenar metadatos
@@ -188,7 +213,10 @@ export default function Importar({
         const parts = await db.partidas.where('obraId').equals(obraId).toArray()
         for (const p of parts) await encolar('partida', p.id, 'upsert', p)
         const nReverif = await reverificar(obraId)
-        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros)` + (nFD7 > 0 ? `. ${nFD7} partidas normalizadas con la taxonomía del cronograma de gestión (FD-7).` : '') + (nReverif > 0 ? `. Se reverificaron ${nReverif} certificaciones.` : '.') })
+        // FD-3b: notificación de la comparativa de mano de obra (siempre —
+        // advertencia si hay excesos, confirmación si todo está en rango)
+        const msgMO = comparativaMO ? mensajeResumenMO(comparativaMO) : ''
+        setDone({ msg: `Presupuesto de contrato importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros)` + (nFD7 > 0 ? `. ${nFD7} partidas normalizadas con la taxonomía del cronograma de gestión (FD-7).` : '') + (nReverif > 0 ? `. Se reverificaron ${nReverif} certificaciones.` : '.') + (msgMO ? ` ${msgMO}` : '') })
       } else if (tipo === 'suplemento' && parse) {
         if (numeroSupl === '' || !descSupl.trim()) throw new Error('Indica el número y la descripción del suplemento.')
         const r = await importarSuplemento(obraId, parse, Number(numeroSupl), descSupl.trim())
@@ -206,12 +234,15 @@ export default function Importar({
         // REANÁLISIS RETROACTIVO: certificaciones presentadas antes de este
         // suplemento ahora se verifican contra él (regla del propietario).
         const nReverif = await reverificar(obraId)
+        // FD-3b: notificación de la comparativa de mano de obra (siempre)
+        const msgMO = comparativaMO ? mensajeResumenMO(comparativaMO) : ''
         setDone({
           msg: `Suplemento No. ${numeroSupl} importado: ${r.nPartidas} partidas por ${money(r.monto)} CUP (renglones + suministros).` +
             (nFD7 > 0 ? ` ${nFD7} partidas normalizadas con la taxonomía del cronograma de gestión (FD-7).` : '') +
             (nReverif > 0
               ? ` Se reverificaron ${nReverif} certificaciones contra el presupuesto actualizado (incluye este suplemento).`
-              : ' No hay certificaciones previas que reverificar.'),
+              : ' No hay certificaciones previas que reverificar.') +
+            (msgMO ? ` ${msgMO}` : ''),
         })
       } else if (tipo === 'certificacion' && parse && analisis) {
         if (numeroCert === '' || !periodoCert.trim()) throw new Error('Indica el número y el periodo de la certificación.')
@@ -442,6 +473,61 @@ export default function Importar({
                         ) : (
                           <p className="text-sm text-emerald-300">
                             ✓ FD-3: precios verificados contra el renglón oficial vigente — sin desviaciones.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {comparativaMO && comparativaMO.total > 0 && (
+                      <div
+                        className={`glass !rounded-xl p-3 space-y-2 border-l-4 ${
+                          comparativaMO.tieneExcedidas ? '!border-red-500' : '!border-emerald-500'
+                        }`}
+                        style={
+                          comparativaMO.tieneExcedidas
+                            ? { background: 'rgba(239,68,68,0.08)' }
+                            : { background: 'rgba(16,185,129,0.06)' }
+                        }
+                      >
+                        {comparativaMO.tieneExcedidas ? (
+                          <>
+                            <p className="text-sm text-red-300 font-semibold">
+                              ⚠ Mano de obra: <strong>{comparativaMO.excedidas}</strong> de {comparativaMO.total} renglones
+                              {' '}EXCEDEN 5 veces el precio oficial de PreconsNav
+                              {comparativaMO.versionBaseVigente ? ` (base v${comparativaMO.versionBaseVigente})` : ''}.
+                            </p>
+                            <div className="max-h-44 overflow-y-auto text-xs">
+                              {comparativaMO.renglones
+                                .filter((x) => x.nivel === 'alerta')
+                                .sort((a, b) => (b.multiplicador ?? 0) - (a.multiplicador ?? 0))
+                                .map((x) => (
+                                  <p key={x.codigo} className="flex flex-wrap items-center gap-2 text-slate-300">
+                                    <span className="font-mono text-sky-300">{x.codigo}</span>
+                                    <span>importado {money(x.precioImportado)}</span>
+                                    <span className="text-slate-600">vs MO oficial</span>
+                                    <span>{money(x.moOficial ?? 0)}</span>
+                                    <span className="text-red-400 font-bold">→ ×{x.multiplicadorTxt} (máx. 5,00)</span>
+                                  </p>
+                                ))}
+                            </div>
+                            {comparativaMO.dentroDeRango > 0 && (
+                              <p className="text-xs text-emerald-300">
+                                ✓ Los otros {comparativaMO.dentroDeRango} renglones están dentro del límite de 5×
+                                {' '}(se verifican igual contra la base).
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="text-sm text-emerald-300">
+                            ✓ Mano de obra verificada contra PreconsNav
+                            {comparativaMO.versionBaseVigente ? ` (base v${comparativaMO.versionBaseVigente})` : ''}
+                            {': '}
+                            <strong>
+                              {comparativaMO.dentroDeRango === comparativaMO.total
+                                ? `los ${comparativaMO.total} renglones dentro del límite de 5 veces el precio oficial`
+                                : `${comparativaMO.dentroDeRango} dentro del límite de 5×`}
+                            </strong>
+                            {comparativaMO.sinCotejo > 0 && ` y ${comparativaMO.sinCotejo} sin cotejo posible (código no está en la base).`}
                           </p>
                         )}
                       </div>

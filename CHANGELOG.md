@@ -5,6 +5,12 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.30.0] — 2026-12-17 · FD-3b: comparativa del precio de mano de obra contra PreconsNav al importar presupuestos
+
+### Añadido (Control de Obra · módulo 1.5.0)
+- **Añadido (FD-3b):** al importar un presupuesto (contrato o suplemento), la app compara el precio de cada renglón contra el componente de **mano de obra oficial** de la base PreconsNav con tope de **5 veces** (regla del orquestador): si sobrepasa, **advertencia con el multiplicador exacto** («×8,15 — excede 5×»); hasta 5 veces es correcto y **se notifica igual** — queda constancia de la verificación en el resumen de importación. Panel en el wizard y en la pestaña Partidas (botón «Comparar mano de obra» + badge `MO ×n` por fila), siempre contra la base vigente.
+- **Añadido (shell):** `preciosOficiales()` expone ahora el componente `mo` del renglón oficial en el contrato de `/obra/api/precons/precios` (retrocompatible; sin migraciones — el dato ya vivía en el esquema precons). Dominio puro `comparativa-mo.ts` con niveles `correcto/alerta/sin_match/sin_dato_oficial` (códigos fuera de la base y renglones sin desglose de MO quedan «sin cotejo»), 14 tests nuevos (138/138 en la suite), bitácora de sesión 30.
+
 ## [0.29.1] — 2026-12-16 · Hotfix: recreada la vista puente public.plataforma_user con las columnas FD-12 — login del dueño restaurado
 
 ### Corregido (incidente de producción, reportado por el orquestador)

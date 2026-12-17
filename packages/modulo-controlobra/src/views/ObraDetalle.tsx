@@ -14,6 +14,9 @@ type SaldoPartidaView = SaldoPartida
 import { money, moneyCompact, qty, pct, fecha } from '../format'
 import { fdHabilitado } from '../flags'
 import { cargarPreciosOficiales, esPrecioModificado, type ValidacionPrecios } from '../domain/precios-oficiales'
+import {
+  compararManoObra, cargarPreciosOficialesMO, type ResumenComparativaMO,
+} from '../domain/comparativa-mo'
 import TopBar from './TopBar'
 
 type Tab = 'resumen' | 'partidas' | 'suplementos' | 'certificaciones' | 'estadisticas' | 'normativa'
@@ -366,6 +369,9 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
   // FD-3 · validación de precios contra el renglón oficial (F-E.2)
   const [validacion, setValidacion] = useState<ValidacionPrecios | null>(null)
   const [cargandoPrecios, setCargandoPrecios] = useState(false)
+  // FD-3b · comparativa de mano de obra contra PreconsNav (umbral 5×)
+  const [comparativaMO, setComparativaMO] = useState<ResumenComparativaMO | null>(null)
+  const [cargandoMO, setCargandoMO] = useState(false)
   const etapas = [...new Set(saldos.map((s) => s.etapa).filter(Boolean))] as string[]
 
   const filtrados = saldos.filter((s) => {
@@ -406,6 +412,24 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
       setValidacion(v)
     } finally {
       setCargandoPrecios(false)
+    }
+  }
+
+  // FD-3b: comparativa de mano de obra de las partidas vivas contra el
+  // componente MO oficial de PreconsNav (umbral 5×).
+  async function compararManoObraPartidas() {
+    setCargandoMO(true)
+    try {
+      const v = await cargarPreciosOficialesMO([...precioPorCodigo.keys()])
+      if (!v) { setComparativaMO(null); return }
+      const renglones = [...precioPorCodigo.entries()].map(([codigo, precioUnitario]) => ({
+        codigo,
+        descripcion: saldos.find((s) => s.codigo === codigo)?.descripcion ?? '',
+        precioUnitario,
+      }))
+      setComparativaMO(compararManoObra(renglones, v.precios, v.versionBaseVigente))
+    } finally {
+      setCargandoMO(false)
     }
   }
 
@@ -453,6 +477,14 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
             {cargandoPrecios ? 'Validando…' : validacion ? 'Revalidar precios' : 'Validar precios oficiales'}
           </button>
         )}
+        <button
+          className="btn-ghost whitespace-nowrap"
+          disabled={cargandoMO || saldos.length === 0}
+          title="Compara el precio de mano de obra de cada partida contra el componente oficial de la base PreconsNav. Advierte si excede 5 veces (indicando por cuánto va multiplicado); hasta 5× es correcto y se notifica igual."
+          onClick={() => void compararManoObraPartidas()}
+        >
+          {cargandoMO ? 'Comparando…' : comparativaMO ? 'Recomparar mano de obra' : 'Comparar mano de obra'}
+        </button>
       </div>
 
       {fdHabilitado('FD-3') && validacion && (
@@ -466,6 +498,50 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
             <p>
               ✓ Precios verificados contra el renglón oficial
               {validacion.versionBaseVigente ? ` (base PRECONS v${validacion.versionBaseVigente})` : ''} — sin desviaciones.
+            </p>
+          )}
+        </div>
+      )}
+
+      {comparativaMO && comparativaMO.total > 0 && (
+        <div
+          className={`glass p-3 text-sm border-l-4 ${comparativaMO.tieneExcedidas ? '!border-red-500 text-red-300' : '!border-emerald-500 text-emerald-300'}`}
+          style={comparativaMO.tieneExcedidas ? { background: 'rgba(239,68,68,0.07)' } : undefined}
+        >
+          {comparativaMO.tieneExcedidas ? (
+            <>
+              <p>
+                ⚠ Mano de obra: <strong>{comparativaMO.excedidas}</strong> de {comparativaMO.total} renglones
+                {' '}EXCEDEN 5 veces el precio oficial de PreconsNav
+                {comparativaMO.versionBaseVigente ? ` (base v${comparativaMO.versionBaseVigente})` : ''}.
+                {' '}Revise las partidas marcadas con el multiplicador.
+              </p>
+              <div className="mt-2 max-h-40 overflow-y-auto text-xs text-slate-300">
+                {comparativaMO.renglones
+                  .filter((x) => x.nivel === 'alerta')
+                  .sort((a, b) => (b.multiplicador ?? 0) - (a.multiplicador ?? 0))
+                  .map((x) => (
+                    <p key={x.codigo} className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sky-300">{x.codigo}</span>
+                      <span>importado {money(x.precioImportado)}</span>
+                      <span className="text-slate-600">vs MO oficial</span>
+                      <span>{money(x.moOficial ?? 0)}</span>
+                      <span className="text-red-400 font-bold">→ ×{x.multiplicadorTxt} (máx. 5,00)</span>
+                    </p>
+                  ))}
+              </div>
+            </>
+          ) : (
+            <p>
+              ✓ Mano de obra verificada contra PreconsNav
+              {comparativaMO.versionBaseVigente ? ` (base v${comparativaMO.versionBaseVigente})` : ''}
+              {': '}
+              <strong>
+                {comparativaMO.dentroDeRango === comparativaMO.total
+                  ? `los ${comparativaMO.total} renglones dentro del límite de 5 veces el precio oficial`
+                  : `${comparativaMO.dentroDeRango} dentro del límite de 5×`}
+              </strong>
+              {comparativaMO.sinCotejo > 0 && ` y ${comparativaMO.sinCotejo} sin cotejo posible (código no está en la base).`}
             </p>
           )}
         </div>
@@ -515,6 +591,19 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
                             precio modificado
                           </span>
                         )}
+                        {comparativaMO && (() => {
+                          const r = comparativaMO.renglones.find((x) => x.codigo === s.codigo)
+                          if (!r || (r.nivel !== 'alerta' && r.nivel !== 'correcto')) return null
+                          const excede = r.nivel === 'alerta'
+                          return (
+                            <span
+                              className={`badge ml-1.5 !text-[9px] !px-1.5 !py-0 ${excede ? 'badge-danger' : 'badge-ok'}`}
+                              title={r.mensaje}
+                            >
+                              MO ×{r.multiplicadorTxt}{excede ? ' — excede 5× PreconsNav' : ''}
+                            </span>
+                          )
+                        })()}
                       </td>
                       <td className="max-w-xs truncate" title={s.descripcion}>{s.descripcion}</td>
                       <td className="text-slate-400">{s.um}</td>
