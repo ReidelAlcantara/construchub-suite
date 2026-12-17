@@ -1,0 +1,18 @@
+{
+  "name": "ConstruHub Suite",
+  "short_name": "ConstruHub",
+  "description": "La suite unificada para el sector de la construcción en Cuba: PreconsNav, Control de Obra y ConstrucHub bajo una sola sesión de plataforma.",
+  "start_url": "/panel",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f5f2",
+  "theme_color": "#0b0f1a",
+  "lang": "es",
+  "dir": "ltr",
+  "orientation": "any",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

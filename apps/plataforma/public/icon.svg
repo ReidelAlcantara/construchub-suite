@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- ConstruHub Suite: la "C" de la suite, arco de obra en violeta
+       (ui-marca) sobre noche profunda, con acento cian. -->
+  <defs>
+    <linearGradient id="marca" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#5b21d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0f1a"/>
+  <path d="M256 96c-88.4 0-160 71.6-160 160s71.6 160 160 160c55.7 0 104.8-28.4 133.2-71.6l-62.4-36.1C309 335.9 284.7 350 256 350c-54 0-98-43.9-98-98s44-98 98-98c28.7 0 53 14.1 70.8 41.7l62.4-36.1C360.8 124.4 311.7 96 256 96Z" fill="url(#marca)"/>
+  <path d="M350 146v74h-74" fill="none" stroke="#22d3ee" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

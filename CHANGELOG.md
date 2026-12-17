@@ -5,6 +5,13 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.30.1] — 2026-12-17 · PWA del shell: la plataforma instalable como app, con página offline que respeta las sesiones
+
+### Añadido (plataforma 0.4.1)
+- **Añadido (PWA):** el shell de la suite es ahora una **PWA instalable** (Android/iOS/escritorio): manifest `/manifest.webmanifest` con la identidad de la suite (icono «C» en violeta de `--ui-marca` con acento cian, `start_url` `/panel`, `display: standalone`), iconos SVG+PNG 192/512 con propósito `any maskable` y registro del service worker `/sw.js` desde el layout raíz (solo en https:, patrón del módulo de obra).
+- **Añadido (offline que respeta sesiones):** página `/offline` prerenderizada (estática) como red de seguridad de las navegaciones sin red. El SW es deliberadamente conservador con la autenticación, a diferencia del cache-first del módulo de obra (offline-first con Dexie): **jamás cachea HTML** (SSR con sesión — el de otro usuario no se sirve nunca), las APIs (`/api/*`, `/obra/api/*`, `/gestion/api/*`, `/precons/api/*`) y los POST van **siempre a red** (login, Better Auth, sync y los flujos FD-1..12 quedan intactos), los assets inmutables del build (`/_next/static/`, iconos, manifest, datos de precons) en cache-first y el resto del origen en stale-while-revalidate.
+- **Verificado:** humo del SW en Node (16/16: APIs nunca interceptadas, navegación offline → `/offline` y no HTML ajeno, `_next/static` cache-first, POST/cross-origin fuera, precache y limpieza de caches viejos), typecheck del shell, tests 14/14 y **build de producción en verde** (`/offline` prerenderizada ○, ninguna ruta con guard prerenderizada). Los iconos PNG fueron verificados contra píxeles en blanco.
+
 ## [0.30.0] — 2026-12-17 · FD-3b: comparativa del precio de mano de obra contra PreconsNav al importar presupuestos
 
 ### Añadido (Control de Obra · módulo 1.5.0)
