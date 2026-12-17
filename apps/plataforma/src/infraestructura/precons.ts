@@ -34,6 +34,8 @@ export interface PrecioOficial {
   descripcion: string
   unidad: string | null
   precio: number
+  /** Componente de mano de obra del renglón oficial (FD-3b: comparativa MO) */
+  mo: number | null
   versionBase: number
 }
 
@@ -136,6 +138,7 @@ export async function preciosOficiales(codigos: string[]): Promise<PrecioOficial
         descripcion: true,
         unidad: true,
         total: true,
+        mo: true,
         versionBase: true,
       },
     })
@@ -144,6 +147,7 @@ export async function preciosOficiales(codigos: string[]): Promise<PrecioOficial
       descripcion: f.descripcion,
       unidad: f.unidad,
       precio: f.total === null ? 0 : Number(f.total),
+      mo: f.mo === null ? null : Number(f.mo),
       versionBase: f.versionBase,
     }))
   } catch {

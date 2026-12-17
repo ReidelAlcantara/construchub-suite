@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.4.1'
+export const APP_VERSION = '1.5.0'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,21 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+{
+    version: '1.5.0',
+    fecha: '2026-12-17',
+    titulo: 'Comparativa de mano de obra contra PreconsNav',
+    novedades: [
+      'Al importar un presupuesto, la app compara el precio de mano de obra de cada renglón contra la base oficial PreconsNav.',
+      'Si el precio excede 5 veces el oficial, verás la advertencia con el multiplicador exacto (ej. «×8,15 — excede 5×»).',
+      'Hasta 5 veces se marca como correcto y la app te notifica igual: queda constancia de la verificación.',
+      'Nueva comparativa en la pestaña Partidas con el botón «Comparar mano de obra».',
+    ],
+    detalles: [
+      'La comparativa usa el componente de mano de obra (mo) del renglón oficial vigente de la base PreconsNav que sirve el shell; se recalcula siempre contra la base vigente, igual que la validación de precios FD-3.',
+      'Los renglones cuyo código no está en la base (o el oficial no desglosa mano de obra) quedan marcados «sin cotejo posible» en el resumen.',
+    ],
+  },
   {
     version: '1.4.1',
     fecha: '2026-12-10',
