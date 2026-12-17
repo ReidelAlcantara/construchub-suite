@@ -647,16 +647,38 @@ export default function Importar({
               )}
 
               {analisis.nNoEncontradas > 0 && (
-                <div className="glass p-5">
-                  <h4 className="font-bold text-amber-300 mb-3">Actividades certificadas que NO están en el presupuesto ({analisis.nNoEncontradas})</h4>
-                  <ul className="text-sm text-slate-300 space-y-1.5 max-h-40 overflow-y-auto">
-                    {analisis.noEncontradas.map((n, i) => (
-                      <li key={i} className="flex justify-between gap-4">
-                        <span><span className="font-mono text-amber-300">{n.codigo}</span> — {n.descripcion}</span>
-                        <span className="num text-amber-300">{money(n.importe)} CUP</span>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="glass p-5 border-l-4 !border-amber-500" style={{ background: 'rgba(245,158,11,0.06)' }}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-amber-300">
+                        ⚠ Actividades certificadas que NO están en el presupuesto ({analisis.nNoEncontradas})
+                      </h4>
+                      <p className="text-xs text-slate-400 mt-1">
+                        No están en el contrato ni en suplementos: verifica si falta un suplemento o si el código está mal en el archivo del constructor. Tras confirmar podrás revisarlas en la pestaña Certificaciones de la obra y en la hoja «No contratadas» del Excel.
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-500">Valor sin contrato</p>
+                      <p className="text-lg font-extrabold num text-amber-300">
+                        {money(analisis.noEncontradas.reduce((a, n) => a + n.importe, 0))} <span className="text-xs text-slate-400">CUP</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 overflow-x-auto max-h-64 overflow-y-auto">
+                    <table className="table-glass min-w-[680px]">
+                      <thead><tr><th>Código</th><th>Descripción</th><th className="num">Cantidad</th><th className="num">Importe (CUP)</th></tr></thead>
+                      <tbody>
+                        {analisis.noEncontradas.map((n, i) => (
+                          <tr key={i}>
+                            <td className="font-mono text-amber-300">{n.codigo}</td>
+                            <td className="max-w-xs truncate" title={n.descripcion}>{n.descripcion}</td>
+                            <td className="num">{qty(n.cantidad)}</td>
+                            <td className="num text-amber-300 font-semibold">{money(n.importe)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
@@ -702,6 +724,12 @@ function Exito({ done, onVolver, onOtro }: { done: { msg: string; analisis?: Ana
       {done.analisis && done.analisis.nActividadesExceso > 0 && (
         <p className="mt-3 text-sm text-red-300 font-semibold">
           ⚠ Recuerda: {done.analisis.nActividadesExceso} actividades en exceso por {money(done.analisis.valorExcesoCUP)} CUP.
+        </p>
+      )}
+      {done.analisis && done.analisis.nNoEncontradas > 0 && (
+        <p className="mt-2 text-sm text-amber-300 font-semibold">
+          ⚠ {done.analisis.nNoEncontradas} actividad{done.analisis.nNoEncontradas !== 1 ? 'es' : ''} sin contrato por{' '}
+          {money(done.analisis.noEncontradas.reduce((a, n) => a + n.importe, 0))} CUP — revísalas en la pestaña Certificaciones de la obra.
         </p>
       )}
       <div className="mt-6 flex flex-col md:flex-row justify-center gap-3">

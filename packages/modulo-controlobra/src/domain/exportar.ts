@@ -9,6 +9,7 @@
  *   Saldos         → una fila por actividad (cantidades, importes, % y estado)
  *   Alertas        → excedidas + al límite del techo (≥90% sin exceder)
  *   Certificaciones→ una fila por certificación presentada
+ *   No contratadas → actividades certificadas sin contrato/suplemento (obra)
  *   Normativa      → tabla resumen del constructor (si está importada)
  *
  * Los constructores de filas (aoa*) y el workbook son FUNCIONES PURAS
@@ -18,10 +19,11 @@
  */
 import * as XLSX from 'xlsx'
 import type {
-  Certificacion, ConceptoNormativo, ComparacionNormativa, Obra,
+  Certificacion, ConceptoNormativo, ComparacionNormativa, LineaCertificacion, Obra,
   SaldoPartida, ResumenObra,
 } from '../shared/types'
 import { estadoActividad, resumirAlertas } from './motor'
+import { consolidarNoContratadas } from './desglose-cert'
 
 /* ---------- Formatos numéricos de celda ---------- */
 const FMT_MONEY = '#,##0.00'
@@ -182,6 +184,38 @@ export function aoaCertificaciones(certs: Certificacion[]): (string | number)[][
 }
 
 /* ------------------------------------------------------------------ */
+/* Hoja «No contratadas» — certificadas sin contrato/suplemento (obra)  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Consolidado de TODA la obra: una fila por código RC certificado que no
+ * está en el presupuesto (partidaId=null en sus líneas), con el total
+ * acumulado y las certificaciones donde apareció. Devuelve null si no hay
+ * ninguna (la hoja no se crea) — así el informe queda idéntico al de hoy
+ * en obras sin el problema.
+ */
+export function aoaNoContratadas(
+  certs: Certificacion[],
+  lineas: LineaCertificacion[],
+): (string | number)[][] | null {
+  const consolidado = consolidarNoContratadas(certs, lineas)
+  if (!consolidado.length) return null
+  const filas: (string | number)[][] = [
+    ['Código', 'Descripción', 'UM', 'Cantidad total', 'Precio unitario (CUP)',
+      'Importe sin contrato (CUP)', 'Aparece en Nº certificaciones'],
+  ]
+  for (const n of consolidado) {
+    filas.push([
+      n.codigo, n.descripcion, n.um, n.cantidad, n.precioUnitario, n.importe,
+      n.certificaciones.join(', '),
+    ])
+  }
+  const total = consolidado.reduce((a, n) => a + n.importe, 0)
+  filas.push(['TOTAL', `${consolidado.length} actividades sin contrato`, '', '', '', total, ''])
+  return filas
+}
+
+/* ------------------------------------------------------------------ */
 /* Hoja «Normativa» — tabla resumen del constructor (si existe)          */
 /* ------------------------------------------------------------------ */
 
@@ -239,6 +273,7 @@ export function construirWorkbook(
   certs: Certificacion[],
   conceptos: ConceptoNormativo[],
   comparacion: ComparacionNormativa | undefined,
+  lineas: LineaCertificacion[] = [],
 ): XLSX.WorkBook {
   const alertas = resumirAlertas(saldos)
   const wb = XLSX.utils.book_new()
@@ -273,6 +308,16 @@ export function construirWorkbook(
   aplicarFormatoNumerico(wsCer, { 3: FMT_MONEY, 4: FMT_MONEY, 5: FMT_MONEY, 7: FMT_MONEY })
   XLSX.utils.book_append_sheet(wb, wsCer, 'Certificaciones')
 
+  // No contratadas (solo si la obra tiene líneas sin contrato)
+  const aoaNC = aoaNoContratadas(certs, lineas)
+  if (aoaNC) {
+    const wsNC = XLSX.utils.aoa_to_sheet(aoaNC)
+    wsNC['!cols'] = [{ wch: 10 }, { wch: 52 }, { wch: 6 }, { wch: 15 }, { wch: 18 }, { wch: 22 }, { wch: 16 }]
+    aplicarFormatoNumerico(wsNC, { 3: FMT_QTY, 4: FMT_MONEY, 5: FMT_MONEY })
+    wsNC['!autofilter'] = { ref: `A1:G${aoaNC.length}` }
+    XLSX.utils.book_append_sheet(wb, wsNC, 'No contratadas')
+  }
+
   // Normativa (solo si hay conceptos importados)
   const aoaN = aoaNormativa(conceptos, comparacion, r.certificadoAcumuladoCUP)
   if (aoaN) {
@@ -293,8 +338,9 @@ export function exportarObraExcel(
   certs: Certificacion[],
   conceptos: ConceptoNormativo[],
   comparacion: ComparacionNormativa | undefined,
+  lineas: LineaCertificacion[] = [],
 ): string {
-  const wb = construirWorkbook(obra, r, saldos, certs, conceptos, comparacion)
+  const wb = construirWorkbook(obra, r, saldos, certs, conceptos, comparacion, lineas)
   const nombre = nombreArchivo(obra)
   XLSX.writeFile(wb, nombre, { compression: true })
   return nombre

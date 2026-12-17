@@ -9,7 +9,7 @@ import {
 } from '@suite/modulo-controlobra'
 import {
   aoaResumen, aoaSaldos, aoaAlertas, aoaCertificaciones, aoaNormativa,
-  nombreArchivo, sanearArchivo, construirWorkbook,
+  aoaNoContratadas, nombreArchivo, sanearArchivo, construirWorkbook,
 } from '@suite/modulo-controlobra'
 import * as XLSX from 'xlsx'
 import type {
@@ -173,6 +173,31 @@ describe('exportación de la hoja de resumen (v1.4.0)', () => {
     const total = aoa[aoa.length - 1]
     expect(total[0]).toBe('TOTAL')
     expect(total[3]).toBeCloseTo(4750 + 6000 + 540, 6)
+  })
+
+  it('aoaNoContratadas devuelve null sin líneas sin contrato (hoja omitida)', () => {
+    expect(aoaNoContratadas(certs, lineas)).toBeNull()
+  })
+
+  it('aoaNoContratadas consolida por código con certs donde aparece y TOTAL', () => {
+    // 999999 sin contrato en certs 1 y 2; 888888 solo en la 2
+    const conSin = [
+      ...lineas,
+      mkLinea({ certificacionId: 'c-1', partidaId: null, codigo: '999999', cantidad: 5, precioUnitario: 100, importe: 500, descripcion: 'Fuera de contrato' }),
+      mkLinea({ certificacionId: 'c-2', partidaId: null, codigo: '999999', cantidad: 3, precioUnitario: 100, importe: 300, descripcion: 'Fuera de contrato' }),
+      mkLinea({ certificacionId: 'c-2', partidaId: null, codigo: '888888', cantidad: 1, precioUnitario: 2000, importe: 2000, descripcion: 'Otra sin contrato' }),
+    ]
+    const aoa = aoaNoContratadas(certs, conSin)
+    expect(aoa).not.toBeNull()
+    expect(aoa!).toHaveLength(4)
+    expect(aoa![1][0]).toBe('888888')
+    expect(aoa![2][0]).toBe('999999')
+    expect(aoa![2][3]).toBeCloseTo(8, 6)      // cantidad total
+    expect(aoa![2][5]).toBeCloseTo(800, 6)     // importe total
+    expect(aoa![2][6]).toBe('1, 2')            // certs donde aparece
+    const total = aoa![3]
+    expect(total[0]).toBe('TOTAL')
+    expect(total[5]).toBeCloseTo(2800, 6)
   })
 
   it('aoaResumen incluye datos de la obra y cifras clave', () => {

@@ -1,6 +1,6 @@
 {
   "name": "@suite/modulo-controlobra",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Módulo Control de Obra (F-D.4): las 9 vistas del inversionista, su andamiaje y las librerías de dominio como paquete montable — servible en la raíz (apps/control-obra) o bajo /obra en el shell (apps/plataforma, sesión de plataforma). La API de sync, el esquema Prisma y los assets PWA viven en la app que hospeda cada despliegue; el núcleo puro del servidor viaja en el subpath './servidor' y el dominio puro (saldos/excesos/alertas) en el './dominio' (F-E.3).",

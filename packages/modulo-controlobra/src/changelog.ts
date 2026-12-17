@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.5.0'
+export const APP_VERSION = '1.6.0'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,21 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+{
+    version: '1.6.0',
+    fecha: '2026-12-17',
+    titulo: 'Revisión completa de lo certificado: actividades sin contrato a la vista',
+    novedades: [
+      'La pestaña Certificaciones gana el desglose completo de cada certificación: contratadas, excedidas, sin contrato y suministros, con cantidades, precios e importes.',
+      'Nuevo consolidado de actividades certificadas SIN contrato de toda la obra: qué código, cuánto y en qué certificaciones apareció, ordenado por mayor riesgo.',
+      'Al importar una certificación, las actividades no presupuestadas se muestran en tabla completa con su valor total, y quedan avisadas en el resumen final.',
+      'El Excel de la obra incluye la hoja «No contratadas» con el consolidado (solo si la obra tiene el problema).',
+    ],
+    detalles: [
+      'Los datos ya se guardaban desde siempre (líneas con partidaId=null); lo que faltaba era la vista. El desglose agrupa por código de actividad — la misma unidad de control del motor — para que los conteos coincidan con el análisis de excesos y el exceso nunca se cuente doble.',
+      'El MiniStat «No presupuestadas» muestra ahora también el valor en CUP, y el desglose señala si el exceso empezó en certificaciones anteriores (toda la línea actual es exceso).',
+    ],
+  },
 {
     version: '1.5.0',
     fecha: '2026-12-17',

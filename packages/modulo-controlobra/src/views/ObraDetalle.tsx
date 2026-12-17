@@ -6,6 +6,7 @@ import { db } from '../db'
 import { calcularSaldos, resumirObra, compararNormativa, estadoActividad, resumirAlertas, UMBRAL_AL_LIMITE_PCT } from '../domain/motor'
 import { eliminarCertificacion, eliminarSuplemento, editarSuplemento, editarCertificacion, reanalizarCertificacionesObra } from '../importador/orquestador'
 import { exportarObraExcel } from '../domain/exportar'
+import { clasificarLineasCert, consolidarNoContratadas } from '../domain/desglose-cert'
 import { encolar } from '../sync/engine'
 import type { Obra, Partida, Suplemento, Certificacion, LineaCertificacion, ConceptoNormativo, SaldoPartida } from '../shared/types'
 import type { ComparacionNormativa } from '../shared/types'
@@ -102,9 +103,9 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
               </button>
               <button
                 className="btn-ghost"
-                onClick={() => { if (resumen) void exportarObraExcel(obra, resumen, saldos, certs, conceptos, comparNorm) }}
+                onClick={() => { if (resumen) void exportarObraExcel(obra, resumen, saldos, certs, conceptos, comparNorm, lineas) }}
                 disabled={!resumen}
-                title="Descarga la hoja de resumen completa en Excel (5 hojas: resumen, saldos, alertas, certificaciones y normativa)"
+                title="Descarga la hoja de resumen completa en Excel (resumen, saldos, alertas, certificaciones, no contratadas y normativa)"
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
                 <span className="hidden sm:inline">Exportar Excel</span>
@@ -147,7 +148,7 @@ export default function ObraDetalle({ id, tab, navigate }: { id: string; tab: Ta
           <TabSuplementos suplementos={suplementos} partidas={partidas} obraId={id} onChanged={() => setTick((t) => t + 1)} />
         )}
         {tab === 'certificaciones' && (
-          <TabCertificaciones certs={certs} onDeleted={() => setTick((t) => t + 1)} obraId={id} />
+          <TabCertificaciones certs={certs} lineas={lineas} partidas={partidas} onDeleted={() => setTick((t) => t + 1)} obraId={id} />
         )}
         {tab === 'estadisticas' && resumen && (
           <TabEstadisticas r={resumen} saldos={saldos} certs={certs} alertas={alertas} />
@@ -811,16 +812,24 @@ function EditarSuplementoModal({ supl, onClose, onSaved }: { supl: Suplemento; o
   )
 }
 
-function TabCertificaciones({ certs, onDeleted, obraId }: { certs: Certificacion[]; onDeleted: () => void; obraId: string }) {
+function TabCertificaciones({ certs, lineas, partidas, onDeleted, obraId }: {
+  certs: Certificacion[]
+  lineas: LineaCertificacion[]
+  partidas: Partida[]
+  onDeleted: () => void
+  obraId: string
+}) {
   const [confirmar, setConfirmar] = useState<string | null>(null)
   const [editando, setEditando] = useState<Certificacion | null>(null)
+  /** Certificación cuyo desglose está expandido (null = todas plegadas) */
+  const [expandida, setExpandida] = useState<string | null>(null)
 
   async function borrar(certId: string) {
     await eliminarCertificacion(obraId, certId)
     const c = certs.find((x) => x.id === certId)
     if (c) await encolar('certificacion', c.id, 'delete', null)
-    const lineas = await db.lineasCert.where('certificacionId').equals(certId).toArray()
-    for (const l of lineas) await encolar('lineaCert', l.id, 'delete', null)
+    const lineasBorradas = await db.lineasCert.where('certificacionId').equals(certId).toArray()
+    for (const l of lineasBorradas) await encolar('lineaCert', l.id, 'delete', null)
     // REANÁLISIS RETROACTIVO: al quitar una certificación, las siguientes
     // pierden «previas» y deben recalcularse sus excesos/acumulado.
     const re = await reanalizarCertificacionesObra(obraId)
@@ -829,6 +838,18 @@ function TabCertificaciones({ certs, onDeleted, obraId }: { certs: Certificacion
     setConfirmar(null)
     onDeleted()
   }
+
+  // Desglose por certificación (memoizado: se recalcula solo si cambian
+  // certs/lineas/partidas — p.ej. tras borrar una certificación).
+  const desgloses = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof clasificarLineasCert>>()
+    for (const c of certs) m.set(c.id, clasificarLineasCert(partidas, lineas, c))
+    return m
+  }, [certs, lineas, partidas])
+
+  // Consolidado de actividades no contratadas de TODA la obra
+  const noContratadasObra = useMemo(() => consolidarNoContratadas(certs, lineas), [certs, lineas])
+  const valorNoContratadoObra = noContratadasObra.reduce((a, n) => a + n.importe, 0)
 
   if (certs.length === 0) {
     return (
@@ -845,7 +866,57 @@ function TabCertificaciones({ certs, onDeleted, obraId }: { certs: Certificacion
   const sorted = [...certs].sort((a, b) => a.numero - b.numero)
   return (
     <div className="space-y-4 fade-up">
-      {sorted.map((c) => (
+      {/* ── Consolidado de actividades NO contratadas de toda la obra ── */}
+      {noContratadasObra.length > 0 && (
+        <div className="glass p-5 border-l-4 !border-amber-500" style={{ background: 'rgba(245,158,11,0.06)' }}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-amber-300">
+                ⚠ {noContratadasObra.length} actividad{noContratadasObra.length !== 1 ? 'es' : ''} certificada{noContratadasObra.length !== 1 ? 's' : ''} sin contrato en toda la obra
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                El constructor certificó actividades que no están en el presupuesto ni en suplementos. Revisa cada una: exige suplemento o corrección de la certificación.
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Valor sin contrato</p>
+              <p className="text-xl font-extrabold num text-amber-300">{money(valorNoContratadoObra)} <span className="text-xs text-slate-400">CUP</span></p>
+            </div>
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            <table className="table-glass min-w-[820px]">
+              <thead>
+                <tr>
+                  <th>Código</th><th>Descripción</th><th>UM</th>
+                  <th className="num">Cantidad</th><th className="num">Precio unit.</th>
+                  <th className="num">Importe (CUP)</th><th className="num">Aparece en certs.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {noContratadasObra.map((n) => (
+                  <tr key={n.codigo}>
+                    <td className="font-mono text-amber-300">{n.codigo}</td>
+                    <td className="max-w-xs truncate" title={n.descripcion}>{n.descripcion}</td>
+                    <td className="text-slate-400 text-xs">{n.um}</td>
+                    <td className="num">{qty(n.cantidad)}</td>
+                    <td className="num">{money(n.precioUnitario)}</td>
+                    <td className="num text-amber-300 font-bold">{money(n.importe)}</td>
+                    <td className="num text-slate-400">{n.certificaciones.join(' · ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-slate-500 mt-3">
+            Este consolidado también sale en la hoja «No contratadas» del Excel de la obra (botón Excel arriba).
+          </p>
+        </div>
+      )}
+
+      {sorted.map((c) => {
+        const d = desgloses.get(c.id)
+        const abierto = expandida === c.id
+        return (
         <div key={c.id} className="glass p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -880,9 +951,9 @@ function TabCertificaciones({ certs, onDeleted, obraId }: { certs: Certificacion
             </div>
           </div>
 
-          {/* Resumen del análisis congelado */}
+          {/* Resumen del análisis congelado + desglose calculado de las líneas */}
           <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-            <MiniStat label="Líneas certificadas" value={String(c.analisis.nLineas)} />
+            <MiniStat label="Líneas certificadas" value={String(c.analisis.nLineas + c.analisis.nLineasSuministro)} />
             <MiniStat
               label="Actividades en exceso"
               value={String(c.analisis.nActividadesExceso)}
@@ -895,37 +966,152 @@ function TabCertificaciones({ certs, onDeleted, obraId }: { certs: Certificacion
             />
             <MiniStat
               label="No presupuestadas"
-              value={String(c.analisis.nNoEncontradas)}
+              value={`${c.analisis.nNoEncontradas}${d && d.noContratadas.length ? ` (${money(d.valorNoContratadasCUP)} CUP)` : ''}`}
               danger={c.analisis.nNoEncontradas > 0}
             />
           </div>
 
-          {c.analisis.excesos.length > 0 && (
-            <details className="mt-4">
-              <summary className="cursor-pointer text-sm font-semibold text-red-300 select-none">
-                Ver {c.analisis.excesos.length} actividad{c.analisis.excesos.length !== 1 ? 'es' : ''} excedida{c.analisis.excesos.length !== 1 ? 's' : ''} en esta certificación
-              </summary>
-              <div className="mt-3 overflow-x-auto">
-                <table className="table-glass min-w-[760px]">
-                  <thead><tr><th>Código</th><th>Descripción</th><th className="num">Contratado</th><th className="num">Certif. acum.</th><th className="num">Exceso</th><th className="num">Valor exceso</th></tr></thead>
-                  <tbody>
-                    {c.analisis.excesos.map((e, i) => (
-                      <tr key={i}>
-                        <td className="font-mono text-sky-300">{e.codigo}</td>
-                        <td className="max-w-xs truncate" title={e.descripcion}>{e.descripcion}</td>
-                        <td className="num">{qty(e.volumenContratado)} {e.um}</td>
-                        <td className="num">{qty(e.certificadoAcumulado)}</td>
-                        <td className="num text-red-400 font-semibold">+{qty(e.excesoCantidad)}</td>
-                        <td className="num text-red-400 font-bold">{money(e.valorExcesoCUP)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+          {/* Desglose completo: contratadas / excedidas / no contratadas / suministros */}
+          <button
+            onClick={() => setExpandida(abierto ? null : c.id)}
+            className="mt-4 w-full flex items-center justify-between text-sm font-semibold text-sky-300 hover:text-sky-200 transition-colors"
+          >
+            <span>
+              {abierto ? 'Ocultar detalle de la certificación' : 'Ver detalle completo de la certificación'}
+              {!abierto && d && (
+                <span className="ml-2 text-xs font-normal text-slate-500">
+                  {d.contratadas.length} contratada{d.contratadas.length !== 1 ? 's' : ''}
+                  {d.excedidas.length > 0 && <span className="text-red-400"> · {d.excedidas.length} excedida{d.excedidas.length !== 1 ? 's' : ''}</span>}
+                  {d.noContratadas.length > 0 && <span className="text-amber-400"> · {d.noContratadas.length} sin contrato</span>}
+                  {d.suministros.length > 0 && <span> · {d.suministros.length} suministro{d.suministros.length !== 1 ? 's' : ''}</span>}
+                </span>
+              )}
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              className={`transition-transform ${abierto ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+
+          {abierto && d && (
+            <div className="mt-3 space-y-5">
+              {/* No contratadas (el foco de esta revisión) */}
+              {d.noContratadas.length > 0 ? (
+                <details open className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+                  <summary className="cursor-pointer text-sm font-bold text-amber-300 select-none">
+                    ⚠ Actividades SIN contrato ({d.noContratadas.length}) — {money(d.valorNoContratadasCUP)} CUP
+                  </summary>
+                  <p className="text-xs text-slate-400 mt-2 mb-3">
+                    Certificadas fuera del presupuesto y los suplementos. Verifica si falta un suplemento o si el código está mal escrito en el archivo del constructor.
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="table-glass min-w-[760px]">
+                      <thead><tr><th>Código</th><th>Descripción</th><th>UM</th><th className="num">Cantidad</th><th className="num">Precio unit.</th><th className="num">Importe (CUP)</th>{/* nLineas solo visible si >1 */}</tr></thead>
+                      <tbody>
+                        {d.noContratadas.map((x) => (
+                          <tr key={x.codigo}>
+                            <td className="font-mono text-amber-300">{x.codigo}</td>
+                            <td className="max-w-xs truncate" title={x.descripcion}>{x.descripcion}</td>
+                            <td className="text-slate-400 text-xs">{x.um}</td>
+                            <td className="num">{qty(x.cantidad)}</td>
+                            <td className="num">{money(x.precioUnitario)}</td>
+                            <td className="num text-amber-300 font-bold">{money(x.importe)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              ) : (
+                <p className="text-sm text-emerald-300">✓ Ninguna actividad sin contrato en esta certificación.</p>
+              )}
+
+              {/* Excedidas */}
+              {d.excedidas.length > 0 && (
+                <details className="rounded-xl border border-red-500/30 bg-red-500/5 p-4">
+                  <summary className="cursor-pointer text-sm font-bold text-red-300 select-none">
+                    ⚠ Actividades excedidas ({d.excedidas.length}) — {money(d.valorExcedidasCUP)} CUP de exceso
+                  </summary>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="table-glass min-w-[820px]">
+                      <thead><tr><th>Código</th><th>Descripción</th><th className="num">Contratado</th><th className="num">Certif. acum.</th><th className="num">Certifica ahora</th><th className="num">Exceso</th><th className="num">Valor exceso</th></tr></thead>
+                      <tbody>
+                        {d.excedidas.map((x) => (
+                          <tr key={x.codigo}>
+                            <td className="font-mono text-sky-300">{x.codigo}</td>
+                            <td className="max-w-xs truncate" title={x.descripcion}>{x.descripcion}</td>
+                            <td className="num">{qty(x.contratado ?? 0)} {x.um}</td>
+                            <td className="num">{qty(x.certificadoAcumulado ?? 0)}</td>
+                            <td className="num">{qty(x.cantidad)}</td>
+                            <td className="num text-red-400 font-bold">+{qty(x.excesoCantidad ?? 0)}</td>
+                            <td className="num text-red-400 font-bold">{money((x.excesoCantidad ?? 0) * x.precioUnitario)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+
+              {/* Contratadas (dentro del techo) */}
+              <details className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+                <summary className="cursor-pointer text-sm font-bold text-slate-300 select-none">
+                  ✓ Actividades contratadas ({d.contratadas.length})
+                </summary>
+                {d.contratadas.length === 0 ? (
+                  <p className="text-xs text-slate-500 mt-3">Ningún renglón matcheado dentro del techo contratado en esta certificación.</p>
+                ) : (
+                  <div className="mt-3 overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="table-glass min-w-[820px]">
+                      <thead><tr><th>Código</th><th>Descripción</th><th className="num">Certifica ahora</th><th className="num">Importe (CUP)</th><th className="num">Contratado</th><th className="num">Certif. acum.</th><th className="num">Restante</th></tr></thead>
+                      <tbody>
+                        {d.contratadas.map((x) => {
+                          const restante = Math.max(0, (x.contratado ?? 0) - (x.certificadoAcumulado ?? 0))
+                          return (
+                            <tr key={x.codigo}>
+                              <td className="font-mono text-sky-300">{x.codigo}</td>
+                              <td className="max-w-xs truncate" title={x.descripcion}>{x.descripcion}</td>
+                              <td className="num">{qty(x.cantidad)} {x.um}</td>
+                              <td className="num">{money(x.importe)}</td>
+                              <td className="num text-slate-400">{qty(x.contratado ?? 0)}</td>
+                              <td className="num text-slate-400">{qty(x.certificadoAcumulado ?? 0)}</td>
+                              <td className="num text-emerald-300">{qty(restante)}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </details>
+
+              {/* Suministros */}
+              {d.suministros.length > 0 && (
+                <details className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+                  <summary className="cursor-pointer text-sm font-bold text-slate-300 select-none">
+                    Suministros certificados ({d.suministros.length}) — {money(d.suministros.reduce((a, x) => a + x.linea.importe, 0))} CUP
+                  </summary>
+                  <div className="mt-3 overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="table-glass min-w-[760px]">
+                      <thead><tr><th>Suministro</th><th>Del renglón</th><th className="num">Cantidad</th><th className="num">Precio unit.</th><th className="num">Importe (CUP)</th></tr></thead>
+                      <tbody>
+                        {d.suministros.map((x) => (
+                          <tr key={x.linea.id}>
+                            <td className="max-w-xs truncate" title={x.linea.codigoSuministro}>{x.linea.codigoSuministro}</td>
+                            <td className="font-mono text-slate-400 text-xs">{x.linea.codigo}</td>
+                            <td className="num">{qty(x.linea.cantidad)} {x.linea.um}</td>
+                            <td className="num">{money(x.linea.precioUnitario)}</td>
+                            <td className="num">{money(x.linea.importe)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+            </div>
           )}
         </div>
-      ))}
+        )
+      })}
 
       {editando && (
         <EditarCertModal
