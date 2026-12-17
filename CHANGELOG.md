@@ -5,6 +5,16 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.31.0] — 2026-12-17 · Revisión de lo certificado: las actividades sin contrato, visibles y consolidadas (Control de Obra 1.6.0)
+
+### Corregido (Control de Obra · módulo 0.2.0 · app 1.6.0)
+- **Corregido (actividades sin contrato sin revisar):** reporte del propietario: al importar una certificación las estadísticas de contratadas/excedidas/no presupuestadas salían bien, pero **después no había forma de revisar las no contratadas** — solo un número en el MiniStat (las excedidas sí tenían desglose). Los datos siempre estuvieron guardados (líneas con `partidaId=null` + resumen congelado `noEncontradas`); faltaba la vista. Ahora la pestaña Certificaciones ofrece el **desglose completo de cada certificación**: actividades contratadas (con restante del techo), excedidas (con acumulado y exceso), **sin contrato** (ámbito abierto por defecto, con guía de qué hacer: suplemento o corrección) y suministros — cada grupo en tabla con cantidades, precios e importes, y el botón «Ver detalle completo» resume los conteos antes de abrir.
+- **Añadido (consolidado de obra):** tarjeta arriba de la pestaña con **todas las actividades certificadas sin contrato de la obra**: código, cantidad total acumulada, precio, importe y en qué certificaciones apareció cada una, ordenadas por mayor valor — el mayor riesgo primero.
+- **Añadido (dominio puro `desglose-cert.ts`):** `clasificarLineasCert` y `consolidarNoContratadas` (exportadas en la superficie del módulo). La unidad de control es la **actividad** (código RC, igual que el motor: techo = contrato+suplementos del código; acumulado = todas las certs): las filas del Excel del mismo código se agrupan para que los conteos coincidan con el análisis congelado y el exceso nunca se cuente doble; el desglose señala además cuándo el exceso empezó en certificaciones anteriores.
+- **Añadido (exportación):** el Excel de la obra gana la hoja **«No contratadas»** con el consolidado (autofiltro y formato monetario; la hoja solo se crea si la obra tiene el problema — informes de obras sanas quedan idénticos a hoy). Firmas de `construirWorkbook`/`exportarObraExcel` retrocompatibles (`lineas` opcional).
+- **Añadido (wizard de importación):** el paso 3 muestra las no presupuestadas en **tabla completa** (código, descripción, cantidad, importe) con el valor total sin contrato destacado y la indicación de dónde revisarlas después; la pantalla de éxito avisa también de las actividades sin contrato (hasta ahora solo avisaba de excesos).
+- **Verificado:** 9 tests nuevos (7 de dominio en `desglose-cert.test.ts` — agrupación por actividad, exceso acotado a lo certificado ahora, techo contrato+suplemento, consolidado con certs de aparición; 2 de exportación en `alertas-export.test.ts` — hoja omitida sin problema, consolidado con TOTAL). Suite completa en verde: **396 tests**, typecheck del monorepo y builds de producción de control-obra y plataforma. APP_VERSION 1.5.0 → **1.6.0** (diálogo de novedades).
+
 ## [0.30.1] — 2026-12-17 · PWA del shell: la plataforma instalable como app, con página offline que respeta las sesiones
 
 ### Añadido (plataforma 0.4.1)
