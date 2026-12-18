@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.44.3'
+export const VERSION_ACTUAL = '1.44.4'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.44.3 — Actual ===
+  // === v1.44.4 — Actual ===
+  {
+    version: '1.44.4',
+    fecha: '2026-12-18',
+    titulo: 'Botón «Panel»: volver a la suite desde el dashboard',
+    cambios: [
+      {
+        tipo: 'feature',
+        descripcion:
+          'EL DASHBOARD GANA UN BOTÓN PARA VOLVER AL PANEL DE LA SUITE: cuando ConstrucHub vive montado en la plataforma (ConstruHub Suite), el header muestra junto a las novedades un botón de panel que regresa al conmutador de módulos en un clic — antes solo podía volverse con el botón del navegador, perdiendo la sesión mental de «estoy en una suite». El botón SOLO existe montado en el shell (la base de montaje no es vacía): el despliegue propio y la app de escritorio no tienen ningún panel al que volver y quedan exactamente igual.',
+      },
+    ],
+  },
+
+  // === v1.44.3 ===
   {
     version: '1.44.3',
     fecha: '2026-12-18',

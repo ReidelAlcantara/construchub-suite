@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.12.0] — 2026-12-18 · Botón «Panel» para volver a la suite
+
+### Añadido
+
+- **Botón «Panel» en la barra superior cuando el módulo vive dentro de la plataforma**: en ConstrucHub Suite el usuario entra al navegador del PRECONS desde el conmutador de módulos y hasta hoy solo podía volver con el botón del navegador. Ahora la barra muestra junto al interruptor de tema un botón «Panel» (icono 🎛️, solo icono en pantallas pequeñas) que regresa al panel principal de la suite en un clic, con la sesión de plataforma intacta.
+- **El mismo nombre accesible en toda la suite**: el botón se anuncia como «Volver al panel de la suite» igual que los de Control de Obra y ConstrucHub — el usuario no re-aprende la vuelta al pasar de un módulo a otro, y el e2e de la plataforma cubre el flujo completo en los tres.
+- **El despliegue propio de PreconsNav no cambia en absoluto**: el botón solo existe montado en el shell (la base de montaje no es vacía); servida en su propio dominio, la app no tiene ningún panel al que volver y la barra queda exactamente igual que antes.
 ## [0.11.0] — 2026-12-04 · Sección 12: diálogo de actualización + CI sin PAT del orquestador
 
 ### Añadido

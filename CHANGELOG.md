@@ -5,6 +5,16 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.33.0] — 2026-12-18 · Botón «Volver al panel de la suite» en los tres módulos (plataforma 0.6.0)
+
+### Añadido (suite · sesión 36)
+- **El retorno al panel, en cada módulo:** los tres módulos montados en el shell ganan un botón que regresa al panel principal de la suite (el conmutador) en un clic, con la sesión de plataforma intacta — antes el usuario solo podía volver con el botón del navegador, perdiendo la sesión mental de «estoy en una suite». El botón existe **solo montado en el shell** (la base de montaje `BASE_RUTAS` de cada módulo es vacía en sus despliegues propios): las apps raíz, sus diálogos de novedades y la app de escritorio no cambian en absoluto.
+  - **PreconsNav (0.12.0):** botón «Panel» (🎛️) en la barra superior, junto al interruptor de tema — en móvil solo el icono. No aparece en la bienvenida (la barra se oculta ahí).
+  - **Control de Obra (1.7.0):** insignia «Panel» de cristal en la TopBar, junto al chip de la versión — marcada `.no-print` para que no salga en el reporte imprimible; en móvil solo el icono.
+  - **ConstrucHub (1.44.4):** botón fantasma con icono de panel (LayoutGrid) en el header del dashboard, junto a las novedades.
+  - Los tres comparten el **nombre accesible uniforme** «Volver al panel de la suite» (aria-label): un mismo e2e (`volver-panel.spec.ts`) cubre el flujo completo en los tres módulos — botón visible, clic y llegada a /panel con la sesión viva.
+- **Versiones:** preconsnav 0.12.0 · control-obra 1.7.0 (paquete 0.3.0) · construchub 1.44.4 · plataforma 0.6.0. Changelogs de cada app actualizados (CHANGELOG.md de preconsnav, changelog.ts de control-obra, versions.ts ×2 de construchub) y `public/version.json` de preconsnav regenerado (el vigía de actualizaciones lo nota al volver a la app).
+
 ## [0.32.2] — 2026-12-18 · Dueño único de migraciones: el esquema viaja con el shell, no con el legacy (construchub 1.44.3)
 
 ### Corregido (plataforma · shell)

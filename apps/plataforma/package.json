@@ -1,7 +1,7 @@
 {
   "name": "plataforma-construchub",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
   "description": "Shell unificado de la suite: sesión de plataforma (Better Auth), conmutador y módulos montados — /precons (público), /obra (F-D.4) y /gestion (F-D.5) con sus APIs montadas en el shell (F-D.7).",

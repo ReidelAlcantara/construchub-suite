@@ -2,9 +2,11 @@
 
 /** Barra superior global: logo, versión (abre novedades), indicador de sync y sincronizar */
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { getSyncStatus, subscribeSync, sincronizar, type SyncStatus } from '../sync/engine'
 import { fechaHora } from '../format'
 import { APP_VERSION } from '../changelog'
+import { BASE_RUTAS } from '../rutas'
 import NovedadesDialog from './NovedadesDialog'
 
 export function SyncBadge() {
@@ -63,6 +65,22 @@ export default function TopBar({ title, onBack }: { title: string; onBack?: () =
           </svg>
           <h1 className="text-base md:text-lg font-bold truncate">{title}</h1>
         </div>
+        {/* Volver al panel de la suite — solo montado en el shell
+            (sesión 36): BASE_RUTAS solo es vacía cuando Control de Obra
+            se sirve en su propio despliegue (apps/control-obra), donde
+            no hay panel de ninguna suite; con .no-print para que no
+            salga en el reporte imprimible. */}
+        {BASE_RUTAS !== '' && (
+          <Link
+            href="/panel"
+            className="no-print glass px-2.5 py-1.5 hover:border-sky-400/40! transition-colors text-xs font-semibold text-slate-300 hover:text-sky-300"
+            aria-label="Volver al panel de la suite"
+            title="Volver al panel de la suite"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-[-2px]"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span className="ml-1.5 hidden sm:inline">Panel</span>
+          </Link>
+        )}
         <VersionChip onClick={() => setNovedades(true)} />
         <SyncBadge />
       </div>
