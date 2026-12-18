@@ -5,6 +5,9 @@
 // @suite/ui (.ui-insignia, .ui-boton…): el panel las usa para vestir
 // el conmutador con el ADN completo de la suite (tokens + clases).
 // Sesión 31: PWA del shell — manifest + iconos + registro del SW.
+// Sesión 38: apple-touch-icon opaco (iOS no respeta transparencia y
+// pintaba las esquinas de negro) y maskable dedicado en el manifest
+// (Android recortaba las esquinas transparentes del "any maskable").
 // ===================================================================
 import type { Metadata, Viewport } from 'next'
 import '@suite/ui/tokens.css'
@@ -25,7 +28,7 @@ export const metadata: Metadata = {
       { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
     ],
-    apple: [{ url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 }
 

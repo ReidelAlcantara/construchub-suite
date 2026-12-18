@@ -5,6 +5,15 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.33.2] — 2026-12-18 · Icono de la plataforma: variantes opacas para iOS y Android (plataforma 0.6.2)
+
+### Corregido (suite · sesión 38)
+- **El icono no se observaba correctamente al instalar/añadir a pantalla de inicio** (reporte del orquestador): los PNG servidos eran el diseño redondeado con **esquinas transparentes**, válido para pestaña y escritorio, pero roto para las dos plataformas que el shell declara — **iOS** (el apple-touch-icon era `icon-192.png`; iOS no respeta la transparencia y pinta las esquinas de **negro**) y **Android** (`icon-512.png` con `purpose: "any maskable"`: el launcher recorta con máscara circular y las esquinas transparentes dejaban ver el fondo → icono partido).
+- **Variantes nuevas generadas desde `icon.svg`** (mismo diseño, render distinto): `apple-touch-icon.png` (180×180, opaco full-bleed — iOS aplica su propio redondeo) y `maskable-icon.png` (512×512, opaco full-bleed con el glyph dentro de la zona de seguridad del círculo del 80 %). El manifest declara el maskable **dedicado** (`purpose: "maskable"`, ya no `"any maskable"` en el 512) y el layout usa el apple-touch opaco. Los `icon-192/512.png` conservan sus esquinas redondeadas para `purpose: "any"` (pestaña, escritorio, splash de instalación).
+- **E2E reforzado** (`logo-gestion.spec.ts`): el apple-touch-icon declarado es la variante opaca; el manifest separa `any` (svg/192/512) de `maskable` (dedicado); y las 8 rutas de iconos del host responden 200.
+- **Verificado y sin cambios:** el icono de pestaña (`<link rel=icon>`: svg/192/512 + favicon.ico), el logo del panel/acceso (monograma CSS) y el isotipo del módulo en `/gestion` (sesión 37).
+- **Versiones:** plataforma 0.6.2 · monorepo 0.33.2.
+
 ## [0.33.1] — 2026-12-18 · Verificación del logo: el isotipo de ConstrucHub reparado dentro de la suite + favicon.ico del shell (plataforma 0.6.1)
 
 ### Corregido (suite · sesión 37)
