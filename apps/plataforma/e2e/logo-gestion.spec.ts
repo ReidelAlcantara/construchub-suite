@@ -70,8 +70,41 @@ test('gestion: el isotipo del módulo carga (200) en el splash y el header', asy
 })
 
 test('los iconos PWA del shell y el favicon responden 200 (raíz del host)', async ({ page }) => {
-  for (const ruta of ['/icon-192.png', '/icon-512.png', '/icon.svg', '/favicon.ico', '/manifest.webmanifest']) {
+  for (const ruta of [
+    '/icon-192.png',
+    '/icon-512.png',
+    '/icon.svg',
+    '/favicon.ico',
+    '/favicon-32.png',
+    '/apple-touch-icon.png',
+    '/maskable-icon.png',
+    '/manifest.webmanifest',
+  ]) {
     const res = await page.goto(ruta)
     expect(res?.status()).toBe(200)
+  }
+})
+
+test('el icono de pestaña/instalación se declara con las variantes correctas (sesión 38)', async ({ page }) => {
+  await page.goto('/ingresar')
+
+  // apple-touch-icon: la variante OPACA (iOS no respeta transparencia)
+  const apple = page.locator('link[rel="apple-touch-icon"]')
+  await expect(apple).toHaveCount(1)
+  expect(await apple.getAttribute('href')).toBe('/apple-touch-icon.png')
+
+  // El manifest declara el maskable dedicado y el icon.svg "any"
+  const res = await page.goto('/manifest.webmanifest')
+  const manifest = (await res?.json()) as { icons: { src: string; purpose?: string }[] }
+  const propositos = new Map(manifest.icons.map((i) => [i.src, i.purpose ?? 'any']))
+  expect(propositos.get('/icon.svg')).toBe('any')
+  expect(propositos.get('/icon-192.png')).toBe('any')
+  expect(propositos.get('/icon-512.png')).toBe('any')
+  expect(propositos.get('/maskable-icon.png')).toBe('maskable')
+  // El maskable ya no se solapa en "any maskable" (Android elegía el
+  // recorte del diseño redondeado — esquinas transparentes → roto).
+  for (const [src, purpose] of propositos) {
+    if (src === '/maskable-icon.png') continue
+    expect(purpose).not.toContain('maskable')
   }
 })
