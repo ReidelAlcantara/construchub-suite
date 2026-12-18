@@ -5,6 +5,22 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.32.2] — 2026-12-18 · Dueño único de migraciones: el esquema viaja con el shell, no con el legacy (construchub 1.44.3)
+
+### Corregido (plataforma · shell)
+- **Corregido (hallazgo 3 — el dueño del esquema repartido):** las migraciones de la base consolidada viajaban en el build del despliegue legacy (`construc-hub` ejecutaba `prisma migrate deploy` contra la base consolidada) mientras el código que consume el esquema vive en el shell — un cambio correcto podía quedar «verde» en CI y aun así desalinear el otro despliegue durante la ventana entre despliegues (y a la inversa: el hotfix del 16-12 demostró que una app puede necesitar migrar la base que otra consume). Ahora `apps/plataforma/prisma/migrations` es el **dueño único del esquema consolidado**:
+  - El histórico completo viaja al shell: las **nueve migraciones históricas de gestión** se copian **byte-exactas** (checksums del ledger de producción verificados — la de fd12 con sus BYTES ORIGINALES del PR #15, el archivo se había editado tras aplicarse y el ledger quedó con el checksum del original; el archivo del legacy también se revierte a esos bytes) + el **baseline del inversionista** (`20261213000000_controlobra`) reescrito **idempotente y calificado** al esquema `controlobra` (la topología física de producción: `CREATE … IF NOT EXISTS` y FK inline — contra producción es un no-op verificable; los baselines redundantes `0_init_auth` y el espejo fd12 del shell se retiran: su trabajo ya lo hace el histórico en el replay).
+  - Nueva migración `20261218120000_vistas_puente_topologia`: el replay de bases nuevas crea las **13 vistas puente de public** que el cliente del shell lee sin calificar (5 de identidad sobre auth, 8 de obra sobre controlobra) con las definiciones exactas extraídas de producción — la CI y el E2E reproducen por fin la topología real (la lección del incidente del 16-12: bases nuevas sin vistas eran ciegas al riesgo P2022).
+  - **`vercel.json` del shell**: su build de **producción** corre `npx prisma migrate deploy` **guardado por `VERCEL_ENV=production`** — los despliegues de preview jamás vuelven a migrar la base, la **causa raíz del accidente de fd12** (un deploy de preview aplicó una migración a producción: las env vars comparten la misma `DATABASE_URL` en preview y producción). El legacy deja de migrar: su `vercel.json` queda en `prisma generate + next build`.
+  - **Verificación contra producción (rama de ensayo de Neon):** con una llave de Neon válida se creó una **rama hija de la base de producción** (copia exacta por copy-on-write — producción intacta) y se ensayó allí: (1) `migrate deploy` del shell sobre la copia = **no-op verificable** (el ledger 9→11: solo el baseline resuelto y la nueva de vistas; tablas intactas, 56 vistas intactas); (2) replay completo sobre la copia vaciada = **la topología exacta de producción** (esquemas físicos, 8 tablas de controlobra, 5 de auth, 13 vistas, columnas FD-12 visibles por la vista); (3) **write-through**: INSERT/UPDATE/DELETE por las vistas (como el seed del E2E y el sync de obra), defaults del plan estampados, índice único parcial del soft-delete LWW activo. Replay idéntico contra postgres efímero local; build del shell con el buildCommand nuevo en verde y `verificar-build-dinamico` OK.
+
+### Corregido (módulo de gestión · 1.44.3 · coherencia)
+- **Añadido (diálogo de novedades):** la entrada 1.44.3 en `versions.ts` (paquete y copia del escritorio, sincronizadas): `VERSION_ACTUAL` y `/gestion/api/version` coinciden con el `package.json` registrado por el postbuild.
+
+### Notas
+- El e2e local del sandbox no corrió (Chromium de Playwright irrecuperable en el kernel del sandbox): la CI de GitHub lo ejecuta con `--with-deps` en cada PR — es su trabajo, no una omisión.
+- Los tokens de las plataformas nunca se registran; la rama de ensayo de Neon se borra al cerrar la sesión.
+
 ## [0.32.1] — 2026-12-18 · Vistas puente refrescables: la recreación automática del hallazgo 2 (construchub 1.44.2)
 
 ### Corregido (construchub · app 1.44.2)
