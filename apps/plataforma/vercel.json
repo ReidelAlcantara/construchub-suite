@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "turbo run build --filter=@suite/precons-datos --filter=@suite/sync --filter=@suite/ui --filter=@suite/auth --filter=@suite/modulo-preconsnav --filter=@suite/modulo-controlobra --filter=@suite/modulo-construchub && npx prisma generate && PRISMA_SCHEMA_FILE=prisma/gestion.prisma npx prisma generate && ([ \"$VERCEL_ENV\" = \"production\" ] && npx prisma migrate deploy || echo \"migrate deploy omitido ($VERCEL_ENV: no es producción)\") && next build && node scripts/verificar-build-dinamico.mjs",
+  "buildCommand": "node scripts/build-produccion.mjs",
   "crons": [
     {
       "path": "/gestion/api/cron/alertas",

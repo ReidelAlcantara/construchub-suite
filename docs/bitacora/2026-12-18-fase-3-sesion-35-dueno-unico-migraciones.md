@@ -132,6 +132,25 @@ credenciales reseteadas SOLO en la rama; borrada al final):
    de GitHub ejecuta los 11 specs con `--with-deps` en cada PR: es su
    trabajo, no una omisión.
 
+## Incidente del despliegue y corrección en caliente
+
+El primer deploy de producción del shell con el cambio (a748fa1)
+terminó en ERROR **antes de construir**: la validación de esquema de
+`vercel.json` de Vercel limita `buildCommand` a **256 caracteres** y
+el pipeline inline (turbo + dos generate + migrate deploy guardado +
+build + verificación dinámica) los excede (~440). **Producción nunca
+se vio afectada**: el deploy anterior (8fa7bdf, READY) siguió
+sirviendo — el fallo es de validación de configuración, no de base ni
+de código.
+
+Corrección: el pipeline completo pasa a un script del repo,
+`apps/plataforma/scripts/build-produccion.mjs` (mismo contenido, mismo
+guard `VERCEL_ENV=production`, documentado en el propio archivo), y
+`vercel.json` queda con la llamada corta (`node scripts
+build-produccion.mjs`, 33 caracteres). Ensayado localmente en verde
+(generate ×2 → migrate deploy no-op → next build → verificación
+dinámica OK) antes de salir.
+
 ## Riesgos y mitigaciones
 
 - **El deploy del shell tocará producción una vez** (al fusionar): el
