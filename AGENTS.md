@@ -45,7 +45,7 @@ docs/
 5. **Versionado.** SemVer por app y para el monorepo; `CHANGELOG.md` raíz siempre actualizado y enlazado desde la plataforma.
 6. **Secretos.** Jamás en el repositorio: tokens, connection strings ni claves viven solo en variables de entorno de Vercel o secrets de GitHub. Ningún valor sensible se registra en la bitácora.
 7. **Calidad.** CI verde obligatoria para fusionar: lint + typecheck + tests + build (filtros Turbo por paquete). TypeScript estricto en todo lo nuevo.
-8. **Stack común** (decidido en la Fase 1): pnpm + Turborepo · Node 26 · Tailwind 4 · Prisma 7 con `@prisma/adapter-neon` (HTTP serverless, nunca pools TCP) · migraciones con `prisma migrate deploy` (nunca `db push` en build) · Better Auth · ESLint 9 + Prettier · Vitest + Playwright.
+8. **Stack común** (decidido en la Fase 1): pnpm + Turborepo · Node 26 · Tailwind 4 · Prisma 7 con `@prisma/adapter-neon` (HTTP serverless, nunca pools TCP) · migraciones con `prisma migrate deploy` (nunca `db push` en build) · Better Auth · ESLint 9 + Prettier · Vitest + Playwright. **Dueño único de migraciones (sesión 35):** la carpeta `apps/plataforma/prisma/migrations` es el dueño del esquema consolidado; el build de producción del shell (guardado por `VERCEL_ENV`) corre `prisma migrate deploy` — las demás apps ya no migran la base. Toda migración nueva nace en esa carpeta y toda columna añadida a una tabla puenteada termina llamando `SELECT public.refrescar_vistas_puente();`.
 9. **Datos de dominio.** Las reglas de negocio cubanas (PRECONS III, Res. 148/2023, Decreto 327/2014, Res. 742/2000) no se cambian sin el orquestador: son normativa, no preferencias.
 10. **Español de Cuba** en todo lo visible al usuario y en la documentación.
 

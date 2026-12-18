@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.44.2'
+export const VERSION_ACTUAL = '1.44.3'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.44.2 — Actual ===
+  // === v1.44.3 — Actual ===
+  {
+    version: '1.44.3',
+    fecha: '2026-12-18',
+    titulo: 'Dueño único de migraciones: el esquema viaja con el shell, no con el legacy',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'EL DUEÑO DE LAS MIGRACIONES DEJA DE ESTAR REPARTIDO: las migraciones de la base consolidada viajaban en el build del despliegue legacy (construc-hub) mientras el código que consume el esquema vive en el shell — un cambio podía quedar «verde» en CI y aun así desalinear el otro despliegue. Ahora la carpeta del shell (apps/plataforma/prisma/migrations) es el dueño único con el histórico completo: su build de PRODUCCIÓN corre prisma migrate deploy (guardado por VERCEL_ENV — los previews ya no migran producción, la causa raíz del accidente de fd12), el legacy dejó de migrar, y el replay de bases nuevas reproduce la topología exacta de producción: esquemas físicos más las 13 vistas puente que el cliente lee sin calificar. (Hallazgo n.º 3 del informe de integraciones, sesión 35.)',
+      },
+    ],
+  },
+
+  // === v1.44.2 ===
   {
     version: '1.44.2',
     fecha: '2026-12-18',
