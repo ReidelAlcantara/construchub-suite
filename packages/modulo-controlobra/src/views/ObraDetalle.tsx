@@ -478,14 +478,16 @@ function TabPartidas({ saldos, partidas }: { saldos: SaldoPartidaView[]; partida
             {cargandoPrecios ? 'Validando…' : validacion ? 'Revalidar precios' : 'Validar precios oficiales'}
           </button>
         )}
-        <button
-          className="btn-ghost whitespace-nowrap"
-          disabled={cargandoMO || saldos.length === 0}
-          title="Compara el precio de mano de obra de cada partida contra el componente oficial de la base PreconsNav. Advierte si excede 5 veces (indicando por cuánto va multiplicado); hasta 5× es correcto y se notifica igual."
-          onClick={() => void compararManoObraPartidas()}
-        >
-          {cargandoMO ? 'Comparando…' : comparativaMO ? 'Recomparar mano de obra' : 'Comparar mano de obra'}
-        </button>
+        {fdHabilitado('FD-3') && (
+          <button
+            className="btn-ghost whitespace-nowrap"
+            disabled={cargandoMO || saldos.length === 0}
+            title="Compara el precio de mano de obra de cada partida contra el componente oficial de la base PreconsNav. Advierte si excede 5 veces (indicando por cuánto va multiplicado); hasta 5× es correcto y se notifica igual."
+            onClick={() => void compararManoObraPartidas()}
+          >
+            {cargandoMO ? 'Comparando…' : comparativaMO ? 'Recomparar mano de obra' : 'Comparar mano de obra'}
+          </button>
+        )}
       </div>
 
       {fdHabilitado('FD-3') && validacion && (
