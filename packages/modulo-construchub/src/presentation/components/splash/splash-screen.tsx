@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
+import { rutaInterna } from '../../../rutas'
 
 interface SplashScreenProps {
   /** Duración total en ms (default 1500). */
@@ -108,10 +109,12 @@ export function SplashScreen({
                 animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.1, 1] }}
                 transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
               />
-              {/* Logo real */}
+              {/* Logo real — rutaInterna (sesión 37): cada host sirve
+                  el isotipo bajo su base; en el shell vive /gestion/…
+                  (antes /icons/* era un 404: logo roto del splash). */}
               <div className="relative h-24 w-24 rounded-3xl glass-strong border-glow flex items-center justify-center overflow-hidden">
                 <Image
-                  src="/icons/icon-192.png"
+                  src={rutaInterna('/icons/icon-192.png')}
                   alt="ConstrucHub"
                   width={72}
                   height={72}

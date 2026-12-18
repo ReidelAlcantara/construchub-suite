@@ -5,6 +5,15 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.33.1] — 2026-12-18 · Verificación del logo: el isotipo de ConstrucHub reparado dentro de la suite + favicon.ico del shell (plataforma 0.6.1)
+
+### Corregido (suite · sesión 37)
+- **El logo del módulo ConstrucHub estaba roto montado en el shell** (hallazgo de la verificación del logo): el `Logo` del paquete pedía `/icons/icon-192.png` — una ruta de host que sirven el despliegue legacy y la app de escritorio, pero el shell NO. Dentro de `/gestion`, el splash de arranque y el header del dashboard quedaban con la imagen rota (404 silencioso en cada visita de producción, visible en los logs de cada corrida e2e). El isotipo ahora pasa por `rutaInterna` (patrón de assets de F-D.3, mismo precedente que los datos de PreconsNav): el shell lo sirve bajo `/gestion/icons/icon-192.png` y los otros hosts quedan igual que antes (`/icons/*`).
+- **Favicon clásico del shell** (`/favicon.ico` respondía 404): generado desde `icon.svg` con resoluciones 16/32/48 — los navegadores que piden la ruta raíz dejan de obtener el 404.
+- **Verificado y OK (sin cambios)**: el logo del panel y del acceso (`pf-monograma` CSS «CH»), los iconos PWA del shell (PNGs 192/512/32 válidos y fieles al SVG — paleta nocturna con arco violeta y acento cian), el manifest y el precache del SW.
+- **E2E nuevo** (`logo-gestion.spec.ts`): el isotipo responde 200 en `/gestion` y ningún `<img>` queda roto; los iconos raíz del shell (PWA + favicon.ico + manifest) responden 200.
+- **Versiones:** construchub 1.44.5 (versions.ts ×2) · plataforma 0.6.1 · monorepo 0.33.1.
+
 ## [0.33.0] — 2026-12-18 · Botón «Volver al panel de la suite» en los tres módulos (plataforma 0.6.0)
 
 ### Añadido (suite · sesión 36)

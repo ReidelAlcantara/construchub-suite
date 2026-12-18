@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.44.4'
+export const VERSION_ACTUAL = '1.44.5'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.44.4 — Actual ===
+  // === v1.44.5 — Actual ===
+  {
+    version: '1.44.5',
+    fecha: '2026-12-18',
+    titulo: 'El logo del módulo, reparado dentro de la suite',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'EL ISOTIPO DE CONSTRUCHUB DEJABA DE EXISTIR MONTADO EN LA SUITE: el Logo pedía /icons/icon-192.png — una ruta de host que sirven el despliegue propio y la app de escritorio, pero el shell NO: dentro de /gestion el splash y el header del dashboard quedaban con la imagen rota (404 silencioso en cada visita, incluido el logo del arranque). El isotipo ahora pasa por rutaInterna (el patrón de assets de F-D.3, mismo precedente que los datos de PreconsNav): cada host lo sirve bajo su base — /gestion/icons/icon-192.png en el shell, /icons/* igual que antes en el resto.',
+      },
+    ],
+  },
+
+  // === v1.44.4 ===
   {
     version: '1.44.4',
     fecha: '2026-12-18',

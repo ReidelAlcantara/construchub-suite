@@ -1,6 +1,6 @@
 {
   "name": "construchub",
-  "version": "1.44.4",
+  "version": "1.44.5",
   "private": true,
   "packageManager": "pnpm@12.28.0",
   "scripts": {
