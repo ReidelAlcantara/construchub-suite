@@ -24,10 +24,38 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.44.0'
+export const VERSION_ACTUAL = '1.44.2'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.44.0 — Actual ===
+  // === v1.44.2 — Actual ===
+  {
+    version: '1.44.2',
+    fecha: '2026-12-18',
+    titulo: 'Vistas puente refrescables: el fin del acoplamiento invisible de la base consolidada',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'LAS VISTAS PUENTE DEJAN DE CONGELARSE: la base consolidada consulta varias tablas por vistas «puente» en public que congelan su lista de columnas al crearlas — y una columna nueva en la tabla física sin recrear la vista ya rompió el acceso del dueño (16-12, hotfix 0.29.1). Ahora existe la función refrescar_vistas_puente(): recrea cada vista de paso con TODAS las columnas físicas de hoy, bajo guardas estrictas (solo vistas de paso puras — los joins y las filtradas quedan intactas), y toda migración futura que añada columnas la llama: la recreación pasa de memoria humana a parte del propio flujo. (Hallazgo n.º 2 del informe de integraciones, sesión 34.)',
+      },
+    ],
+  },
+
+  // === v1.44.1 ===
+  {
+    version: '1.44.1',
+    fecha: '2026-12-18',
+    titulo: 'Endurecimiento de la integración: el alta estampa el plan de suscripción',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'EL ALTA DE UN USUARIO DE PLATAFORMA ESTAMPA SU PLAN DE PRUEBA CON FECHA EXPLÍCITA: la fila nueva queda con plan «PRUEBA_30» y fecha de inicio de la prueba escritas por el propio alta — antes dependía del valor por defecto de la columna de la base. Para el administrador nada cambia visible: la cuenta atrás de los 30 días sigue corriendo desde el alta, ahora con constancia explícita. (Hallazgo n.º 5 del informe de integraciones, sesión 33.)',
+      },
+    ],
+  },
+
+  // === v1.44.0 ===
   {
     version: '1.44.0',
     fecha: '2026-10-14',
