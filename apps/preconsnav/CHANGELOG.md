@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-2.1.0/),
 y este proyecto se adhiere a [SemVer](https://semver.org/lang/es/).
 
+## [0.12.0] — 2026-12-18 · Botón «Volver al panel de la suite» al navegar montado en el shell
+
+### Añadido
+
+- **Botón «Panel» en la barra superior cuando el módulo vive dentro de la plataforma**: en ConstrucHub Suite el usuario entra al navegador del PRECONS desde el conmutador de módulos y hasta hoy solo podía volver con el botón del navegador — perdiendo la sesión mental de «estoy en una suite». Ahora la barra muestra a la derecha un botón «Panel» (icono 🎛️) que regresa al panel principal de la suite en un clic, con la sesión de plataforma intacta. El botón SOLO existe montado en el shell (la base de montaje no es vacía): la app PreconsNav servida en su propio despliegue no tiene ningún panel al que volver y no cambia en absoluto.
 ## [0.11.0] — 2026-12-04 · Sección 12: diálogo de actualización + CI sin PAT del orquestador
 
 ### Añadido

@@ -1,5 +1,5 @@
 "use client";
-import { rutaInterna } from "../rutas"
+import { rutaInterna, BASE_RUTAS } from "../rutas"
 
 /**
  * Barra superior de la app: marca, navegación principal e interruptor de modo oscuro.
@@ -86,6 +86,20 @@ export default function BarraSuperior() {
 
         {/* Navegación móvil (iconos compactos) + interruptor de tema */}
         <div className="flex min-w-0 shrink items-center gap-0.5">
+          {/* Volver al panel de la suite — solo montado en el shell
+              (sesión 36): en la app raíz (BASE_RUTAS vacía) no existe
+              ningún panel al que volver y el botón no se dibuja. */}
+          {BASE_RUTAS !== "" && (
+            <Link
+              href="/panel"
+              className="ml-0.5 mr-1.5 shrink-0 rounded-xl border border-[var(--pn-borde)] bg-[var(--pn-superficie)]/60 px-2 py-1.5 text-sm shadow-sm transition hover:bg-[var(--pn-superficie-2)]"
+              aria-label="Volver al panel de la suite"
+              title="Volver al panel de la suite"
+            >
+              <span aria-hidden>🎛️</span>
+              <span className="ml-1.5 hidden font-medium sm:inline">Panel</span>
+            </Link>
+          )}
           <nav className="flex shrink items-center gap-0.5 sm:hidden" aria-label="Principal móvil">
             <Enlace href={rutaInterna("/navegar")} ruta={ruta} icono>📂</Enlace>
             <Enlace href={rutaInterna("/buscar")} ruta={ruta} icono>🔍</Enlace>

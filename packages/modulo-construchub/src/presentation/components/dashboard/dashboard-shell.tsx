@@ -10,11 +10,12 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
+import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Building2, Package, Calculator, Receipt,
   FileText, Camera, CalendarRange, Users, Settings,
-  LogOut, Menu, X, ChevronDown, Sun, Moon, Sparkles, FolderOpen,
+  LogOut, Menu, X, ChevronDown, Sun, Moon, Sparkles, FolderOpen, LayoutGrid,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -27,6 +28,7 @@ import {
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu'
 import { Logo } from '../logo'
+import { BASE_RUTAS } from '../../../rutas'
 import { useAuthViewModel } from '../../viewmodels/auth.viewmodel'
 import { useEjercicios } from '../../viewmodels/ejercicios.viewmodel'
 import { useQueryClient } from '@tanstack/react-query'
@@ -297,6 +299,27 @@ export function DashboardShell() {
 
           {/* Right: notifications + connection + theme toggle + user */}
           <div className="flex items-center gap-2">
+            {/* Volver al panel de la suite — solo montado en el shell
+                (sesión 36): BASE_RUTAS solo es vacía cuando ConstrucHub
+                se sirve en su propio despliegue (o el escritorio), donde
+                no existe panel de ninguna suite al que volver. */}
+            {BASE_RUTAS !== '' && (
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9"
+              >
+                <Link
+                  href="/panel"
+                  aria-label="Volver al panel de la suite"
+                  title="Volver al panel de la suite"
+                >
+                  <LayoutGrid className="h-4 w-4" aria-hidden />
+                </Link>
+              </Button>
+            )}
+
             {/* Novedades / historial de versiones (Sprint 4: visible
                 desde cualquier pantalla, no solo Configuración) */}
             <Button

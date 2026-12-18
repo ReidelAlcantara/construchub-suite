@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-export const APP_VERSION = '1.6.0'
+export const APP_VERSION = '1.7.0'
 
 export interface EntradaChangelog {
   version: string
@@ -31,6 +31,19 @@ export interface EntradaChangelog {
  * mostrar "todo lo nuevo desde tu última versión vista".
  */
 export const CHANGELOG: EntradaChangelog[] = [
+{
+    version: '1.7.0',
+    fecha: '2026-12-18',
+    titulo: 'Botón «Panel» para volver a la suite',
+    novedades: [
+      'Nueva insignia «Panel» en la barra superior cuando la app vive dentro de ConstrucHub Suite: regresa al panel principal de la suite en un clic, con la sesión de plataforma intacta.',
+      'El botón solo aparece montado en el shell: el despliegue propio de Control de Obra no tiene panel de ninguna suite y queda exactamente igual que antes.',
+      'No sale en el reporte imprimible de la obra (marcado .no-print, igual que el resto de la toolbar).',
+    ],
+    detalles: [
+      'La marca usa el mismo cristal del resto de la barra y se ubica junto al chip de la versión; en pantallas pequeñas solo enseña el icono.',
+    ],
+  },
 {
     version: '1.6.0',
     fecha: '2026-12-17',
