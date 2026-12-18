@@ -5,6 +5,15 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.32.1] — 2026-12-18 · Vistas puente refrescables: la recreación automática del hallazgo 2 (construchub 1.44.2)
+
+### Corregido (construchub · app 1.44.2)
+- **Corregido (hallazgo 2 — las vistas puente congeladas):** nueva migración `20261218000000_vistas_puente_refrescables` instala `public.refrescar_vistas_puente()` y la ejecuta una vez: recrea cada vista de paso de public como `SELECT *` sobre su tabla física — con TODAS las columnas de hoy — bajo **guardas estrictas** (la vista debe llamarse como una tabla física de auth/controlobra/construchub/precons, su definición debe ser de paso pura — sin WHERE/JOIN/GROUP/DISTINCT/UNION/LIMIT/ORDER/HAVING, apuntando exactamente a esa tabla — y cada columna de la vista debe existir en la física; los joins y las filtradas quedan intactos), con **tolerancia por vista** (una vista incompatible se salta con aviso, la migración jamás revienta) y **no-op en bases nuevas** (CI/E2E sin vistas, igual que el hotfix 0.29.1). Queda instalado el **contrato**: toda migración futura que añada columnas a una tabla física termina llamando `SELECT public.refrescar_vistas_puente();` — la recreación pasa de memoria humana (el olvido que rompió el login del dueño el 16-12) a parte del propio flujo.
+- **Verificado localmente** contra un postgres efímero con la topología de producción simulada: replay completo del histórico + vista «congelada» del incidente (todas las columnas en orden menos las FD-12) → refrescada a las 15 físicas; passthrough fresca intacta; vistas con JOIN y con WHERE intactas (guardas); idempotente; lectura por la vista de las columnas FD-12 (el escenario P2022, cerrado).
+
+### Corregido (módulo de gestión · 1.44.2 · coherencia de la sesión 33)
+- **Añadido (diálogo de novedades):** las entradas 1.44.1 (el alta estampa el plan — hallazgo 5) y 1.44.2 (vistas puente refrescables — hallazgo 2) en `versions.ts` (paquete y copia del escritorio, sincronizadas): el diálogo «de versión X a Y» y `/gestion/api/version` vuelven a coincidir con el `package.json` registrado por el postbuild.
+
 ## [0.32.0] — 2026-12-18 · Endurecimiento de la integración: los hallazgos priorizados del informe, ejecutados (plataforma 0.5.0)
 
 ### Corregido (plataforma · app 0.5.0)
