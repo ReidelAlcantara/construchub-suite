@@ -22,6 +22,7 @@ import { sesionActual } from '@/infraestructura/auth'
 import { fdHabilitado } from '@/infraestructura/flags'
 import { esAdminPlataforma } from '@/infraestructura/catalogo-global'
 import BotonSalir from '@/app/panel/salir'
+import TarjetaPlan from '@/app/panel/plan'
 
 export const metadata: Metadata = { title: 'Panel' }
 
@@ -121,6 +122,9 @@ export default async function PaginaPanel() {
             <span className="text-[11px] text-[var(--ui-texto-suave)]">modelos de gestión integral</span>
           </div>
         </section>
+
+        {/* ── Tu suscripción: el plan y los roles del usuario (FD-12) ── */}
+        <TarjetaPlan />
 
         {/* ── Conmutador: los módulos ───────────────────────────── */}
         <section aria-label="Módulos" className="mt-8">

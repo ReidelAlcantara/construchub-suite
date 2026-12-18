@@ -181,6 +181,11 @@ describe('darCredencialesPlataforma (alta administrativa)', () => {
     expect(userCall.usuarioLegadoId).toBe('u-1')
     expect(userCall.pinHash).toBe('$2b$hash-pin')
     expect(userCall.emailVerified).toBe(true)
+    // Hallazgo n.º 5 del informe de integraciones (sesión 33): el
+    // alta estampa el plan EXPLÍCITO — la prueba de 30 días corre
+    // desde el alta, no desde el default de la columna.
+    expect(userCall.plan).toBe('PRUEBA_30')
+    expect(userCall.planPruebaDesde).toBeInstanceOf(Date)
 
     const accCall = dbMock.account.create.mock.calls[0][0].data
     expect(accCall.providerId).toBe('credential')

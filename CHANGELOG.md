@@ -5,6 +5,22 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.32.0] — 2026-12-18 · Endurecimiento de la integración: los hallazgos priorizados del informe, ejecutados (plataforma 0.5.0)
+
+### Corregido (plataforma · app 0.5.0)
+- **Corregido (hallazgo 1 — la ruta del plan estaba muerta):** `/panel/api/plan` (FD-12) consultaba la sesión con `new Headers()` vacíos — cabeceras que jamás traen la cookie de plataforma — y respondía **401 siempre**: ruta muerta, FD-12 sin consumidor. Ahora la ruta recibe las **cabeceras reales de la petición** (el contrato de `sesionActual()`), y adopta el perímetro completo del resto de rutas FD: fail-closed sin secreto (503) y bandera FD-12 (revertida → 404).
+- **Añadido (el consumidor del plan):** el panel gana la tarjeta **«Tu suscripción»** — el estado del plan (prueba de 30 días con cuenta atrás en runtime, activa o vencida por cálculo) y el rol del usuario por módulo (Administrador/Editor/Lector) — consumiendo la ruta reparada. Si el flujo está revertido o la petición falla, la tarjeta desaparece sin error visible. **FD-12 deja de carecer de consumidor.**
+- **Añadido (hallazgo 6 — health declarado e inexistente):** `/gestion/api/health` responde `{ok, estado, servicio, timestamp}` sin tocar la base (el patrón de `/gestion/api/version`, PERF-07) — el middleware la declaraba pública desde el porte de F-D.7 pero la ruta no existía: 404 para cualquier healthcheck.
+- **Verificado:** 4 tests nuevos de la ruta (`plan-ruta.test.ts`: cabeceras reales → 200 con plan y roles, sin cookie → 401 fail-closed, usuario desaparecido → 404, FD-12 revertida → 404) — **18/18** en el shell.
+
+### Corregido (Control de Obra · módulo 0.2.1)
+- **Corregido (hallazgo 4 — FD-3b sin bandera propia):** el botón «Comparar mano de obra» de la pestaña Partidas quedaba visible con FD-3 revertido (consume la misma ruta y el mismo lote oficial de FD-3) y la comparativa degradaba en silencio. Ahora se gatea con `fdHabilitado('FD-3')`, igual que su vecino «Validar precios oficiales»; el wizard de importación ya estaba cubierto desde la sesión 30.
+
+### Corregido (construchub · app 1.44.1)
+- **Corregido (hallazgo 5 — el alta estampa el plan):** `darCredencialesPlataforma` escribe `plan='PRUEBA_30'` y `planPruebaDesde=ahora` de forma **explícita** al dar de alta la identidad de plataforma — el contrato del registro ya no depende del default de la columna (la prueba de 30 días corre desde el alta). Test del alta ampliado — **72/72**.
+
+- **Verificado (suite):** shell 18/18 · construchub 72/72 · control-obra 147/147 · typecheck de las tres apps sin errores · build de producción del shell en verde (ninguna ruta con guard prerenderizada). Sin migraciones, sin cambios de esquema, sin nuevas dependencias.
+
 ## [0.31.0] — 2026-12-17 · Revisión de lo certificado: las actividades sin contrato, visibles y consolidadas (Control de Obra 1.6.0)
 
 ### Corregido (Control de Obra · módulo 0.2.0 · app 1.6.0)

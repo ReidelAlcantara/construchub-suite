@@ -229,6 +229,13 @@ export async function darCredencialesPlataforma(
       activo: true,
       usuarioLegadoId: legado.id,
       pinHash: legado.pinHash,
+      // Hallazgo n.º 5 del informe de integraciones (sesión 33): el
+      // alta estampa el plan de forma EXPLÍCITA — la prueba de 30 días
+      // corre desde HOY — en vez de heredarlo del default de la columna.
+      // El contrato del registro ya no depende del default: aunque la
+      // columna cambie, el alta sigue dejando constancia de la fecha.
+      plan: 'PRUEBA_30',
+      planPruebaDesde: new Date(),
     },
   })
   await db.account.create({
