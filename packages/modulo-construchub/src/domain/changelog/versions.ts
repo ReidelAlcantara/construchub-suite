@@ -24,10 +24,24 @@ export interface VersionInfo {
   cambios: CambioVersion[]
 }
 
-export const VERSION_ACTUAL = '1.44.5'
+export const VERSION_ACTUAL = '1.44.6'
 
 export const VERSIONES: VersionInfo[] = [
-  // === v1.44.5 — Actual ===
+  // === v1.44.6 — Actual ===
+  {
+    version: '1.44.6',
+    fecha: '2026-12-20',
+    titulo: 'El wizard de primer uso, dentro de su contenedor',
+    cambios: [
+      {
+        tipo: 'fix',
+        descripcion:
+          'EL BOTÓN «SIGUIENTE» DEL WIZARD DE PRIMER USO SE DESBORDABA DEL DIÁLOGO: en el paso final la fila de acciones —puntos de progreso + Atrás + Ver novedades + Explorar la app— no cabía en el ancho del diálogo y el botón de la derecha se salía ~151 px (a 360 px de viewport; también en 375/390/414). La fila no tenía flex-wrap: los tres botones más los puntos competían en una sola línea. Ahora la fila y el grupo de botones envuelven (justify-end): en móvil los botones pasan a líneas adicionales dentro del diálogo y en escritorio se conserva la fila única. Con e2e de regresión que mide los 3 pasos en 6 anchos de viewport.',
+      },
+    ],
+  },
+
+  // === v1.44.5 ===
   {
     version: '1.44.5',
     fecha: '2026-12-18',
