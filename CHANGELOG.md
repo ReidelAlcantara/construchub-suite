@@ -5,6 +5,15 @@ Todas las versiones notables del monorepo se documentan aquí. El formato se bas
 [SemVer](https://semver.org/lang/es/). Cada app conserva además su propio versionado
 interno en `apps/<app>`.
 
+## [0.33.3] — 2026-12-20 · Wizard de primer uso: botones dentro del contenedor (construchub 1.44.6, plataforma 0.6.3)
+
+### Corregido (suite · sesión 39)
+- **El botón «Siguiente» del wizard de primer uso se desbordaba del contenedor del diálogo** (reporte del orquestador): la fila de acciones del paso final —puntos de progreso + «Atrás» + «Ver novedades» + «Explorar la app»— no cabía en el ancho del diálogo y el botón de la derecha se salía **~151 px** (verificado a 360 px de viewport). La fila no tenía `flex-wrap`, así que en pantallas estrechas los tres botones + los puntos competían en una sola línea.
+- **Fix** (`onboarding.tsx`): `flex-wrap` en la fila de acciones y en el grupo de botones (`justify-end`) — en móvil los botones envuelven en líneas y viven siempre dentro del diálogo; en escritorio la fila única se conserva.
+- **E2E de regresión** (`wizard-primer-uso.spec.ts`): mide los TRES pasos del wizard en 6 anchos de viewport (360→768) — cada botón (Siguiente, Atrás, Ver novedades, Explorar la app) debe quedar dentro del rect del diálogo (tolerancia 1 px). Un solo login: el wizard se reabre en el paso 1 tras reload porque el flag de «ya visto» solo se marca al cerrarlo.
+- **Verificado sin cambios:** los demás «Siguiente» del módulo (importación inteligente, visor de adjuntos, continuidad) usan otros contenedores sin el defecto.
+- **Versiones:** construchub 1.44.6 · plataforma 0.6.3 · monorepo 0.33.3.
+
 ## [0.33.2] — 2026-12-18 · Icono de la plataforma: variantes opacas para iOS y Android (plataforma 0.6.2)
 
 ### Corregido (suite · sesión 38)

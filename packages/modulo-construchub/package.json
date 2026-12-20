@@ -1,6 +1,6 @@
 {
   "name": "@suite/modulo-construchub",
-  "version": "0.1.0",
+  "version": "1.44.6",
   "private": true,
   "type": "module",
   "description": "Módulo ConstrucHub (F-D.5(b)): la capa de presentación completa (145 componentes, 40+ viewmodels, proveedores), las primitivas UI, el dominio puro y las librerías de cliente de la app de gestión — servible en la raíz (apps/construchub, URLs históricas intactas) o montado bajo /gestion en el shell (apps/plataforma, F-D.5(c)). Las 103 rutas API, el esquema Prisma y la infraestructura (auth, contenedor, Cloudinary) viven en la app que hospeda cada despliegue.",

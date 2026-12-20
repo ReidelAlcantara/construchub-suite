@@ -169,8 +169,11 @@ export function OnboardingPrimerUso({
             </div>
           )}
 
-          {/* Progreso + acciones */}
-          <div className="flex items-center justify-between gap-3 pt-2">
+          {/* Progreso + acciones — sesión 39: envuelve en móvil. En el
+              paso final (Atrás + Ver novedades + Explorar la app) la
+              fila no cabía en el ancho del diálogo y «Siguiente»/
+              «Explorar la app» se desbordaban del contenedor. */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div
               className="flex items-center gap-1.5"
               role="progressbar"
@@ -190,7 +193,7 @@ export function OnboardingPrimerUso({
                 />
               ))}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {paso > 0 && (
                 <Button variant="outline" size="sm" onClick={() => setPaso(paso - 1)}>
                   <ArrowLeft className="mr-1 h-3.5 w-3.5" aria-hidden />
